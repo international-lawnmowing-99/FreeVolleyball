@@ -34,6 +34,7 @@ var active_replay_frames: Array = []
 var replay_frame_index: int = -1
 var strategy_option_maps := {}
 
+
 func _ready() -> void:
 	workflow_log = SimulationEventLog.new()
 	workflow_log.configure(demo_log_verbosity)
