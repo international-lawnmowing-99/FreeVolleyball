@@ -13,7 +13,7 @@ data_*/
 #To economise on space
 #Models/
 
-
+*.zip
 .vscode/
 
 save_test.tres
