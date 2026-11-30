@@ -100,7 +100,7 @@ engine calls `instructions_for`, and nothing reads `first_touch`/`second_touch`/
 | **System** | Six role slots, plus rotation and physical-position exceptions, plus tactical target positions (the existing `RoleTacticalSystem`). |
 | **Lineup** | Which athlete fills which slot *for this match*, and the starting rotation. |
 | **Rules** | What the laws of the game forbid (back-row blocking and attacking above the net, libero restrictions, overlap at service). Applied *after* choices; never editable. |
-| **Archetype** | A descriptive label derived from an athlete's attributes and history ("usually a middle"). Used for scouting, AI suggestions and player happiness, never to drive rally behaviour. This is what `Enums.Role` becomes. |
+| **Role fit** | How well an athlete's attributes suit a particular role *in this team's system*, computed from the behaviours the role contains. There are no fixed position labels: the five classic ones (`Enums.Role`) are removed, see 2.6. |
 
 ### 2.2 Behaviour catalogue
 
@@ -120,7 +120,47 @@ This keeps everything in the current `PlayerRoleDefinition`, but each concept ap
 `SetSecondBall(PRIMARY)`, and so on. The coarse `receive/set_role/attack/block/defend` flags go:
 having at least one behaviour of a kind *is* the responsibility.
 
-### 2.3 Layering and how a player's instructions are resolved
+### 2.3 Conditions
+
+A behaviour can carry a **condition**: it applies only when the condition holds, and otherwise
+the next behaviour in priority order applies. Conditions come from a fixed vocabulary of
+predicates chosen from menus, not free-form scripting, so the editor stays usable and the AI
+can reason about them. There are four levels of increasing richness:
+
+**Level 0: unconditional.** "Block right." "Defend left-back." This is all the current
+editor can express.
+
+**Level 1: what's happening in this rally.** The simulation already knows all of this:
+- *Pass quality:* "If the pass is perfect, run a quick in the middle; otherwise come wide for a
+  high ball."
+- *Reach:* "Take the second ball unless you can't get there in time; then the backup sets."
+  This is today's `designated_setter_good_pass` + `backup_setter_if_primary_receives`,
+  written as one rule.
+- *Who played the ball:* "If the setter dug the first ball, the opposite sets."
+- *Ball type:* "On a free ball, transition to attack; on a down ball, stay and dig."
+- *Where the setter is:* "When the setter is front row, the setter may dump on the second
+  ball."
+
+**Level 2: the opponent.** This needs scouting or in-match observation (M3b's threat model):
+- "Commit-block their middle when they run a lot of quicks; otherwise read."
+- "The setter blocks right, unless their opposite is their top scorer, then swing to cover them."
+- "Defend line against hitters who mostly hit line."
+
+**Level 3: score and match situation:**
+- "At 20+ in a close set, serve safe."
+- "When we're 5 or more points down, the libero's area shifts deeper to stop tips beating us."
+
+Conditions are judged **as the player perceives them**, not as they really are. A player with
+a low `gameRead` may think a pass is perfect when it isn't, or miss that the middle is coming.
+This is the same imperfect perception the process flow describes for setters and attackers,
+so mistakes come from players misreading situations as well as from poor execution.
+
+**Recommendation:** build Levels 0 and 1 first (M5a–M5g); the rally state already contains
+everything they need. Add Level 2 together with M3b's threat model and scouting, and Level 3
+with the AI manager's in-match decisions (E5). The vocabulary grows by adding predicate types,
+so later levels don't change the data format.
+
+### 2.4 Layering and how a player's instructions are resolved
 
 Instructions are resolved from the most general layer to the most specific, so you define a
 role once and list only the exceptions:
@@ -138,7 +178,7 @@ This replaces the 36 role copies with one template per slot plus a few exception
 `PlayerRolePositionOverride` survives as the exception layer, but it patches only the behaviours
 it names; it is not a complete snapshot.
 
-### 2.4 One resolver, used everywhere
+### 2.5 One resolver, used everywhere
 
 Add a `RoleResolver` in the simulation:
 
@@ -160,21 +200,52 @@ Every decision point then asks the resolver instead of checking a label:
 
 The rules filter lives inside the resolver, so strategy code never checks `is_front_row` itself.
 
-### 2.5 Assignment and the AI
+### 2.6 No fixed positions: roles are the manager's, fit comes from stats
 
-- Roles are assigned to **lineup slots for a match**, not stored on the athlete.
-  `AthleteStats.role` becomes the derived archetype.
-- Athletes get **aptitudes**: suitability scores per behaviour family, derived from their
-  attributes (blocking ability and height for `Block`, ball control for `SetSecondBall`, …).
-  Lineup selection fills slots by matching aptitudes to the system's behaviours. This
+**Decision (2026-11-30):** the game moves away from the five classic positions (setter,
+outside, opposite, middle, libero) as built-in categories.
+
+- **Roles are named and defined by the manager.** A human player can create a role called
+  "Middle", "Setter" or anything else, and decide what it does by choosing its behaviours. The
+  game ships starter templates with familiar names, but they're just editable examples, with no
+  special status in the code. AI managers keep their own role libraries, shaped by their
+  preferences (E4).
+- **Athletes have no position, only attributes.** `AthleteStats.role` and `Enums.Role` are
+  removed from the simulation (M5h). Athlete generation (W2) produces natural *clusters* of
+  attributes, such as tall strong blockers or great ball controllers, without labelling them.
+- **The game shows how well each athlete fits each of *your* roles.** Each behaviour states
+  what it demands. `Block` needs height, block reach and blocking skill; a quick `AttackOption`
+  needs speed and spiking; `SetSecondBall` needs setting and game read; `ReceiveServe` needs
+  reception. A role's demands are the combination of its behaviours, so the fit score for a
+  custom "setter who blocks middle" weighs blocking more than the standard setter does. Squad
+  screens, scouting and transfers show fit against the roles in your current system ("fits
+  your Middle 82%, your Opposite 64%"), and the manager decides who fills which gap. This
   generalises the existing `ROLE_ATTRIBUTE_WEIGHTS`.
-- AI managers (ROADMAP E4) pick and tweak templates from their preferences. In matches, AI and
-  human make **between-rally behaviour changes** through the M7 command queue, such as moving the
-  setter's block from right to middle against a strong opposite.
-- The archetype also feeds player happiness: the process-flow notes say athletes have a position
-  they want to play.
+- **Lineup selection** for AI teams (and the "suggest" button for humans) assigns athletes to
+  slots by maximising total fit, subject to the rules (a libero must be eligible, and so on).
+- **Athlete preferences are about behaviours, not labels.** The process flow says athletes want
+  to play a particular position. That becomes preferences such as "wants to attack a lot",
+  "wants to set", "doesn't want to receive", checked against the role they're given, which
+  feeds happiness and contract talks (E1).
+- **In matches,** AI and human managers make **between-rally behaviour changes** through the M7
+  command queue, such as moving the setter's block from right to middle against a strong
+  opposite.
 
-### 2.6 Validation
+### 2.7 The libero is both a role and a substitution rule
+
+**Decision (2026-11-30).**
+- **Role part:** an ordinary role made of behaviours (receive, defend, maybe set the second ball
+  from behind the 3 m line), defined and named by the manager like any other.
+- **Substitution part:** a libero replacement rule. It covers which back-row players the libero
+  replaces and when (e.g. replaces whoever is in a given role when they rotate to the back row),
+  whether a second libero is used, and when they swap. Replacements don't count as
+  substitutions.
+- **Rules filter:** whoever is the designated libero gets the libero restrictions, whatever their
+  role says: no attacking above the net, no blocking, no serving (in most competitions), and an
+  overhand set from in front of the 3 m line can't be attacked above the net. The resolver
+  removes or flags those behaviours automatically.
+
+### 2.8 Validation
 
 Keep the existing validators but split findings into three levels:
 - **Illegal:** made impossible by the rules filter, e.g. a back-row `Block`, a libero attacking
@@ -200,14 +271,17 @@ match fingerprint identical; behaviour changes only once the new model reproduce
 2. **M5b. Built-in templates.** Create templates that reproduce today's hard-coded behaviour
    (standard 5-1 setter, outside, opposite, middle, libero), plus a default 5-1 system built
    from them.
-3. **M5c. RoleResolver and the rules filter.** Implement 2.3/2.4 with unit tests per layer, but
+3. **M5c. RoleResolver and the rules filter.** Implement 2.4/2.5 with unit tests per layer, but
    don't use it yet.
 4. **M5d–M5g. Switch decision points one family at a time:** receive (d), second ball (e),
    attack options (f), block, defence and cover (g). Each step deletes the matching
    `Enums.Role` checks. *Done for each:* with the default system, the seeded match fingerprint
    is unchanged, and symmetry, determinism and the full suite all pass.
-5. **M5h. Slot assignment.** Roles move to lineup slots, `AthleteStats.role` becomes a derived
-   archetype, and aptitude-based lineup selection replaces the requirement counts.
+5. **M5h. Slot assignment and role fit.** Roles move to lineup slots, `AthleteStats.role` and
+   `Enums.Role` are removed, behaviours declare their attribute demands, and fit-based lineup
+   selection replaces the setter/middle/outside requirement counts. Squad and scouting screens
+   show fit against the team's own roles (with G3). Libero replacement rules arrive here or with
+   M6.
 6. **M5i. First real flexibility.** A test where the setter blocks middle and defends left must
    produce those positions and blocker choices. Add editor support for template + exceptions.
 
@@ -216,14 +290,12 @@ model work.
 
 ## 4. Questions for you
 
+Answered on 2026-11-30: the libero is both (2.7); there are no fixed positions, and fit comes
+from stats (2.6). Still open:
+
 1. **Templates plus exceptions, or per-rotation roles?** The current editor works per rotation
    (36 roles). The proposal is one role per slot with exceptions. Is that how you think about a
    system?
-2. **Libero.** Is it a role (a behaviour bundle) or a substitution rule? The proposal treats it
-   as both: a substitution rule (who it replaces, when) plus a role template, with the rules
-   filter enforcing libero restrictions.
-3. **How conditional can behaviours get?** For example, "set the second ball only if the pass is
-   good, otherwise call for help", or "block middle only against quick attackers". More
-   conditions mean more realism but a heavier editor.
-4. **Archetype labels.** Keep the five classic labels for display and scouting, or let them
-   emerge from aptitudes (e.g. "setter/opposite hybrid")?
+2. **How far should conditions go, and when?** The recommendation in 2.3 is Levels 0–1 first,
+   Level 2 with scouting, Level 3 with the AI manager. Is that the right order, and should the
+   human see the full vocabulary or a simplified one?
