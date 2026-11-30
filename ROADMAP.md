@@ -202,7 +202,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
 - **M4. Finish the TeamStrategy split.** Move logic out of the 1,242-line `TeamStrategy` into the
   existing `TeamServe/Receive/Setting/Attack/Block/LineupStrategy` files, with a clear interface
   each. Add behaviour tests per module.
-- **M5. Drive rallies from roles.** Make `PlayerRoleDefinition.instructions_for()` decide
+- **M5. Drive rallies from roles.** *(Expanded into M5a–M5i in [docs/role-model.md](docs/role-model.md): roles as bundles of independent behaviours.)* Make `PlayerRoleDefinition.instructions_for()` decide
   receivers, setter, attack lanes, blockers and defensive slots during a rally, instead of the
   hard-coded `_attack_role_bucket`-style logic. *Done:* 5-1, 6-2 and 4-2 systems from the
   editor produce different, valid rotations.
