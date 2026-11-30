@@ -168,9 +168,12 @@ checkable headless wherever possible. IDs are for reference in commits and issue
 - **M1. Rename rally roles.** *(Done: `team_with_ball` / `team_without_ball`.)* Replace `attacker`/`defender` in `RallyState` with
   `possessing_team` / `opponent_team` (or similar) and update all call sites. Pure refactor;
   F6 must still pass.
-- **M1b. Remove leftovers flagged in the process flow.** Remove `_phase_trajectory` and
+- **M1b. Remove leftovers flagged in the process flow.** *(Done.)* Remove `_phase_trajectory` and
   `_choose_player_by_skill` (7 references) and replace them with role- and position-based
-  choices.
+  choices. Serve, attack and block touches now fly to real points (serve target, a line-to-cross
+  landing zone, a block deflection), so the receiver is whoever in the reception formation covers
+  the serve's landing spot. Setter, fallback attacker and fallback blocker are chosen by role and
+  rotation position; M5d–M5g replace these with behaviours.
 - **M2. Dig & transition loop.** Add `DigAttempt`, then let the rally cycle
   dig → set → attack → block → (dig | cover) as many times as needed. Add a touch counter,
   four-touch and double faults, and a rally-length cap as a safety net. *Done:* the engine

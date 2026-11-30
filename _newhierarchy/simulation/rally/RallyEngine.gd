@@ -12,6 +12,12 @@ var echo_to_console: bool = false
 
 const NET_HEIGHT: float = 2.43
 const CONTACT_HEIGHT_MARGIN: float = 0.35
+const GRAVITY: float = 9.8
+const SERVE_CONTACT_HEIGHT: float = 2.7
+const RECEIVE_CONTACT_HEIGHT: float = 0.9
+const DIG_CONTACT_HEIGHT: float = 0.8
+## Flight times for touches that don't project their own trajectory yet.
+const PLANNED_FLIGHT_TIMES := {"serve": 0.78, "attack": 0.38, "block": 0.24}
 
 func _init(_rng, _workflow_log: SimulationEventLog = null) -> void:
 	rng = _rng
@@ -190,8 +196,11 @@ func _athlete_name(athlete: AthleteStats) -> String:
 
 func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String, source_team: TeamData, target_team: TeamData) -> void:
 	ctx.touch_count += 1
-	ctx.ball_time += _ball_flight_time(ctx, outcome, phase)
-	var snapshot := _build_ball_snapshot(ctx, outcome, phase, source_team, target_team)
+	var flight: Dictionary = {}
+	if not outcome.metadata.has("projected_velocity"):
+		flight = _planned_ball_flight(ctx, outcome, phase, source_team, target_team)
+	ctx.ball_time += _ball_flight_time(ctx, outcome, flight)
+	var snapshot := _build_ball_snapshot(ctx, outcome, phase, source_team, flight)
 	ctx.ball_position = snapshot["position"]
 	ctx.ball_velocity = snapshot["velocity"]
 	ctx.ball_topspin = snapshot["topspin"]
@@ -215,43 +224,30 @@ func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String,
 		]
 	)
 
-func _ball_flight_time(_ctx: RallyState, outcome: AttemptOutcome, phase: String) -> float:
+func _ball_flight_time(_ctx: RallyState, outcome: AttemptOutcome, flight: Dictionary) -> float:
 	if outcome.metadata.has("projected_flight_time"):
 		return maxf(float(outcome.metadata.get("projected_flight_time", 0.0)), 0.0)
-	return float(_phase_trajectory(phase).get("travel_time", 0.0))
+	return float(flight.get("travel_time", 0.0))
 
-func _build_ball_snapshot(ctx: RallyState, outcome: AttemptOutcome, phase: String, source_team: TeamData, target_team: TeamData) -> Dictionary:
+func _build_ball_snapshot(ctx: RallyState, outcome: AttemptOutcome, phase: String, source_team: TeamData, flight: Dictionary) -> Dictionary:
 	if outcome.metadata.has("projected_velocity"):
 		return _projected_ball_snapshot(ctx, outcome, phase, source_team)
 
-	var source_side: float = ctx.court_side_for(source_team)
-	var target_side: float = ctx.court_side_for(target_team)
-	var trajectory: Dictionary = _phase_trajectory(phase)
-	var position: Vector3 = CourtGeometry.to_world(Vector3(
-		float(trajectory["source_x"]),
-		float(trajectory["height"]),
-		float(trajectory["z"])
-	), source_side)
-	var target_position: Vector3 = CourtGeometry.to_world(Vector3(
-		float(trajectory["target_x"]),
-		float(trajectory["target_height"]),
-		float(trajectory["target_z"])
-	), target_side)
-	var travel_time: float = float(trajectory["travel_time"])
-	var velocity: Vector3 = (target_position - position) / max(travel_time, 0.01)
-	var topspin: float = 1
-
-	if phase == "block" and str(outcome.metadata.get("result", "")) == "stuff_block":
-		velocity = Vector3(-velocity.x * 0.55, max(velocity.y * 0.2, -2.0), velocity.z * 0.25)
+	var origin: Vector3 = flight["origin"]
+	var target: Vector3 = flight["target"]
+	var travel_time: float = maxf(float(flight["travel_time"]), 0.01)
+	# Straight-line velocity plus the lift needed to cancel gravity over the flight.
+	var velocity: Vector3 = (target - origin) / travel_time
+	velocity.y += 0.5 * GRAVITY * travel_time
 
 	return {
 		"touch_index": ctx.touch_count,
 		"phase": phase,
 		"actor_name": _athlete_name(outcome.actor),
 		"team_name": source_team.teamName if source_team != null else "",
-		"position": position,
+		"position": target,
 		"velocity": velocity,
-		"topspin": topspin,
+		"topspin": 1.0,
 		"result": str(outcome.metadata.get("result", ""))
 	}
 
@@ -328,68 +324,80 @@ func _build_phase_context_snapshot(ctx: RallyState, phase: String, outcome: Atte
 		"teams": [source_context, target_context]
 	}
 
-func _phase_trajectory(phase: String) -> Dictionary:
+## Where a touch without its own projected trajectory (serve, attack, block) sends the
+## ball. Like the projected touches, the snapshot's position is where the ball is going:
+## the next contact point. Everything is built in team-relative space so both ends of the
+## court behave identically. M2's DigAttempt will start from the attack's landing point.
+func _planned_ball_flight(ctx: RallyState, outcome: AttemptOutcome, phase: String, source_team: TeamData, target_team: TeamData) -> Dictionary:
+	var source_side: float = ctx.court_side_for(source_team)
+	var target_side: float = ctx.court_side_for(target_team)
+	var travel_time: float = float(PLANNED_FLIGHT_TIMES.get(phase, 0.5))
 	match phase:
 		"serve":
 			return {
-				"source_x": CourtGeometry.HALF_LENGTH - 0.4,
-				"height": 2.7,
-				"z": rng.randf_range(-3.5, 3.5),
-				"target_x": CourtGeometry.HALF_LENGTH - 3.2,
-				"target_height": 1.05,
-				"target_z": rng.randf_range(-3.2, 3.2),
-				"travel_time": 0.78
-			}
-		"receive":
-			return {
-				"source_x": CourtGeometry.HALF_LENGTH - 3.6,
-				"height": 0.95,
-				"z": rng.randf_range(-3.0, 3.0),
-				"target_x": 2.8,
-				"target_height": 2.3,
-				"target_z": rng.randf_range(-1.0, 1.0),
-				"travel_time": 0.62
-			}
-		"set":
-			return {
-				"source_x": 2.2,
-				"height": 2.35,
-				"z": rng.randf_range(-1.0, 1.0),
-				"target_x": 1.2,
-				"target_height": 3.05,
-				"target_z": rng.randf_range(-4.0, 4.0),
-				"travel_time": 0.54
+				"origin": _serve_contact_point(ctx, outcome.actor, source_team, source_side),
+				"target": _serve_reception_point(ctx, target_side),
+				"travel_time": travel_time
 			}
 		"attack":
+			var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+			if contact == Vector3.ZERO:
+				contact = CourtGeometry.to_world(Vector3(1.0, NET_HEIGHT + CONTACT_HEIGHT_MARGIN, 0.0), source_side)
 			return {
-				"source_x": 1.6,
-				"height": 3.15,
-				"z": rng.randf_range(-4.2, 4.2),
-				"target_x": CourtGeometry.HALF_LENGTH - 2.2,
-				"target_height": 0.9,
-				"target_z": rng.randf_range(-3.8, 3.8),
-				"travel_time": 0.38
+				"origin": contact,
+				"target": _attack_landing_point(contact, target_side),
+				"travel_time": travel_time
 			}
 		"block":
-			return {
-				"source_x": 0.3,
-				"height": NET_HEIGHT + CONTACT_HEIGHT_MARGIN,
-				"z": rng.randf_range(-2.7, 2.7),
-				"target_x": 2.8,
-				"target_height": 1.4,
-				"target_z": rng.randf_range(-2.5, 2.5),
-				"travel_time": 0.24
-			}
-		_:
-			return {
-				"source_x": 0.0,
-				"height": 0.0,
-				"z": 0.0,
-				"target_x": 0.0,
-				"target_height": 0.0,
-				"target_z": 0.0,
-				"travel_time": 0.5
-			}
+			return _block_flight(ctx, outcome, source_side, target_side, travel_time)
+	return {"origin": ctx.ball_position, "target": ctx.ball_position, "travel_time": travel_time}
+
+func _serve_contact_point(ctx: RallyState, server: AthleteStats, serving_team: TeamData, serving_side: float) -> Vector3:
+	var local := Vector3(CourtGeometry.HALF_LENGTH + 0.9, SERVE_CONTACT_HEIGHT, 0.0)
+	var match_data: TeamMatchData = _match_data_for_team(ctx, serving_team)
+	if match_data != null and server != null:
+		var stand: Vector3 = CourtGeometry.to_team_relative(
+			match_data.get_phase_position_for_player(server, "serve", serving_side, server, true),
+			serving_side
+		)
+		local = Vector3(maxf(stand.x, CourtGeometry.HALF_LENGTH), SERVE_CONTACT_HEIGHT, stand.z)
+	return CourtGeometry.to_world(local, serving_side)
+
+## The serve plan's target, at the height the receiver plays it.
+func _serve_reception_point(ctx: RallyState, receiving_side: float) -> Vector3:
+	var local := Vector3(CourtGeometry.HALF_LENGTH - 3.2, 0.0, 0.0)
+	if ctx.serve_target != Vector3.ZERO:
+		local = CourtGeometry.to_team_relative(ctx.serve_target, receiving_side)
+	local.y = RECEIVE_CONTACT_HEIGHT
+	return CourtGeometry.to_world(local, receiving_side)
+
+## Where an attack comes down in the defending team's half, at dig height. The attacker
+## hits somewhere between line (same sideline) and cross-court (the far sideline).
+func _attack_landing_point(contact: Vector3, defending_side: float) -> Vector3:
+	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, defending_side)
+	var cross_amount: float = rng.randf()
+	var z: float = lerpf(contact_local.z, -contact_local.z, cross_amount) + rng.randf_range(-1.0, 1.0)
+	z = clampf(z, -(CourtGeometry.HALF_WIDTH - 0.3), CourtGeometry.HALF_WIDTH - 0.3)
+	var depth: float = rng.randf_range(CourtGeometry.ATTACK_LINE, CourtGeometry.HALF_LENGTH - 0.8)
+	return CourtGeometry.to_world(Vector3(depth, DIG_CONTACT_HEIGHT, z), defending_side)
+
+## The block touch starts at the net in front of the attack. A stuffed ball drops into the
+## attacking team's half, a soft touch stays in the blockers' half (they play it next),
+## and a ball that beats the block carries on to its landing point.
+func _block_flight(ctx: RallyState, outcome: AttemptOutcome, blocking_side: float, attacking_side: float, travel_time: float) -> Dictionary:
+	var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+	var block_z: float = CourtGeometry.to_team_relative(contact, blocking_side).z if contact != Vector3.ZERO else 0.0
+	var origin: Vector3 = CourtGeometry.to_world(Vector3(0.3, NET_HEIGHT + CONTACT_HEIGHT_MARGIN, block_z), blocking_side)
+	var target: Vector3
+	if outcome.terminal and outcome.success:
+		var attacking_z: float = CourtGeometry.to_team_relative(origin, attacking_side).z
+		target = CourtGeometry.to_world(Vector3(rng.randf_range(0.5, 2.5), 0.0, attacking_z), attacking_side)
+	elif outcome.terminal:
+		target = ctx.ball_position
+	else:
+		var z: float = clampf(block_z + rng.randf_range(-1.0, 1.0), -(CourtGeometry.HALF_WIDTH - 0.3), CourtGeometry.HALF_WIDTH - 0.3)
+		target = CourtGeometry.to_world(Vector3(rng.randf_range(2.0, 4.5), DIG_CONTACT_HEIGHT, z), blocking_side)
+	return {"origin": origin, "target": target, "travel_time": travel_time}
 
 func _match_data_for_team(ctx: RallyState, team: TeamData) -> TeamMatchData:
 	if team == ctx.team_without_ball:

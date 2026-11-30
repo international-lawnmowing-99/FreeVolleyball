@@ -23,6 +23,11 @@ var setting_strategy = null
 var attack_strategy = null
 var block_strategy = null
 
+## Rotation positions tried, in order, when the setter has to bail out to someone.
+const OUTLET_ATTACK_ORDER: Array[int] = [4, 2, 3, 1, 6, 5]
+## Front-row rotation positions tried, in order, when no planned blocker is available.
+const FALLBACK_BLOCK_ORDER: Array[int] = [3, 2, 4]
+
 enum SetterSystem {
 	ONE_SETTER,
 	TWO_SETTER,
@@ -565,13 +570,21 @@ func _choose_passer_for_ball_impl(
 	if players.is_empty() or team_match_data == null or ball_position == Vector3.ZERO:
 		return players[0] if not players.is_empty() else null
 
-	var passer: AthleteStats = players[0]
+	# The receiver is whoever in the reception formation covers the spot the serve lands
+	# on. Players without a receiving job (setter, middles) stay out of it.
+	# M5d replaces the candidate list with ReceiveServe behaviours.
+	var receivers: Array[AthleteStats] = team_match_data.get_serve_receive_candidates()
+	if receivers.is_empty():
+		receivers = players
+	var landing_local := CourtGeometry.to_team_relative(ball_position, team_side)
+	var passer: AthleteStats = receivers[0]
 	var shortest_distance: float = INF
-	for player in players:
-		var player_position := team_match_data.get_phase_position_for_player(player, "receive", team_side)
-		var distance := ball_position.distance_squared_to(player_position)
-		if player.role == Enums.Role.Setter:
-			distance *= 3.0
+	for player in receivers:
+		var player_local := CourtGeometry.to_team_relative(
+			team_match_data.get_phase_position_for_player(player, "receive", team_side),
+			team_side
+		)
+		var distance := Vector2(landing_local.x, landing_local.z).distance_squared_to(Vector2(player_local.x, player_local.z))
 		if distance < shortest_distance:
 			shortest_distance = distance
 			passer = player
@@ -581,37 +594,43 @@ func choose_setter(team_match_data: TeamMatchData = null, _rng: RandomNumberGene
 	return setting_strategy.choose_setter(team_match_data, _rng)
 
 func _choose_setter_impl(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null) -> AthleteStats:
-	var players: Array[AthleteStats] = _resolve_players(team_match_data)
-	if players.is_empty():
-		return null
-
-	if preferred_setter_system == SetterSystem.FIXED_POSITION_SETTER:
-		var fixed_index: int = int(clamp(fixed_setter_position - 1, 0, players.size() - 1))
-		return players[fixed_index]
-
-	var setter_candidates: Array[AthleteStats] = []
-	for player in players:
-		if player.role == Enums.Role.Setter:
-			setter_candidates.append(player)
-
-	if setter_candidates.is_empty():
-		setter_candidates = players
-
-	return _choose_player_by_skill(setter_candidates, "set", _rng)
+	return _current_setter_for_match_data(team_match_data)
 
 func choose_attacker(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null) -> AthleteStats:
 	return attack_strategy.choose_attacker(team_match_data, _rng)
 
+## Fallback when the set analysis found no option: the setter bails out to the high
+## outside ball (position 4), then the right side, then the middle, then back row.
 func _choose_attacker_impl(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null) -> AthleteStats:
 	var players := _resolve_players(team_match_data)
-	return _choose_player_by_skill(players, "spike", _rng)
+	var setter := _current_setter_for_match_data(team_match_data)
+	for rotation_position in OUTLET_ATTACK_ORDER:
+		for player in players:
+			if player == setter or player.role == Enums.Role.Libero:
+				continue
+			if int(player.rotationPosition) == rotation_position:
+				return player
+	return players[0] if not players.is_empty() else null
 
 func choose_blocker(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null) -> AthleteStats:
 	return block_strategy.choose_blocker(team_match_data, _rng)
 
+## Fallback when no planned blocker can reach the attack: the front-row middle, who
+## moves to every attack, else the front-row player in the centre, then the right and
+## left sides. Back-row players may not block, so there may be nobody.
 func _choose_blocker_impl(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null) -> AthleteStats:
-	var players := _resolve_players(team_match_data)
-	return _choose_player_by_skill(players, "block", _rng)
+	var front_row: Array[AthleteStats] = []
+	for player in _resolve_players(team_match_data):
+		if player.rotationPosition >= 2 and player.rotationPosition <= 4 and player.role != Enums.Role.Libero:
+			front_row.append(player)
+	for player in front_row:
+		if player.role == Enums.Role.Middle:
+			return player
+	for rotation_position in FALLBACK_BLOCK_ORDER:
+		for player in front_row:
+			if int(player.rotationPosition) == rotation_position:
+				return player
+	return null
 
 func setting_preference_weight_for_attacker(attacker: AthleteStats) -> float:
 	return setting_strategy.setting_preference_weight_for_attacker(attacker)
@@ -667,19 +686,6 @@ func _resolve_players(team_match_data: TeamMatchData) -> Array[AthleteStats]:
 	if team_match_data != null and not team_match_data.court_players.is_empty():
 		return team_match_data.court_players
 	return teamData.courtPlayers
-
-func _choose_player_by_skill(players: Array[AthleteStats], attribute_name: String, _rng: RandomNumberGenerator = null) -> AthleteStats:
-	if players.is_empty():
-		return null
-
-	var best_player: AthleteStats = players[0]
-	var best_value: float = float(best_player.get(attribute_name))
-	for player in players:
-		var value: float = float(player.get(attribute_name))
-		if value > best_value:
-			best_player = player
-			best_value = value
-	return best_player
 
 func _serve_target_weights() -> Dictionary:
 	var weights: Dictionary = DEFAULT_SERVE_TARGET_WEIGHTS.duplicate(true)
@@ -830,11 +836,28 @@ func _setter_rotation_position(team_match_data: TeamMatchData) -> int:
 		return int(clamp(setter.rotationPosition, 1, 6))
 	return 1
 
+## Who takes the second ball. Movement and the rally both ask here, so the player who
+## runs to the setting window is the one who sets. With two setters on court, the
+## back-row one sets so all three front-row players can attack (6-2). M5e replaces this
+## with SetSecondBall priorities and a reach check.
 func _current_setter_for_match_data(team_match_data: TeamMatchData) -> AthleteStats:
 	var players: Array[AthleteStats] = _resolve_players(team_match_data)
+	if players.is_empty():
+		return null
+	if preferred_setter_system == SetterSystem.FIXED_POSITION_SETTER:
+		return players[int(clamp(fixed_setter_position - 1, 0, players.size() - 1))]
+
+	var front_row_setter: AthleteStats = null
 	for athlete in players:
-		if athlete.role == Enums.Role.Setter:
+		if athlete.role != Enums.Role.Setter:
+			continue
+		var is_front_row: bool = athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4
+		if not is_front_row:
 			return athlete
+		if front_row_setter == null:
+			front_row_setter = athlete
+	if front_row_setter != null:
+		return front_row_setter
 	return _best_player_for_role(players, "setter")
 
 func _setter_window_local(team_match_data: TeamMatchData, athlete: AthleteStats) -> Vector3:
