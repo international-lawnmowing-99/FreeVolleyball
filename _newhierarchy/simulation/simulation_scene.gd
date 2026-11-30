@@ -71,6 +71,7 @@ func _on_generate_world_button_pressed() -> void:
 	team_b.select_starting_lineup()
 
 	sim = MatchSimulation.new(team_a, team_b, -1, workflow_log)
+	sim.echo_to_console = true
 	court_lineup_view.set_teams(sim.team_a, sim.team_b)
 	_set_match_buttons_enabled(true)
 	_refresh_status_text("Game world generated")

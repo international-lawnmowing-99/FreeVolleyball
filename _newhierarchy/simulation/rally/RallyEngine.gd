@@ -7,6 +7,8 @@ const PlayerMovementPlannerScript = preload("res://_newhierarchy/simulation/team
 
 var rng:RandomNumberGenerator
 var workflow_log: SimulationEventLog
+## When true, rally step messages are also printed to stdout (debug scenes).
+var echo_to_console: bool = false
 
 const COURT_HALF_LENGTH: float = 4.5
 const NET_HEIGHT: float = 2.43
@@ -569,4 +571,5 @@ func _log_phase(ctx: RallyState, phase: String, message: String, team: TeamData 
 func _emit_step(ctx: RallyState, message: String) -> void:
 	if ctx != null:
 		ctx.step_messages.append(message)
-	print(message)
+	if echo_to_console:
+		print(message)

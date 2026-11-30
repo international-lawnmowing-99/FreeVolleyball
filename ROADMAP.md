@@ -138,7 +138,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   runs each test, prints pass/fail, always `quit(code)`s, and never hangs on a failed assertion.
   Use explicit checks instead of `assert`. Fix or update `SystemValidatorSmokeTest` (it fails at
   line 20). *Done:* `godot --headless -s res://_newhierarchy/tests/run_all.gd` exits 0 or 1.
-- **F3. Cut the Console/UI dependency from sim data.** Remove `Console` and `PlayerChoiceState`
+- **F3. Cut the Console/UI dependency from sim data.** *(Done.)* Remove `Console` and `PlayerChoiceState`
   from `TeamData`. Move player generation into a sim-side `AthleteGenerator(rng)` and route
   logging through `SimulationEventLog`. *Done:* a headless script builds two teams and runs
   `MatchSimulation.play_match()` to completion with a fixed seed.

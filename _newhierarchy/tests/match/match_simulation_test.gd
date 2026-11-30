@@ -1,0 +1,60 @@
+extends "res://_newhierarchy/tests/framework/TestCase.gd"
+
+## F3: the match simulation must build teams and play a full match headless,
+## with no autoloads or legacy UI state.
+
+const FIRST_NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran", "Gia", "Hana"]
+const LAST_NAMES: Array[String] = ["Alves", "Brandt", "Costa", "Dubois", "Egonu", "Fujii", "Gray"]
+
+func test_athlete_generator_is_seeded() -> void:
+	var first := AthleteGenerator.generate_squad(_rng(7), FIRST_NAMES, LAST_NAMES)
+	var second := AthleteGenerator.generate_squad(_rng(7), FIRST_NAMES, LAST_NAMES)
+	check_eq(first.size(), AthleteGenerator.DEFAULT_SQUAD_SIZE, "squad size")
+	for i in range(first.size()):
+		check_eq(first[i].athlete_id, second[i].athlete_id, "athlete %d id" % i)
+		check_eq(first[i].spike, second[i].spike, "athlete %d spike" % i)
+
+func test_populate_squad_selects_six_starters() -> void:
+	var team := _team("Alpha", 1)
+	check_eq(team.matchPlayers.size(), 12, "squad size")
+	check_eq(team.courtPlayers.size(), 6, "court players")
+	check_eq(team.benchPlayers.size(), 6, "bench players")
+
+func test_full_match_completes_with_valid_score() -> void:
+	var team_a := _team("Alpha", 11)
+	var team_b := _team("Bravo", 22)
+	var sim := MatchSimulation.new(team_a, team_b, 1234)
+	var result: Dictionary = sim.play_match()
+
+	if not check(result.has("winner"), "result should name a winner"):
+		return
+	var sets_a: int = sim.score.sets_won[team_a]
+	var sets_b: int = sim.score.sets_won[team_b]
+	check_eq(maxi(sets_a, sets_b), 3, "winner's set count")
+	check(mini(sets_a, sets_b) <= 2, "loser should have at most 2 sets")
+	check_eq(result["winner"], team_a.teamName if sets_a == 3 else team_b.teamName, "winner name")
+	check_eq(sim.score.previous_set_scores.size(), sets_a + sets_b, "recorded set count")
+	check(result["total_rallies"] >= 75, "a three-set match needs at least 75 rallies, got %d" % result["total_rallies"])
+	check_eq(sim.rally_replays.size(), result["total_rallies"], "one replay per rally")
+
+func test_next_rally_step_reaches_match_end() -> void:
+	var sim := MatchSimulation.new(_team("Alpha", 3), _team("Bravo", 4), 99)
+	var steps := 0
+	var last: Dictionary = {}
+	while steps < 100000:
+		last = sim.next_rally_step()
+		steps += 1
+		if last.get("type", "") == "match_over":
+			break
+	check_eq(last.get("type", ""), "match_over", "stepping should end the match")
+
+func _team(team_name: String, seed_value: int) -> TeamData:
+	var team := TeamData.new()
+	team.teamName = team_name
+	team.populate_squad(_rng(seed_value), FIRST_NAMES, LAST_NAMES)
+	return team
+
+func _rng(seed_value: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	return rng

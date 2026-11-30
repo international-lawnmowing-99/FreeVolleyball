@@ -17,8 +17,8 @@ func _init() -> void:
 	LoadText()
 
 func LoadText():
-	var f = FileAccess.open("res://Data/firstNames.txt", FileAccess.READ_WRITE)
-	var g = FileAccess.open("res://Data/lastNames.txt", FileAccess.READ_WRITE)
+	var f = FileAccess.open("res://Data/firstNames.txt", FileAccess.READ)
+	var g = FileAccess.open("res://Data/lastNames.txt", FileAccess.READ)
 	var n = FileAccess.open("res://Data/nationsAndPop.txt", FileAccess.READ)
 
 	while not f.eof_reached():

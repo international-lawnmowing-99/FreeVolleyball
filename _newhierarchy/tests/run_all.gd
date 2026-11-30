@@ -9,8 +9,9 @@ extends SceneTree
 ## "test_", and exits with code 0 when everything passes, 1 otherwise. It never
 ## waits for input, so a failing test can't hang the process.
 ##
-## Running with -s means autoloads (Console, Enums, Maths) are NOT available.
-## That's deliberate: the simulation must not depend on them.
+## Autoloads are still created when running with -s, so their availability
+## proves nothing. match/sim_boundary_test.gd checks instead that simulation
+## code doesn't reference UI autoloads or the scene tree.
 
 const TEST_ROOT := "res://_newhierarchy/tests"
 const TEST_SUFFIX := "_test.gd"

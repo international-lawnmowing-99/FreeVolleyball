@@ -28,6 +28,14 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var rally_engine:RallyEngine
 
+## When true, rally and score progress is printed to stdout. Off by default so
+## headless runs and tests stay quiet; the debug scene turns it on.
+var echo_to_console: bool = false:
+	set(value):
+		echo_to_console = value
+		if rally_engine != null:
+			rally_engine.echo_to_console = value
+
 func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: SimulationEventLog = null) -> void:
 	team_a = _team_a
 	team_b = _team_b
@@ -207,12 +215,16 @@ func _team_match_data_for(team: TeamData) -> TeamMatchData:
 		return team_a_match_data
 	return team_b_match_data
 
+func _echo(message: String) -> void:
+	if echo_to_console:
+		print(message)
+
 func _handle_score_event(score_attempt):
 	if score_attempt["type"] == "set_over":
-		print("[Match] Set won by %s. Sets: %d-%d" % [score_attempt["winner"].teamName, score.sets_won[team_a], score.sets_won[team_b]])
+		_echo("[Match] Set won by %s. Sets: %d-%d" % [score_attempt["winner"].teamName, score.sets_won[team_a], score.sets_won[team_b]])
 	if score_attempt["type"] == "match_over":
 		match_over = true
-		print("[Match] Match won by %s" % score_attempt["winner"].teamName)
+		_echo("[Match] Match won by %s" % score_attempt["winner"].teamName)
 	return {}
 
 func _prepare_pending_rally() -> bool:
@@ -274,9 +286,9 @@ func _commit_pending_rally() -> Dictionary:
 	var score_event: Dictionary = score.award_point(rally_result.point_winner)
 	if workflow_log != null:
 		workflow_log.log("rally", "Rally completed.", rally_result.point_winner)
-	print("[Match] Rally %d winner: %s" % [rally_result.rally_number, rally_result.point_winner.teamName])
-	print("[Match] Current score: %s %d - %s %d" % [team_a.teamName, score.points[team_a], team_b.teamName, score.points[team_b]])
-	print ("=============================")
+	_echo("[Match] Rally %d winner: %s" % [rally_result.rally_number, rally_result.point_winner.teamName])
+	_echo("[Match] Current score: %s %d - %s %d" % [team_a.teamName, score.points[team_a], team_b.teamName, score.points[team_b]])
+	_echo("=============================")
 
 	_handle_score_event(score_event)
 
