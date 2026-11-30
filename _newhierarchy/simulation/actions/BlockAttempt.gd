@@ -26,6 +26,11 @@ func resolve() -> BlockOutcome:
 	outcome.metadata["block_alignment"] = block_alignment
 	outcome.metadata["attack_lane"] = str(actual_option.get("attack_lane", ""))
 	outcome.metadata["available_blockers"] = available_blockers.size()
+	# Who was up at the net, so the box score can split solo blocks from assists (M9).
+	var blocker_ids: Array[String] = []
+	for blocker in available_blockers:
+		blocker_ids.append(blocker.athlete_id)
+	outcome.metadata["blocker_ids"] = blocker_ids
 
 	if actor == null or available_blockers.is_empty():
 		outcome.success = false

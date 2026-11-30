@@ -1,0 +1,239 @@
+class_name MatchStatsRecorder
+extends RefCounted
+
+## Builds a MatchResult by reading finished rallies (M9).
+##
+## Stats are a reader of rally records, like replays: the rally engine doesn't
+## count anything. Each rally is first turned into a plain record (see
+## record_from_rally_state) and then scored by record_rally, so tests can feed
+## hand-built records.
+##
+## Rally record:
+##   {
+##     "serving_team": "a" | "b",
+##     "point_winner": "a" | "b",
+##     "events": [ {
+##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block",
+##         "actor_id": String, "actor_name": String, "team": "a" | "b",
+##         "success": bool, "terminal": bool,
+##         "reception_grade": "perfect" | "good" | "poor" | "error",  # receive only
+##         "blocker_ids": Array[String],                              # block only
+##     }, ... ]
+##   }
+##
+## Who scored is decided from point_winner, not from each outcome's success
+## flag: the scoreboard is the authority, so the box score always reconciles
+## with the score. The last contact by the team that won the point earns it
+## (kill, ace or block); a losing team's own terminal contact is an error.
+
+const CONCEDED_BY_ERROR := {"serve": &"service_errors", "spike": &"attack_errors", "set": &"setting_errors"}
+
+var result: MatchResult = MatchResult.new()
+
+var _slot_by_athlete: Dictionary = {}
+var _name_by_athlete: Dictionary = {}
+
+func _init(team_a: TeamData = null, team_b: TeamData = null) -> void:
+	if team_a != null:
+		register_team("a", team_a)
+	if team_b != null:
+		register_team("b", team_b)
+
+func register_team(slot: String, team_data: TeamData) -> void:
+	result.team(slot).team_name = team_data.teamName
+	for roster in [team_data.matchPlayers, team_data.courtPlayers, team_data.benchPlayers]:
+		for athlete in roster:
+			if athlete == null:
+				continue
+			var key := athlete_key(athlete)
+			_slot_by_athlete[key] = slot
+			_name_by_athlete[key] = "%s %s" % [athlete.firstName, athlete.lastName]
+
+static func athlete_key(athlete: AthleteStats) -> String:
+	if athlete == null:
+		return ""
+	if not athlete.athlete_id.is_empty():
+		return athlete.athlete_id
+	return "%s %s" % [athlete.firstName, athlete.lastName]
+
+## Turns a resolved rally into a plain record. Read-only on the rally.
+func record_from_rally_state(state: RallyState) -> Dictionary:
+	var events: Array[Dictionary] = []
+	for outcome in state.event_log.events:
+		var actor_id := athlete_key(outcome.actor)
+		var event := {
+			"action": str(outcome.metadata.get("action", "")),
+			"actor_id": actor_id,
+			"actor_name": _name_by_athlete.get(actor_id, actor_id),
+			"team": str(_slot_by_athlete.get(actor_id, "")),
+			"success": outcome.success,
+			"terminal": outcome.terminal,
+		}
+		if outcome.metadata.has("reception_grade"):
+			event["reception_grade"] = str(outcome.metadata["reception_grade"])
+		if outcome.metadata.has("blocker_ids"):
+			event["blocker_ids"] = outcome.metadata["blocker_ids"].duplicate()
+		events.append(event)
+	return {
+		"serving_team": _slot_for_team(state, state.serving_team),
+		"point_winner": _slot_for_team(state, state.point_winner),
+		"events": events,
+	}
+
+func record_rally_state(state: RallyState) -> void:
+	record_rally(record_from_rally_state(state))
+
+func record_rally(record: Dictionary) -> void:
+	var serving: String = record["serving_team"]
+	var winner: String = record["point_winner"]
+	var events: Array = record.get("events", [])
+	var serving_stats := result.team(serving)
+	var receiving_stats := result.opponent(serving)
+
+	result.total_rallies += 1
+	serving_stats.serve_rallies += 1
+	receiving_stats.receive_rallies += 1
+	if winner == serving:
+		serving_stats.break_points += 1
+	else:
+		receiving_stats.side_outs += 1
+	result.team(winner).points_won += 1
+
+	for index in range(events.size()):
+		_count_attempt(events, index)
+	_credit_point(events, winner)
+
+## Fills in the final score. score_data is Score.serialise().
+func finish(score_data: Dictionary) -> MatchResult:
+	result.set_scores.clear()
+	for set_score in score_data.get("previous_set_scores", []):
+		result.set_scores.append(Vector2i(int(set_score["a"]), int(set_score["b"])))
+	var sets_won: Dictionary = score_data.get("sets_won", {})
+	result.winner_slot = ""
+	if int(sets_won.get("a", 0)) >= 3:
+		result.winner_slot = "a"
+	elif int(sets_won.get("b", 0)) >= 3:
+		result.winner_slot = "b"
+	return result
+
+func _count_attempt(events: Array, index: int) -> void:
+	var event: Dictionary = events[index]
+	var action := str(event.get("action", ""))
+	if not action in ["serve", "spike", "receive", "dig"]:
+		return
+	var line := _line_for(event)
+	if line == null:
+		return
+	match action:
+		"serve":
+			line.serve_attempts += 1
+		"spike":
+			line.attack_attempts += 1
+		"receive", "dig":
+			if _is_serve_reception(events, index):
+				line.reception_attempts += 1
+				match str(event.get("reception_grade", "")):
+					"perfect":
+						line.reception_perfect += 1
+					"good":
+						line.reception_good += 1
+					"poor":
+						line.reception_poor += 1
+					"error":
+						line.reception_errors += 1
+			elif bool(event.get("success", true)):
+				line.digs += 1
+
+func _credit_point(events: Array, winner: String) -> void:
+	var winning_stats := result.team(winner)
+	if events.is_empty():
+		winning_stats.points_unattributed += 1
+		return
+	var last_index := events.size() - 1
+	var last: Dictionary = events[last_index]
+	if _team_of(last) == winner:
+		_credit_winning_contact(events, last_index, winner)
+		return
+
+	# The losing team made the last contact.
+	var action := str(last.get("action", ""))
+	if CONCEDED_BY_ERROR.has(action):
+		var line := _line_for(last)
+		if line != null:
+			line.set(CONCEDED_BY_ERROR[action], int(line.get(CONCEDED_BY_ERROR[action])) + 1)
+			winning_stats.points_from_opponent_errors += 1
+		else:
+			winning_stats.points_unattributed += 1
+		return
+	# A ball the loser couldn't return (failed reception, dig, or a block the
+	# attack beat): the winner's last contact earned the point.
+	_credit_winning_contact(events, last_index, winner)
+
+func _credit_winning_contact(events: Array, from_index: int, winner: String) -> void:
+	var winning_stats := result.team(winner)
+	var index := from_index
+	while index >= 0 and _team_of(events[index]) != winner:
+		index -= 1
+	if index < 0:
+		winning_stats.points_unattributed += 1
+		return
+	var event: Dictionary = events[index]
+	var line := _line_for(event)
+	if line == null:
+		winning_stats.points_unattributed += 1
+		return
+	match str(event.get("action", "")):
+		"spike":
+			line.kills += 1
+			winning_stats.points_from_kills += 1
+			if index > 0:
+				var previous: Dictionary = events[index - 1]
+				var setter_line := _line_for(previous)
+				if str(previous.get("action", "")) == "set" and _team_of(previous) == winner \
+						and setter_line != null and setter_line != line:
+					setter_line.set_assists += 1
+		"serve":
+			line.aces += 1
+			winning_stats.points_from_aces += 1
+		"block":
+			_credit_block(event, winner)
+			winning_stats.points_from_blocks += 1
+			if index > 0:
+				var attack: Dictionary = events[index - 1]
+				if str(attack.get("action", "")) == "spike" and _team_of(attack) != winner and _line_for(attack) != null:
+					_line_for(attack).attacks_blocked += 1
+		_:
+			winning_stats.points_unattributed += 1
+
+func _credit_block(event: Dictionary, winner: String) -> void:
+	var blocker_ids: Array[String] = [str(event.get("actor_id", ""))]
+	for blocker_id in event.get("blocker_ids", []):
+		if not blocker_ids.has(str(blocker_id)):
+			blocker_ids.append(str(blocker_id))
+	var stats := result.team(winner)
+	for blocker_id in blocker_ids:
+		var line := stats.ensure_player(blocker_id, str(_name_by_athlete.get(blocker_id, blocker_id)))
+		if blocker_ids.size() == 1:
+			line.block_solos += 1
+		else:
+			line.block_assists += 1
+
+func _is_serve_reception(events: Array, index: int) -> bool:
+	return index > 0 and str(events[index - 1].get("action", "")) == "serve"
+
+func _team_of(event: Dictionary) -> String:
+	var team := str(event.get("team", ""))
+	if team.is_empty():
+		team = str(_slot_by_athlete.get(str(event.get("actor_id", "")), ""))
+	return team
+
+func _line_for(event: Dictionary) -> PlayerMatchStats:
+	var actor_id := str(event.get("actor_id", ""))
+	var team := _team_of(event)
+	if actor_id.is_empty() or team.is_empty():
+		return null
+	var actor_name := str(event.get("actor_name", _name_by_athlete.get(actor_id, actor_id)))
+	return result.team(team).ensure_player(actor_id, actor_name)
+
+static func _slot_for_team(state: RallyState, team_data: TeamData) -> String:
+	return "a" if team_data == state.team_a else "b"
