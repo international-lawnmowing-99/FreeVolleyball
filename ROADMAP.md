@@ -148,7 +148,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   replacement). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
 - **F5. Move Enums into the sim.** *(Done: `SimEnums`; the boundary test forbids the legacy `Enums`.)* Copy the needed enums (`Phase`, `Role`, …) into
   `_newhierarchy/simulation/` and remove the `res://Scripts/World/Enums.gd` preloads.
-- **F6. Determinism test.** Run the same seed twice and require identical results and replay
+- **F6. Determinism test.** *(Done: `tests/match/determinism_test.gd`, replay hash over 60 seeded rallies, both starting ends.)* Run the same seed twice and require identical results and replay
   hashes. Add it to the runner.
 - **F7. Write down conventions.** *(Done: `AGENTS.md`, imported by `CLAUDE.md`.)* Add a short `CLAUDE.md`/`AGENTS.md`: sim rules (section 2),
   coordinate system (which axis is the net, which sign is which side), units (m, s), naming,
