@@ -19,8 +19,9 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 
 1. **No scene tree, nodes or UI autoloads in `_newhierarchy/simulation/`** (outside its `ui/`
    debug folder). No `Console`, `GlobalVariables`, `PlayerChoiceState`, `Maths`, `get_tree()`,
-   `get_node()`. `tests/match/sim_boundary_test.gd` enforces this. The `Enums` autoload is still
-   used and is being removed in F5; prefer `const Enums = preload("res://Scripts/World/Enums.gd")`.
+   `get_node()`, and no `Enums` autoload: use `SimEnums` (`simulation/SimEnums.gd`), whose
+   values match the legacy `Enums` while `AthleteStats` remains. `tests/match/sim_boundary_test.gd`
+   enforces this.
 2. **Every random roll goes through an injected `RandomNumberGenerator`.** Never call the global
    `randf()`/`randi()`/`randomize()` in sim code, and never derive IDs from `Time`. The same seed
    and inputs must give the same result (F6 adds a test for this).

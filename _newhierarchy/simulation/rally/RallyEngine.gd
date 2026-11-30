@@ -28,13 +28,13 @@ func Resolve(ctx: RallyState) -> RallyState:
 
 	while not current_result.is_terminal:
 		match current_result.next_phase:
-			Enums.Phase.Receive:
+			SimEnums.Phase.Receive:
 
 				_log_phase(ctx, "receive", "Executing receive. Choosing serve receiver/resolving outcome", current_result.team_with_ball)
 				current_result = _resolve_pass(current_result)
 				if current_result.is_terminal: break
 
-			Enums.Phase.Set:
+			SimEnums.Phase.Set:
 				if current_result.chosen_set_option.is_empty():
 					_assess_set_phase(current_result)
 				_log_phase(ctx, "pass", "Defending team assessing likely set threats.", current_result.team_without_ball)
@@ -42,14 +42,14 @@ func Resolve(ctx: RallyState) -> RallyState:
 				current_result = _resolve_set(current_result)
 				if current_result.is_terminal: break
 
-			Enums.Phase.Attack:
+			SimEnums.Phase.Attack:
 				_log_phase(ctx, "attack", "Attackers reacting to the actual set trajectory.", current_result.team_with_ball)
 				_log_phase(ctx, "defence", "Defending team reacting to set.", current_result.team_without_ball)
 				_log_phase(ctx, "attack", "Attacker assessing defence and attack type.", current_result.team_with_ball)
 				current_result = _resolve_attack(current_result)
 				if current_result.is_terminal: break
 
-			Enums.Phase.Block:
+			SimEnums.Phase.Block:
 				current_result = _resolve_block(current_result)
 				if current_result.is_terminal: break
 
@@ -75,14 +75,14 @@ func _resolve_serve(ctx: RallyState) -> RallyState:
 	_record_ball_touch(ctx, outcome, "serve", ctx.serving_team, ctx.team_with_ball)
 	_log_action(ctx, "SERVE", outcome, ctx.serving_team)
 
-	ctx.next_phase = Enums.Phase.Receive
+	ctx.next_phase = SimEnums.Phase.Receive
 	return ctx
 
 func _resolve_pass(ctx: RallyState) -> RallyState:
 
 	_log_phase(ctx, "prePass", "TODO: consult strategy to decide if attacking (dog-shotting the serve), or setting off the serve is a desirable option")
 	if true: #how do we decide this?
-		ctx.next_phase = Enums.Phase.Set
+		ctx.next_phase = SimEnums.Phase.Set
 
 	var passer = ctx.team_with_ball.teamStrategy.choose_passer_for_ball(
 		ctx.team_with_ball_match_data,
@@ -107,7 +107,7 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 
 	_log_phase(ctx, "prePass", "TODO: consult strategy to decide if attacking (dumping) is a desirable option")
 	if true:
-		ctx.next_phase = Enums.Phase.Attack
+		ctx.next_phase = SimEnums.Phase.Attack
 
 	var setter = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
 	if ctx.chosen_set_option.is_empty():
@@ -124,7 +124,7 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	return ctx
 
 func _resolve_attack(ctx:RallyState) -> RallyState:
-	ctx.next_phase = Enums.Phase.Block
+	ctx.next_phase = SimEnums.Phase.Block
 	var attacker: AthleteStats = ctx.chosen_set_option.get("attacker", null)
 	if attacker == null:
 		attacker = ctx.team_with_ball.teamStrategy.choose_attacker(ctx.team_with_ball_match_data, rng)

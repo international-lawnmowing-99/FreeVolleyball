@@ -1,7 +1,6 @@
 class_name PlayerMovementPlanner
 extends RefCounted
 
-const Enums = preload("res://Scripts/World/Enums.gd")
 
 const GRAVITY: float = 9.8
 const COURT_HALF_LENGTH: float = CourtGeometry.HALF_LENGTH
@@ -142,7 +141,7 @@ static func _plan_serve_phase(
 	var receive_target: Vector3
 	var movement_state := "receive_shape"
 	var movement_intent := "serve_receive_positioning"
-	if athlete.role == Enums.Role.Setter:
+	if athlete.role == SimEnums.Role.Setter:
 		receive_target = _setter_window_target(team_match_data, athlete, team_side)
 		movement_state = "setter_release"
 		movement_intent = "beat_ball_to_window"
@@ -190,9 +189,9 @@ static func _plan_receive_phase(
 			ctx.last_pass_target,
 			ctx.chosen_set_option
 		)
-		var movement_state: String = "transition_to_set" if athlete.role == Enums.Role.Setter else "transition_to_attack"
-		var movement_intent: String = "setter_window" if athlete.role == Enums.Role.Setter else "attack_timing"
-		if athlete != ctx.chosen_set_option.get("attacker", null) and athlete.role != Enums.Role.Setter:
+		var movement_state: String = "transition_to_set" if athlete.role == SimEnums.Role.Setter else "transition_to_attack"
+		var movement_intent: String = "setter_window" if athlete.role == SimEnums.Role.Setter else "attack_timing"
+		if athlete != ctx.chosen_set_option.get("attacker", null) and athlete.role != SimEnums.Role.Setter:
 			movement_state = "coverage_balance"
 			movement_intent = "preserve_transition_spacing"
 		_apply_ground_plan(state, athlete, transition_target, "receive", movement_state, movement_intent, start_time, end_time)
@@ -220,7 +219,7 @@ static func _plan_set_phase(
 			_apply_ground_plan(state, athlete, runup_start, "set", "approach_preparation", "attack_runup_start", start_time, end_time)
 			return
 
-		if athlete.role == Enums.Role.Setter:
+		if athlete.role == SimEnums.Role.Setter:
 			var set_origin: Vector3 = ctx.last_pass_target
 			if set_origin == Vector3.ZERO:
 				set_origin = team_match_data.get_phase_position_for_player(athlete, "set", team_side, athlete, true)
@@ -556,11 +555,11 @@ static func _attack_runup_start(contact_position: Vector3, team_side: float, ath
 	)
 
 static func _transition_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float, pass_target: Vector3) -> Vector3:
-	if athlete.role == Enums.Role.Setter:
+	if athlete.role == SimEnums.Role.Setter:
 		if pass_target != Vector3.ZERO:
 			return Vector3(pass_target.x, 0.0, pass_target.z)
 		return team_match_data.get_phase_position_for_player(athlete, "set", team_side, athlete, true)
-	if athlete.role == Enums.Role.Libero:
+	if athlete.role == SimEnums.Role.Libero:
 		return team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
 	var transition_base: Vector3 = team_match_data.get_phase_position_for_player(athlete, "attack", team_side)
 	var x_sign: float = -1.0 if transition_base.x < 0.0 else 1.0

@@ -106,7 +106,7 @@ static func build_defensive_positioning_plan(
 		var base_position: Vector3 = defending_match_data.get_phase_position_for_player(athlete, "block", team_side, athlete, false)
 		var is_front_row: bool = athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4
 		if is_front_row:
-			var role_pull: float = 1.0 if athlete.role == Enums.Role.Middle else 0.72
+			var role_pull: float = 1.0 if athlete.role == SimEnums.Role.Middle else 0.72
 			var assignment: Dictionary = {
 				"athlete": athlete,
 				"athlete_name": _athlete_name(athlete),
@@ -200,7 +200,7 @@ static func _eligible_attackers(team_match_data: TeamMatchData, setter: AthleteS
 	for athlete in team_match_data.court_players:
 		if athlete == null or athlete == setter:
 			continue
-		if athlete.role == Enums.Role.Libero:
+		if athlete.role == SimEnums.Role.Libero:
 			continue
 		if athlete.spike <= 0.0:
 			continue
@@ -383,9 +383,9 @@ static func _compact_blocker_group(candidates: Array) -> Array[Dictionary]:
 	return compacted
 
 static func _role_bucket(attacker: AthleteStats) -> String:
-	if attacker.role == Enums.Role.Middle:
+	if attacker.role == SimEnums.Role.Middle:
 		return "middle"
-	if attacker.role == Enums.Role.Outside or attacker.role == Enums.Role.Opposite:
+	if attacker.role == SimEnums.Role.Outside or attacker.role == SimEnums.Role.Opposite:
 		return "outside"
 	return "other"
 
@@ -396,7 +396,7 @@ static func _court_bucket(attacker: AthleteStats) -> String:
 
 ## Lane from the attacking team's point of view ("left" = its position-4 side).
 static func _attack_lane(attacker: AthleteStats, contact_position: Vector3, team_side: float) -> String:
-	if attacker.role == Enums.Role.Middle:
+	if attacker.role == SimEnums.Role.Middle:
 		return "middle"
 	var across := CourtGeometry.to_team_relative(contact_position, team_side).z
 	if across >= 1.2:

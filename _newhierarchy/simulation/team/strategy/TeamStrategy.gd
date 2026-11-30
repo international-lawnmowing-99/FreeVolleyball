@@ -349,7 +349,7 @@ func _phase_local_target_impl(
 		"receive":
 			return _receive_layout_local(team_match_data, athlete)
 		"set":
-			if athlete.role == Enums.Role.Setter:
+			if athlete.role == SimEnums.Role.Setter:
 				return _setter_window_local(team_match_data, athlete)
 			if is_highlighted:
 				return _setter_window_local(team_match_data, athlete)
@@ -391,9 +391,9 @@ func _receive_transition_local_impl(
 ) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
-	if athlete.role == Enums.Role.Setter:
+	if athlete.role == SimEnums.Role.Setter:
 		return _setter_window_local(team_match_data, athlete)
-	if athlete.role == Enums.Role.Libero:
+	if athlete.role == SimEnums.Role.Libero:
 		var libero_base := _backcourt_defence_local(athlete)
 		return _shade_toward_ball(libero_base, CourtGeometry.to_team_relative(pass_target_world, team_side), 0.18, 7.5)
 
@@ -495,9 +495,9 @@ func score_rotation(rotation:int) -> float:
 
 	var score: float = 0.0
 
-	if rotated[0].role == Enums.Role.Setter \
-	or rotated[4].role == Enums.Role.Setter \
-	or rotated[5].role == Enums.Role.Setter:
+	if rotated[0].role == SimEnums.Role.Setter \
+	or rotated[4].role == SimEnums.Role.Setter \
+	or rotated[5].role == SimEnums.Role.Setter:
 		score += 1.0
 
 	for i in [0, 4, 5]:
@@ -570,7 +570,7 @@ func _choose_passer_for_ball_impl(
 	for player in players:
 		var player_position := team_match_data.get_phase_position_for_player(player, "receive", team_side)
 		var distance := ball_position.distance_squared_to(player_position)
-		if player.role == Enums.Role.Setter:
+		if player.role == SimEnums.Role.Setter:
 			distance *= 3.0
 		if distance < shortest_distance:
 			shortest_distance = distance
@@ -591,7 +591,7 @@ func _choose_setter_impl(team_match_data: TeamMatchData = null, _rng: RandomNumb
 
 	var setter_candidates: Array[AthleteStats] = []
 	for player in players:
-		if player.role == Enums.Role.Setter:
+		if player.role == SimEnums.Role.Setter:
 			setter_candidates.append(player)
 
 	if setter_candidates.is_empty():
@@ -624,9 +624,9 @@ func _setting_preference_weight_for_attacker_impl(attacker: AthleteStats) -> flo
 	var is_front_row := attacker.rotationPosition >= 2 and attacker.rotationPosition <= 4
 	weight *= prefer_front_court_sets if is_front_row else prefer_back_court_sets
 
-	if attacker.role == Enums.Role.Middle:
+	if attacker.role == SimEnums.Role.Middle:
 		weight *= prefer_middle_sets
-	elif attacker.role == Enums.Role.Outside or attacker.role == Enums.Role.Opposite:
+	elif attacker.role == SimEnums.Role.Outside or attacker.role == SimEnums.Role.Opposite:
 		weight *= prefer_outside_sets
 
 	return max(weight, 0.05)
@@ -833,7 +833,7 @@ func _setter_rotation_position(team_match_data: TeamMatchData) -> int:
 func _current_setter_for_match_data(team_match_data: TeamMatchData) -> AthleteStats:
 	var players: Array[AthleteStats] = _resolve_players(team_match_data)
 	for athlete in players:
-		if athlete.role == Enums.Role.Setter:
+		if athlete.role == SimEnums.Role.Setter:
 			return athlete
 	return _best_player_for_role(players, "setter")
 
@@ -921,12 +921,12 @@ func _attack_role_bucket(athlete: AthleteStats) -> String:
 		return "back_middle"
 
 	var rotation_position: int = int(clamp(athlete.rotationPosition, 1, 6))
-	if athlete.role == Enums.Role.Middle:
+	if athlete.role == SimEnums.Role.Middle:
 		return "middle"
 	if rotation_position >= 2 and rotation_position <= 4:
-		if athlete.role == Enums.Role.Opposite or rotation_position == 2:
+		if athlete.role == SimEnums.Role.Opposite or rotation_position == 2:
 			return "opposite_front"
-		return "outside_left" if rotation_position == 4 or athlete.role == Enums.Role.Outside else "outside_right"
+		return "outside_left" if rotation_position == 4 or athlete.role == SimEnums.Role.Outside else "outside_right"
 
 	match rotation_position:
 		5:
@@ -1078,7 +1078,7 @@ func _apply_assignment_roles(assignment: Dictionary) -> void:
 	for role_key in assignment.keys():
 		var players: Array = assignment[role_key]
 		for player in players:
-			player.role = _role_enum_for_key(role_key)
+			_assign_role(player, _role_enum_for_key(role_key))
 
 func _apply_system_position_rules(lineup: Array[AthleteStats]) -> Array[AthleteStats]:
 	if preferred_setter_system != SetterSystem.FIXED_POSITION_SETTER:
@@ -1101,7 +1101,7 @@ func _apply_system_position_rules(lineup: Array[AthleteStats]) -> Array[AthleteS
 		lineup[target_index] = lineup[setter_index]
 		lineup[setter_index] = temp
 
-	lineup[target_index].role = Enums.Role.Setter
+	_assign_role(lineup[target_index], SimEnums.Role.Setter)
 	return lineup
 
 func _best_player_for_role(players: Array[AthleteStats], role_key: String) -> AthleteStats:
@@ -1139,7 +1139,7 @@ func _score_lineup(lineup: Array[AthleteStats], assignment: Dictionary) -> float
 			mismatch_penalty += max(0.0, 200.0 - fit)
 
 	for player in lineup:
-		if player.role == Enums.Role.Outside or player.role == Enums.Role.Libero or player.role == Enums.Role.Setter:
+		if player.role == SimEnums.Role.Outside or player.role == SimEnums.Role.Libero or player.role == SimEnums.Role.Setter:
 			passing_stability_score += player.reception
 
 	var total_score: float = 0.0
@@ -1201,20 +1201,28 @@ func _attribute_value(player: AthleteStats, attribute_key: String) -> float:
 		_:
 			return 0.0
 
-func _role_enum_for_key(role_key: String) -> Enums.Role:
+## Writes a sim role onto a legacy athlete. `AthleteStats.role` is typed as the legacy
+## `Enums.Role`, which the analyser won't accept a `SimEnums.Role` for, so assign through an
+## untyped reference. (`athlete.set()` isn't usable: the `set` skill rating hides it.)
+## The integer values are identical (see SimEnums); drop this once F4 replaces AthleteStats.
+func _assign_role(athlete: AthleteStats, role: SimEnums.Role) -> void:
+	var untyped: Variant = athlete
+	untyped.role = role
+
+func _role_enum_for_key(role_key: String) -> SimEnums.Role:
 	match role_key:
 		"setter":
-			return Enums.Role.Setter
+			return SimEnums.Role.Setter
 		"middle":
-			return Enums.Role.Middle
+			return SimEnums.Role.Middle
 		"outside":
-			return Enums.Role.Outside
+			return SimEnums.Role.Outside
 		"opposite":
-			return Enums.Role.Opposite
+			return SimEnums.Role.Opposite
 		"libero":
-			return Enums.Role.Libero
+			return SimEnums.Role.Libero
 		_:
-			return Enums.Role.UNDEFINED
+			return SimEnums.Role.UNDEFINED
 
 func _assign_roles_from_system(lineup: Array[AthleteStats]) -> void:
 	if lineup.size() < 6:
@@ -1230,7 +1238,7 @@ func _assign_roles_from_system(lineup: Array[AthleteStats]) -> void:
 			if best == null:
 				continue
 			taken[best] = true
-			best.role = _role_enum_for_key(role_key)
+			_assign_role(best, _role_enum_for_key(role_key))
 
 func _best_available_for_role(lineup: Array[AthleteStats], role_key: String, taken: Dictionary) -> AthleteStats:
 	var best: AthleteStats = null

@@ -16,7 +16,11 @@ const FORBIDDEN := [
 	"get_tree(",
 	"get_node(",
 	"Maths.",
+	# F5: the sim owns its enums in SimEnums; the legacy autoload and its script are off limits.
+	"Scripts/World/Enums.gd",
 ]
+## Matches the bare `Enums` autoload (`Enums.Role`) but not `SimEnums.Role`.
+var _enums_autoload := RegEx.create_from_string("(^|[^A-Za-z0-9_])Enums\\.")
 
 func test_simulation_has_no_ui_or_autoload_references() -> void:
 	var offenders: Array[String] = []
@@ -29,6 +33,8 @@ func test_simulation_has_no_ui_or_autoload_references() -> void:
 			for token in FORBIDDEN:
 				if code.contains(token):
 					offenders.append("%s:%d uses %s" % [path, i + 1, token])
+			if _enums_autoload.search(code) != null:
+				offenders.append("%s:%d uses the Enums autoload (use SimEnums)" % [path, i + 1])
 	for offender in offenders:
 		fail(offender)
 

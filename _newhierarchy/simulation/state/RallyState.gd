@@ -1,6 +1,5 @@
 class_name RallyState
 extends RefCounted
-const Enums = preload("res://Scripts/World/Enums.gd")
 
 const RallyReplayBuilderScript = preload("res://_newhierarchy/simulation/replay/RallyReplayBuilder.gd")
 
@@ -21,7 +20,7 @@ var receiving_team_match_data: TeamMatchData
 var current_team: TeamData
 
 var rally_number: int
-var next_phase:Enums.Phase = Enums.Phase.PreMatch
+var next_phase:SimEnums.Phase = SimEnums.Phase.PreMatch
 
 var touch_count: int = 0
 var serve_execution: float = 0.5

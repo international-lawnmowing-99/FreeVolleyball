@@ -146,7 +146,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   potential, hidden attributes) and give it a separate per-match runtime state (fatigue, on
   court, stats). Migrate `_newhierarchy` off `AthleteStats` (an adapter at first, then a full
   replacement). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
-- **F5. Move Enums into the sim.** Copy the needed enums (`Phase`, `Role`, …) into
+- **F5. Move Enums into the sim.** *(Done: `SimEnums`; the boundary test forbids the legacy `Enums`.)* Copy the needed enums (`Phase`, `Role`, …) into
   `_newhierarchy/simulation/` and remove the `res://Scripts/World/Enums.gd` preloads.
 - **F6. Determinism test.** Run the same seed twice and require identical results and replay
   hashes. Add it to the runner.

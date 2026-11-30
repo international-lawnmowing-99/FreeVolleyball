@@ -51,7 +51,7 @@ func get_phase_position_for_player(athlete: AthleteStats, phase: String, team_si
 
 func get_libero_on_court() -> AthleteStats:
 	for athlete in court_players:
-		if athlete.role == Enums.Role.Libero:
+		if athlete.role == SimEnums.Role.Libero:
 			return athlete
 	return null
 
@@ -59,9 +59,9 @@ func get_serve_receive_candidates() -> Array[AthleteStats]:
 	var primary: Array[AthleteStats] = []
 	var secondary: Array[AthleteStats] = []
 	for athlete in court_players:
-		if athlete.role == Enums.Role.Outside or athlete.role == Enums.Role.Libero or athlete.role == Enums.Role.Opposite:
+		if athlete.role == SimEnums.Role.Outside or athlete.role == SimEnums.Role.Libero or athlete.role == SimEnums.Role.Opposite:
 			primary.append(athlete)
-		elif athlete.role != Enums.Role.Middle:
+		elif athlete.role != SimEnums.Role.Middle:
 			secondary.append(athlete)
 
 	if not primary.is_empty():
@@ -96,7 +96,7 @@ func get_best_middle_attacker() -> AthleteStats:
 	var best: AthleteStats = null
 	var best_score: float = -INF
 	for athlete in court_players:
-		if athlete.role != Enums.Role.Middle:
+		if athlete.role != SimEnums.Role.Middle:
 			continue
 		var score: float = athlete.spike + athlete.spikeHeight * 100.0 * 0.35
 		if score > best_score:
@@ -349,15 +349,15 @@ func _phase_readiness(athlete: AthleteStats, phase: String, is_front_row: bool) 
 
 func _role_name(role_id: int) -> String:
 	match role_id:
-		Enums.Role.Setter:
+		SimEnums.Role.Setter:
 			return "setter"
-		Enums.Role.Middle:
+		SimEnums.Role.Middle:
 			return "middle"
-		Enums.Role.Outside:
+		SimEnums.Role.Outside:
 			return "outside"
-		Enums.Role.Opposite:
+		SimEnums.Role.Opposite:
 			return "opposite"
-		Enums.Role.Libero:
+		SimEnums.Role.Libero:
 			return "libero"
 		_:
 			return "unknown"
