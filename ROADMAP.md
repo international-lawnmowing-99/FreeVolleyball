@@ -189,6 +189,50 @@ checkable headless wherever possible. IDs are for reference in commits and issue
     blocking error.
 
   Ball-handling errors are explicit outcomes, not side effects.
+- **M2c. Ball flight for serve, attack and block.** Replace the fixed flight times and contact
+  heights left by M1b (`RallyEngine.PLANNED_FLIGHT_TIMES`, `SERVE_CONTACT_HEIGHT`) with real
+  trajectories, as pass and set already have. Put the maths in one pure static helper in the sim
+  (e.g. `simulation/physics/BallFlight.gd`) with no `Maths`/`Console` autoloads, and use the
+  injected RNG for every random roll.
+  - **Contact point from the athlete:** a standing float is hit at about height + arm reach; a
+    jump float or jump serve adds `verticalJump`; the attack already uses `spikeHeight`.
+  - **Port, provisionally, the legacy serve logic** (`Ball.Serve`, `Maths.CalculateBallOverNetVelocity`,
+    `Maths.FindParabolaForGivenSpeed`). It picks a net-crossing height, solves for the velocity,
+    and, if that's faster than `MAX_SERVE_SPEED` (140 km/h), switches to the low-angle parabola
+    at about the maximum speed and then checks whether the ball still clears the net.
+  - **Then improve how the speed over the net is calculated:**
+    1. *Invert the inputs.* A server controls speed and spin, not the height the ball crosses the
+       net. Take the intended speed from serve type, aggression and the server's power, solve the
+       angle with the low-angle parabola for that speed, and let net clearance be the *result*.
+       The legacy order (height first, speed second, then clamp) changes the clearance
+       arbitrarily whenever the clamp fires, so a net fault depends on a cap rather than skill.
+    2. *Replace the closed form nobody can derive.* "Through start, net point and target under
+       gravity g" is a parabola through three points in the vertical plane of the flight:
+       fit `y(s) = a·s² + b·s + c` along horizontal distance `s`; the horizontal speed is then
+       `sqrt(-g / (2a))` (impossible if `a ≥ 0`, i.e. the net point is under the straight
+       line) and the initial vertical speed is `b` times that. This is exact, short and testable,
+       and fits the "aim at a clearance" mode for floats and safe serves.
+    3. *Compute the net crossing with `CourtGeometry`,* not `startPos.x / (|start.x| + |target.x|)`,
+       and check clearance against `NET_HEIGHT` plus the ball radius (0.105 m), not a hard-coded
+       2.5 m. Check the crossing `z` against the antennae too.
+    4. *Execution error, not clamps.* Perturb the intended speed, angle and direction by an amount
+       scaled by skill and aggression; serving into the net, long or wide then comes out of the
+       flight (the serve faults M2b needs) instead of a separate probability roll.
+    5. *Per-athlete speed limits* replace the 140 km/h constant (above the elite men's
+       maximum), from serve power and serve type.
+    6. *Spin and drag.* Legacy models topspin as a larger gravity scale; keep that as an
+       effective-gravity parameter per serve type (jump serve > 1, float = 1). Air drag is
+       significant (a jump serve loses roughly a third of its speed by the receiver), so add a
+       simple drag term or a calibrated flight-time factor; a float's wobble stays a reception
+       difficulty modifier.
+  - **Attack and block:** the same helper solves the attack from contact to landing at a speed
+    from spike power and attack type (M3's tips and roll shots are slow, high solutions), with a
+    check that the ball clears or meets the block. Block deflections get a speed and angle from
+    how square the hands are.
+  - *Done:* every serve, attack and block touch records a velocity that lands on its target under
+    the same gravity the replay uses; tests cover hitting the target, net clearance, the antenna
+    check and a side swap (symmetry); faults come from the flight, and the seeded fingerprint
+    change is explained in the commit.
 - **M3. Off-system play.** Add free balls, down balls, overpasses (and attacks on them), setter
   dumps, dog-shot serve receives (there are TODO hooks in `_resolve_pass` and `_resolve_set`),
   and block-cover on soft blocks. Attack types are spike, controlled spike, tip, tooling the
