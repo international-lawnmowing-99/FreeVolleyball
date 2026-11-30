@@ -150,9 +150,15 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   `_newhierarchy/simulation/` and remove the `res://Scripts/World/Enums.gd` preloads.
 - **F6. Determinism test.** Run the same seed twice and require identical results and replay
   hashes. Add it to the runner.
-- **F7. Write down conventions.** Add a short `CLAUDE.md`/`AGENTS.md`: sim rules (section 2),
+- **F7. Write down conventions.** *(Done: `AGENTS.md`, imported by `CLAUDE.md`.)* Add a short `CLAUDE.md`/`AGENTS.md`: sim rules (section 2),
   coordinate system (which axis is the net, which sign is which side), units (m, s), naming,
   and how to run tests. This saves every later session from rediscovering them.
+- **F9. One source of court geometry.** The new sim treats a half-court as 4.5 m deep
+  (`RallyEngine.COURT_HALF_LENGTH`, serve-target bounds, server position), but a real half-court
+  is 9 m, and the legacy 3D scene uses real depths. Put court dimensions in one `CourtGeometry`
+  (later part of F8's `RulesProfile`), use real dimensions, and fix the inconsistent local-Z
+  mirroring (see `AGENTS.md`, "Known geometry issues"). Expect rally balance to shift, so do this
+  before M10 calibration.
 - **F8. Gender setting.** The gender is chosen once at new game and stored in the world. Add a `RulesProfile` (net height, court dimensions, squad sizes,
   sub/timeout limits) chosen by world gender and competition. Replace the `NET_HEIGHT`
   constant in `RallyEngine` with a lookup. *Done:* a women's match uses 2.24 m, and a test
@@ -407,7 +413,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
 - **P5. Calendar display (fun, late).** Show dates in local calendars, e.g. the Juche calendar
   for the DPRK.
 
-**Suggested first ten sessions:** F1 → F2 → F3 → F7 → F4 → F6 → R1 → R1b → M1 → M2.
+**Suggested first ten sessions:** F1 → F2 → F3 → F7 → F4 → F6 → R1 → R1b → M1 → M2 (F1–F3 and F7 done; slot F9 in before M2).
 The timeline and text printer come early because they are how you (and agents) will see what
 the engine does during M2 and onwards. M10 calibration follows.
 Once the sim runs headless with tests, everything else gets cheaper and safer for agents.

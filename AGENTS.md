@@ -1,0 +1,104 @@
+# FreeVolleyball: working notes for agents (and humans)
+
+A volleyball manager game in **Godot 4.7, GDScript**. Read `ROADMAP.md` first: it holds the
+plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the technical advice
+(section 8). Don't reopen decisions recorded there without asking.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
+| `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim (to move to `presentation/` in R3). |
+| `_newhierarchy/presentation/` | Future home of anything that draws a replay (empty for now). |
+| `_newhierarchy/tests/` | Headless tests and the runner. |
+| `Scripts/`, `Scenes/` | **Legacy** code: the 3D match scene with its own state machines, old world model, management UI. Reuse assets from it; don't add sim logic to it. |
+| `Data/` | Name lists and `nationsAndPop.txt` (nations, population, codes). |
+
+## Simulation rules
+
+1. **No scene tree, nodes or UI autoloads in `_newhierarchy/simulation/`** (outside its `ui/`
+   debug folder). No `Console`, `GlobalVariables`, `PlayerChoiceState`, `Maths`, `get_tree()`,
+   `get_node()`. `tests/match/sim_boundary_test.gd` enforces this. The `Enums` autoload is still
+   used and is being removed in F5; prefer `const Enums = preload("res://Scripts/World/Enums.gd")`.
+2. **Every random roll goes through an injected `RandomNumberGenerator`.** Never call the global
+   `randf()`/`randi()`/`randomize()` in sim code, and never derive IDs from `Time`. The same seed
+   and inputs must give the same result (F6 adds a test for this).
+3. **The sim doesn't print.** Use `SimulationEventLog` for diagnostics, or the opt-in
+   `echo_to_console` flag on `MatchSimulation`/`RallyEngine`. Use `push_error` only for real
+   errors: the test runner counts it as a failure.
+4. **Graphics only read records.** Presentation code consumes replay/timeline data and never
+   decides outcomes.
+5. **Players act through commands** at legal decision points (between rallies for now).
+6. **Simulation work should be self-contained**: snapshot in, result out, with no writes to
+   shared world objects. This keeps background or threaded simulation possible later (ROADMAP 8.1).
+
+## Court geometry and coordinates
+
+- **Units:** metres, seconds, metres per second. **Y is up.** Gravity is 9.8 m/s².
+- **World space:** the net is the plane `x = 0`. One team plays on `x < 0`, the other on `x > 0`.
+  `Z` runs across the court (sidelines at `z = ±4.5`, court width 9 m).
+- **Side sign:** `RallyState.court_side_for(team)` returns `-1.0` or `+1.0`, meaning the half of
+  the court that team is on. It handles the switch after each set and at 8 points in the fifth
+  set.
+- **Team-local space** (tactics, roles): `+X` is distance from the net into the team's own half,
+  and `Z` is across the court. `CourtCoordinateSystem.ROTATION_ANCHORS` gives rotation positions
+  in this space: position 1 at (4.2, 0, −3), position 4 at (1.4, 0, +3), and so on.
+- **Rotations:** `TeamMatchData.court_players` is kept in position order. Index 0 is position 1,
+  the server. `rotate_on_sideout()` moves P2 into P1, P3 into P2, … and P1 into P6.
+- **Net height** is currently the constant `RallyEngine.NET_HEIGHT = 2.43` (men's). F8 makes it
+  follow the gender chosen at new game (2.43 m men's, 2.24 m women's).
+
+### Known geometry issues (don't build on these; fix them deliberately)
+- **The new sim's half-court is 4.5 m deep; a real one is 9 m.** `RallyEngine.COURT_HALF_LENGTH = 4.5`,
+  serve targets are clamped to `x ∈ [0.65, 4.35]`, and the server stands at about 4.7 m. The legacy
+  3D scene uses real depths (back-row positions at x ≈ 5.5–8), and `CourtMiniMap` assumes
+  `COURT_LENGTH = 9.0` for the *whole* court. Court dimensions should live in one place.
+- **Local Z mirroring is inconsistent.** `TeamStrategy._localize_world_position` keeps `z` as it
+  is, while `reception_target_for_side` multiplies `z` by the side sign. Check which convention
+  a helper uses before mixing them.
+- **`RallyState.attacker` / `defender` are confusing names:** `defender` is the team that *has
+  the ball now* (it passes, sets and spikes), and `attacker` is the team that sent it over. M1
+  renames them.
+
+## Code style
+
+- New code: `snake_case` for functions and variables, `PascalCase` for `class_name` and file
+  names of classes, `UPPER_SNAKE` for constants. Use static typing wherever the type is known.
+- Legacy code and data classes use `PascalCase` methods and `camelCase` fields (`Populate`,
+  `AthleteStats.firstName`). Keep them as they are when touching legacy code. Don't rename for
+  style alone; F4 replaces `AthleteStats`.
+- Doc comments use `##`. Explain *why* rather than restating the code.
+- Ratings (`serve`, `spike`, `block`, …) are currently on a roughly 0–100 scale; `height` and
+  `verticalJump` are in metres.
+
+## Running things
+
+```bash
+# all tests (exit code 0 = pass, 1 = fail)
+godot --headless -s res://_newhierarchy/tests/run_all.gd
+
+# only tests whose file or name contains "match"
+godot --headless -s res://_newhierarchy/tests/run_all.gd -- match
+
+# refresh the global class cache after adding or renaming a class_name, then check for import errors
+godot --headless --editor --quit
+```
+
+- **Writing tests:** name files `*_test.gd` anywhere under `_newhierarchy/tests/`, extend
+  `res://_newhierarchy/tests/framework/TestCase.gd`, and write `test_*` methods. Use `check`,
+  `check_eq` and friends instead of `assert()`: a failed `assert` silently aborts the method in
+  debug builds. Script errors and `push_error` during a test are reported as failures.
+- A full detailed match currently takes about 4–8 s headless (about 18 ms per rally), so keep
+  match-level tests few and seeded.
+- The main scene is `_newhierarchy/simulation/SimulationScene.tscn` (the debug harness).
+
+## Working in this repo
+
+- Work in roadmap chunks. Prefix commit subjects with the chunk ID (`F3: …`), and mark the chunk
+  *(Done.)* in `ROADMAP.md` when it lands.
+- Run the full test suite before committing.
+- Saves go to `user://`, never `res://`. Zip snapshots and saves are gitignored; git history is
+  the backup.
+- The user's design documents (GDD and process flow) are `.odt` files outside the repo. ROADMAP
+  section 7 maps their contents onto chunks.
