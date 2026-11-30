@@ -15,11 +15,11 @@ class_name CourtGeometry
 ## it changes ends.
 
 ## Distance from the net to the end line.
-const HALF_LENGTH := 4.5
+const HALF_LENGTH := 9.0
 ## Distance from the centre line to each sideline.
 const HALF_WIDTH := 4.5
-## Distance from the net to the attack (3 m) line, scaled with HALF_LENGTH.
-const ATTACK_LINE := HALF_LENGTH / 3.0
+## Distance from the net to the attack (3 m) line.
+const ATTACK_LINE := 3.0
 
 static func to_world(team_relative: Vector3, team_side: float) -> Vector3:
 	return Vector3(team_relative.x * team_side, team_relative.y, team_relative.z * team_side)

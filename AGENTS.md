@@ -37,7 +37,8 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 
 - **Units:** metres, seconds, metres per second. **Y is up.** Gravity is 9.8 m/s².
 - **World space:** the net is the plane `x = 0`. One team plays on `x < 0`, the other on `x > 0`.
-  `Z` runs across the court (sidelines at `z = ±4.5`, court width 9 m).
+  `Z` runs across the court (sidelines at `z = ±4.5`, court width 9 m). End lines are at
+  `x = ±9`, attack lines at `x = ±3` (`CourtGeometry.HALF_LENGTH`, `HALF_WIDTH`, `ATTACK_LINE`).
 - **Side sign:** `RallyState.court_side_for(team)` returns `-1.0` or `+1.0`, meaning the half of
   the court that team is on. It handles the switch after each set and at 8 points in the fifth
   set.
@@ -62,10 +63,14 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
   follow the gender chosen at new game (2.43 m men's, 2.24 m women's).
 
 ### Known geometry issues (don't build on these; fix them deliberately)
-- **The new sim's half-court is 4.5 m deep; a real one is 9 m.** `CourtGeometry.HALF_LENGTH = 4.5`,
-  serve targets are clamped to `x ∈ [0.65, 4.35]`, and the server stands at about 4.7 m. The legacy
-  3D scene uses real depths (back-row positions at x ≈ 5.5–8), and `CourtMiniMap` assumes
-  `COURT_LENGTH = 9.0` for the *whole* court. Court dimensions should live in one place.
+- **(Fixed.)** The sim now uses real dimensions: 9 m from net to end line, 9 m wide, attack line at
+  3 m, all from `CourtGeometry`. Depth values in strategy and role data were doubled from the old
+  4.5 m half-court, so the layout is unchanged but at real scale. Some values deserve a volleyball
+  check: back-row attack contact is about 5.5–5.9 m from the net (3.5–4 m is typical), the
+  setter target is 1.7 m off the net, and the pass target when the setter passes (3.13 m) was
+  already real-scale and left alone.
+- **The 2D minimap panel was laid out for a square court.** It now maps 18 m onto the same panel,
+  so depth is drawn at half the scale of width until the panel is reshaped.
 - **(Fixed.)** Local z mirroring was inconsistent; all conversions now go through `CourtGeometry`.
 - **(Fixed in M1.)** `RallyState` now uses `team_with_ball` / `team_without_ball`.
 

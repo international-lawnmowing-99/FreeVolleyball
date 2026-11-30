@@ -202,8 +202,8 @@ const ROLE_POOL_LIMITS := {
 @export var servingStrategies:Dictionary = {}
 
 const SERVE_TARGET_BOUNDS := {
-	"min_x": 0.65,
-	"max_x": 4.35,
+	"min_x": 1.3,
+	"max_x": 8.7,
 	"min_z": -4.1,
 	"max_z": 4.1
 }
@@ -233,65 +233,65 @@ const DEFAULT_SERVE_AGGRESSION_WEIGHTS := {
 const ROTATION_BASE_POSITIONS := CourtCoordinates.ROTATION_ANCHORS
 
 const DEFENSIVE_HOME_BY_ROTATION := {
-	1: Vector3(3.65, 0.0, -2.55),
-	2: Vector3(0.45, 0.0, -2.65),
-	3: Vector3(0.35, 0.0, 0.0),
-	4: Vector3(0.45, 0.0, 2.65),
-	5: Vector3(3.55, 0.0, 2.55),
-	6: Vector3(3.75, 0.0, 0.0)
+	1: Vector3(7.3, 0.0, -2.55),
+	2: Vector3(0.9, 0.0, -2.65),
+	3: Vector3(0.7, 0.0, 0.0),
+	4: Vector3(0.9, 0.0, 2.65),
+	5: Vector3(7.1, 0.0, 2.55),
+	6: Vector3(7.5, 0.0, 0.0)
 }
 
 const SERVE_DEFENCE_SETUP_BY_ROTATION := {
-	1: Vector3(3.95, 0.0, -2.15),
-	2: Vector3(0.85, 0.0, -2.05),
-	3: Vector3(0.75, 0.0, 0.0),
-	4: Vector3(0.85, 0.0, 2.05),
-	5: Vector3(3.75, 0.0, 2.15),
-	6: Vector3(3.55, 0.0, 0.0)
+	1: Vector3(7.9, 0.0, -2.15),
+	2: Vector3(1.7, 0.0, -2.05),
+	3: Vector3(1.5, 0.0, 0.0),
+	4: Vector3(1.7, 0.0, 2.05),
+	5: Vector3(7.5, 0.0, 2.15),
+	6: Vector3(7.1, 0.0, 0.0)
 }
 
 const ATTACK_TRANSITION_BY_ROLE := {
-	"outside_left": Vector3(2.35, 0.0, 3.55),
-	"outside_right": Vector3(2.35, 0.0, -3.55),
-	"middle": Vector3(1.75, 0.0, 0.0),
-	"opposite_front": Vector3(2.05, 0.0, -2.65),
-	"back_left": Vector3(3.35, 0.0, 1.6),
-	"back_middle": Vector3(3.45, 0.0, 0.0),
-	"back_right": Vector3(3.35, 0.0, -1.6)
+	"outside_left": Vector3(4.7, 0.0, 3.55),
+	"outside_right": Vector3(4.7, 0.0, -3.55),
+	"middle": Vector3(3.5, 0.0, 0.0),
+	"opposite_front": Vector3(4.1, 0.0, -2.65),
+	"back_left": Vector3(6.7, 0.0, 1.6),
+	"back_middle": Vector3(6.9, 0.0, 0.0),
+	"back_right": Vector3(6.7, 0.0, -1.6)
 }
 
 const ATTACK_CONTACT_BY_ROLE := {
-	"outside_left": Vector3(0.55, 0.0, 4.05),
-	"outside_right": Vector3(0.55, 0.0, -4.05),
-	"middle": Vector3(0.45, 0.0, 0.0),
-	"opposite_front": Vector3(0.65, 0.0, -3.15),
-	"back_left": Vector3(2.75, 0.0, 2.4),
-	"back_middle": Vector3(2.95, 0.0, 0.0),
-	"back_right": Vector3(2.75, 0.0, -2.4)
+	"outside_left": Vector3(1.1, 0.0, 4.05),
+	"outside_right": Vector3(1.1, 0.0, -4.05),
+	"middle": Vector3(0.9, 0.0, 0.0),
+	"opposite_front": Vector3(1.3, 0.0, -3.15),
+	"back_left": Vector3(5.5, 0.0, 2.4),
+	"back_middle": Vector3(5.9, 0.0, 0.0),
+	"back_right": Vector3(5.5, 0.0, -2.4)
 }
 
 const BLOCK_START_BY_ROLE := {
-	"left_front": Vector3(0.22, 0.0, 2.7),
-	"middle_front": Vector3(0.18, 0.0, 0.0),
-	"right_front": Vector3(0.22, 0.0, -2.7)
+	"left_front": Vector3(0.44, 0.0, 2.7),
+	"middle_front": Vector3(0.36, 0.0, 0.0),
+	"right_front": Vector3(0.44, 0.0, -2.7)
 }
 
 const BACKCOURT_DEFENCE_BY_ROTATION := {
-	1: Vector3(3.2, 0.0, -2.5),
-	5: Vector3(3.15, 0.0, 2.5),
-	6: Vector3(3.65, 0.0, 0.0)
+	1: Vector3(6.4, 0.0, -2.5),
+	5: Vector3(6.3, 0.0, 2.5),
+	6: Vector3(7.3, 0.0, 0.0)
 }
 
 const ATTACK_COVER_OFFSETS := {
-	"front_left": Vector3(1.25, 0.0, 0.95),
-	"front_middle": Vector3(1.05, 0.0, 0.0),
-	"front_right": Vector3(1.25, 0.0, -0.95),
-	"back_left": Vector3(2.55, 0.0, 1.45),
-	"back_middle": Vector3(2.8, 0.0, 0.0),
-	"back_right": Vector3(2.55, 0.0, -1.45)
+	"front_left": Vector3(2.5, 0.0, 0.95),
+	"front_middle": Vector3(2.1, 0.0, 0.0),
+	"front_right": Vector3(2.5, 0.0, -0.95),
+	"back_left": Vector3(5.1, 0.0, 1.45),
+	"back_middle": Vector3(5.6, 0.0, 0.0),
+	"back_right": Vector3(5.1, 0.0, -1.45)
 }
 
-@export var reception_target_local: Vector3 = Vector3(0.85, 0.0, 0.0)
+@export var reception_target_local: Vector3 = Vector3(1.7, 0.0, 0.0)
 
 func _init(_teamData:TeamData = null) -> void:
 	teamData = _teamData
@@ -337,14 +337,14 @@ func _phase_local_target_impl(
 		return Vector3.ZERO
 
 	var rotation_position: int = int(clamp(athlete.rotationPosition, 1, 6))
-	var base_local: Vector3 = ROTATION_BASE_POSITIONS.get(rotation_position, Vector3(3.0, 0.0, 0.0))
+	var base_local: Vector3 = ROTATION_BASE_POSITIONS.get(rotation_position, Vector3(6.0, 0.0, 0.0))
 	var is_highlighted: bool = athlete == highlighted_player
 	var is_front_row: bool = rotation_position >= 2 and rotation_position <= 4
 
 	match phase:
 		"serve":
 			if is_highlighted:
-				return Vector3(4.95, 0.0, clamp(base_local.z, -3.6, 3.6))
+				return Vector3(9.9, 0.0, clamp(base_local.z, -3.6, 3.6))
 			return _serve_defence_setup_local(athlete)
 		"receive":
 			return _receive_layout_local(team_match_data, athlete)
@@ -364,7 +364,7 @@ func _phase_local_target_impl(
 			return _backcourt_defence_local(athlete)
 
 	if not has_ball_control and phase in ["receive", "set", "attack"]:
-		base_local.x = min(base_local.x + 0.25, 4.35)
+		base_local.x = min(base_local.x + 0.5, 8.7)
 	return base_local
 
 func reception_target_for_side(team_side: float) -> Vector3:
@@ -395,7 +395,7 @@ func _receive_transition_local_impl(
 		return _setter_window_local(team_match_data, athlete)
 	if athlete.role == Enums.Role.Libero:
 		var libero_base := _backcourt_defence_local(athlete)
-		return _shade_toward_ball(libero_base, CourtGeometry.to_team_relative(pass_target_world, team_side), 0.18, 3.75)
+		return _shade_toward_ball(libero_base, CourtGeometry.to_team_relative(pass_target_world, team_side), 0.18, 7.5)
 
 	var transition := _attack_transition_local(athlete)
 	var pass_target_local := CourtGeometry.to_team_relative(pass_target_world, team_side)
@@ -425,7 +425,7 @@ func _attack_runup_start_local_impl(contact_local: Vector3, athlete: AthleteStat
 	if contact_local == Vector3.ZERO:
 		return _attack_transition_local(athlete)
 	return Vector3(
-		min(max(contact_local.x + 2.2 + float(athlete.verticalJump) * 0.45, 2.2), 4.15),
+		min(max(contact_local.x + 4.4 + float(athlete.verticalJump) * 0.9, 4.4), 8.3),
 		0.0,
 		clamp(contact_local.z, -4.15, 4.15)
 	)
@@ -456,12 +456,12 @@ func _attack_cover_local_impl(athlete: AthleteStats, team_side: float, chosen_op
 	var cover_key := _cover_role_bucket(athlete)
 	var offset: Vector3 = ATTACK_COVER_OFFSETS.get(cover_key, ATTACK_COVER_OFFSETS["back_middle"])
 	var cover_target := Vector3(
-		min(contact_local.x + offset.x, 4.1),
+		min(contact_local.x + offset.x, 8.2),
 		0.0,
 		clamp(contact_local.z + offset.z, -4.15, 4.15)
 	)
 	if athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4:
-		cover_target.x = max(cover_target.x, 1.35)
+		cover_target.x = max(cover_target.x, 2.7)
 	return cover_target
 
 func defensive_plan_local_target(athlete: AthleteStats, team_side: float, positioning_plan: Dictionary) -> Vector3:
@@ -637,7 +637,7 @@ func choose_serve_plan(server: AthleteStats, _team_match_data: TeamMatchData = n
 func _choose_serve_plan_impl(server: AthleteStats, _team_match_data: TeamMatchData = null, opponent_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null) -> Dictionary:
 	if server == null:
 		return {
-			"target": Vector3(4.0, 0.0, 0.0),
+			"target": Vector3(8.0, 0.0, 0.0),
 			"serve_type": "float",
 			"aggression": "moderate",
 			"strategy": "target_deep_middle",
@@ -655,7 +655,7 @@ func _choose_serve_plan_impl(server: AthleteStats, _team_match_data: TeamMatchDa
 	var aggression: String = _weighted_string_choice(_serve_aggression_weights_for_server(server, serve_type), rng_to_use)
 
 	return {
-		"target": _clamp_serve_target(target_data.get("target", Vector3(4.0, 0.0, 0.0))),
+		"target": _clamp_serve_target(target_data.get("target", Vector3(8.0, 0.0, 0.0))),
 		"serve_type": serve_type,
 		"aggression": aggression,
 		"strategy": target_strategy,
@@ -756,10 +756,10 @@ func _resolve_serve_target(strategy: String, opponent_match_data: TeamMatchData,
 		rng_to_use.randomize()
 
 	if opponent_match_data == null:
-		return {"target": Vector3(4.0, 0.0, 0.0)}
+		return {"target": Vector3(8.0, 0.0, 0.0)}
 
 	var target_player: AthleteStats = null
-	var target: Vector3 = Vector3(4.0, 0.0, 0.0)
+	var target: Vector3 = Vector3(8.0, 0.0, 0.0)
 	var receive_phase := "receive"
 	var receive_side := 1.0
 	match strategy:
@@ -781,9 +781,9 @@ func _resolve_serve_target(strategy: String, opponent_match_data: TeamMatchData,
 			else:
 				target_player = opponent_match_data.get_worst_receiver()
 		"target_short_zone":
-			target = Vector3(rng_to_use.randf_range(1.2, 2.2), 0.0, rng_to_use.randf_range(-2.8, 2.8))
+			target = Vector3(rng_to_use.randf_range(2.4, 4.4), 0.0, rng_to_use.randf_range(-2.8, 2.8))
 		"target_deep_middle":
-			target = Vector3(rng_to_use.randf_range(3.7, 4.3), 0.0, rng_to_use.randf_range(-0.8, 0.8))
+			target = Vector3(rng_to_use.randf_range(7.4, 8.6), 0.0, rng_to_use.randf_range(-0.8, 0.8))
 		_:
 			target_player = opponent_match_data.get_worst_receiver()
 
@@ -809,10 +809,10 @@ func _clamp_serve_target(target: Vector3) -> Vector3:
 	)
 
 func _serve_defence_setup_local(athlete: AthleteStats) -> Vector3:
-	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(3.0, 0.0, 0.0))
+	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
 
 func defensive_home_local(athlete: AthleteStats) -> Vector3:
-	return DEFENSIVE_HOME_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(3.2, 0.0, 0.0))
+	return DEFENSIVE_HOME_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.4, 0.0, 0.0))
 
 func _receive_layout_local(team_match_data: TeamMatchData, athlete: AthleteStats) -> Vector3:
 	var setter_rotation: int = _setter_rotation_position(team_match_data)
@@ -820,9 +820,9 @@ func _receive_layout_local(team_match_data: TeamMatchData, athlete: AthleteStats
 	var layout: Array = defaultReceiveRotations[rotation_index]
 	var athlete_index: int = int(clamp(athlete.rotationPosition - 1, 0, layout.size() - 1))
 	if athlete_index < layout.size():
-		var receive_position: Vector3 = layout[athlete_index]
-		return Vector3(receive_position.x * 0.5, receive_position.y, receive_position.z)
-	return ROTATION_BASE_POSITIONS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(3.0, 0.0, 0.0))
+		# The receive layouts are already in real metres.
+		return layout[athlete_index]
+	return ROTATION_BASE_POSITIONS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
 
 func _setter_rotation_position(team_match_data: TeamMatchData) -> int:
 	var setter: AthleteStats = _current_setter_for_match_data(team_match_data)
@@ -887,9 +887,9 @@ func _attack_contact_local(athlete: AthleteStats) -> Vector3:
 
 func _attack_cover_base_local(athlete: AthleteStats) -> Vector3:
 	var transition := _attack_transition_local(athlete)
-	var cover_x: float = max(transition.x, 1.85)
+	var cover_x: float = max(transition.x, 3.7)
 	if int(athlete.rotationPosition) < 2 or int(athlete.rotationPosition) > 4:
-		cover_x = max(transition.x, 3.15)
+		cover_x = max(transition.x, 6.3)
 	return Vector3(cover_x, 0.0, transition.z * 0.65)
 
 func _block_start_local(athlete: AthleteStats) -> Vector3:
@@ -911,7 +911,7 @@ func _shade_toward_ball(base_position: Vector3, ball_local: Vector3, weight: flo
 	if ball_local == Vector3.ZERO:
 		return base_position
 	return Vector3(
-		min(lerp(base_position.x, clamp(ball_local.x, 0.6, max_x), weight), max_x),
+		min(lerp(base_position.x, clamp(ball_local.x, 1.2, max_x), weight), max_x),
 		0.0,
 		lerp(base_position.z, clamp(ball_local.z, -4.1, 4.1), weight)
 	)

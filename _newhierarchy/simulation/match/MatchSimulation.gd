@@ -339,7 +339,7 @@ func _build_pending_court_snapshots(rally_result: RallyState) -> Array[Dictionar
 				0.0
 			)
 		)
-	var setup_ball_position := {"x": -4.7, "y": 2.6, "z": 0.0}
+	var setup_ball_position := {"x": -(CourtGeometry.HALF_LENGTH + 0.4), "y": 2.6, "z": 0.0}
 	if not setup_snapshot["teams"].is_empty():
 		for player_data in setup_snapshot["teams"][0].get("players", []):
 			var internal_state: Dictionary = player_data.get("internal_state", {})

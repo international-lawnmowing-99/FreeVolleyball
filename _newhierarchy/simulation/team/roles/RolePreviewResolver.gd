@@ -14,7 +14,7 @@ static func build_phase(rotation: int, phase: String, roles: Array[PlayerRoleDef
 		var physical_position := ((slot + rotation - 1) % 6) + 1
 		var role: PlayerRoleDefinition = roles[slot] if slot < roles.size() else null
 		var instructions := role.instructions_for(physical_position, rotation) if role != null else {}
-		var start: Vector3 = CourtCoordinates.ROTATION_ANCHORS.get(physical_position, Vector3(3.5, 0.0, 0.0))
+		var start: Vector3 = CourtCoordinates.ROTATION_ANCHORS.get(physical_position, Vector3(7.0, 0.0, 0.0))
 		var target := _target_for(phase, start, physical_position, instructions, system)
 		output.append({
 			"slot": slot + 1,
@@ -31,7 +31,7 @@ static func _target_for(phase: String, start: Vector3, physical: int, i: Diction
 	match phase:
 		"receive":
 			if bool(i.get("designated_receiver", false)):
-				return Vector3(max(start.x, 2.7), 0.0, start.z * 0.82)
+				return Vector3(max(start.x, 5.4), 0.0, start.z * 0.82)
 			if int(i.get("non_receiver_preparation", 0)) == PlayerRoleDefinition.Preparation.SET_SECOND_BALL:
 				return system.second_ball_preparation_target
 			if int(i.get("non_receiver_preparation", 0)) == PlayerRoleDefinition.Preparation.ATTACK:

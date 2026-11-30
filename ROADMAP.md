@@ -153,7 +153,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
 - **F7. Write down conventions.** *(Done: `AGENTS.md`, imported by `CLAUDE.md`.)* Add a short `CLAUDE.md`/`AGENTS.md`: sim rules (section 2),
   coordinate system (which axis is the net, which sign is which side), units (m, s), naming,
   and how to run tests. This saves every later session from rediscovering them.
-- **F9. One source of court geometry.** The new sim treats a half-court as 4.5 m deep
+- **F9. One source of court geometry.** *(Done: `CourtGeometry`, real 9 m halves, symmetry test.)* The new sim treats a half-court as 4.5 m deep
   (`RallyEngine.COURT_HALF_LENGTH`, serve-target bounds, server position), but a real half-court
   is 9 m, and the legacy 3D scene uses real depths. Put court dimensions in one `CourtGeometry`
   (later part of F8's `RulesProfile`), use real dimensions, and fix the inconsistent local-Z

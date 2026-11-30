@@ -6,7 +6,7 @@ const GRAVITY: float = 9.8
 const MAX_SET_VELOCITY: float = 10.0
 const MIN_BINARY_SEARCH_SPEED: float = 0.1
 const BINARY_SEARCH_STEPS: int = 18
-const PERFECT_PASS_SETTER_X: float = 0.5
+const PERFECT_PASS_SETTER_X: float = 1.0
 
 static func evaluate_attacking_options(
 	set_origin: Vector3,

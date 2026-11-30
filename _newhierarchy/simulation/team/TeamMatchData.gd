@@ -144,7 +144,7 @@ func _sync_rotation_positions() -> void:
 		court_players[i].rotationPosition = i + 1
 
 func _phase_court_position(athlete: AthleteStats, phase: String, team_side: float, highlighted_player: AthleteStats, has_ball_control: bool) -> Vector3:
-	var local: Vector3 = ROTATION_BASE_POSITIONS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(3.0, 0.0, 0.0))
+	var local: Vector3 = ROTATION_BASE_POSITIONS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
 	if team != null and team.teamStrategy != null:
 		local = team.teamStrategy.phase_local_target(
 			athlete,

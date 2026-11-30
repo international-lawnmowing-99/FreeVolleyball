@@ -70,7 +70,7 @@ func _perfect_pass_target() -> Vector3:
 	if setter == actor:
 		return Vector3(side_with_ball * 3.13, jump_set_height, 0.0)
 
-	return Vector3(side_with_ball * 0.5, jump_set_height, 0.0)
+	return Vector3(side_with_ball * 1.0, jump_set_height, 0.0)
 
 func _perfect_pass_max_height(reception_target: Vector3) -> float:
 	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
@@ -89,7 +89,7 @@ func _perfect_pass_max_height(reception_target: Vector3) -> float:
 func _good_pass_target() -> Vector3:
 	var side_with_ball: float = ctx.court_side_for(ctx.team_with_ball)
 	return CourtGeometry.to_world(Vector3(
-		rng.randf_range(1.5, 2.5),
+		rng.randf_range(3.0, 5.0),
 		2.5,
 		rng.randf_range(-2.0, 2.0)
 	), side_with_ball)

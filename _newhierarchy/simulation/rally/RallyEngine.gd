@@ -10,7 +10,6 @@ var workflow_log: SimulationEventLog
 ## When true, rally step messages are also printed to stdout (debug scenes).
 var echo_to_console: bool = false
 
-const COURT_HALF_LENGTH: float = 4.5
 const NET_HEIGHT: float = 2.43
 const CONTACT_HEIGHT_MARGIN: float = 0.35
 
@@ -333,50 +332,50 @@ func _phase_trajectory(phase: String) -> Dictionary:
 	match phase:
 		"serve":
 			return {
-				"source_x": COURT_HALF_LENGTH - 0.2,
+				"source_x": CourtGeometry.HALF_LENGTH - 0.4,
 				"height": 2.7,
 				"z": rng.randf_range(-3.5, 3.5),
-				"target_x": COURT_HALF_LENGTH - 1.6,
+				"target_x": CourtGeometry.HALF_LENGTH - 3.2,
 				"target_height": 1.05,
 				"target_z": rng.randf_range(-3.2, 3.2),
 				"travel_time": 0.78
 			}
 		"receive":
 			return {
-				"source_x": COURT_HALF_LENGTH - 1.8,
+				"source_x": CourtGeometry.HALF_LENGTH - 3.6,
 				"height": 0.95,
 				"z": rng.randf_range(-3.0, 3.0),
-				"target_x": 1.4,
+				"target_x": 2.8,
 				"target_height": 2.3,
 				"target_z": rng.randf_range(-1.0, 1.0),
 				"travel_time": 0.62
 			}
 		"set":
 			return {
-				"source_x": 1.1,
+				"source_x": 2.2,
 				"height": 2.35,
 				"z": rng.randf_range(-1.0, 1.0),
-				"target_x": 0.6,
+				"target_x": 1.2,
 				"target_height": 3.05,
 				"target_z": rng.randf_range(-4.0, 4.0),
 				"travel_time": 0.54
 			}
 		"attack":
 			return {
-				"source_x": 0.8,
+				"source_x": 1.6,
 				"height": 3.15,
 				"z": rng.randf_range(-4.2, 4.2),
-				"target_x": COURT_HALF_LENGTH - 1.1,
+				"target_x": CourtGeometry.HALF_LENGTH - 2.2,
 				"target_height": 0.9,
 				"target_z": rng.randf_range(-3.8, 3.8),
 				"travel_time": 0.38
 			}
 		"block":
 			return {
-				"source_x": 0.15,
+				"source_x": 0.3,
 				"height": NET_HEIGHT + CONTACT_HEIGHT_MARGIN,
 				"z": rng.randf_range(-2.7, 2.7),
-				"target_x": 1.4,
+				"target_x": 2.8,
 				"target_height": 1.4,
 				"target_z": rng.randf_range(-2.5, 2.5),
 				"travel_time": 0.24
@@ -413,14 +412,14 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) ->
 	if setter == null:
 		return
 
-	var defender_side := ctx.court_side_for(ctx.team_with_ball)
+	var side_with_ball := ctx.court_side_for(ctx.team_with_ball)
 	var set_origin := ctx.last_pass_target
 	if set_origin == Vector3.ZERO:
-		set_origin = Vector3(defender_side * 0.5, max(float(setter.jumpSetHeight), 2.4), 0.0)
+		set_origin = Vector3(side_with_ball * 1.0, max(float(setter.jumpSetHeight), 2.4), 0.0)
 
 	ctx.set_options = SetPlayAnalysisScript.evaluate_attacking_options(
 		set_origin,
-		defender_side,
+		side_with_ball,
 		ctx.team_with_ball_match_data,
 		setter,
 		ctx.team_with_ball.teamStrategy

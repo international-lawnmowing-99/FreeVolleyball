@@ -1,8 +1,8 @@
 extends Control
 class_name CourtMiniMap
 
-const COURT_LENGTH := 9.0
-const COURT_WIDTH := 9.0
+const COURT_LENGTH := CourtGeometry.HALF_LENGTH * 2.0
+const COURT_WIDTH := CourtGeometry.HALF_WIDTH * 2.0
 const PLAYER_CARD_SIZE := Vector2(82.0, 34.0)
 const BALL_SIZE := Vector2(12.0, 12.0)
 const TARGET_SIZE := Vector2(24.0, 24.0)
