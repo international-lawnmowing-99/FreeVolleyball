@@ -229,9 +229,9 @@ checkable headless wherever possible. IDs are for reference in commits and issue
 - **M9. Box score & stats.** *(Done: `simulation/stats/`. `MatchStatsRecorder` reads each
   finished rally's event log into a `MatchResult` resource; `MatchSimulation.build_match_result()`.
   Points are credited from the rally's point winner, so the box score always matches the score.
-  Digs stay at zero until M2 adds `DigAttempt`. The first box scores show a pre-existing engine
-  bug: a failed spike and a stuff block both award the point to the attacking team, so side-out
-  is about 95 %; fix this in M2b, before M10.)* Track per-player kills, errors, attack %, aces, reception grades,
+  Digs stay at zero until M2 adds `DigAttempt`. The first box scores showed that a failed spike
+  and a stuff block both gave the point to the attacking team (side-out about 95 %); that is
+  fixed. Attack errors now run near 50 %, so side-out is about 35 %: an M10 tuning job.)* Track per-player kills, errors, attack %, aces, reception grades,
   blocks and digs, and per-team side-out % and break-point %. Store a `MatchResult` resource.
 - **M10. Calibration harness.** Simulate N thousand matches between known-strength teams and
   report side-out %, ace/error rates, kill %, rally length and the upset curve against

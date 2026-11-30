@@ -64,7 +64,8 @@ func resolve() -> BlockOutcome:
 	elif block_roll > attack_roll * (1.0 + deflect_gradient):
 		outcome.success = true
 		outcome.terminal = true
-		outcome.point_winner = ctx.team_with_ball
+		# A stuff block scores for the blocking team (the one without the ball).
+		outcome.point_winner = ctx.team_without_ball
 		#outcome.metadata["result"] = "stuff_block"
 	else:
 		outcome.success = true
