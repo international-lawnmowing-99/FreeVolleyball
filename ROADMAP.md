@@ -129,15 +129,15 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 checkable headless wherever possible. IDs are for reference in commits and issues.
 
 ### Phase 0 — Foundations
-- **F1. Repo hygiene.** Untrack `save_test.tres` and the `*.zip` backups (`git rm --cached`, see
+- **F1. Repo hygiene.** *(Done.)* Untrack `save_test.tres` and the `*.zip` backups (`git rm --cached`, see
   section 8 for the commands). `*.zip` is already in the working-tree `.gitignore`. Move or
   delete the root `ServingStrategyIndividual.gd`, `blankfile.txt` and `.codex`. Saves should go
   to `user://`, not `res://`. *Done:* `git ls-files` has no zips or saves, and the project opens
   without errors.
-- **F2. Headless test runner.** Add `tests/run_all.gd` (a SceneTree script) that finds `*_test.gd`,
+- **F2. Headless test runner.** *(Done.)* Add `_newhierarchy/tests/run_all.gd` (a SceneTree script) that finds `*_test.gd`,
   runs each test, prints pass/fail, always `quit(code)`s, and never hangs on a failed assertion.
   Use explicit checks instead of `assert`. Fix or update `SystemValidatorSmokeTest` (it fails at
-  line 20). *Done:* `godot --headless -s res://tests/run_all.gd` exits 0 or 1.
+  line 20). *Done:* `godot --headless -s res://_newhierarchy/tests/run_all.gd` exits 0 or 1.
 - **F3. Cut the Console/UI dependency from sim data.** Remove `Console` and `PlayerChoiceState`
   from `TeamData`. Move player generation into a sim-side `AthleteGenerator(rng)` and route
   logging through `SimulationEventLog`. *Done:* a headless script builds two teams and runs
