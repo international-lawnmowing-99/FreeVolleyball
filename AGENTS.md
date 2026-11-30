@@ -41,22 +41,32 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 - **Side sign:** `RallyState.court_side_for(team)` returns `-1.0` or `+1.0`, meaning the half of
   the court that team is on. It handles the switch after each set and at 8 points in the fifth
   set.
-- **Team-local space** (tactics, roles): `+X` is distance from the net into the team's own half,
-  and `Z` is across the court. `CourtCoordinateSystem.ROTATION_ANCHORS` gives rotation positions
-  in this space: position 1 at (4.2, 0, −3), position 4 at (1.4, 0, +3), and so on.
+- **Team-relative space** (tactics, roles, strategy): `+X` is distance from the net into the
+  team's own half, and `+Z` is the team's **left** as its players face the net (position 4 is
+  `+Z`, position 2 is `−Z`). `CourtCoordinateSystem.ROTATION_ANCHORS` gives rotation positions
+  in this space.
+- **Converting:** always use `CourtGeometry.to_world(p, side)` / `to_team_relative(p, side)`
+  (also for velocities). The conversion is a 180° rotation about the net, so x **and** z flip
+  together. Never flip only x, and never use `abs(x)`: that swaps a team's left and right when it
+  changes ends. `TeamStrategy` works only in team-relative space; pass it the team's side when
+  it needs to read a world position.
+- **Symmetry is tested:** `tests/match/court_symmetry_test.gd` plays the same seeded rallies
+  with the teams on opposite sides and requires every position to mirror exactly. If it fails,
+  some code is using a world axis as if it were a team's left or right.
+- **Attack lanes** (`"left"`, `"middle"`, `"right"`) are named from the attacking team's point of
+  view. Blockers are grouped by the attacker's lanes, so the blockers covering `"left"` stand on
+  the blocking team's right.
 - **Rotations:** `TeamMatchData.court_players` is kept in position order. Index 0 is position 1,
   the server. `rotate_on_sideout()` moves P2 into P1, P3 into P2, … and P1 into P6.
 - **Net height** is currently the constant `RallyEngine.NET_HEIGHT = 2.43` (men's). F8 makes it
   follow the gender chosen at new game (2.43 m men's, 2.24 m women's).
 
 ### Known geometry issues (don't build on these; fix them deliberately)
-- **The new sim's half-court is 4.5 m deep; a real one is 9 m.** `RallyEngine.COURT_HALF_LENGTH = 4.5`,
+- **The new sim's half-court is 4.5 m deep; a real one is 9 m.** `CourtGeometry.HALF_LENGTH = 4.5`,
   serve targets are clamped to `x ∈ [0.65, 4.35]`, and the server stands at about 4.7 m. The legacy
   3D scene uses real depths (back-row positions at x ≈ 5.5–8), and `CourtMiniMap` assumes
   `COURT_LENGTH = 9.0` for the *whole* court. Court dimensions should live in one place.
-- **Local Z mirroring is inconsistent.** `TeamStrategy._localise_world_position` keeps `z` as it
-  is, while `reception_target_for_side` multiplies `z` by the side sign. Check which convention
-  a helper uses before mixing them.
+- **(Fixed.)** Local z mirroring was inconsistent; all conversions now go through `CourtGeometry`.
 - **(Fixed in M1.)** `RallyState` now uses `team_with_ball` / `team_without_ball`.
 
 ## Code style

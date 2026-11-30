@@ -61,16 +61,16 @@ func _receive_difficulty_rating() -> float:
 	return float(clamp(ctx.serve_receive_difficulty, 0.05, 1.0) * 100.0)
 
 func _perfect_pass_target() -> Vector3:
-	var defender_side: float = ctx.court_side_for(ctx.team_with_ball)
+	var side_with_ball: float = ctx.court_side_for(ctx.team_with_ball)
 	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
 	var jump_set_height: float = 2.8
 	if setter != null:
 		jump_set_height = float(setter.jumpSetHeight)
 
 	if setter == actor:
-		return Vector3(defender_side * 3.13, jump_set_height, 0.0)
+		return Vector3(side_with_ball * 3.13, jump_set_height, 0.0)
 
-	return Vector3(defender_side * 0.5, jump_set_height, 0.0)
+	return Vector3(side_with_ball * 0.5, jump_set_height, 0.0)
 
 func _perfect_pass_max_height(reception_target: Vector3) -> float:
 	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
@@ -87,22 +87,20 @@ func _perfect_pass_max_height(reception_target: Vector3) -> float:
 	return initial_y_velocity * initial_y_velocity / (2.0 * GRAVITY) + ctx.ball_position.y
 
 func _good_pass_target() -> Vector3:
-	var defender_side: float = ctx.court_side_for(ctx.team_with_ball)
-	return Vector3(
-		defender_side * rng.randf_range(1.5, 2.5),
+	var side_with_ball: float = ctx.court_side_for(ctx.team_with_ball)
+	return CourtGeometry.to_world(Vector3(
+		rng.randf_range(1.5, 2.5),
 		2.5,
 		rng.randf_range(-2.0, 2.0)
-	)
+	), side_with_ball)
 
 func _poor_pass_target() -> Vector3:
-	var defender_side: float = ctx.court_side_for(ctx.team_with_ball)
-	var target := Vector3(
-		ctx.ball_position.x + rng.randf_range(-3.0, 3.0),
-		2.5,
-		ctx.ball_position.z + rng.randf_range(-3.0, 3.0)
-	)
+	var side_with_ball: float = ctx.court_side_for(ctx.team_with_ball)
+	# The random miss is drawn relative to the passing team, so it mirrors with the court.
+	var miss := CourtGeometry.direction_to_world(Vector3(rng.randf_range(-3.0, 3.0), 0.0, rng.randf_range(-3.0, 3.0)), side_with_ball)
+	var target := Vector3(ctx.ball_position.x + miss.x, 2.5, ctx.ball_position.z + miss.z)
 
-	if defender_side < 0.0:
+	if side_with_ball < 0.0:
 		target.x = min(target.x, -0.1)
 	else:
 		target.x = max(target.x, 0.1)

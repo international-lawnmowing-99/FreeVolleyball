@@ -15,5 +15,5 @@ func attack_runup_start_local(contact_local: Vector3, athlete: AthleteStats) -> 
 func attack_approach_time(from_local: Vector3, runup_start_local: Vector3, athlete: AthleteStats) -> float:
 	return team_strategy._attack_approach_time_impl(from_local, runup_start_local, athlete)
 
-func attack_cover_local(athlete: AthleteStats, chosen_option: Dictionary) -> Vector3:
-	return team_strategy._attack_cover_local_impl(athlete, chosen_option)
+func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: Dictionary) -> Vector3:
+	return team_strategy._attack_cover_local_impl(athlete, team_side, chosen_option)

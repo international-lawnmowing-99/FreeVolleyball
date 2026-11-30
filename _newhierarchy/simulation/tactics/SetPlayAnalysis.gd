@@ -52,7 +52,7 @@ static func evaluate_attacking_options(
 			"set_difficulty": difficulty,
 			"role_bucket": _role_bucket(attacker),
 			"court_bucket": _court_bucket(attacker),
-			"attack_lane": _attack_lane(attacker, contact_position),
+			"attack_lane": _attack_lane(attacker, contact_position, team_side),
 			"tendency_weight": tendency_weight,
 			"spike_skill": float(attacker.spike),
 			"spike_skill_ratio": float(clamp(attacker.spike / strongest_spike, 0.35, 1.15))
@@ -123,8 +123,13 @@ static func build_defensive_positioning_plan(
 				"base_position": base_position,
 			})
 
+	# Lanes are named from the ATTACKING team's point of view (its left is the
+	# position-4 side), so sort blockers by z in the attackers' frame: the first
+	# blocker faces the attackers' left.
+	var attacking_side: float = -team_side
 	sorted_front_row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return float(a.get("base_position", Vector3.ZERO).z) > float(b.get("base_position", Vector3.ZERO).z)
+		return CourtGeometry.to_team_relative(a.get("base_position", Vector3.ZERO), attacking_side).z \
+			> CourtGeometry.to_team_relative(b.get("base_position", Vector3.ZERO), attacking_side).z
 	)
 	var lane_assignments := _build_lane_assignments(sorted_front_row)
 
@@ -389,12 +394,14 @@ static func _court_bucket(attacker: AthleteStats) -> String:
 		return "front"
 	return "back"
 
-static func _attack_lane(attacker: AthleteStats, contact_position: Vector3) -> String:
+## Lane from the attacking team's point of view ("left" = its position-4 side).
+static func _attack_lane(attacker: AthleteStats, contact_position: Vector3, team_side: float) -> String:
 	if attacker.role == Enums.Role.Middle:
 		return "middle"
-	if contact_position.z >= 1.2:
+	var across := CourtGeometry.to_team_relative(contact_position, team_side).z
+	if across >= 1.2:
 		return "left"
-	if contact_position.z <= -1.2:
+	if across <= -1.2:
 		return "right"
 	return "middle"
 

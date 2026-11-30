@@ -228,16 +228,16 @@ func _build_ball_snapshot(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 	var source_side: float = ctx.court_side_for(source_team)
 	var target_side: float = ctx.court_side_for(target_team)
 	var trajectory: Dictionary = _phase_trajectory(phase)
-	var position: Vector3 = Vector3(
-		source_side * float(trajectory["source_x"]),
+	var position: Vector3 = CourtGeometry.to_world(Vector3(
+		float(trajectory["source_x"]),
 		float(trajectory["height"]),
 		float(trajectory["z"])
-	)
-	var target_position: Vector3 = Vector3(
-		target_side * float(trajectory["target_x"]),
+	), source_side)
+	var target_position: Vector3 = CourtGeometry.to_world(Vector3(
+		float(trajectory["target_x"]),
 		float(trajectory["target_height"]),
 		float(trajectory["target_z"])
-	)
+	), target_side)
 	var travel_time: float = float(trajectory["travel_time"])
 	var velocity: Vector3 = (target_position - position) / max(travel_time, 0.01)
 	var topspin: float = 1
@@ -536,8 +536,9 @@ func _choose_serving_strategy(ctx: RallyState) -> void:
 		ctx.receiving_team_match_data,
 		rng
 	)
-	ctx.serve_target = plan.get("target", Vector3.ZERO)
-	ctx.serve_target.x *= -ctx.court_side_for(ctx.serving_team)
+	# The serve plan's target is relative to the receiving team's half.
+	var planned_target: Vector3 = plan.get("target", Vector3.ZERO)
+	ctx.serve_target = CourtGeometry.to_world(planned_target, ctx.court_side_for(ctx.receiving_team)) if planned_target != Vector3.ZERO else Vector3.ZERO
 	ctx.serve_type = str(plan.get("serve_type", "float"))
 	ctx.serve_aggression = str(plan.get("aggression", "moderate"))
 	ctx.serve_target_strategy = str(plan.get("strategy", ""))

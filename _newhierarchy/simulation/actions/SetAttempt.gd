@@ -115,13 +115,19 @@ func _bad_set_velocity(
 	perfect_threshold: float,
 	set_execution: float
 ) -> Vector3:
+	# Work in the setting team's frame so the error model is the same on both
+	# sides of the net (the angle below is measured from the +x axis).
+	var team_side: float = ctx.court_side_for(ctx.team_with_ball)
+	set_origin = CourtGeometry.to_team_relative(set_origin, team_side)
+	desired_target = CourtGeometry.to_team_relative(desired_target, team_side)
+	theoretical_velocity = CourtGeometry.to_team_relative(theoretical_velocity, team_side)
 	var ideal_velocity: Vector3 = theoretical_velocity
 	if ideal_velocity == Vector3.ZERO:
 		ideal_velocity = _perfect_set_velocity(set_origin, desired_target, theoretical_velocity)
 
 	var xz_length: float = Vector3(ideal_velocity.x, 0.0, ideal_velocity.z).length()
 	if xz_length <= 0.001:
-		return ideal_velocity
+		return CourtGeometry.direction_to_world(ideal_velocity, team_side)
 
 	var theoretical_xz_angle: float = _signed_angle(Vector3(1, 0, 0), Vector3(desired_target.x - set_origin.x, 0, desired_target.z - set_origin.z), Vector3.UP)
 	var theoretical_y_angle: float = atan(ideal_velocity.y / xz_length)
@@ -138,7 +144,7 @@ func _bad_set_velocity(
 	var xz_velocity: float = speed * cos(y_angle)
 	var x_velocity: float = xz_velocity * cos(xz_angle)
 	var z_velocity: float = xz_velocity * sin(-xz_angle)
-	return Vector3(x_velocity, y_velocity, z_velocity)
+	return CourtGeometry.direction_to_world(Vector3(x_velocity, y_velocity, z_velocity), team_side)
 
 func _signed_angle(from: Vector3, to: Vector3, up: Vector3) -> float:
 	if from == to or from == up or up == to:

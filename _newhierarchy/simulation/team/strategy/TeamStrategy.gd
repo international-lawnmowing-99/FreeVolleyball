@@ -371,19 +371,21 @@ func reception_target_for_side(team_side: float) -> Vector3:
 	return receive_strategy.reception_target_for_side(team_side)
 
 func _reception_target_for_side_impl(team_side: float) -> Vector3:
-	return Vector3(abs(reception_target_local.x) * team_side, reception_target_local.y, reception_target_local.z * team_side)
+	return CourtGeometry.to_world(reception_target_local, team_side)
 
 func receive_transition_local(
 	team_match_data: TeamMatchData,
 	athlete: AthleteStats,
+	team_side: float,
 	pass_target_world: Vector3 = Vector3.ZERO,
 	chosen_option: Dictionary = {}
 ) -> Vector3:
-	return receive_strategy.receive_transition_local(team_match_data, athlete, pass_target_world, chosen_option)
+	return receive_strategy.receive_transition_local(team_match_data, athlete, team_side, pass_target_world, chosen_option)
 
 func _receive_transition_local_impl(
 	team_match_data: TeamMatchData,
 	athlete: AthleteStats,
+	team_side: float,
 	pass_target_world: Vector3 = Vector3.ZERO,
 	chosen_option: Dictionary = {}
 ) -> Vector3:
@@ -393,10 +395,10 @@ func _receive_transition_local_impl(
 		return _setter_window_local(team_match_data, athlete)
 	if athlete.role == Enums.Role.Libero:
 		var libero_base := _backcourt_defence_local(athlete)
-		return _shade_toward_ball(libero_base, _localise_world_position(pass_target_world), 0.18, 3.75)
+		return _shade_toward_ball(libero_base, CourtGeometry.to_team_relative(pass_target_world, team_side), 0.18, 3.75)
 
 	var transition := _attack_transition_local(athlete)
-	var pass_target_local := _localise_world_position(pass_target_world)
+	var pass_target_local := CourtGeometry.to_team_relative(pass_target_world, team_side)
 	#match pass_band:
 		#"good":
 			#transition = _shade_toward_ball(transition, pass_target_local, 0.12, 3.55)
@@ -405,7 +407,7 @@ func _receive_transition_local_impl(
 			#transition = _shade_toward_ball(transition, pass_target_local, 0.28, 3.85)
 
 	if not chosen_option.is_empty():
-		var contact_local := _localise_world_position(chosen_option.get("contact_position", Vector3.ZERO))
+		var contact_local := CourtGeometry.to_team_relative(chosen_option.get("contact_position", Vector3.ZERO), team_side)
 		var runup_start := attack_runup_start_local(contact_local, athlete)
 		var approach_time := attack_approach_time(transition, runup_start, athlete)
 		var set_time := float(chosen_option.get("set_time", 0.0))
@@ -438,16 +440,16 @@ func _attack_approach_time_impl(from_local: Vector3, runup_start_local: Vector3,
 	var jump_buffer: float = 0.24 + max(float(athlete.verticalJump), 0.0) * 0.12
 	return from_local.distance_to(runup_start_local) / speed + jump_buffer
 
-func attack_cover_local(athlete: AthleteStats, chosen_option: Dictionary) -> Vector3:
-	return attack_strategy.attack_cover_local(athlete, chosen_option)
+func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: Dictionary) -> Vector3:
+	return attack_strategy.attack_cover_local(athlete, team_side, chosen_option)
 
-func _attack_cover_local_impl(athlete: AthleteStats, chosen_option: Dictionary) -> Vector3:
+func _attack_cover_local_impl(athlete: AthleteStats, team_side: float, chosen_option: Dictionary) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
 	if chosen_option.is_empty():
 		return _attack_cover_base_local(athlete)
 
-	var contact_local := _localise_world_position(chosen_option.get("contact_position", Vector3.ZERO))
+	var contact_local := CourtGeometry.to_team_relative(chosen_option.get("contact_position", Vector3.ZERO), team_side)
 	if contact_local == Vector3.ZERO:
 		return _attack_cover_base_local(athlete)
 
@@ -462,20 +464,24 @@ func _attack_cover_local_impl(athlete: AthleteStats, chosen_option: Dictionary) 
 		cover_target.x = max(cover_target.x, 1.35)
 	return cover_target
 
-func defensive_plan_local_target(athlete: AthleteStats, positioning_plan: Dictionary) -> Vector3:
-	return block_strategy.defensive_plan_local_target(athlete, positioning_plan)
+func defensive_plan_local_target(athlete: AthleteStats, team_side: float, positioning_plan: Dictionary) -> Vector3:
+	return block_strategy.defensive_plan_local_target(athlete, team_side, positioning_plan)
 
-func _defensive_plan_local_target_impl(athlete: AthleteStats, positioning_plan: Dictionary) -> Vector3:
+func _defensive_plan_local_target_impl(athlete: AthleteStats, team_side: float, positioning_plan: Dictionary) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
 	for blocker_plan_variant in positioning_plan.get("blockers", []):
 		var blocker_plan: Dictionary = blocker_plan_variant
 		if blocker_plan.get("athlete") == athlete:
-			return _localise_world_position(blocker_plan.get("start_position", _block_start_local(athlete)))
+			if blocker_plan.has("start_position"):
+				return CourtGeometry.to_team_relative(blocker_plan["start_position"], team_side)
+			return _block_start_local(athlete)
 	for backcourt_plan_variant in positioning_plan.get("backcourt", []):
 		var backcourt_plan: Dictionary = backcourt_plan_variant
 		if backcourt_plan.get("athlete") == athlete:
-			return _localise_world_position(backcourt_plan.get("target_position", _backcourt_defence_local(athlete)))
+			if backcourt_plan.has("target_position"):
+				return CourtGeometry.to_team_relative(backcourt_plan["target_position"], team_side)
+			return _backcourt_defence_local(athlete)
 	return _block_start_local(athlete) if athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4 else _backcourt_defence_local(athlete)
 
 func score_rotation(rotation:int) -> float:
@@ -909,9 +915,6 @@ func _shade_toward_ball(base_position: Vector3, ball_local: Vector3, weight: flo
 		0.0,
 		lerp(base_position.z, clamp(ball_local.z, -4.1, 4.1), weight)
 	)
-
-func _localise_world_position(world_position: Vector3) -> Vector3:
-	return Vector3(abs(world_position.x), world_position.y, world_position.z)
 
 func _attack_role_bucket(athlete: AthleteStats) -> String:
 	if athlete == null:
