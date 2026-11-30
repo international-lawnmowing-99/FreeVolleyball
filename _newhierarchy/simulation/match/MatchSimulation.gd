@@ -193,6 +193,8 @@ func _create_rally_context() -> RallyState:
 	state.serving_team = serving_team
 	state.receiving_team = receiving_team
 	state.serving_team_match_data = serving_match_data
+	serving_match_data.is_serving = true
+	receiving_match_data.is_serving = false
 	state.receiving_team_match_data = receiving_match_data
 	state.current_team = serving_team
 

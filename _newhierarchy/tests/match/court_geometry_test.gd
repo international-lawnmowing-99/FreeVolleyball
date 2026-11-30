@@ -50,20 +50,22 @@ func test_rallies_use_the_full_court() -> void:
 func test_server_contacts_near_the_end_line() -> void:
 	# The first replay snapshot is at serve contact. A jump server may already be
 	# in the air over the court, so allow contact up to 1 m inside the end line.
-	# (The receiving team also flags its position-1 player as is_server; that
-	# quirk is why this takes the deepest flagged player.)
 	var sim := _sim(32)
 	for _i in range(20):
+		var serving_team_name: String = sim.serving_team.teamName
 		var point: Dictionary = sim.play_point()
 		var snapshots: Array = point.get("replay", {}).get("context_snapshots", [])
 		if snapshots.is_empty():
 			continue
-		var deepest := 0.0
+		var servers: Array = []
 		for team in snapshots[0].get("teams", []):
 			for player in team.get("players", []):
 				if bool(player.get("internal_state", {}).get("is_server", false)):
-					deepest = maxf(deepest, absf(float(player.get("position", {}).get("x", 0.0))))
-		check(deepest >= CourtGeometry.HALF_LENGTH - 1.0, "server should contact near the 9 m end line, deepest was %.2f m" % deepest)
+					servers.append({"team": team.get("team_name", ""), "x": absf(float(player.get("position", {}).get("x", 0.0)))})
+		if not check_eq(servers.size(), 1, "exactly one server per rally"):
+			continue
+		check_eq(servers[0]["team"], serving_team_name, "server belongs to the serving team")
+		check(servers[0]["x"] >= CourtGeometry.HALF_LENGTH - 1.0, "server should contact near the 9 m end line, was at %.2f m" % servers[0]["x"])
 
 func _sim(seed_value: int) -> MatchSimulation:
 	var rng := RandomNumberGenerator.new()

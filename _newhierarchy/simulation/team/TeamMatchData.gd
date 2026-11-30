@@ -104,6 +104,10 @@ func get_best_middle_attacker() -> AthleteStats:
 			best_score = score
 	return best
 
+## True while this team serves the current rally. Set by MatchSimulation at the
+## start of each rally; only the serving team's position-1 player is the server.
+var is_serving: bool = false
+
 func build_phase_context(
 	phase: String,
 	team_side: float,
@@ -176,7 +180,8 @@ func _serialise_player_context(
 		"rotation_position": rotation_position,
 		"is_front_row": is_front_row,
 		"is_back_row": not is_front_row,
-		"is_server": rotation_position == 1,
+		"is_server": is_serving and rotation_position == 1,
+		"is_in_serving_position": rotation_position == 1,
 		"is_highlighted": is_highlighted,
 		"has_ball_control": has_ball_control,
 		"phase_focus": _phase_focus_label(phase, is_highlighted, has_ball_control, is_front_row),
