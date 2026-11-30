@@ -21,7 +21,7 @@ func ensure_id() -> void:
 	if id.is_empty():
 		id = "%s-%s" % [display_name.to_snake_case(), str(Time.get_ticks_usec())]
 
-func initialize_default_roles() -> void:
+func initialise_default_roles() -> void:
 	if rotation_roles.size() == 36:
 		return
 	var legacy_roles := player_roles.duplicate(true)
@@ -35,11 +35,11 @@ func initialize_default_roles() -> void:
 	player_roles = rotation_roles.slice(0, 6)
 
 func role_for(rotation: int, player_index: int) -> PlayerRoleDefinition:
-	initialize_default_roles()
+	initialise_default_roles()
 	return rotation_roles[(clampi(rotation, 1, 6) - 1) * 6 + clampi(player_index, 0, 5)]
 
 func roles_for_rotation(rotation: int) -> Array[PlayerRoleDefinition]:
-	initialize_default_roles()
+	initialise_default_roles()
 	var roles: Array[PlayerRoleDefinition] = []
 	var start := (clampi(rotation, 1, 6) - 1) * 6
 	for index in range(start, start + 6):
@@ -51,5 +51,5 @@ func duplicate_system() -> TeamSystem:
 	copy.id = ""
 	copy.display_name = "%s copy" % display_name
 	copy.ensure_id()
-	copy.initialize_default_roles()
+	copy.initialise_default_roles()
 	return copy

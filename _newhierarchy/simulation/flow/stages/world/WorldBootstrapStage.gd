@@ -14,7 +14,7 @@ func create_initial_world(world: SimulationWorldState) -> void:
 		assign_team_strategic_preferences(team)
 		negotiate_contracts(team, world.free_agents)
 		#apply_international_player_limits(team)
-		#finalize_roster(team)
+		#finalise_roster(team)
 		allocate_team_budget(team)
 	event_log.log("world", "Initial world creation completed.")
 
@@ -43,8 +43,8 @@ func negotiate_contracts(team: TeamData, _free_agents: Array[AthleteData]) -> vo
 	#log.log("world", "Applying international-player restrictions for league context.", team)
 	## TODO: Enforce league-specific foreign-player caps where applicable.
 
-#func finalize_roster(team: TeamData) -> void:
-	#log.log("world", "Finalizing roster after negotiations.", team)
+#func finalise_roster(team: TeamData) -> void:
+	#log.log("world", "Finalising roster after negotiations.", team)
 	## TODO: Confirm final roster size, role balance, and depth chart.
 
 func allocate_team_budget(team: TeamData) -> void:

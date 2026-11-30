@@ -18,7 +18,7 @@ func resolve() -> AttemptOutcome:
 	outcome.metadata["pass_roll"] = pass_roll
 	outcome.metadata["receive_difficulty_rating"] = receive_difficulty_rating
 	outcome.metadata["roll_off_difference"] = roll_off_difference
-	outcome.metadata["incoming_ball"] = _serialize_ball_state(ctx.ball_position, ctx.ball_velocity, ctx.ball_topspin)
+	outcome.metadata["incoming_ball"] = _serialise_ball_state(ctx.ball_position, ctx.ball_velocity, ctx.ball_topspin)
 
 	if roll_off_difference >= 19.0:
 		#pass_band = "perfect"
@@ -48,10 +48,10 @@ func resolve() -> AttemptOutcome:
 
 	outcome.success = result_velocity != Vector3.ZERO
 	outcome.terminal = false
-	outcome.metadata["reception_target"] = _serialize_vector3(reception_target)
-	outcome.metadata["projected_target_position"] = _serialize_vector3(reception_target)
+	outcome.metadata["reception_target"] = _serialise_vector3(reception_target)
+	outcome.metadata["projected_target_position"] = _serialise_vector3(reception_target)
 	outcome.metadata["ball_max_height"] = ball_max_height
-	outcome.metadata["projected_velocity"] = _serialize_vector3(result_velocity)
+	outcome.metadata["projected_velocity"] = _serialise_vector3(result_velocity)
 	outcome.metadata["projected_topspin"] = PASS_TOPSPIN
 	outcome.metadata["projected_flight_time"] = _time_till_ball_at_position(ctx.ball_position, result_velocity, reception_target)
 
@@ -196,14 +196,14 @@ func _time_till_ball_at_position(position: Vector3, linear_velocity: Vector3, re
 	var ball_xz_distance: float = Vector3(position.x - reception_target.x, 0.0, position.z - reception_target.z).length()
 	return ball_xz_distance / ball_xz_velocity
 
-func _serialize_ball_state(position: Vector3, velocity: Vector3, topspin: float) -> Dictionary:
+func _serialise_ball_state(position: Vector3, velocity: Vector3, topspin: float) -> Dictionary:
 	return {
-		"position": _serialize_vector3(position),
-		"velocity": _serialize_vector3(velocity),
+		"position": _serialise_vector3(position),
+		"velocity": _serialise_vector3(velocity),
 		"topspin": topspin
 	}
 
-func _serialize_vector3(value: Vector3) -> Dictionary:
+func _serialise_vector3(value: Vector3) -> Dictionary:
 	return {
 		"x": value.x,
 		"y": value.y,

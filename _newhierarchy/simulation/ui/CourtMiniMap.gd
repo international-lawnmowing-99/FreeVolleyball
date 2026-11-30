@@ -6,10 +6,10 @@ const COURT_WIDTH := 9.0
 const PLAYER_CARD_SIZE := Vector2(82.0, 34.0)
 const BALL_SIZE := Vector2(12.0, 12.0)
 const TARGET_SIZE := Vector2(24.0, 24.0)
-const TEAM_A_COLOR := Color(0.13, 0.72, 0.98, 1.0)
-const TEAM_B_COLOR := Color(1.0, 0.42, 0.32, 1.0)
-const LIBERO_COLOR := Color(0.95, 0.9, 0.25, 1.0)
-const TARGET_COLOR := Color(1.0, 0.2, 0.72, 1.0)
+const TEAM_A_COLOUR := Color(0.13, 0.72, 0.98, 1.0)
+const TEAM_B_COLOUR := Color(1.0, 0.42, 0.32, 1.0)
+const LIBERO_COLOUR := Color(0.95, 0.9, 0.25, 1.0)
+const TARGET_COLOUR := Color(1.0, 0.2, 0.72, 1.0)
 
 @onready var title_label: Label = $Panel/Title
 @onready var top_team_label: Label = $Panel/Court/TopTeamLabel
@@ -70,16 +70,16 @@ func refresh_styles() -> void:
 	for card in goal_cards:
 		_apply_style(card, Color(0.04, 0.08, 0.12, 0.16), Color.WHITE)
 	_apply_style(ball_marker, Color(1.0, 0.86, 0.22, 1.0), Color(1.0, 1.0, 0.85, 1.0))
-	_apply_style(target_marker, Color(TARGET_COLOR, 0.22), TARGET_COLOR)
+	_apply_style(target_marker, Color(TARGET_COLOUR, 0.22), TARGET_COLOUR)
 
 func _update_team_headers() -> void:
 	var top_name := ""
 	var bottom_name := ""
-	var top_color := TEAM_A_COLOR
-	var bottom_color := TEAM_B_COLOR
+	var top_colour := TEAM_A_COLOUR
+	var bottom_colour := TEAM_B_COLOUR
 	for team_data in teams:
 		var team_name := str(team_data.get("team_name", "Team"))
-		var team_color := _team_color(team_data)
+		var team_colour := _team_colour(team_data)
 		var players: Array = team_data.get("players", [])
 		if players.is_empty():
 			continue
@@ -90,29 +90,29 @@ func _update_team_headers() -> void:
 		average_x /= players.size()
 		if average_x >= 0.0:
 			top_name = team_name
-			top_color = team_color
+			top_colour = team_colour
 		else:
 			bottom_name = team_name
-			bottom_color = team_color
+			bottom_colour = team_colour
 	top_team_label.text = top_name if not top_name.is_empty() else "Team"
 	bottom_team_label.text = bottom_name if not bottom_name.is_empty() else "Team"
-	top_team_label.add_theme_color_override("font_color", top_color)
-	bottom_team_label.add_theme_color_override("font_color", bottom_color)
+	top_team_label.add_theme_color_override("font_color", top_colour)
+	bottom_team_label.add_theme_color_override("font_color", bottom_colour)
 
 func _update_players() -> void:
 	var player_index := 0
 	for team_data in teams:
-		var team_color := _team_color(team_data)
+		var team_colour := _team_colour(team_data)
 		for player_data in team_data.get("players", []):
 			if player_index >= player_cards.size():
 				break
-			_update_player_card(player_index, player_data, team_color)
+			_update_player_card(player_index, player_data, team_colour)
 			player_index += 1
 	for index in range(player_index, player_cards.size()):
 		player_cards[index].visible = false
 		goal_cards[index].visible = false
 
-func _update_player_card(index: int, player_data: Dictionary, team_color: Color) -> void:
+func _update_player_card(index: int, player_data: Dictionary, team_colour: Color) -> void:
 	var card: Panel = player_cards[index]
 	var goal_card: Panel = goal_cards[index]
 	var card_size := _player_card_size()
@@ -128,12 +128,12 @@ func _update_player_card(index: int, player_data: Dictionary, team_color: Color)
 		text_lines.append("LIBERO")
 	label.text = "\n".join(text_lines)
 	label.add_theme_font_size_override("font_size", 10)
-	label.add_theme_color_override("font_color", LIBERO_COLOR if is_libero else Color.WHITE)
+	label.add_theme_color_override("font_color", LIBERO_COLOUR if is_libero else Color.WHITE)
 	card.visible = true
 	card.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	card.size = card_size
 	card.position = _court_to_canvas(current_position) - card_size * 0.5
-	_apply_style(card, team_color.darkened(0.45), team_color)
+	_apply_style(card, team_colour.darkened(0.45), team_colour)
 
 	var goal_position: Dictionary = movement.get("goal_position", {})
 	var has_goal := not movement.is_empty() and not goal_position.is_empty() and _distance_xz(current_position, goal_position) > 0.05
@@ -141,7 +141,7 @@ func _update_player_card(index: int, player_data: Dictionary, team_color: Color)
 	if has_goal:
 		goal_card.size = card_size
 		goal_card.position = _court_to_canvas(goal_position) - card_size * 0.5
-		_apply_style(goal_card, Color(team_color, 0.12), Color(team_color, 0.7))
+		_apply_style(goal_card, Color(team_colour, 0.12), Color(team_colour, 0.7))
 
 func _player_card_size() -> Vector2:
 	var court_size: Vector2 = $Panel/Court.size
@@ -178,12 +178,12 @@ func _distance_xz(first: Dictionary, second: Dictionary) -> float:
 		float(first.get("z", 0.0)) - float(second.get("z", 0.0))
 	).length()
 
-func _apply_style(control: Control, fill_color: Color, border_color: Color) -> void:
+func _apply_style(control: Control, fill_colour: Color, border_color: Color) -> void:
 	var style := control.get_theme_stylebox("panel")
 	if style == null:
 		style = StyleBoxFlat.new()
 	var card_style := style.duplicate()
-	card_style.bg_color = fill_color
+	card_style.bg_color = fill_colour
 	card_style.border_color = border_color
 	control.add_theme_stylebox_override("panel", card_style)
 
@@ -192,5 +192,5 @@ func _is_libero(player_data: Dictionary, internal_state: Dictionary) -> bool:
 		return true
 	return str(player_data.get("player_name", "")).findn("libero") != -1
 
-func _team_color(team_data: Dictionary) -> Color:
-	return TEAM_A_COLOR if str(team_data.get("team_slot", "")) == "a" else TEAM_B_COLOR
+func _team_colour(team_data: Dictionary) -> Color:
+	return TEAM_A_COLOUR if str(team_data.get("team_slot", "")) == "a" else TEAM_B_COLOUR

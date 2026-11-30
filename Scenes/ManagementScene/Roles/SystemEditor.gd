@@ -2,7 +2,7 @@ extends Control
 class_name SystemEditor
 
 const SystemDefinition = preload("res://_newhierarchy/simulation/system/TeamSystem.gd")
-const SystemCatalog = preload("res://_newhierarchy/simulation/system/SystemLibrary.gd")
+const SystemCatalogue = preload("res://_newhierarchy/simulation/system/SystemLibrary.gd")
 const Validator = preload("res://_newhierarchy/simulation/system/SystemValidator.gd")
 const RoleDefinition = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd")
 
@@ -138,7 +138,7 @@ func _new_system() -> void:
 	draft = SystemDefinition.new()
 	draft.display_name = "New system"
 	draft.ensure_id()
-	draft.initialize_default_roles()
+	draft.initialise_default_roles()
 	selected_system = null
 	editing_original = null
 	_set_editing(true)
@@ -150,7 +150,7 @@ func _edit_selected() -> void:
 		return
 	editing_original = selected_system
 	draft = selected_system.duplicate_system() if default_systems.has(selected_system) else selected_system.duplicate(true)
-	draft.initialize_default_roles()
+	draft.initialise_default_roles()
 	_set_editing(true)
 	_refresh_draft_controls()
 	status.text = "Editing a copy; the saved System is unchanged."
@@ -193,15 +193,15 @@ func _save_system_copy() -> void:
 func _load_library() -> void:
 	if ResourceLoader.exists(SYSTEM_LIBRARY_PATH):
 		var loaded = ResourceLoader.load(SYSTEM_LIBRARY_PATH, "", ResourceLoader.CACHE_MODE_REPLACE)
-		if loaded is SystemCatalog:
+		if loaded is SystemCatalogue:
 			library = loaded
 	if library == null:
-		library = SystemCatalog.new()
+		library = SystemCatalogue.new()
 	_refresh_system_lists()
 
 func _save_library() -> void:
 	if library == null:
-		library = SystemCatalog.new()
+		library = SystemCatalogue.new()
 	ResourceSaver.save(library, SYSTEM_LIBRARY_PATH)
 
 func _load_default_systems() -> void:
@@ -210,7 +210,7 @@ func _load_default_systems() -> void:
 	blank.id = "default-blank-system"
 	blank.display_name = "Blank System"
 	blank.guide_text = "A neutral starting point with no player responsibilities selected."
-	blank.initialize_default_roles()
+	blank.initialise_default_roles()
 	default_systems.append(blank)
 	default_system_list.clear()
 	for system in default_systems:

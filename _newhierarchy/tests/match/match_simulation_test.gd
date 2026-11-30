@@ -48,6 +48,23 @@ func test_next_rally_step_reaches_match_end() -> void:
 			break
 	check_eq(last.get("type", ""), "match_over", "stepping should end the match")
 
+func test_create_save_data_serialises_score() -> void:
+	var team_a := _team("Alpha", 5)
+	var team_b := _team("Bravo", 6)
+	var sim := MatchSimulation.new(team_a, team_b, 42)
+	for _i in range(30):
+		sim.play_point()
+	var save := sim.create_save_data()
+	var score_data: Dictionary = save.score_data
+	var points: Dictionary = score_data.get("points", {})
+	var sets_won: Dictionary = score_data.get("sets_won", {})
+	var played: int = points.get("a", 0) + points.get("b", 0)
+	for set_score in score_data.get("previous_set_scores", []):
+		played += set_score["a"] + set_score["b"]
+	check_eq(played, 30, "points recorded across sets")
+	check_eq(sets_won.get("a", 0) + sets_won.get("b", 0), score_data.get("previous_set_scores", []).size(), "set count")
+	check_eq(save.rally_number, 30, "rally number")
+
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()
 	team.teamName = team_name

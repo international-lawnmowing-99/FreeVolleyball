@@ -33,7 +33,7 @@ func _init() -> void:
 		teamLineupWeightProfile = TeamLineupWeightProfile.new()
 	if active_system == null:
 		active_system = TeamSystem.new()
-	active_system.initialize_default_roles()
+	active_system.initialise_default_roles()
 	teamStrategy.configure_system(active_system)
 
 ## Legacy entry point, still used by GameWorld, Nation and NewMatchData.

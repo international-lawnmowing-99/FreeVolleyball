@@ -163,11 +163,11 @@ static func identify_reachable_blockers(positioning_plan: Dictionary, actual_opt
 	var contact_position: Vector3 = actual_option.get("contact_position", Vector3.ZERO)
 	var attack_lane: String = str(actual_option.get("attack_lane", "middle"))
 	var lane_assignments: Dictionary = positioning_plan.get("lane_assignments", {})
-	var prioritized_blockers: Array = lane_assignments.get(attack_lane, [])
-	if prioritized_blockers.is_empty():
-		prioritized_blockers = positioning_plan.get("blockers", [])
+	var prioritised_blockers: Array = lane_assignments.get(attack_lane, [])
+	if prioritised_blockers.is_empty():
+		prioritised_blockers = positioning_plan.get("blockers", [])
 
-	for blocker_plan_variant in prioritized_blockers:
+	for blocker_plan_variant in prioritised_blockers:
 		var blocker_plan: Dictionary = blocker_plan_variant
 		var athlete: AthleteStats = blocker_plan.get("athlete")
 		if athlete == null:
@@ -303,9 +303,9 @@ static func _find_parabola_for_given_speed(start_pos: Vector3, target: Vector3, 
 	var projectile_velocity := Vector3.ZERO
 	projectile_velocity.y = speed * sin(ideal_angle)
 	var xz_speed: float = speed * cos(ideal_angle)
-	var normalized_direction: Vector3 = xz_direction.normalized()
-	projectile_velocity.x = normalized_direction.x * xz_speed
-	projectile_velocity.z = normalized_direction.z * xz_speed
+	var normalised_direction: Vector3 = xz_direction.normalized()
+	projectile_velocity.x = normalised_direction.x * xz_speed
+	projectile_velocity.z = normalised_direction.z * xz_speed
 	return projectile_velocity
 
 static func _time_till_ball_at_position(position: Vector3, linear_velocity: Vector3, reception_target: Vector3) -> float:

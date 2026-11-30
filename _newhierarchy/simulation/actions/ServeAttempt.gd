@@ -37,7 +37,7 @@ func resolve() -> ServeOutcome:
 	outcome.metadata["action"] = "serve"
 	outcome.metadata["serve_type"] = _serve_type_name(serve_type)
 	outcome.metadata["serve_aggression"] = _serve_aggression_name(serve_aggression)
-	outcome.metadata["attack_target"] = _serialize_vector3(attack_target)
+	outcome.metadata["attack_target"] = _serialise_vector3(attack_target)
 	outcome.metadata["serve_target_strategy"] = ctx.serve_target_strategy
 	outcome.metadata["target_receiver_name"] = ctx.serve_target_receiver_name
 	outcome.metadata["target_receiver_reception"] = ctx.serve_target_reception
@@ -149,7 +149,7 @@ func _serve_aggression_name(serve_aggression: int) -> String:
 		_:
 			return "aggressive"
 
-func _serialize_vector3(value: Vector3) -> Dictionary:
+func _serialise_vector3(value: Vector3) -> Dictionary:
 	return {
 		"x": value.x,
 		"y": value.y,

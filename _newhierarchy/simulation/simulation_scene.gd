@@ -373,7 +373,7 @@ func _setup_strategy_ui() -> void:
 		[
 			{"label": "Balanced", "value": 1.0},
 			{"label": "Feature Middle", "value": 1.4},
-			{"label": "De-emphasize", "value": 0.7}
+			{"label": "De-emphasise", "value": 0.7}
 		]
 	)
 	strategy_option_maps["outside"] = _fill_option_button(

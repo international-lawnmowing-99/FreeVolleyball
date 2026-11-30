@@ -112,8 +112,8 @@ const ROLE_POOL_LIMITS := {
 
 # Team style weights for whole-lineup evaluation.
 @export var lineup_component_weights := {
-	"offense": 1.0,
-	"defense": 1.0,
+	"offence": 1.0,
+	"defence": 1.0,
 	"serve_pressure": 1.0,
 	"passing_stability": 1.0,
 	"blocking": 1.0,
@@ -393,10 +393,10 @@ func _receive_transition_local_impl(
 		return _setter_window_local(team_match_data, athlete)
 	if athlete.role == Enums.Role.Libero:
 		var libero_base := _backcourt_defence_local(athlete)
-		return _shade_toward_ball(libero_base, _localize_world_position(pass_target_world), 0.18, 3.75)
+		return _shade_toward_ball(libero_base, _localise_world_position(pass_target_world), 0.18, 3.75)
 
 	var transition := _attack_transition_local(athlete)
-	var pass_target_local := _localize_world_position(pass_target_world)
+	var pass_target_local := _localise_world_position(pass_target_world)
 	#match pass_band:
 		#"good":
 			#transition = _shade_toward_ball(transition, pass_target_local, 0.12, 3.55)
@@ -405,7 +405,7 @@ func _receive_transition_local_impl(
 			#transition = _shade_toward_ball(transition, pass_target_local, 0.28, 3.85)
 
 	if not chosen_option.is_empty():
-		var contact_local := _localize_world_position(chosen_option.get("contact_position", Vector3.ZERO))
+		var contact_local := _localise_world_position(chosen_option.get("contact_position", Vector3.ZERO))
 		var runup_start := attack_runup_start_local(contact_local, athlete)
 		var approach_time := attack_approach_time(transition, runup_start, athlete)
 		var set_time := float(chosen_option.get("set_time", 0.0))
@@ -447,7 +447,7 @@ func _attack_cover_local_impl(athlete: AthleteStats, chosen_option: Dictionary) 
 	if chosen_option.is_empty():
 		return _attack_cover_base_local(athlete)
 
-	var contact_local := _localize_world_position(chosen_option.get("contact_position", Vector3.ZERO))
+	var contact_local := _localise_world_position(chosen_option.get("contact_position", Vector3.ZERO))
 	if contact_local == Vector3.ZERO:
 		return _attack_cover_base_local(athlete)
 
@@ -471,11 +471,11 @@ func _defensive_plan_local_target_impl(athlete: AthleteStats, positioning_plan: 
 	for blocker_plan_variant in positioning_plan.get("blockers", []):
 		var blocker_plan: Dictionary = blocker_plan_variant
 		if blocker_plan.get("athlete") == athlete:
-			return _localize_world_position(blocker_plan.get("start_position", _block_start_local(athlete)))
+			return _localise_world_position(blocker_plan.get("start_position", _block_start_local(athlete)))
 	for backcourt_plan_variant in positioning_plan.get("backcourt", []):
 		var backcourt_plan: Dictionary = backcourt_plan_variant
 		if backcourt_plan.get("athlete") == athlete:
-			return _localize_world_position(backcourt_plan.get("target_position", _backcourt_defence_local(athlete)))
+			return _localise_world_position(backcourt_plan.get("target_position", _backcourt_defence_local(athlete)))
 	return _block_start_local(athlete) if athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4 else _backcourt_defence_local(athlete)
 
 func score_rotation(rotation:int) -> float:
@@ -910,7 +910,7 @@ func _shade_toward_ball(base_position: Vector3, ball_local: Vector3, weight: flo
 		lerp(base_position.z, clamp(ball_local.z, -4.1, 4.1), weight)
 	)
 
-func _localize_world_position(world_position: Vector3) -> Vector3:
+func _localise_world_position(world_position: Vector3) -> Vector3:
 	return Vector3(abs(world_position.x), world_position.y, world_position.z)
 
 func _attack_role_bucket(athlete: AthleteStats) -> String:
@@ -1140,8 +1140,8 @@ func _score_lineup(lineup: Array[AthleteStats], assignment: Dictionary) -> float
 			passing_stability_score += player.reception
 
 	var total_score: float = 0.0
-	total_score += offensive_score * lineup_component_weights.get("offense", 1.0)
-	total_score += defensive_score * lineup_component_weights.get("defense", 1.0)
+	total_score += offensive_score * lineup_component_weights.get("offence", 1.0)
+	total_score += defensive_score * lineup_component_weights.get("defence", 1.0)
 	total_score += serve_pressure_score * lineup_component_weights.get("serve_pressure", 1.0)
 	total_score += passing_stability_score * lineup_component_weights.get("passing_stability", 1.0)
 	total_score += blocking_score * lineup_component_weights.get("blocking", 1.0)

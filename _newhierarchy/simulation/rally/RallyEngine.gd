@@ -19,7 +19,7 @@ func _init(_rng, _workflow_log: SimulationEventLog = null) -> void:
 	workflow_log = _workflow_log
 
 func Resolve(ctx: RallyState) -> RallyState:
-	PlayerMovementPlannerScript.initialize_rally_tracking(ctx)
+	PlayerMovementPlannerScript.initialise_rally_tracking(ctx)
 	_log_phase(ctx, "pre serve", "Choosing serving strategy for this rally.", ctx.serving_team, ctx.server)
 	_choose_serving_strategy(ctx)
 	_log_phase(ctx, "pre serve - receiving team", "Choosing serve-receive strategy for this rally.", ctx.serving_team, ctx.server)
@@ -200,9 +200,9 @@ func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String,
 	var phase_context: Dictionary = _build_phase_context_snapshot(ctx, phase, outcome, source_team, target_team)
 	ctx.phase_context = phase_context
 	ctx.phase_context_history.append(phase_context.duplicate(true))
-	outcome.metadata["ball_snapshot"] = _serialize_ball_snapshot(snapshot)
+	outcome.metadata["ball_snapshot"] = _serialise_ball_snapshot(snapshot)
 	outcome.metadata["phase_context"] = phase_context.duplicate(true)
-	ctx.event_log.add_ball_touch(_serialize_ball_snapshot(snapshot))
+	ctx.event_log.add_ball_touch(_serialise_ball_snapshot(snapshot))
 	ctx.event_log.add_context_snapshot(phase_context.duplicate(true))
 
 	_emit_step(ctx,
@@ -489,16 +489,16 @@ func _refine_set_options_for_pass(options: Array[Dictionary]) -> Array[Dictionar
 
 	return refined
 
-func _vector3_from_metadata(serialized: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
-	if typeof(serialized) != TYPE_DICTIONARY:
+func _vector3_from_metadata(serialised: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if typeof(serialised) != TYPE_DICTIONARY:
 		return fallback
 	return Vector3(
-		float(serialized.get("x", fallback.x)),
-		float(serialized.get("y", fallback.y)),
-		float(serialized.get("z", fallback.z))
+		float(serialised.get("x", fallback.x)),
+		float(serialised.get("y", fallback.y)),
+		float(serialised.get("z", fallback.z))
 	)
 
-func _serialize_ball_snapshot(snapshot: Dictionary) -> Dictionary:
+func _serialise_ball_snapshot(snapshot: Dictionary) -> Dictionary:
 	var position: Vector3 = snapshot["position"]
 	var velocity: Vector3 = snapshot["velocity"]
 	return {

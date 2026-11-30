@@ -378,7 +378,7 @@ func create_save_data() -> MatchSaveData:
 
 	save.team_a = team_a
 	save.team_b = team_b
-	save.score_data = score.serialize()
+	save.score_data = score.serialise()
 	save.rally_number = rally_number
 	save.serving_team_name = serving_team.teamName
 	save.rally_replays = rally_replays.duplicate(true)

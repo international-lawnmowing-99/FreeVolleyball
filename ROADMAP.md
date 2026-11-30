@@ -165,7 +165,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   checks it.
 
 ### Phase 1 — Complete match engine
-- **M1. Rename rally roles.** Replace `attacker`/`defender` in `RallyState` with
+- **M1. Rename rally roles.** *(Done: `team_with_ball` / `team_without_ball`.)* Replace `attacker`/`defender` in `RallyState` with
   `possessing_team` / `opponent_team` (or similar) and update all call sites. Pure refactor;
   F6 must still pass.
 - **M1b. Remove leftovers flagged in the process flow.** Remove `_phase_trajectory` and
@@ -290,7 +290,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   players in a minor professional league) and the easter eggs: Vatican Jesus, who blocks
   crucifixion-style; Venus Packaging as the default sponsor; the elephant stadium upgrade; the
   Linux-penguin "Penguins" team.
-- **W5. National teams.** Implement `NationalProgramStage`: eligibility, selection of the best
+- **W5. National teams.** Implement `NationalProgrammeStage`: eligibility, selection of the best
   12–14 by role, and national coaches as abstract AI.
 
 ### Phase 4 — Calendar & competitions

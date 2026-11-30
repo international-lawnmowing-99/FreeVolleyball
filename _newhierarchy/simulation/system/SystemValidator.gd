@@ -5,7 +5,7 @@ static func validate(system: TeamSystem) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	if system == null:
 		return findings
-	system.initialize_default_roles()
+	system.initialise_default_roles()
 	if system.rotation_roles.size() < 36:
 		return findings
 	for rotation in range(1, 7):

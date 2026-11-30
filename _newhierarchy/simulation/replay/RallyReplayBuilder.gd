@@ -5,7 +5,7 @@ const REPLAY_FRAME_STEP: float = 0.12
 const DEFAULT_BALL_CONTACT_HEIGHT: float = 2.6
 
 static func build(ctx: RallyState) -> Dictionary:
-	var replay: Dictionary = ctx.event_log.serialize_for_replay()
+	var replay: Dictionary = ctx.event_log.serialise_for_replay()
 	var keyframes: Array[Dictionary] = _build_keyframes(ctx, replay)
 
 	replay["keyframes"] = keyframes
@@ -22,7 +22,7 @@ static func build(ctx: RallyState) -> Dictionary:
 
 static func _build_keyframes(ctx: RallyState, replay: Dictionary) -> Array[Dictionary]:
 	var keyframes: Array[Dictionary] = []
-	var serialized_events: Array = replay.get("events", [])
+	var serialised_events: Array = replay.get("events", [])
 	var ball_touches: Array = replay.get("ball_touches", [])
 	var context_snapshots: Array = replay.get("context_snapshots", [])
 
@@ -33,8 +33,8 @@ static func _build_keyframes(ctx: RallyState, replay: Dictionary) -> Array[Dicti
 		var touch: Dictionary = ball_touches[i]
 		var context: Dictionary = context_snapshots[i]
 		var event: Dictionary = {}
-		if i < serialized_events.size():
-			event = serialized_events[i]
+		if i < serialised_events.size():
+			event = serialised_events[i]
 		keyframes.append(_build_touch_keyframe(i + 1, touch, context, event))
 
 	if keyframes.size() == 1:

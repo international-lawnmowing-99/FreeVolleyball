@@ -1,4 +1,4 @@
-class_name NationalProgramStage
+class_name NationalProgrammeStage
 extends RefCounted
 
 var event_log: SimulationEventLog
@@ -14,7 +14,7 @@ func build_national_teams(world: SimulationWorldState) -> void:
 func select_players_by_nationality(_world: SimulationWorldState) -> void:
 	event_log.log("national", "Selecting top players from each nationality.")
 	# TODO: Group players by nationality and choose national-team rosters.
-	# TODO: National teams should not own training programs the way clubs do.
+	# TODO: National teams should not own training programmes the way clubs do.
 
 func schedule_national_team_competitions(_world: SimulationWorldState) -> void:
 	event_log.log("national", "Scheduling VNL, Olympics, and continental championships.")

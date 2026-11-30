@@ -54,12 +54,10 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
   serve targets are clamped to `x ∈ [0.65, 4.35]`, and the server stands at about 4.7 m. The legacy
   3D scene uses real depths (back-row positions at x ≈ 5.5–8), and `CourtMiniMap` assumes
   `COURT_LENGTH = 9.0` for the *whole* court. Court dimensions should live in one place.
-- **Local Z mirroring is inconsistent.** `TeamStrategy._localize_world_position` keeps `z` as it
+- **Local Z mirroring is inconsistent.** `TeamStrategy._localise_world_position` keeps `z` as it
   is, while `reception_target_for_side` multiplies `z` by the side sign. Check which convention
   a helper uses before mixing them.
-- **`RallyState.attacker` / `defender` are confusing names:** `defender` is the team that *has
-  the ball now* (it passes, sets and spikes), and `attacker` is the team that sent it over. M1
-  renames them.
+- **(Fixed in M1.)** `RallyState` now uses `team_with_ball` / `team_without_ball`.
 
 ## Code style
 
@@ -68,6 +66,14 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 - Legacy code and data classes use `PascalCase` methods and `camelCase` fields (`Populate`,
   `AthleteStats.firstName`). Keep them as they are when touching legacy code. Don't rename for
   style alone; F4 replaces `AthleteStats`.
+- **Australian spelling everywhere we choose the words**: identifiers, comments, UI text, docs,
+  commit messages. Prefer **-ise** (`initialise`, `serialise`, `prioritise`, `localise`) and
+  British/Australian forms: `colour`, `centre`, `behaviour`, `defence`, `offence`,
+  `catalogue`, `programme` (a plan or scheme; "program" only for software), `metre`, `ageing`,
+  `travelling`, `modelled`. The exception is names we don't own: Godot API and engine
+  overrides (`Color`, `ColorRect`, `normalized()`, `randomize()`, `bg_color`,
+  `add_theme_color_override`, `_initialize()`, `PRESET_CENTER`) and third-party files
+  (`CameraController.gd`, `camera_control_gui.gd`, `fps_counter.gd`).
 - Doc comments use `##`. Explain *why* rather than restating the code.
 - Ratings (`serve`, `spike`, `block`, …) are currently on a roughly 0–100 scale; `height` and
   `verticalJump` are in metres.

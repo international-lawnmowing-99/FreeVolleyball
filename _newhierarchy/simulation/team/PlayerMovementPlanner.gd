@@ -8,11 +8,11 @@ const COURT_HALF_LENGTH: float = 4.5
 const SERVICE_LINE_BUFFER: float = 0.12
 const NET_BUFFER: float = 0.1
 
-static func initialize_rally_tracking(ctx: RallyState) -> void:
+static func initialise_rally_tracking(ctx: RallyState) -> void:
 	ctx.movement_time = 0.0
 	ctx.player_tracking_states = {}
-	_initialize_team_tracking(ctx, ctx.serving_team_match_data, ctx.court_side_for(ctx.serving_team), true)
-	_initialize_team_tracking(ctx, ctx.receiving_team_match_data, ctx.court_side_for(ctx.receiving_team), false)
+	_initialise_team_tracking(ctx, ctx.serving_team_match_data, ctx.court_side_for(ctx.serving_team), true)
+	_initialise_team_tracking(ctx, ctx.receiving_team_match_data, ctx.court_side_for(ctx.receiving_team), false)
 	ctx.initial_player_tracking_states = _duplicate_tracking_snapshot(ctx.player_tracking_states)
 
 static func advance_phase(
@@ -24,14 +24,14 @@ static func advance_phase(
 	end_time: float
 ) -> void:
 	if ctx.player_tracking_states.is_empty():
-		initialize_rally_tracking(ctx)
+		initialise_rally_tracking(ctx)
 
 	var start_time: float = ctx.movement_time
 	_plan_team_phase(ctx, phase, source_team, _match_data_for(ctx, source_team), ctx.court_side_for(source_team), outcome, start_time, end_time, true)
 	_plan_team_phase(ctx, phase, target_team, _match_data_for(ctx, target_team), ctx.court_side_for(target_team), outcome, start_time, end_time, false)
 	ctx.movement_time = end_time
 
-static func _initialize_team_tracking(ctx: RallyState, team_match_data: TeamMatchData, team_side: float, is_serving_team: bool) -> void:
+static func _initialise_team_tracking(ctx: RallyState, team_match_data: TeamMatchData, team_side: float, is_serving_team: bool) -> void:
 	if team_match_data == null:
 		return
 
@@ -669,11 +669,11 @@ static func _match_data_for(ctx: RallyState, team: TeamData) -> TeamMatchData:
 		return ctx.team_with_ball_match_data
 	return null
 
-static func _vector3_from_metadata(serialized: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
-	if typeof(serialized) != TYPE_DICTIONARY:
+static func _vector3_from_metadata(serialised: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if typeof(serialised) != TYPE_DICTIONARY:
 		return fallback
 	return Vector3(
-		float(serialized.get("x", fallback.x)),
-		float(serialized.get("y", fallback.y)),
-		float(serialized.get("z", fallback.z))
+		float(serialised.get("x", fallback.x)),
+		float(serialised.get("y", fallback.y)),
+		float(serialised.get("z", fallback.z))
 	)

@@ -121,7 +121,7 @@ func build_phase_context(
 			"position",
 			_phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
 		)
-		players.append(_serialize_player_context(
+		players.append(_serialise_player_context(
 			athlete,
 			court_position,
 			phase,
@@ -155,7 +155,7 @@ func _phase_court_position(athlete: AthleteStats, phase: String, team_side: floa
 		)
 	return Vector3(local.x * team_side, local.y, local.z * team_side)
 
-func _serialize_player_context(
+func _serialise_player_context(
 	athlete: AthleteStats,
 	court_position: Vector3,
 	phase: String,

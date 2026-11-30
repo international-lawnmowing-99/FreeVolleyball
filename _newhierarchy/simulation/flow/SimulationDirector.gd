@@ -4,7 +4,7 @@ extends RefCounted
 var event_log: SimulationEventLog
 
 var world_bootstrap: WorldBootstrapStage
-var national_program: NationalProgramStage
+var national_programme: NationalProgrammeStage
 var season_planning: SeasonPlanningStage
 var training: TrainingStage
 var match_preparation: MatchPreparationStage
@@ -17,7 +17,7 @@ var player_condition: PlayerConditionStage
 func _init(_log: SimulationEventLog = null) -> void:
 	event_log = _log if _log != null else SimulationEventLog.new()
 	world_bootstrap = WorldBootstrapStage.new(event_log)
-	national_program = NationalProgramStage.new(event_log)
+	national_programme = NationalProgrammeStage.new(event_log)
 	season_planning = SeasonPlanningStage.new(event_log)
 	training = TrainingStage.new(event_log)
 	match_preparation = MatchPreparationStage.new(event_log)
@@ -33,7 +33,7 @@ func _init(_log: SimulationEventLog = null) -> void:
 
 func generate_game_world(world: SimulationWorldState) -> void:
 	world_bootstrap.create_initial_world(world)
-	national_program.build_national_teams(world)
+	national_programme.build_national_teams(world)
 
 func plan_team_season(team: TeamData, plan: TeamSeasonPlan) -> void:
 	season_planning.build_season_plan(team, plan)

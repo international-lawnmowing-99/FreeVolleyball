@@ -14,14 +14,14 @@ func add_ball_touch(snapshot: Dictionary) -> void:
 func add_context_snapshot(snapshot: Dictionary) -> void:
 	context_snapshots.append(snapshot)
 
-func serialize_for_replay() -> Dictionary:
-	var serialized_events: Array[Dictionary] = []
+func serialise_for_replay() -> Dictionary:
+	var serialised_events: Array[Dictionary] = []
 	for outcome in events:
 		var actor_name := "Unknown Athlete"
 		if outcome.actor != null:
 			actor_name = "%s %s" % [outcome.actor.firstName, outcome.actor.lastName]
 
-		serialized_events.append({
+		serialised_events.append({
 			"action": str(outcome.metadata.get("action", "")),
 			"actor_name": actor_name,
 			"success": outcome.success,
@@ -31,7 +31,7 @@ func serialize_for_replay() -> Dictionary:
 		})
 
 	return {
-		"events": serialized_events,
+		"events": serialised_events,
 		"ball_touches": ball_touches.duplicate(true),
 		"context_snapshots": context_snapshots.duplicate(true)
 	}

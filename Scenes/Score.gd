@@ -71,3 +71,15 @@ func get_match_winner() -> TeamData:
 	else:
 		push_error("no winner, but queried")
 		return null
+
+## Plain-data snapshot for saves (MatchSimulation.create_save_data). Keys are
+## "a"/"b" rather than team objects so the result is safe to store.
+func serialise() -> Dictionary:
+	var set_scores: Array = []
+	for set_score in previous_set_scores:
+		set_scores.append({"a": set_score[team_a], "b": set_score[team_b]})
+	return {
+		"points": {"a": points[team_a], "b": points[team_b]},
+		"sets_won": {"a": sets_won[team_a], "b": sets_won[team_b]},
+		"previous_set_scores": set_scores
+	}

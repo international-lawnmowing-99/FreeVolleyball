@@ -71,14 +71,14 @@ func resolve() -> SetOutcome:
 		set_quality = "imperfect"
 		set_result = "attackable_ball"
 
-	outcome.metadata["projected_velocity"] = _serialize_vector3(projected_velocity)
+	outcome.metadata["projected_velocity"] = _serialise_vector3(projected_velocity)
 	outcome.metadata["projected_topspin"] = SET_TOPSPIN
-	outcome.metadata["projected_target_position"] = _serialize_vector3(actual_target)
+	outcome.metadata["projected_target_position"] = _serialise_vector3(actual_target)
 	outcome.metadata["projected_flight_time"] = _time_till_ball_at_position(set_origin, projected_velocity, actual_target)
 	outcome.metadata["set_quality"] = set_quality
 	#outcome.metadata["result"] = set_result
 
-	# Carry the old project behavior forward by letting an imperfect set move the attack contact.
+	# Carry the old project behaviour forward by letting an imperfect set move the attack contact.
 	ctx.chosen_set_option["contact_position"] = actual_target
 	ctx.chosen_set_option["set_velocity"] = projected_velocity
 	ctx.chosen_set_option["set_speed"] = projected_velocity.length()
@@ -235,7 +235,7 @@ func _time_till_ball_at_position(position: Vector3, linear_velocity: Vector3, re
 	var ball_xz_distance: float = Vector3(position.x - reception_target.x, 0.0, position.z - reception_target.z).length()
 	return ball_xz_distance / ball_xz_velocity
 
-func _serialize_vector3(value: Vector3) -> Dictionary:
+func _serialise_vector3(value: Vector3) -> Dictionary:
 	return {
 		"x": value.x,
 		"y": value.y,
