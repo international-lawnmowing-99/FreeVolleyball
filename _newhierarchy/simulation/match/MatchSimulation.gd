@@ -27,6 +27,8 @@ var pending_serve_plan_locked: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var rally_engine:RallyEngine
+## Reads each finished rally into the box score (M9). See build_match_result().
+var stats_recorder: MatchStatsRecorder
 
 ## When true, rally and score progress is printed to stdout. Off by default so
 ## headless runs and tests stay quiet; the debug scene turns it on.
@@ -53,6 +55,7 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 	team_b_match_data = TeamMatchData.new(team_b)
 	team_b_match_data.team_slot = "b"
 	rally_engine = RallyEngine.new(rng, workflow_log)
+	stats_recorder = MatchStatsRecorder.new(team_a, team_b)
 
 	team_a_initial_side = -1.0 if rng.randf() < 0.5 else 1.0
 	serving_team = team_a if rng.randf() < 0.5 else team_b
@@ -70,8 +73,14 @@ func play_match() -> Dictionary:
 		"winner": score.get_match_winner().teamName,
 		"sets_won": score.sets_won,
 		"set_history": score.previous_set_scores,
-		"total_rallies": rally_number
+		"total_rallies": rally_number,
+		"match_result": build_match_result()
 	}
+
+## The box score so far, with set scores filled in from the current Score.
+## The same MatchResult instance is updated as more rallies are played.
+func build_match_result() -> MatchResult:
+	return stats_recorder.finish(score.serialise())
 
 func play_point() -> Dictionary:
 	if match_over:
@@ -285,6 +294,7 @@ func _commit_pending_rally() -> Dictionary:
 		_team_match_data_for(rally_result.point_winner).rotate_on_sideout()
 	serving_team = rally_result.point_winner
 
+	stats_recorder.record_rally_state(rally_result)
 	var score_event: Dictionary = score.award_point(rally_result.point_winner)
 	if workflow_log != null:
 		workflow_log.log("rally", "Rally completed.", rally_result.point_winner)

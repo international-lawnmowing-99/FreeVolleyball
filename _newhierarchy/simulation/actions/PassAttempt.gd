@@ -12,6 +12,8 @@ func resolve() -> AttemptOutcome:
 	var reception_target: Vector3
 	var ball_max_height: float
 	var result_velocity: Vector3 = Vector3.ZERO
+	# Pass grade for the box score (M9): perfect, good, poor or error.
+	var reception_grade: String = "error"
 
 	outcome.actor = actor
 	outcome.metadata["action"] = "receive"
@@ -21,23 +23,23 @@ func resolve() -> AttemptOutcome:
 	outcome.metadata["incoming_ball"] = _serialise_ball_state(ctx.ball_position, ctx.ball_velocity, ctx.ball_topspin)
 
 	if roll_off_difference >= 19.0:
-		#pass_band = "perfect"
+		reception_grade = "perfect"
 		reception_target = _perfect_pass_target()
 		ball_max_height = _perfect_pass_max_height(reception_target)
 		if ball_max_height > 38.0:
-			#pass_band = "good"
+			reception_grade = "good"
 			reception_target = _good_pass_target()
 			ball_max_height = _standard_pass_max_height(reception_target)
 	elif roll_off_difference >= -10.0:
-		#pass_band = "good"
+		reception_grade = "good"
 		reception_target = _good_pass_target()
 		ball_max_height = _standard_pass_max_height(reception_target)
 	elif roll_off_difference >= -50.0:
-		#pass_band = "poor"
+		reception_grade = "poor"
 		reception_target = _poor_pass_target()
 		ball_max_height = _standard_pass_max_height(reception_target)
 	else:
-		#pass_band = "error"
+		reception_grade = "error"
 		var shank_result: Dictionary = _shank_pass_result()
 		reception_target = shank_result["target"]
 		ball_max_height = float(shank_result["ball_max_height"])
@@ -48,6 +50,7 @@ func resolve() -> AttemptOutcome:
 
 	outcome.success = result_velocity != Vector3.ZERO
 	outcome.terminal = false
+	outcome.metadata["reception_grade"] = reception_grade
 	outcome.metadata["reception_target"] = _serialise_vector3(reception_target)
 	outcome.metadata["projected_target_position"] = _serialise_vector3(reception_target)
 	outcome.metadata["ball_max_height"] = ball_max_height

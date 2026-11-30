@@ -65,7 +65,7 @@ func _play(seed_value: int, team_a_side: float) -> Dictionary:
 			"rally_number": point.get("rally_number", 0),
 			"winner": point.get("point_winner_name", ""),
 			"rally_time": point.get("rally_time", 0.0),
-			"score_event": point.get("score_event", {}),
+			"score_event": _plain_score_event(point.get("score_event", {})),
 			"replay": point.get("replay", {}),
 		}
 		hashing.update(var_to_bytes(record))
@@ -80,6 +80,15 @@ func _play(seed_value: int, team_a_side: float) -> Dictionary:
 		"hash": hashing.finish().hex_encode(),
 		"rallies": rallies,
 	}
+
+## Set and match ends carry the winning TeamData in "winner". var_to_bytes
+## encodes an object by its instance id, which changes from run to run, so
+## hash the team's name instead.
+func _plain_score_event(score_event: Dictionary) -> Dictionary:
+	var plain := score_event.duplicate()
+	if plain.get("winner") is TeamData:
+		plain["winner"] = (plain["winner"] as TeamData).teamName
+	return plain
 
 ## Readable text for a rally record, used only to point at the first difference
 ## when the hashes disagree. Keys are sorted so the diff shows changed values.

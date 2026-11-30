@@ -226,7 +226,12 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   close to free, then elastic capacity falls off sigmoidally, followed by a slow exponential
   strength loss. Add a stamina recovery curve between sets and matches, and score-pressure/nerves
   modifiers. AI subs should use them.
-- **M9. Box score & stats.** Track per-player kills, errors, attack %, aces, reception grades,
+- **M9. Box score & stats.** *(Done.)* *Lives in `simulation/stats/`. `MatchStatsRecorder` reads each
+  finished rally's event log into a `MatchResult` resource; `MatchSimulation.build_match_result()`.
+  Points are credited from the rally's point winner, so the box score always matches the score.
+  Digs stay at zero until M2 adds `DigAttempt`. The first box scores showed that a failed spike
+  and a stuff block both gave the point to the attacking team (side-out about 95 %); that is
+  fixed. Attack errors now run near 50 %, so side-out is about 35 %: an M10 tuning job.* Track per-player kills, errors, attack %, aces, reception grades,
   blocks and digs, and per-team side-out % and break-point %. Store a `MatchResult` resource.
 - **M10. Calibration harness.** Simulate N thousand matches between known-strength teams and
   report side-out %, ace/error rates, kill %, rally length and the upset curve against

@@ -33,6 +33,9 @@ var active_replay: Dictionary = {}
 var active_replay_frames: Array = []
 var replay_frame_index: int = -1
 var strategy_option_maps := {}
+var box_score_button: Button
+var box_score_panel: PanelContainer
+var box_score_label: Label
 
 
 func _ready() -> void:
@@ -47,6 +50,7 @@ func _ready() -> void:
 	replay_last_point_button.pressed.connect(_on_replay_last_point_button_pressed)
 	next_replay_frame_button.pressed.connect(_on_next_replay_frame_button_pressed)
 	_setup_strategy_ui()
+	_setup_box_score_ui()
 	_set_match_buttons_enabled(false)
 	_refresh_status_text("Ready to generate world")
 	_refresh_rally_step_text("No rally steps yet")
@@ -173,6 +177,7 @@ func _on_next_replay_frame_button_pressed() -> void:
 	_show_next_replay_frame()
 
 func _refresh_status_text(prefix: String) -> void:
+	_refresh_box_score()
 	if sim == null:
 		var world_state := "not generated"
 		if simulation_world != null:
@@ -209,7 +214,41 @@ func _set_match_buttons_enabled(enabled: bool) -> void:
 	next_rally_step_button.disabled = not enabled
 	replay_last_point_button.disabled = not enabled
 	next_replay_frame_button.disabled = not enabled
+	box_score_button.disabled = not enabled
 	strategy_panel.modulate = Color(1, 1, 1, 1.0 if enabled else 0.72)
+
+## M9 box score: a toggled overlay built in code so the scene file stays untouched.
+func _setup_box_score_ui() -> void:
+	box_score_button = Button.new()
+	box_score_button.text = "Box Score"
+	box_score_button.pressed.connect(_on_box_score_button_pressed)
+	play_point_button.get_parent().add_child(box_score_button)
+
+	box_score_panel = PanelContainer.new()
+	box_score_panel.visible = false
+	box_score_panel.set_anchors_preset(Control.PRESET_CENTER)
+	box_score_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box_score_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	box_score_label = Label.new()
+	var mono := SystemFont.new()
+	mono.font_names = PackedStringArray(["monospace"])
+	box_score_label.add_theme_font_override("font", mono)
+	box_score_label.add_theme_font_size_override("font_size", 13)
+	margin.add_child(box_score_label)
+	box_score_panel.add_child(margin)
+	strategy_panel.get_parent().add_child(box_score_panel)
+
+func _on_box_score_button_pressed() -> void:
+	box_score_panel.visible = not box_score_panel.visible
+	_refresh_box_score()
+
+func _refresh_box_score() -> void:
+	if box_score_panel == null or not box_score_panel.visible:
+		return
+	box_score_label.text = sim.build_match_result().format_box_score() if sim != null else "No active match"
 
 func _refresh_rally_step_text(message: String, elapsed_time: float = 0.0) -> void:
 	rally_step_label.text = "In-game rally time: %.2fs\nRally Step Output:\n%s" % [elapsed_time, message]

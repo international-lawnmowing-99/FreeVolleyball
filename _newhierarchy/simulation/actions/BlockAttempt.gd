@@ -26,6 +26,11 @@ func resolve() -> BlockOutcome:
 	outcome.metadata["block_alignment"] = block_alignment
 	outcome.metadata["attack_lane"] = str(actual_option.get("attack_lane", ""))
 	outcome.metadata["available_blockers"] = available_blockers.size()
+	# Who was up at the net, so the box score can split solo blocks from assists (M9).
+	var blocker_ids: Array[String] = []
+	for blocker in available_blockers:
+		blocker_ids.append(blocker.athlete_id)
+	outcome.metadata["blocker_ids"] = blocker_ids
 
 	if actor == null or available_blockers.is_empty():
 		outcome.success = false
@@ -59,7 +64,8 @@ func resolve() -> BlockOutcome:
 	elif block_roll > attack_roll * (1.0 + deflect_gradient):
 		outcome.success = true
 		outcome.terminal = true
-		outcome.point_winner = ctx.team_with_ball
+		# A stuff block scores for the blocking team (the one without the ball).
+		outcome.point_winner = ctx.team_without_ball
 		#outcome.metadata["result"] = "stuff_block"
 	else:
 		outcome.success = true
