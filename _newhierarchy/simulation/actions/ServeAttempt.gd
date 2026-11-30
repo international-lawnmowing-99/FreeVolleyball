@@ -53,7 +53,7 @@ func resolve() -> ServeOutcome:
 		outcome.success = false
 		outcome.service_error = true
 		outcome.terminal = true
-		outcome.point_winner = ctx.defender
+		outcome.point_winner = ctx.team_with_ball
 		#outcome.metadata["result"] = "service_error"
 	else:
 		outcome.success = true

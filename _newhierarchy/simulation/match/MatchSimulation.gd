@@ -198,10 +198,10 @@ func _create_rally_context() -> RallyState:
 
 	state.rally_number = rally_number
 
-	state.attacker = serving_team
-	state.defender = receiving_team
-	state.attacker_match_data = serving_match_data
-	state.defender_match_data = receiving_match_data
+	state.team_without_ball = serving_team
+	state.team_with_ball = receiving_team
+	state.team_without_ball_match_data = serving_match_data
+	state.team_with_ball_match_data = receiving_match_data
 
 	state.server = serving_match_data.get_server()
 	return state

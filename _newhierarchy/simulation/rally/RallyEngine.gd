@@ -31,22 +31,22 @@ func Resolve(ctx: RallyState) -> RallyState:
 		match current_result.next_phase:
 			Enums.Phase.Receive:
 
-				_log_phase(ctx, "receive", "Executing receive. Choosing serve receiver/resolving outcome", current_result.defender)
+				_log_phase(ctx, "receive", "Executing receive. Choosing serve receiver/resolving outcome", current_result.team_with_ball)
 				current_result = _resolve_pass(current_result)
 				if current_result.is_terminal: break
 
 			Enums.Phase.Set:
 				if current_result.chosen_set_option.is_empty():
 					_assess_set_phase(current_result)
-				_log_phase(ctx, "pass", "Defending team assessing likely set threats.", current_result.attacker)
-				_log_phase(ctx, "set", "Choosing set option.", current_result.defender)
+				_log_phase(ctx, "pass", "Defending team assessing likely set threats.", current_result.team_without_ball)
+				_log_phase(ctx, "set", "Choosing set option.", current_result.team_with_ball)
 				current_result = _resolve_set(current_result)
 				if current_result.is_terminal: break
 
 			Enums.Phase.Attack:
-				_log_phase(ctx, "attack", "Attackers reacting to the actual set trajectory.", current_result.defender)
-				_log_phase(ctx, "defence", "Defending team reacting to set.", current_result.attacker)
-				_log_phase(ctx, "attack", "Attacker assessing defence and attack type.", current_result.defender)
+				_log_phase(ctx, "attack", "Attackers reacting to the actual set trajectory.", current_result.team_with_ball)
+				_log_phase(ctx, "defence", "Defending team reacting to set.", current_result.team_without_ball)
+				_log_phase(ctx, "attack", "Attacker assessing defence and attack type.", current_result.team_with_ball)
 				current_result = _resolve_attack(current_result)
 				if current_result.is_terminal: break
 
@@ -73,7 +73,7 @@ func _resolve_serve(ctx: RallyState) -> RallyState:
 	var outcome := attempt.resolve()
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
-	_record_ball_touch(ctx, outcome, "serve", ctx.serving_team, ctx.defender)
+	_record_ball_touch(ctx, outcome, "serve", ctx.serving_team, ctx.team_with_ball)
 	_log_action(ctx, "SERVE", outcome, ctx.serving_team)
 
 	ctx.next_phase = Enums.Phase.Receive
@@ -85,12 +85,12 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 	if true: #how do we decide this?
 		ctx.next_phase = Enums.Phase.Set
 
-	var passer = ctx.defender.teamStrategy.choose_passer_for_ball(
-		ctx.defender_match_data,
+	var passer = ctx.team_with_ball.teamStrategy.choose_passer_for_ball(
+		ctx.team_with_ball_match_data,
 		ctx.ball_position,
-		ctx.court_side_for(ctx.defender)
+		ctx.court_side_for(ctx.team_with_ball)
 	)
-	_log_phase(ctx, "pass", "Executing pass.", ctx.defender, passer)
+	_log_phase(ctx, "pass", "Executing pass.", ctx.team_with_ball, passer)
 	var attempt := PassAttempt.new(passer, ctx, rng)
 
 	var outcome := attempt.resolve()
@@ -99,8 +99,8 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 	ctx.event_log.add(outcome)
 	ctx.last_pass_target = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
 	_assess_set_phase(ctx)
-	_record_ball_touch(ctx, outcome, "receive", ctx.defender, ctx.attacker)
-	_log_action(ctx, "RECEIVE", outcome, ctx.defender)
+	_record_ball_touch(ctx, outcome, "receive", ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, "RECEIVE", outcome, ctx.team_with_ball)
 
 	return ctx
 
@@ -110,17 +110,17 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	if true:
 		ctx.next_phase = Enums.Phase.Attack
 
-	var setter = ctx.defender.teamStrategy.choose_setter(ctx.defender_match_data, rng)
+	var setter = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
 	if ctx.chosen_set_option.is_empty():
 		_assess_set_phase(ctx, setter)
-	_log_phase(ctx, "set", "Executing set.", ctx.defender, setter)
+	_log_phase(ctx, "set", "Executing set.", ctx.team_with_ball, setter)
 	var attempt := SetAttempt.new(setter, ctx, rng)
 
 	var outcome := attempt.resolve()
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
-	_record_ball_touch(ctx, outcome, "set", ctx.defender, ctx.attacker)
-	_log_action(ctx, "SET", outcome, ctx.defender)
+	_record_ball_touch(ctx, outcome, "set", ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, "SET", outcome, ctx.team_with_ball)
 
 	return ctx
 
@@ -128,15 +128,15 @@ func _resolve_attack(ctx:RallyState) -> RallyState:
 	ctx.next_phase = Enums.Phase.Block
 	var attacker: AthleteStats = ctx.chosen_set_option.get("attacker", null)
 	if attacker == null:
-		attacker = ctx.defender.teamStrategy.choose_attacker(ctx.defender_match_data, rng)
-	_log_phase(ctx, "attack", "Executing spike.", ctx.defender, attacker)
+		attacker = ctx.team_with_ball.teamStrategy.choose_attacker(ctx.team_with_ball_match_data, rng)
+	_log_phase(ctx, "attack", "Executing spike.", ctx.team_with_ball, attacker)
 	var attempt := AttackAttempt.new(attacker, ctx, rng)
 
 	var outcome := attempt.resolve()
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
-	_record_ball_touch(ctx, outcome, "attack", ctx.defender, ctx.attacker)
-	_log_action(ctx, "SPIKE", outcome, ctx.defender)
+	_record_ball_touch(ctx, outcome, "attack", ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, "SPIKE", outcome, ctx.team_with_ball)
 
 	return ctx
 
@@ -145,25 +145,25 @@ func _resolve_block(ctx:RallyState) -> RallyState:
 	if blocker == null:
 				blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)
 	if blocker == null:
-		blocker = ctx.attacker.teamStrategy.choose_blocker(ctx.attacker_match_data, rng)
-	_log_phase(ctx, "block", "Executing block.", ctx.attacker, blocker)
+		blocker = ctx.team_without_ball.teamStrategy.choose_blocker(ctx.team_without_ball_match_data, rng)
+	_log_phase(ctx, "block", "Executing block.", ctx.team_without_ball, blocker)
 	var attempt := BlockAttempt.new(blocker, ctx, rng)
 
 	var outcome := attempt.resolve()
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
-	_record_ball_touch(ctx, outcome, "block", ctx.attacker, ctx.defender)
-	_log_action(ctx, "BLOCK ATTEMPT", outcome, ctx.attacker)
+	_record_ball_touch(ctx, outcome, "block", ctx.team_without_ball, ctx.team_with_ball)
+	_log_action(ctx, "BLOCK ATTEMPT", outcome, ctx.team_without_ball)
 
 	return ctx
 
 func _resolve_defence_phase(ctx:RallyState) -> RallyState:
-	var previous_attacker: TeamData = ctx.attacker
-	var previous_attacker_match_data: TeamMatchData = ctx.attacker_match_data
-	ctx.attacker = ctx.defender
-	ctx.attacker_match_data = ctx.defender_match_data
-	ctx.defender = previous_attacker
-	ctx.defender_match_data = previous_attacker_match_data
+	var previous_team_without_ball: TeamData = ctx.team_without_ball
+	var previous_team_without_ball_match_data: TeamMatchData = ctx.team_without_ball_match_data
+	ctx.team_without_ball = ctx.team_with_ball
+	ctx.team_without_ball_match_data = ctx.team_with_ball_match_data
+	ctx.team_with_ball = previous_team_without_ball
+	ctx.team_with_ball_match_data = previous_team_without_ball_match_data
 	_reset_sideout_assessment(ctx)
 	return ctx
 
@@ -393,10 +393,10 @@ func _phase_trajectory(phase: String) -> Dictionary:
 			}
 
 func _match_data_for_team(ctx: RallyState, team: TeamData) -> TeamMatchData:
-	if team == ctx.attacker:
-		return ctx.attacker_match_data
-	if team == ctx.defender:
-		return ctx.defender_match_data
+	if team == ctx.team_without_ball:
+		return ctx.team_without_ball_match_data
+	if team == ctx.team_with_ball:
+		return ctx.team_with_ball_match_data
 	if team == ctx.serving_team:
 		return ctx.serving_team_match_data
 	if team == ctx.receiving_team:
@@ -404,16 +404,16 @@ func _match_data_for_team(ctx: RallyState, team: TeamData) -> TeamMatchData:
 	return null
 
 func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) -> void:
-	if ctx == null or ctx.defender == null or ctx.defender_match_data == null:
+	if ctx == null or ctx.team_with_ball == null or ctx.team_with_ball_match_data == null:
 		return
 
 	var setter: AthleteStats = provided_setter
 	if setter == null:
-		setter = ctx.defender.teamStrategy.choose_setter(ctx.defender_match_data, rng)
+		setter = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
 	if setter == null:
 		return
 
-	var defender_side := ctx.court_side_for(ctx.defender)
+	var defender_side := ctx.court_side_for(ctx.team_with_ball)
 	var set_origin := ctx.last_pass_target
 	if set_origin == Vector3.ZERO:
 		set_origin = Vector3(defender_side * 0.5, max(float(setter.jumpSetHeight), 2.4), 0.0)
@@ -421,16 +421,16 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) ->
 	ctx.set_options = SetPlayAnalysisScript.evaluate_attacking_options(
 		set_origin,
 		defender_side,
-		ctx.defender_match_data,
+		ctx.team_with_ball_match_data,
 		setter,
-		ctx.defender.teamStrategy
+		ctx.team_with_ball.teamStrategy
 	)
 	ctx.set_options = _refine_set_options_for_pass(ctx.set_options)
-	ctx.chosen_set_option = SetPlayAnalysisScript.choose_attacking_option(ctx.set_options, ctx.defender.teamStrategy, rng)
+	ctx.chosen_set_option = SetPlayAnalysisScript.choose_attacking_option(ctx.set_options, ctx.team_with_ball.teamStrategy, rng)
 	ctx.defensive_positioning_plan = SetPlayAnalysisScript.build_defensive_positioning_plan(
-		ctx.court_side_for(ctx.attacker),
-		ctx.attacker_match_data,
-		ctx.attacker.teamStrategy if ctx.attacker != null else null,
+		ctx.court_side_for(ctx.team_without_ball),
+		ctx.team_without_ball_match_data,
+		ctx.team_without_ball.teamStrategy if ctx.team_without_ball != null else null,
 		ctx.set_options
 	)
 	ctx.chosen_blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)

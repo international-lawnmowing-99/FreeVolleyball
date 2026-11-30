@@ -32,7 +32,9 @@ class_name AthleteStats
 @export var jumpSetHeight:float
 @export var blockHeight:float
 
-@export var nation:Nation
+## Legacy Nation. Typed as Resource so the simulation doesn't pull in the legacy
+## world/UI scripts (Nation -> PlayerChoiceState -> GameWorld -> Console). Unused for now.
+@export var nation: Resource
 @export var team:TeamData
 
 

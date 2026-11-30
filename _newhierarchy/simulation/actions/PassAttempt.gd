@@ -61,8 +61,8 @@ func _receive_difficulty_rating() -> float:
 	return float(clamp(ctx.serve_receive_difficulty, 0.05, 1.0) * 100.0)
 
 func _perfect_pass_target() -> Vector3:
-	var defender_side: float = ctx.court_side_for(ctx.defender)
-	var setter: AthleteStats = ctx.defender.teamStrategy.choose_setter(ctx.defender_match_data, rng)
+	var defender_side: float = ctx.court_side_for(ctx.team_with_ball)
+	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
 	var jump_set_height: float = 2.8
 	if setter != null:
 		jump_set_height = float(setter.jumpSetHeight)
@@ -73,7 +73,7 @@ func _perfect_pass_target() -> Vector3:
 	return Vector3(defender_side * 0.5, jump_set_height, 0.0)
 
 func _perfect_pass_max_height(reception_target: Vector3) -> float:
-	var setter: AthleteStats = ctx.defender.teamStrategy.choose_setter(ctx.defender_match_data, rng)
+	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
 	var setter_speed: float = 6.5
 	if setter != null:
 		setter_speed = max(float(setter.speed), 0.5)
@@ -87,7 +87,7 @@ func _perfect_pass_max_height(reception_target: Vector3) -> float:
 	return initial_y_velocity * initial_y_velocity / (2.0 * GRAVITY) + ctx.ball_position.y
 
 func _good_pass_target() -> Vector3:
-	var defender_side: float = ctx.court_side_for(ctx.defender)
+	var defender_side: float = ctx.court_side_for(ctx.team_with_ball)
 	return Vector3(
 		defender_side * rng.randf_range(1.5, 2.5),
 		2.5,
@@ -95,7 +95,7 @@ func _good_pass_target() -> Vector3:
 	)
 
 func _poor_pass_target() -> Vector3:
-	var defender_side: float = ctx.court_side_for(ctx.defender)
+	var defender_side: float = ctx.court_side_for(ctx.team_with_ball)
 	var target := Vector3(
 		ctx.ball_position.x + rng.randf_range(-3.0, 3.0),
 		2.5,

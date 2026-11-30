@@ -30,7 +30,7 @@ func resolve() -> BlockOutcome:
 	if actor == null or available_blockers.is_empty():
 		outcome.success = false
 		outcome.terminal = true
-		outcome.point_winner = ctx.defender
+		outcome.point_winner = ctx.team_with_ball
 		#outcome.metadata["result"] = "attack_scores"
 		outcome.metadata["reason"] = "no_reachable_blocker"
 		return outcome
@@ -54,12 +54,12 @@ func resolve() -> BlockOutcome:
 	if attack_roll > block_roll * (1.0 + deflect_gradient):
 		outcome.success = false
 		outcome.terminal = true
-		outcome.point_winner = ctx.defender
+		outcome.point_winner = ctx.team_with_ball
 		#outcome.metadata["result"] = "attack_scores"
 	elif block_roll > attack_roll * (1.0 + deflect_gradient):
 		outcome.success = true
 		outcome.terminal = true
-		outcome.point_winner = ctx.defender
+		outcome.point_winner = ctx.team_with_ball
 		#outcome.metadata["result"] = "stuff_block"
 	else:
 		outcome.success = true

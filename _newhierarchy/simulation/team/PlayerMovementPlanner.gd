@@ -663,10 +663,10 @@ static func _match_data_for(ctx: RallyState, team: TeamData) -> TeamMatchData:
 		return ctx.serving_team_match_data
 	if team == ctx.receiving_team:
 		return ctx.receiving_team_match_data
-	if team == ctx.attacker:
-		return ctx.attacker_match_data
-	if team == ctx.defender:
-		return ctx.defender_match_data
+	if team == ctx.team_without_ball:
+		return ctx.team_without_ball_match_data
+	if team == ctx.team_with_ball:
+		return ctx.team_with_ball_match_data
 	return null
 
 static func _vector3_from_metadata(serialized: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:

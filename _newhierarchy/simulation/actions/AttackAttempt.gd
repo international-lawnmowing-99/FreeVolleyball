@@ -20,7 +20,7 @@ func resolve() -> AttackOutcome:
 		#outcome.metadata["result"] = "attack_in_play"
 	else:
 		outcome.terminal = true
-		outcome.point_winner = ctx.defender
+		outcome.point_winner = ctx.team_with_ball
 		#outcome.metadata["result"] = "attack_error"
 
 	return outcome

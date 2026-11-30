@@ -53,10 +53,12 @@ var initial_player_tracking_states: Dictionary = {}
 var is_terminal: bool = false
 var point_winner: TeamData = null
 
-var attacker: TeamData
-var defender: TeamData
-var attacker_match_data: TeamMatchData
-var defender_match_data: TeamMatchData
+## The team that currently has the ball on its side (it passes, sets and attacks).
+var team_with_ball: TeamData
+## The team on the other side of the net (it serves or last sent the ball over, then blocks and defends).
+var team_without_ball: TeamData
+var team_with_ball_match_data: TeamMatchData
+var team_without_ball_match_data: TeamMatchData
 var rally_over: bool = false
 
 func court_side_for(team: TeamData) -> float:

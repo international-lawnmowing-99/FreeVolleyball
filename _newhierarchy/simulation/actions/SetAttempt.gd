@@ -35,7 +35,7 @@ func resolve() -> SetOutcome:
 	if set_execution < error_threshold or desired_target == Vector3.ZERO:
 		outcome.success = false
 		outcome.terminal = true
-		outcome.point_winner = ctx.attacker
+		outcome.point_winner = ctx.team_without_ball
 		set_result = "setting_error"
 		set_quality = "error"
 		#outcome.metadata["result"] = set_result
@@ -47,7 +47,7 @@ func resolve() -> SetOutcome:
 		if projected_velocity == Vector3.ZERO or projected_velocity.length() > MAX_SET_SPEED:
 			outcome.success = false
 			outcome.terminal = true
-			outcome.point_winner = ctx.attacker
+			outcome.point_winner = ctx.team_without_ball
 			set_result = "setting_error"
 			set_quality = "error"
 			#outcome.metadata["result"] = set_result
@@ -61,7 +61,7 @@ func resolve() -> SetOutcome:
 		if adjusted_target == null:
 			outcome.success = false
 			outcome.terminal = true
-			outcome.point_winner = ctx.attacker
+			outcome.point_winner = ctx.team_without_ball
 			set_result = "setting_error"
 			set_quality = "error"
 			#outcome.metadata["result"] = set_result
@@ -93,7 +93,7 @@ func resolve() -> SetOutcome:
 		outcome.terminal = false
 	else:
 		outcome.terminal = true
-		outcome.point_winner = ctx.attacker
+		outcome.point_winner = ctx.team_without_ball
 
 	return outcome
 
