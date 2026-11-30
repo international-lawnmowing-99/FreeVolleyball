@@ -11,7 +11,7 @@ var savedCareer:SavedCareer
 func _ready():
 	if GlobalVariables.savedGam == null:
 		print(":(")
-		GlobalVariables.savedGam = SavedCareer.LoadGame("res://save_test.tres")
+		GlobalVariables.savedGam = SavedCareer.LoadGame(SavedCareer.DEFAULT_PATH)
 
 
 	savedCareer = GlobalVariables.savedGam

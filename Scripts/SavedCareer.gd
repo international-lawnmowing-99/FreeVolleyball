@@ -1,7 +1,9 @@
 class_name SavedCareer
 extends Resource
 
-@export var path:String = "res://save_test.tres"
+const DEFAULT_PATH := "user://save_test.tres"
+
+@export var path:String = DEFAULT_PATH
 
 #@export var inGameUnixTime:int
 @export var cash:int
