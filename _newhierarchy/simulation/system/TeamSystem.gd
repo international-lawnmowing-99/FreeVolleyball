@@ -77,19 +77,27 @@ func role_for_slot(slot: int) -> PlayerRoleDefinition:
 ## `PlayerRoleException.Phase` flag). Returns every behaviour field, with `CURRENT`
 ## resolved to the lane of the slot's court position, plus `physical_position`,
 ## `role_name` and `holds_position` (true when an out-of-system patch or an exception
-## turned switching off for this slot).
-func instructions_for(slot: int, rotation: int, phase: int = PlayerRoleException.Phase.RECEIVE, in_system: bool = true) -> Dictionary:
-	var role := role_for_slot(slot)
+## turned switching off for this slot). `extra_exceptions` apply after the system's own
+## (the match's tactic changes, M5c).
+func instructions_for(slot: int, rotation: int, phase: int = PlayerRoleException.Phase.RECEIVE, in_system: bool = true, extra_exceptions: Array = []) -> Dictionary:
+	var all_exceptions: Array = exceptions.duplicate()
+	all_exceptions.append_array(extra_exceptions)
+	return resolve(role_for_slot(slot), slot, rotation, physical_position(slot, rotation), phase, in_system, all_exceptions)
+
+## Resolves a role on its own: role → out-of-system patch → exceptions matching
+## (`slot`, `rotation`, `phase`), in order → `CURRENT` into the lane of
+## `physical_position`. A role that isn't in a system passes slot −1, so no exception
+## matches it.
+static func resolve(role: PlayerRoleDefinition, slot: int, rotation: int, position: int, phase: int, in_system: bool, role_exceptions: Array) -> Dictionary:
 	var result := role.behaviours()
 	var holds := false
 	if not in_system and role.out_of_system != null:
 		result = role.out_of_system.apply_to(result)
 		holds = role.out_of_system.hold_position
-	for exception in exceptions:
+	for exception in role_exceptions:
 		if exception != null and exception.matches(slot, rotation, phase):
 			result = exception.apply_to(result)
 			holds = holds or exception.hold_position
-	var position := physical_position(slot, rotation)
 	for field in PlayerRoleDefinition.POSITIONAL_FIELDS:
 		if int(result[field]) == PlayerRoleDefinition.Lane.CURRENT:
 			result[field] = PlayerRoleDefinition.lane_for_position(position)

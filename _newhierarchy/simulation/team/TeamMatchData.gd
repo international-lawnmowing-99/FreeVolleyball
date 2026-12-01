@@ -13,6 +13,12 @@ var sideout_rotations: int = 0
 ## the acting libero on court). Empty until M6 designates liberos.
 var liberos: Array[AthleteStats] = []
 var acting_libero: AthleteStats = null
+## Match-local role state (M5c). Which system slot each court athlete plays, kept by
+## `RoleResolver` (a substitute inherits the free slot of their role), and the match's
+## own role exceptions: between-rally tactic changes such as "our setter now blocks
+## their opposite". The club's TeamSystem is never written.
+var role_slots: Dictionary = {}
+var role_exceptions: Array[PlayerRoleException] = []
 
 const CourtCoordinates = preload("res://_newhierarchy/simulation/team/roles/CourtCoordinateSystem.gd")
 const ROTATION_BASE_POSITIONS := CourtCoordinates.ROTATION_ANCHORS
