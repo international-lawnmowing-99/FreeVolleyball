@@ -37,7 +37,7 @@ const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran", "Gia"
 const TEAM_FIELDS: Array[StringName] = [
 	&"points_won", &"serve_rallies", &"break_points", &"receive_rallies", &"side_outs",
 	&"points_from_kills", &"points_from_aces", &"points_from_blocks",
-	&"points_from_opponent_errors", &"points_unattributed",
+	&"points_from_opponent_errors", &"points_unattributed", &"timeouts", &"substitutions",
 ]
 const PLAYER_FIELDS: Array[StringName] = [
 	&"serve_attempts", &"aces", &"service_errors",
@@ -266,6 +266,13 @@ func format_report() -> String:
 	lines.append(_row("Rallies per match", func(t: GapTotals) -> String: return "%.1f" % ratio(t.rallies, t.matches)))
 	lines.append(_row("Contacts per rally", func(t: GapTotals) -> String: return "%.2f" % ratio(t.contacts, t.rallies)))
 	lines.append(_row("Ball time per rally (s)", func(t: GapTotals) -> String: return "%.2f" % ratio(t.rally_time, t.rallies)))
+
+	lines.append("")
+	lines.append(_header("Bench (per team per set)"))
+	lines.append(_row("Timeouts S / W", func(t: GapTotals) -> String:
+		return "%.2f / %.2f" % [ratio(t.strong[&"timeouts"], t.sets), ratio(t.weak[&"timeouts"], t.sets)]))
+	lines.append(_row("Substitutions S / W", func(t: GapTotals) -> String:
+		return "%.2f / %.2f" % [ratio(t.strong[&"substitutions"], t.sets), ratio(t.weak[&"substitutions"], t.sets)]))
 
 	lines.append("")
 	lines.append(_header("Point sources (% of points)"))

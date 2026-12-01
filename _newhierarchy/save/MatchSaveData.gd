@@ -9,3 +9,5 @@ extends Resource
 @export var team_a_rotation_index: int
 @export var team_b_rotation_index: int
 @export var rally_replays: Array[Dictionary] = []
+## Between-rally commands applied or rejected so far (M7, MatchCommandQueue.events).
+@export var match_events: Array[Dictionary] = []

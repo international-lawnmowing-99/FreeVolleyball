@@ -6,6 +6,10 @@ var team_slot: String
 var court_players: Array[AthleteStats]
 var bench_players: Array[AthleteStats]
 var sideout_rotations: int = 0
+## Designated liberos and the one currently acting (M7 swaps them; M6 brings
+## the acting libero on court). Empty until M6 designates liberos.
+var liberos: Array[AthleteStats] = []
+var acting_libero: AthleteStats = null
 
 const CourtCoordinates = preload("res://_newhierarchy/simulation/team/roles/CourtCoordinateSystem.gd")
 const ROTATION_BASE_POSITIONS := CourtCoordinates.ROTATION_ANCHORS
@@ -32,6 +36,49 @@ func rotate_on_sideout() -> void:
 	court_players[court_players.size() - 1] = former_p1
 	sideout_rotations += 1
 	_sync_rotation_positions()
+
+## Swaps a bench player onto court in the outgoing player's spot (M7). The
+## caller checks legality (TeamSetLedger). `role` is a SimEnums.Role, or
+## MatchCommand.KEEP_OUTGOING_ROLE to play the outgoing player's role.
+func substitute(outgoing: AthleteStats, incoming: AthleteStats, role: int = MatchCommand.KEEP_OUTGOING_ROLE) -> void:
+	var index := court_players.find(outgoing)
+	if index == -1 or incoming == null:
+		return
+	var new_role: int = int(outgoing.role) if role == MatchCommand.KEEP_OUTGOING_ROLE else role
+	court_players[index] = incoming
+	bench_players.erase(incoming)
+	bench_players.append(outgoing)
+	TeamLineupStrategy.assign_role(incoming, new_role as SimEnums.Role)
+	_sync_rotation_positions()
+
+## Puts `six` on court in position order (index 0 is position 1) and everyone
+## else from the squad on the bench. Used at the start of each set.
+func set_lineup(six: Array[AthleteStats]) -> void:
+	var squad: Array[AthleteStats] = court_players + bench_players
+	court_players = six.duplicate()
+	bench_players.clear()
+	for athlete in squad:
+		if not court_players.has(athlete):
+			bench_players.append(athlete)
+	_sync_rotation_positions()
+
+func is_libero(athlete: AthleteStats) -> bool:
+	return liberos.has(athlete)
+
+## The squad member with this athlete key (MatchStatsRecorder.athlete_key), or null.
+func find_athlete(key: String) -> AthleteStats:
+	for athlete in court_players + bench_players:
+		if MatchStatsRecorder.athlete_key(athlete) == key:
+			return athlete
+	return null
+
+## court_players rotated so that `offset` players move back one spot each:
+## the player at position offset+1 becomes the server.
+static func rotated(six: Array[AthleteStats], offset: int) -> Array[AthleteStats]:
+	var result: Array[AthleteStats] = []
+	for i in range(six.size()):
+		result.append(six[(i + offset) % six.size()])
+	return result
 
 func get_server() -> AthleteStats:
 	if court_players.is_empty():

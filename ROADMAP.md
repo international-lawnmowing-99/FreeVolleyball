@@ -268,7 +268,21 @@ checkable headless wherever possible. IDs are for reference in commits and issue
 - **M6. Libero & rotation legality.** Add libero replacements, the restrictions on liberos
   setting with overhand fingers in front of the 3 m line, and back-row attack rules. Add
   overlap and rotation validity checks against `RoleLineupValidator`.
-- **M7. Between-rally commands.** Add a `MatchCommand` queue for substitutions (6 per set,
+- **M7. Between-rally commands.** *(Done.)* *`MatchCommand` (substitution, multi-player
+  substitution, timeout, tactic change, libero change, set lineup) is queued with
+  `MatchSimulation.submit_command()` and applied at the decision point before the next rally, the
+  team that lost the point first. `TeamSetLedger` holds the per-set limits (6 subs, 2 timeouts;
+  F8 moves them to `RulesProfile`) and the FIVB re-entry rules, returning a reason string so M6 can
+  add libero and rotation checks. Each set starts with a set break: substitutions are undone, AI
+  teams pick their rotation via `TeamLineupStrategy.choose_rotation_for()` (`SetReviewStage`),
+  humans may submit a `SET_LINEUP`, and first serve alternates (coin toss for the fifth set).
+  `PointBreakStage` gives AI timeouts on opponent runs (ROADMAP 8.4 patterns, no RNG) and the
+  planned 5-1 setter/opposite double sub when `TeamStrategy.plan_setter_opposite_double_sub` is
+  on (off by default). Tactic changes are whitelisted (`MatchCommand.TACTIC_RANGES`); tactics and
+  athlete roles are restored when the match ends. Applied and rejected commands are recorded in
+  `match_events()` and the save; `TeamMatchStats` counts timeouts and substitutions. Timeouts have
+  no effect on play yet (M7c). Calibration after M2 + M7 (40 matches): upset 25 / 12.5 / 12.5 / 0 / 0 %,
+  side-out 34 / 35 / 34 / 26 / 23 %, about 1.6–2 AI timeouts per team per set, no AI subs.* Add a `MatchCommand` queue for substitutions (6 per set,
   re-entry rules), timeouts (2 per set) and tactic changes. The team that lost the point gets
   first chance to call a timeout. Add planned double-subs for the setter/opposite swap, libero
   changes, and a choice of new rotation at the end of each set. Wire up `PointBreakStage` and

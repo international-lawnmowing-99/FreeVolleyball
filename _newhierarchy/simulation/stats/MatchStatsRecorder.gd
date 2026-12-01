@@ -109,6 +109,17 @@ func record_rally(record: Dictionary) -> void:
 		_count_attempt(events, index)
 	_credit_point(events, winner)
 
+## Counts an applied between-rally command (a MatchCommandQueue event, M7).
+func record_command_event(event: Dictionary) -> void:
+	if not event.get("applied", false):
+		return
+	var stats := result.team(str(event.get("team", "a")))
+	match str(event.get("type", "")):
+		"timeout":
+			stats.timeouts += 1
+		"substitution":
+			stats.substitutions += event.get("players_in", []).size()
+
 ## Fills in the final score. score_data is Score.serialise().
 func finish(score_data: Dictionary) -> MatchResult:
 	result.set_scores.clear()

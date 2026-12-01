@@ -29,6 +29,11 @@ extends Resource
 ## breakdown still sums to points_won.
 @export var points_unattributed: int = 0
 
+@export_group("Bench")
+## Timeouts called and players brought on by substitution (M7).
+@export var timeouts: int = 0
+@export var substitutions: int = 0
+
 @export var players: Array[PlayerMatchStats] = []
 
 func side_out_rate() -> float:
@@ -79,5 +84,7 @@ func add(other: TeamMatchStats) -> void:
 	points_from_blocks += other.points_from_blocks
 	points_from_opponent_errors += other.points_from_opponent_errors
 	points_unattributed += other.points_unattributed
+	timeouts += other.timeouts
+	substitutions += other.substitutions
 	for other_line in other.players:
 		ensure_player(other_line.athlete_id, other_line.player_name).add(other_line)

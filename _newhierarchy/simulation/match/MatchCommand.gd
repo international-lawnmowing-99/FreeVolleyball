@@ -1,0 +1,131 @@
+class_name MatchCommand
+extends RefCounted
+
+## A manager's instruction to the match, applied at the next legal decision point
+## (before the next rally) by MatchCommandQueue (M7). Human managers submit them
+## through MatchSimulation.submit_command(); AI teams get them from
+## PointBreakStage and SetReviewStage.
+##
+## Players are named by athlete key (MatchStatsRecorder.athlete_key), not by
+## object, so a command can come from a UI, a script or a save.
+
+enum Type {
+	## One or more player swaps in one go. Two pairs make a double substitution.
+	SUBSTITUTION,
+	TIMEOUT,
+	## Changes one whitelisted TeamStrategy setting for the rest of the match.
+	TACTIC_CHANGE,
+	## Swaps the acting libero for the team's other designated libero. Not a
+	## substitution, so it doesn't count against the limit. M6 fills the liberos.
+	LIBERO_CHANGE,
+	## The six (in position order 1..6) for the next set. Only legal at a set break.
+	SET_LINEUP,
+}
+
+## TeamStrategy settings a TACTIC_CHANGE may set, with their allowed range. The
+## original values are put back when the match ends, so in-match changes don't
+## leak into the club's saved tactics.
+const TACTIC_RANGES := {
+	"block_commit_tendency": Vector2(0.3, 1.7),
+	"set_distribution_preference": Vector2(0.0, 1.0),
+	"prefer_front_court_sets": Vector2(0.2, 2.5),
+	"prefer_back_court_sets": Vector2(0.2, 2.5),
+	"prefer_middle_sets": Vector2(0.2, 2.5),
+	"prefer_outside_sets": Vector2(0.2, 2.5),
+}
+
+## Role value meaning "the incoming player takes the outgoing player's role".
+const KEEP_OUTGOING_ROLE := -1
+
+var type: Type = Type.TIMEOUT
+## "a" or "b".
+var team_slot: String = ""
+## SUBSTITUTION: paired by index, out[i] leaves and in[i] takes their place.
+var players_out: Array[String] = []
+var players_in: Array[String] = []
+## SUBSTITUTION: the role (SimEnums.Role) each incoming player plays, or
+## KEEP_OUTGOING_ROLE. A setter/opposite double sub swaps the roles over.
+var roles_in: Array[int] = []
+## TACTIC_CHANGE.
+var tactic_key: String = ""
+var tactic_value: float = 0.0
+## SET_LINEUP: six athlete keys, position 1 first. LIBERO_CHANGE: the new libero.
+var lineup: Array[String] = []
+var libero: String = ""
+## Free text for logs and the replay ("planned double sub", "run of 3").
+var reason: String = ""
+
+static func timeout(slot: String, why: String = "") -> MatchCommand:
+	var command := MatchCommand.new()
+	command.type = Type.TIMEOUT
+	command.team_slot = slot
+	command.reason = why
+	return command
+
+static func substitution(slot: String, out_key: String, in_key: String,
+		role_in: int = KEEP_OUTGOING_ROLE, why: String = "") -> MatchCommand:
+	var command := MatchCommand.new()
+	command.type = Type.SUBSTITUTION
+	command.team_slot = slot
+	command.add_pair(out_key, in_key, role_in)
+	command.reason = why
+	return command
+
+## Several swaps applied together; each must be legal after the ones before it.
+static func multi_substitution(slot: String, why: String = "") -> MatchCommand:
+	var command := MatchCommand.new()
+	command.type = Type.SUBSTITUTION
+	command.team_slot = slot
+	command.reason = why
+	return command
+
+static func tactic_change(slot: String, key: String, value: float, why: String = "") -> MatchCommand:
+	var command := MatchCommand.new()
+	command.type = Type.TACTIC_CHANGE
+	command.team_slot = slot
+	command.tactic_key = key
+	command.tactic_value = value
+	command.reason = why
+	return command
+
+static func libero_change(slot: String, new_libero_key: String) -> MatchCommand:
+	var command := MatchCommand.new()
+	command.type = Type.LIBERO_CHANGE
+	command.team_slot = slot
+	command.libero = new_libero_key
+	return command
+
+static func set_lineup(slot: String, six_keys: Array[String], why: String = "") -> MatchCommand:
+	var command := MatchCommand.new()
+	command.type = Type.SET_LINEUP
+	command.team_slot = slot
+	command.lineup = six_keys.duplicate()
+	command.reason = why
+	return command
+
+func add_pair(out_key: String, in_key: String, role_in: int = KEEP_OUTGOING_ROLE) -> MatchCommand:
+	players_out.append(out_key)
+	players_in.append(in_key)
+	roles_in.append(role_in)
+	return self
+
+func type_name() -> String:
+	return str(Type.keys()[type]).to_lower()
+
+## Plain-data form for the match event list, replays and saves.
+func to_dict() -> Dictionary:
+	var data := {"type": type_name(), "team": team_slot}
+	match type:
+		Type.SUBSTITUTION:
+			data["players_out"] = players_out.duplicate()
+			data["players_in"] = players_in.duplicate()
+		Type.TACTIC_CHANGE:
+			data["tactic_key"] = tactic_key
+			data["tactic_value"] = tactic_value
+		Type.LIBERO_CHANGE:
+			data["libero"] = libero
+		Type.SET_LINEUP:
+			data["lineup"] = lineup.duplicate()
+	if not reason.is_empty():
+		data["reason"] = reason
+	return data
