@@ -437,6 +437,23 @@ checkable headless wherever possible. IDs are for reference in commits and issue
 - **A2b. Play designer & familiarity.** Teams design plays (dummy runs plus attack options meant
   to overload blockers), and players' familiarity with each play grows through training and
   raises its success in matches.
+- **A2c. Novel tactics and how the world adapts to them (idea, not yet scheduled).** A new
+  tactic works best before opponents have seen it. Examples: a back-row middle dummying a quick
+  from the front (a legal `decoy_lane`, see docs/role-model.md); a hitter who approaches the
+  second ball as if to spike it and releases a set at the last moment. Model each tactic's
+  surprise value as something opponents erode:
+  - *Direct encounters:* each time a team defends against the tactic, its blockers and
+    defenders read it better next time (feeds M3b perception: less chance of biting on the
+    decoy or the fake).
+  - *Scouting:* a club's scouts (E3) and video of matches it didn't play in (G3's fog of war)
+    let it learn the tactic without facing it, more slowly and less completely.
+  - *Diffusion:* as the tactic spreads, more teams know the counter by default, so the edge
+    shrinks league- or world-wide. Copying is an AI manager choice (E4, E5): innovative
+    managers adopt early, conservative ones late.
+  - *Data:* per team (or manager), per tactic, a counter-familiarity value that rises with
+    exposure and decays slowly when unused. It is stored in the save and updated only between
+    matches, so in-match simulation stays a pure snapshot (section 8.1).
+  It builds on M3b (perception), A2b (plays and familiarity) and E4/E5 (manager preferences).
 - **A3. Form & injuries.** Implement `PlayerConditionStage`. Form comes from stacked sine waves
   plus a separate training/match-performance term. Injuries are either *acute* (out for a set
   time) or *ongoing niggles* (reduced physicals and higher acute risk while the player pushes

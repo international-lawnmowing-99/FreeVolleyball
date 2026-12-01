@@ -86,8 +86,10 @@ func test_attack_lanes_match_today_except_back_row_middles() -> void:
 		var bucket := strategy.attack_strategy.attack_role_bucket(athlete)
 		if athlete.role == F.MB and not front:
 			# RoleTemplates.KNOWN_DIFFERENCES["back_row_middle_attack"]
-			check_eq(bucket, "middle", "today a back-row middle attacks at the net")
-			check_eq(lane, Role.Lane.NONE, "the template has no back-row middle attack")
+			check_eq(bucket, "middle", "today a back-row middle is an attack option")
+			check(strategy.attack_strategy.attack_contact_local(athlete).x < CourtGeometry.ATTACK_LINE,
+				"today it attacks in front of the 3 m line")
+			check_eq(lane, Role.Lane.MIDDLE, "the template keeps it as a back-row middle attack")
 			return
 		check_eq(lane, BUCKET_LANES[bucket], "attack lane: %s (today %s)" % [_where(athlete), bucket])
 		# Also for transition attacks, where today's code is the same.

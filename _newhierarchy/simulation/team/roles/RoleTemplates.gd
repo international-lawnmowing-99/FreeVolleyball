@@ -24,9 +24,11 @@ class_name RoleTemplates
 ##   pulls harder (`block_can_shift_to`); the back row digs by court position.
 ## - Cover: by court position.
 ##
-## One known difference, left for M5f/M6 to settle deliberately: today a back-row middle
-## is still an attack option and attacks from the front-row middle spot. Middles here
-## have no back-row attack, which is what the rules allow. See `KNOWN_DIFFERENCES`.
+## One known difference, left for M5f to settle deliberately: today a back-row middle is
+## still an attack option but attacks from the front-row middle spot, which the rules
+## don't allow. Here a back-row middle attacks from the back-row middle lane instead
+## (managers can pick any back-row lane, or a front-row `decoy_lane`). See
+## `KNOWN_DIFFERENCES`.
 
 const Role = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd")
 const RoleException = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleException.gd")
@@ -47,7 +49,7 @@ const FIVE_ONE_SLOT_LABELS: Array[SimEnums.Role] = [
 
 ## Where the templates knowingly differ from the code they describe.
 const KNOWN_DIFFERENCES := {
-	"back_row_middle_attack": "Today a back-row middle is an attack option at the front-row middle spot; the Middle template has no back-row attack.",
+	"back_row_middle_attack": "Today a back-row middle attacks from the front-row middle spot; the Middle template attacks from the back-row middle lane, behind the 3 m line.",
 }
 
 static func setter() -> PlayerRoleDefinition:
@@ -83,6 +85,8 @@ static func middle() -> PlayerRoleDefinition:
 	role.receive_preparation = Role.Preparation.ATTACK
 	role.set_priority = Role.SetPriority.EMERGENCY
 	role.front_attack_lane = Role.Lane.MIDDLE
+	# Today back-row middles stay an attack option; this keeps them one, legally.
+	role.back_attack_lane = Role.Lane.MIDDLE
 	role.block_can_shift_to = [Role.Lane.LEFT, Role.Lane.RIGHT]
 	return role
 
