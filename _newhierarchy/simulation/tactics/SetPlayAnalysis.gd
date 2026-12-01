@@ -40,7 +40,7 @@ static func evaluate_attacking_options(
 		)
 		var tendency_weight: float = 1.0
 		if team_strategy != null:
-			tendency_weight = team_strategy.setting_preference_weight_for_attacker(attacker)
+			tendency_weight = team_strategy.setting_preference_weight_for_attacker(attacker, team_match_data)
 
 		options.append({
 			"attacker": attacker,
@@ -50,9 +50,9 @@ static func evaluate_attacking_options(
 			"set_speed": velocity.length(),
 			"set_time": flight_time,
 			"set_difficulty": difficulty,
-			"role_bucket": _role_bucket(attacker),
+			"role_bucket": RoleResolver.attack_kind(team_match_data, attacker),
 			"court_bucket": _court_bucket(attacker),
-			"attack_lane": _attack_lane(attacker, contact_position, team_side),
+			"attack_lane": _attack_lane(team_match_data, attacker, contact_position, team_side),
 			"tendency_weight": tendency_weight,
 			"spike_skill": float(attacker.spike),
 			"spike_skill_ratio": float(clamp(attacker.spike / strongest_spike, 0.35, 1.15))
@@ -204,7 +204,9 @@ static func _eligible_attackers(team_match_data: TeamMatchData, setter: AthleteS
 	for athlete in team_match_data.court_players:
 		if athlete == null or athlete == setter:
 			continue
-		if athlete.role == SimEnums.Role.Libero:
+		# Only players whose role (after the libero rules) gives them an attack from
+		# where they stand (M5f).
+		if not TeamAttackStrategy.can_attack(athlete, team_match_data):
 			continue
 		if athlete.spike <= 0.0:
 			continue
@@ -394,21 +396,15 @@ static func _compact_blocker_group(candidates: Array) -> Array[Dictionary]:
 		compacted.append(candidate)
 	return compacted
 
-static func _role_bucket(attacker: AthleteStats) -> String:
-	if attacker.role == SimEnums.Role.Middle:
-		return "middle"
-	if attacker.role == SimEnums.Role.Outside or attacker.role == SimEnums.Role.Opposite:
-		return "outside"
-	return "other"
-
 static func _court_bucket(attacker: AthleteStats) -> String:
 	if attacker.rotationPosition >= 2 and attacker.rotationPosition <= 4:
 		return "front"
 	return "back"
 
-## Lane from the attacking team's point of view ("left" = its position-4 side).
-static func _attack_lane(attacker: AthleteStats, contact_position: Vector3, team_side: float) -> String:
-	if attacker.role == SimEnums.Role.Middle:
+## Lane from the attacking team's point of view ("left" = its position-4 side). A
+## middle attacker (by role) is always "middle"; everyone else by where they contact.
+static func _attack_lane(team_match_data: TeamMatchData, attacker: AthleteStats, contact_position: Vector3, team_side: float) -> String:
+	if RoleResolver.attack_kind(team_match_data, attacker) == "middle":
 		return "middle"
 	var across := CourtGeometry.to_team_relative(contact_position, team_side).z
 	if across >= 1.2:

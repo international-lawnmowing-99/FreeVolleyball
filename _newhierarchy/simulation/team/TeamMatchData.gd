@@ -172,11 +172,12 @@ func get_worst_receiver() -> AthleteStats:
 			worst = athlete
 	return worst
 
+## The strongest middle attacker on court (by role, M5f), for serves aimed at them.
 func get_best_middle_attacker() -> AthleteStats:
 	var best: AthleteStats = null
 	var best_score: float = -INF
 	for athlete in court_players:
-		if athlete.role != SimEnums.Role.Middle:
+		if RoleResolver.attack_kind(self, athlete) != "middle":
 			continue
 		var score: float = athlete.spike + athlete.spikeHeight * 100.0 * 0.35
 		if score > best_score:

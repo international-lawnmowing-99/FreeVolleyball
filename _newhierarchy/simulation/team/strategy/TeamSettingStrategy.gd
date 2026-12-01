@@ -56,7 +56,7 @@ func setter_window_local(team_match_data: TeamMatchData, athlete: AthleteStats) 
 ## Multiplier on how often the setter picks this attacker, from the manager's
 ## front/back-court and middle/pin preferences. Never below 0.05, so nobody is
 ## completely ignored.
-func setting_preference_weight_for_attacker(attacker: AthleteStats) -> float:
+func setting_preference_weight_for_attacker(attacker: AthleteStats, team_match_data: TeamMatchData = null) -> float:
 	if attacker == null:
 		return 1.0
 
@@ -64,9 +64,11 @@ func setting_preference_weight_for_attacker(attacker: AthleteStats) -> float:
 	var is_front_row := CourtCoordinateSystem.is_front_court(attacker.rotationPosition)
 	weight *= team_strategy.prefer_front_court_sets if is_front_row else team_strategy.prefer_back_court_sets
 
-	if attacker.role == SimEnums.Role.Middle:
-		weight *= team_strategy.prefer_middle_sets
-	elif attacker.role == SimEnums.Role.Outside or attacker.role == SimEnums.Role.Opposite:
-		weight *= team_strategy.prefer_outside_sets
+	# The kind of attacker the role makes them (M5f): middles, pins, or neither.
+	match RoleResolver.attack_kind(team_match_data, attacker):
+		"middle":
+			weight *= team_strategy.prefer_middle_sets
+		"outside":
+			weight *= team_strategy.prefer_outside_sets
 
 	return max(weight, 0.05)
