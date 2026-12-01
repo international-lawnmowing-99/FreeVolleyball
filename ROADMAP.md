@@ -278,12 +278,20 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   Points are credited from the rally's point winner, so the box score always matches the score.
   Digs stay at zero until M2 adds `DigAttempt`. The first box scores showed that a failed spike
   and a stuff block both gave the point to the attacking team (side-out about 95 %); that is
-  fixed. Attack errors now run near 50 %, so side-out is about 35 %: an M10 tuning job.* Track per-player kills, errors, attack %, aces, reception grades,
-  blocks and digs, and per-team side-out % and break-point %. Store a `MatchResult` resource.
-- **M10. Calibration harness.** Simulate N thousand matches between known-strength teams and
-  report side-out %, ace/error rates, kill %, rally length and the upset curve against
-  strength gap. Commit target bands (e.g. men's elite side-out ≈ 65–70 %) and fail the test
-  when results drift.
+  fixed. Attack errors now run near 50 %, so side-out is about 35 %. Don't tune this yet: the
+  rates will move a lot as M2–M8 fill in the gameplay (see M10b).* Track per-player kills,
+  errors, attack %, aces, reception grades, blocks and digs, and per-team side-out % and
+  break-point %. Store a `MatchResult` resource.
+- **M10. Calibration harness (report only).** Simulate N thousand matches between
+  known-strength teams and report side-out %, ace/error rates, kill %, rally length and the
+  upset curve against strength gap, all broken down by strength gap. No targets and no failing
+  test yet: the point is to see how each later chunk moves the numbers. *Done:* one headless
+  command prints the report from a fixed set of seeds, built on the M9 `MatchResult` stats.
+- **M10b. Calibration target bands.** Do this only once the gameplay chunks (M2–M8) are in.
+  Commit target bands as a curve against strength gap, not single numbers: men's elite
+  side-out ≈ 65–70 % for evenly matched teams, falling for the weaker team as the gap grows
+  (but staying high, since receiving is an advantage), plus an upset rate at each gap. Fail
+  the test when results drift outside the bands, then tune the engine to fit.
 - **M11. Fast-sim fidelity (deferred, only if needed).** Build this only if P2 shows detailed
   simulation of every match is too slow. It would be a statistical match model (point-by-point,
   rotation-aware, driven by aggregated team ratings) fitted to M10's output. *Done:* the

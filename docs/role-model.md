@@ -155,7 +155,11 @@ a low `gameRead` may think a pass is perfect when it isn't, or miss that the mid
 This is the same imperfect perception the process flow describes for setters and attackers,
 so mistakes come from players misreading situations as well as from poor execution.
 
-**Recommendation:** build Levels 0 and 1 first (M5a–M5g); the rally state already contains
+**Decided (2026-12-01, see section 4):** roles are Level 0 only, plus in-system and
+out-of-system behaviour and positional exceptions. Levels 1–3 are kept below as background;
+those behaviours will be expressed through other manager options, not role conditions.
+
+*Original recommendation:* build Levels 0 and 1 first (M5a–M5g); the rally state already contains
 everything they need. Add Level 2 together with M3b's threat model and scouting, and Level 3
 with the AI manager's in-match decisions (E5). The vocabulary grows by adding predicate types,
 so later levels don't change the data format.
@@ -291,11 +295,46 @@ model work.
 ## 4. Questions for you
 
 Answered on 2026-11-30: the libero is both (2.7); there are no fixed positions, and fit comes
-from stats (2.6). Still open:
+from stats (2.6).
 
-1. **Templates plus exceptions, or per-rotation roles?** The current editor works per rotation
-   (36 roles). The proposal is one role per slot with exceptions. Is that how you think about a
-   system?
-2. **How far should conditions go, and when?** The recommendation in 2.3 is Levels 0–1 first,
-   Level 2 with scouting, Level 3 with the AI manager. Is that the right order, and should the
-   human see the full vocabulary or a simplified one?
+Answered on 2026-12-01 (these override the recommendations in 2.3 and section 3):
+
+1. **Templates plus exceptions.** A system is one role per lineup slot, plus exceptions for
+   the particular rotations and phases that differ. The editor moves to this model (M5i).
+2. **Role conditions are Level 0 only.** Roles don't carry Level 1–3 conditions (rally state,
+   opponent, score). The behaviours those levels describe will be expressed elsewhere, through
+   other options the manager controls (team tactics and instructions), not in the role model.
+   Drop the Level 1–3 predicate vocabulary from M5a–M5g. What a role *does* still need:
+   - **In-system and out-of-system behaviour.** Each role can say what it does when the team
+     is in system (a good pass or dig, the setter takes the second ball, players reach their
+     specialised spots) and what it does out of system (a poor first contact, a scramble: who
+     sets, who becomes the hitting option, whether players switch at all). This is a property
+     of the rally state the sim already knows, not a manager-written condition.
+   - **Positional exceptions that come from time and complexity.** Real teams don't always
+     switch to their specialised positions. The model must handle these as rotation/phase
+     exceptions (manager-set) or as a fallback when a player can't get there in time
+     (emergent): "play where you are" instead of "go to your spot". Cases to cover:
+     - **Outside hitter stays right in one receive rotation.** In one receiving rotation of a
+       conventional system the outside hitter starts in position 2. Swapping to the left during
+       the rally takes too long or is too confusing, so they stay and attack on the right for
+       that reception, and the opposite takes the left.
+     - **Server late into defence.** The server switches to their defensive spot after the
+       serve, but on a quick return (an overpass, a fast free ball) they play the ball from where
+       they are.
+     - **Setter takes the first ball.** If the setter digs or passes, they can't also set, and
+       the switch to the setting zone doesn't happen that rally. A designated backup sets
+       instead, and the setter's attack/defence duties fall to whoever is nearest.
+     - **Middle stays on the pin.** A middle who blocked on the pin in transition may not get
+       back to the middle in time to run a quick, so they hit from where they are (or the slide
+       becomes the option).
+     - **Out-of-system rallies freeze switches.** In a scramble, players often defend and hit
+       from their current positions until the next dead ball, rather than trying to switch.
+     - **Libero and back-row hitters.** A back-row hitter who passed deep may not have time to
+       get behind the 3 m line for a pipe, so they drop out of the attack options that rally.
+     - **Front-row setter (when the setter is in 2–4).** On a poor pass the setter may not be at
+       the net; switches to the front-row blocking spots may wait until the next serve.
+
+   The fallback rule: a switch happens only if the player can reach the new position before
+   the next contact they must make there; otherwise they keep their current spot and act
+   according to the position they are in. Manager-set exceptions turn a switch off for
+   particular rotations and phases (as in the first case above).
