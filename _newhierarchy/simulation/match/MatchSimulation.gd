@@ -30,6 +30,25 @@ var rally_engine:RallyEngine
 ## Reads each finished rally into the box score (M9). See build_match_result().
 var stats_recorder: MatchStatsRecorder
 
+## Between-rally commands (M7): the queue, per-set ledgers and the record of
+## what was applied. See submit_command().
+var command_queue: MatchCommandQueue
+## AI decisions at point and set breaks, for teams that aren't human-managed.
+var point_break_stage: PointBreakStage
+var set_review_stage: SetReviewStage
+## "a"/"b" of the team that won the last rally, "" before the first.
+var last_point_winner_slot: String = ""
+## The team on the current scoring run in this set, and its length.
+var run_slot: String = ""
+var run_length: int = 0
+## Commands applied at the decision point before the rally being played.
+var last_decision_events: Array[Dictionary] = []
+var _set_break_pending: bool = true
+## The team that served first in the current set.
+var first_server_of_set: TeamData
+## "a"/"b" -> the six that started the current set, in position order.
+var _set_start_six: Dictionary = {"a": [], "b": []}
+
 ## When true, rally and score progress is printed to stdout. Off by default so
 ## headless runs and tests stay quiet; the debug scene turns it on.
 var echo_to_console: bool = false:
@@ -56,6 +75,9 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 	team_b_match_data.team_slot = "b"
 	rally_engine = RallyEngine.new(rng, workflow_log)
 	stats_recorder = MatchStatsRecorder.new(team_a, team_b)
+	command_queue = MatchCommandQueue.new(team_a_match_data, team_b_match_data)
+	point_break_stage = PointBreakStage.new(workflow_log)
+	set_review_stage = SetReviewStage.new(workflow_log)
 
 	team_a_initial_side = -1.0 if rng.randf() < 0.5 else 1.0
 	serving_team = team_a if rng.randf() < 0.5 else team_b
@@ -81,6 +103,34 @@ func play_match() -> Dictionary:
 ## The same MatchResult instance is updated as more rallies are played.
 func build_match_result() -> MatchResult:
 	return stats_recorder.finish(score.serialise())
+
+## Queues a between-rally command (M7) for the next decision point, which is
+## just before the next rally starts. Returns "" when accepted, otherwise the
+## reason it can't be given now. It is checked again when applied.
+func submit_command(command: MatchCommand) -> String:
+	return command_queue.submit(self, command)
+
+## Every command that reached a decision point, applied or rejected, as plain data.
+func match_events() -> Array[Dictionary]:
+	return command_queue.events
+
+func match_data_for_slot(slot: String) -> TeamMatchData:
+	return team_a_match_data if slot == "a" else team_b_match_data
+
+func slot_for_team(team: TeamData) -> String:
+	return "a" if team == team_a else "b"
+
+static func other_slot(slot: String) -> String:
+	return "b" if slot == "a" else "a"
+
+func points_for_slot(slot: String) -> int:
+	return int(score.points[team_a if slot == "a" else team_b])
+
+func current_set_number() -> int:
+	return score.previous_set_scores.size() + 1
+
+func is_fifth_set() -> bool:
+	return current_set_number() == 5
 
 func play_point() -> Dictionary:
 	if match_over:
@@ -231,6 +281,12 @@ func _echo(message: String) -> void:
 		print(message)
 
 func _handle_score_event(score_attempt):
+	if score_attempt["type"] == "set_over" or score_attempt["type"] == "match_over":
+		# From now until the next set's first rally, managers may give a new lineup.
+		_set_break_pending = true
+		command_queue.at_set_break = true
+	if score_attempt["type"] == "match_over":
+		command_queue.restore_team_settings(self)
 	if score_attempt["type"] == "set_over":
 		_echo("[Match] Set won by %s. Sets: %d-%d" % [score_attempt["winner"].teamName, score.sets_won[team_a], score.sets_won[team_b]])
 	if score_attempt["type"] == "match_over":
@@ -244,6 +300,7 @@ func _prepare_pending_rally() -> bool:
 	if not pending_rally_steps.is_empty():
 		return true
 
+	_run_decision_point()
 	rally_number += 1
 	var rally_ctx := _create_rally_context()
 	var start_message := ""
@@ -293,6 +350,13 @@ func _commit_pending_rally() -> Dictionary:
 	if rally_result.point_winner != previous_serving_team:
 		_team_match_data_for(rally_result.point_winner).rotate_on_sideout()
 	serving_team = rally_result.point_winner
+	var winner_slot := slot_for_team(rally_result.point_winner)
+	if winner_slot == run_slot:
+		run_length += 1
+	else:
+		run_slot = winner_slot
+		run_length = 1
+	last_point_winner_slot = winner_slot
 
 	stats_recorder.record_rally_state(rally_result)
 	var score_event: Dictionary = score.award_point(rally_result.point_winner)
@@ -311,6 +375,7 @@ func _commit_pending_rally() -> Dictionary:
 		"point_winner": rally_result.point_winner,
 		"point_winner_name": rally_result.point_winner.teamName,
 		"score_event": score_event,
+		"commands_before_rally": last_decision_events.duplicate(true),
 		"replay": replay_payload
 	}
 	pending_rally_result = {}
@@ -318,6 +383,66 @@ func _commit_pending_rally() -> Dictionary:
 	pending_court_snapshots.clear()
 	pending_court_snapshot_index = -1
 	return point_result
+
+## The decision point before each rally (M7). At the start of a set both teams
+## set their six and rotation; otherwise the team that lost the last point gets
+## the first chance to act. AI teams decide through the stages; queued commands
+## (from human managers, or anyone calling submit_command) are applied too.
+func _run_decision_point() -> void:
+	last_decision_events.clear()
+	if _set_break_pending:
+		_run_set_break()
+	else:
+		for slot in _decision_order():
+			if not match_data_for_slot(slot).team.isHuman:
+				command_queue.pending.append_array(point_break_stage.decide_commands(self, slot))
+			_apply_pending(slot)
+		return
+	# Subs and timeouts queued during the set break apply at 0-0.
+	for slot in _decision_order():
+		_apply_pending(slot)
+
+func _decision_order() -> Array[String]:
+	if last_point_winner_slot.is_empty():
+		return ["a", "b"]
+	return [other_slot(last_point_winner_slot), last_point_winner_slot]
+
+func _apply_pending(slot: String, types: Array = []) -> void:
+	for command in command_queue.take_pending(slot, types):
+		var event := command_queue.apply(self, command)
+		stats_recorder.record_command_event(event)
+		last_decision_events.append(event)
+
+## Start of a set: undo last set's substitutions, let each team choose its six
+## and rotation, open new ledgers, reset the run and pick the first server
+## (alternating between sets, a fresh coin toss for the fifth).
+func _run_set_break() -> void:
+	_set_break_pending = false
+	var set_types := [MatchCommand.Type.SET_LINEUP, MatchCommand.Type.TACTIC_CHANGE]
+	for slot in _decision_order():
+		var match_data := match_data_for_slot(slot)
+		var previous_six: Array[AthleteStats] = []
+		previous_six.assign(_set_start_six[slot])
+		if previous_six.is_empty():
+			previous_six = match_data.court_players.duplicate()
+		match_data.set_lineup(previous_six)
+		if not match_data.team.isHuman:
+			command_queue.pending.append_array(set_review_stage.decide_set_commands(self, slot, previous_six))
+		_apply_pending(slot, set_types)
+		_set_start_six[slot] = match_data.court_players.duplicate()
+	command_queue.at_set_break = false
+	command_queue.start_set(current_set_number(), team_a_match_data, team_b_match_data)
+	run_slot = ""
+	run_length = 0
+
+	var set_number := current_set_number()
+	if set_number == 1:
+		first_server_of_set = serving_team
+	elif set_number == 5:
+		first_server_of_set = team_a if rng.randf() < 0.5 else team_b
+	else:
+		first_server_of_set = team_b if first_server_of_set == team_a else team_a
+	serving_team = first_server_of_set
 
 func _build_pending_court_snapshots(rally_result: RallyState) -> Array[Dictionary]:
 	var snapshots: Array[Dictionary] = []
@@ -394,6 +519,7 @@ func create_save_data() -> MatchSaveData:
 	save.rally_number = rally_number
 	save.serving_team_name = serving_team.teamName
 	save.rally_replays = rally_replays.duplicate(true)
+	save.match_events = match_events().duplicate(true)
 	#save.team_a_rotation_index = team_a_state.rotation_index
 	#save.team_b_rotation_index = team_b_state.rotation_index
 

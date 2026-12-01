@@ -104,7 +104,7 @@ godot --headless -s res://_newhierarchy/tests/run_all.gd
 # only tests whose file or name contains "match"
 godot --headless -s res://_newhierarchy/tests/run_all.gd -- match
 
-# M10 calibration report: seeded matches by strength gap (~80 s; report only, nothing fails)
+# M10 calibration report: seeded matches by strength gap (~110 s; report only, nothing fails)
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd
 # bigger run (60 matches per gap, ~10 min), or pick matches/gaps/seed
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- --large

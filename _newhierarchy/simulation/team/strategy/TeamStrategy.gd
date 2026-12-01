@@ -56,6 +56,9 @@ var block_strategy: TeamBlockStrategy
 @export_range(0.2, 2.5) var prefer_middle_sets: float = 1.0
 @export_range(0.2, 2.5) var prefer_outside_sets: float = 1.0
 @export_range(0.3, 1.7) var block_commit_tendency: float = 1.0
+## In a 5-1, swap the setter and opposite for a bench setter and opposite while the
+## setter is in the front row, so three hitters stay up front (M7, PointBreakStage).
+@export var plan_setter_opposite_double_sub: bool = false
 
 @export var defaultReceiveRotations =  [
 	[#setter in 1

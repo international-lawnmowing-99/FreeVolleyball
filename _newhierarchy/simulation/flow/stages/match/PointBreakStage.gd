@@ -1,31 +1,138 @@
 class_name PointBreakStage
 extends RefCounted
 
+## AI decisions between rallies (M7): timeouts and planned substitutions. The
+## match asks decide_commands() for each AI team at every point break, the team
+## that lost the point first; human teams submit their own commands instead.
+##
+## The rules are deterministic and draw no random numbers, so adding a team's
+## AI doesn't shift the rally RNG. They are simple placeholders: E4's manager
+## traits ("timeout faith") and M8's fatigue will drive them later.
+
+## A run of this many opponent points prompts a timeout at any score...
+const TIMEOUT_RUN := 3
+## ...and a shorter run does late in a close set.
+const LATE_TIMEOUT_RUN := 2
+const LATE_SET_POINTS := 20
+const LATE_FIFTH_SET_POINTS := 11
+## No timeout while leading by more than this.
+const MAX_LEAD_FOR_TIMEOUT := 1
+## Late-set timeouts only when trailing by at most this.
+const MAX_LATE_DEFICIT := 4
+## A planned double sub only goes ahead if the reverse swap will still be legal.
+const DOUBLE_SUB_COST := 4
+
 var event_log: SimulationEventLog
 
-func _init(_log: SimulationEventLog) -> void:
+func _init(_log: SimulationEventLog = null) -> void:
 	event_log = _log
 
+## The commands an AI team gives before the next rally.
+func decide_commands(sim: MatchSimulation, slot: String) -> Array[MatchCommand]:
+	var commands: Array[MatchCommand] = []
+	var timeout := decide_timeout(sim, slot)
+	if timeout != null:
+		commands.append(timeout)
+	var double_sub := decide_double_substitution(sim, slot)
+	if double_sub != null:
+		commands.append(double_sub)
+	return commands
+
+## A timeout when the opponent is on a run. Following the calling patterns in
+## ROADMAP 8.4: mostly when trailing slightly, more readily late in the set, and
+## never by the team that just won the point (it serves next).
+func decide_timeout(sim: MatchSimulation, slot: String) -> MatchCommand:
+	var opponent := MatchSimulation.other_slot(slot)
+	if sim.last_point_winner_slot != opponent:
+		return null
+	var ledger := sim.command_queue.ledger(slot)
+	if ledger == null or ledger.timeouts_left() <= 0:
+		return null
+	var own_points := sim.points_for_slot(slot)
+	var opponent_points := sim.points_for_slot(opponent)
+	var margin := own_points - opponent_points
+	var run := sim.run_length if sim.run_slot == opponent else 0
+	if margin > MAX_LEAD_FOR_TIMEOUT:
+		return null
+	var late_mark := LATE_FIFTH_SET_POINTS if sim.is_fifth_set() else LATE_SET_POINTS
+	var late := maxi(own_points, opponent_points) >= late_mark
+	if run >= TIMEOUT_RUN or (late and run >= LATE_TIMEOUT_RUN and margin >= -MAX_LATE_DEFICIT):
+		_log("AI timeout after an opponent run of %d." % run, sim.match_data_for_slot(slot).team)
+		return MatchCommand.timeout(slot, "opponent run of %d" % run)
+	return null
+
+## The planned setter/opposite double substitution of a 5-1 (if the team's
+## strategy asks for it): when the starting setter reaches position 4, a bench
+## opposite replaces the setter and a bench setter replaces the opposite (who is
+## then in the back row), keeping three hitters in the front row. When the bench
+## setter reaches position 4, both starters come back.
+func decide_double_substitution(sim: MatchSimulation, slot: String) -> MatchCommand:
+	var match_data := sim.match_data_for_slot(slot)
+	var strategy: TeamStrategy = match_data.team.teamStrategy
+	if strategy == null or not strategy.plan_setter_opposite_double_sub:
+		return null
+	if strategy.preferred_setter_system != TeamStrategy.SetterSystem.ONE_SETTER:
+		return null
+	var ledger := sim.command_queue.ledger(slot)
+	if ledger == null or match_data.court_players.size() < 6:
+		return null
+	var setter := _court_player_with_role(match_data, SimEnums.Role.Setter)
+	var opposite := _court_player_with_role(match_data, SimEnums.Role.Opposite)
+	if setter == null or opposite == null or match_data.court_players.find(setter) != 3:
+		return null
+	var setter_key := MatchStatsRecorder.athlete_key(setter)
+	var opposite_key := MatchStatsRecorder.athlete_key(opposite)
+
+	if ledger.is_starter(setter_key):
+		# Going in: both starters must still be on, with room to bring them back.
+		if not ledger.is_starter(opposite_key) or ledger.substitutions_left() < DOUBLE_SUB_COST:
+			return null
+		var candidates := _eligible_bench(match_data, ledger)
+		var lineup_strategy := strategy.lineup_strategy
+		var bench_setter := lineup_strategy.best_player_for_role(candidates, "setter")
+		candidates.erase(bench_setter)
+		var bench_opposite := lineup_strategy.best_player_for_role(candidates, "opposite")
+		if bench_setter == null or bench_opposite == null:
+			return null
+		_log("AI double substitution: setter to the front row.", match_data.team)
+		return MatchCommand.multi_substitution(slot, "planned double sub") \
+			.add_pair(setter_key, MatchStatsRecorder.athlete_key(bench_opposite), SimEnums.Role.Opposite) \
+			.add_pair(opposite_key, MatchStatsRecorder.athlete_key(bench_setter), SimEnums.Role.Setter)
+
+	# Coming back: the bench setter has reached position 4.
+	var starter_for_setter: String = str(ledger.partner.get(setter_key, ""))
+	var starter_for_opposite: String = str(ledger.partner.get(opposite_key, ""))
+	if starter_for_setter.is_empty() or starter_for_opposite.is_empty():
+		return null
+	var returning_opposite := match_data.find_athlete(starter_for_setter)
+	var returning_setter := match_data.find_athlete(starter_for_opposite)
+	if returning_opposite == null or returning_setter == null:
+		return null
+	_log("AI double substitution: starters back.", match_data.team)
+	return MatchCommand.multi_substitution(slot, "planned double sub back") \
+		.add_pair(setter_key, starter_for_setter, sim.command_queue.original_role(returning_opposite)) \
+		.add_pair(opposite_key, starter_for_opposite, sim.command_queue.original_role(returning_setter))
+
+## Kept for SimulationDirector's world-level flow; the match calls decide_commands().
 func evaluate_post_point(team: TeamData) -> void:
-	event_log.log("post_point", "Evaluating end-of-point decisions.", team)
-	evaluate_timeout(team)
-	evaluate_substitutions(team)
-	evaluate_libero_changes(team)
-	evaluate_tactical_adjustments(team)
+	_log("Evaluating end-of-point decisions.", team)
 
-func evaluate_timeout(team: TeamData) -> void:
-	event_log.log("post_point", "Evaluating timeout call.", team)
-	# TODO: Consider runs conceded, score pressure, fatigue, and remaining timeouts.
-	# TODO: Handle priority where the team that lost the point gets first timeout opportunity.
+static func _court_player_with_role(match_data: TeamMatchData, role: int) -> AthleteStats:
+	for athlete in match_data.court_players:
+		if int(athlete.role) == role:
+			return athlete
+	return null
 
-func evaluate_substitutions(team: TeamData) -> void:
-	event_log.log("post_point", "Evaluating substitutions.", team)
-	# TODO: Use fatigue, underperformance, remaining substitutions, and planned double-subs.
+## Bench players who could come on for a starter now: not liberos, not already used.
+static func _eligible_bench(match_data: TeamMatchData, ledger: TeamSetLedger) -> Array[AthleteStats]:
+	var eligible: Array[AthleteStats] = []
+	for athlete in match_data.bench_players:
+		var key := MatchStatsRecorder.athlete_key(athlete)
+		if match_data.is_libero(athlete) or ledger.is_starter(key) or ledger.substitutes_entered.has(key):
+			continue
+		eligible.append(athlete)
+	return eligible
 
-func evaluate_libero_changes(team: TeamData) -> void:
-	event_log.log("post_point", "Evaluating libero changes.", team)
-	# TODO: Decide whether to make libero swaps for the next rally.
-
-func evaluate_tactical_adjustments(team: TeamData) -> void:
-	event_log.log("post_point", "Evaluating tactical changes.", team)
-	# TODO: Adjust blocking and attacking plans from recent rally evidence.
+func _log(message: String, team: TeamData) -> void:
+	if event_log != null:
+		event_log.log("post_point", message, team)

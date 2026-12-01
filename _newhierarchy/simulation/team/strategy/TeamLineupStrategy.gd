@@ -97,22 +97,28 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 
 ## The rotation offset (0–5) whose lineup scores best on `score_rotation`.
 func choose_starting_rotation() -> int:
+	return choose_rotation_for(_default_six())
+
+## Prefers a setter in the back row (1, 5 or 6), good passers in the back row and good
+## hitters in the front row.
+func score_rotation(rotation: int) -> float:
+	return score_rotation_for(_default_six(), rotation)
+
+## The rotation offset (0–5) that scores best for any six in position order. The
+## match uses it at the start of every set (M7, SetReviewStage).
+func choose_rotation_for(six: Array[AthleteStats]) -> int:
 	var best_rotation := 0
 	var best_score := -INF
 
 	for rotation in range(6):
-		var score := score_rotation(rotation)
+		var score := score_rotation_for(six, rotation)
 		if score > best_score:
 			best_score = score
 			best_rotation = rotation
 
 	return best_rotation
 
-## Prefers a setter in the back row (1, 5 or 6), good passers in the back row and good
-## hitters in the front row.
-func score_rotation(rotation: int) -> float:
-	var team_data: TeamData = team_strategy.teamData
-	var six: Array[AthleteStats] = team_data.courtPlayers if not team_data.courtPlayers.is_empty() else team_data.matchPlayers.slice(0, 6)
+func score_rotation_for(six: Array[AthleteStats], rotation: int) -> float:
 	if six.size() < 6:
 		return -INF
 
@@ -134,6 +140,10 @@ func score_rotation(rotation: int) -> float:
 		score += rotated[i].spike * 0.2
 
 	return score
+
+func _default_six() -> Array[AthleteStats]:
+	var team_data: TeamData = team_strategy.teamData
+	return team_data.courtPlayers if not team_data.courtPlayers.is_empty() else team_data.matchPlayers.slice(0, 6)
 
 ## Picks six from `players` in rotation order and writes their positions onto them.
 ## Fewer than six players are returned unchanged.
@@ -447,6 +457,23 @@ func _best_available_for_role(lineup: Array[AthleteStats], role_key: String, tak
 static func assign_role(athlete: AthleteStats, role: SimEnums.Role) -> void:
 	var untyped: Variant = athlete
 	untyped.role = role
+
+## The position key ("setter", …) for a sim role, "" for none. Lets the match pick a
+## like-for-like substitute with best_player_for_role (M7).
+static func role_key_for_enum(role: int) -> String:
+	match role:
+		SimEnums.Role.Setter:
+			return "setter"
+		SimEnums.Role.Middle:
+			return "middle"
+		SimEnums.Role.Outside:
+			return "outside"
+		SimEnums.Role.Opposite:
+			return "opposite"
+		SimEnums.Role.Libero:
+			return "libero"
+		_:
+			return ""
 
 static func role_enum_for_key(role_key: String) -> SimEnums.Role:
 	match role_key:
