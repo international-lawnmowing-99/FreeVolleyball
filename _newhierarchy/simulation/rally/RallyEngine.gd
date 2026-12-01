@@ -107,9 +107,31 @@ func _resolve_serve(ctx: RallyState) -> RallyState:
 	_record_ball_touch(ctx, outcome, "serve", ctx.serving_team, ctx.team_with_ball)
 	_log_action(ctx, "SERVE", outcome, ctx.serving_team)
 	_ball_crossed_net(ctx)
+	if outcome.metadata.has("net_cord"):
+		_record_net_cord(ctx, outcome.metadata["net_cord"])
 
 	ctx.next_phase = SimEnums.Phase.Receive
 	return ctx
+
+## A serve that clipped the tape and rolled over. It is the net's touch, not a player's
+## (no actor), recorded so the replay shows the ball's new path and the record shows why
+## the reception was hard.
+func _record_net_cord(ctx: RallyState, net_cord: Dictionary) -> void:
+	var outcome := AttemptOutcome.new()
+	outcome.actor = null
+	outcome.success = true
+	outcome.terminal = false
+	outcome.metadata["action"] = "net_cord"
+	outcome.metadata["result"] = AttemptResults.NET_CORD_OVER
+	outcome.metadata["flight_origin"] = _serialise_vector3(net_cord["origin"])
+	outcome.metadata["gravity_scale"] = 1.0
+	outcome.metadata["projected_topspin"] = 1.0
+	outcome.metadata["projected_velocity"] = _serialise_vector3(net_cord["velocity"])
+	outcome.metadata["projected_target_position"] = _serialise_vector3(net_cord["target"])
+	outcome.metadata["projected_flight_time"] = float(net_cord["time"])
+	ctx.event_log.add(outcome)
+	_record_ball_touch(ctx, outcome, "net_cord", ctx.serving_team, ctx.team_with_ball)
+	_log_action(ctx, "NET CORD", outcome, ctx.serving_team)
 
 func _resolve_pass(ctx: RallyState) -> RallyState:
 
@@ -123,20 +145,28 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 		ctx.court_side_for(ctx.team_with_ball)
 	)
 	_log_phase(ctx, "pass", "Executing pass.", ctx.team_with_ball, passer)
-	if _leaves_ball(ctx, passer):
+	_play_first_contact(ctx, passer, "receive")
+	return ctx
+
+## One first contact (M2d), whoever plays it and whatever sent the ball: the player may
+## leave a ball the other team sent; otherwise PassAttempt plays it, with its difficulty
+## read from the incoming ball.
+func _play_first_contact(ctx: RallyState, player: AthleteStats, phase: String) -> void:
+	if _leaves_ball(ctx, player):
 		_ball_lands(ctx)
-		return ctx
-	if _touch_fault(ctx, passer, "receive"):
-		return ctx
-	var attempt := PassAttempt.new(passer, ctx, rng)
-
+		return
+	if _touch_fault(ctx, player, phase):
+		return
+	var attempt := PassAttempt.new(player, ctx, rng)
+	attempt.reach_distance = _distance_to_ball(ctx, ctx.team_with_ball_match_data, player, phase == "receive")
+	attempt.forced_miss = ctx.attack_count >= MAX_ATTACKS_PER_RALLY
 	var outcome := attempt.resolve()
-
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
-	_after_first_contact(ctx, outcome, "receive", "RECEIVE")
-
-	return ctx
+	var was_cover: bool = ctx.dig_is_cover
+	ctx.dig_is_cover = false
+	var label: String = "RECEIVE" if str(outcome.metadata.get("action", "")) == "receive" else ("COVER" if was_cover else "DIG")
+	_after_first_contact(ctx, outcome, str(outcome.metadata.get("action", phase)), label)
 
 ## Routes the rally on a reception or dig result. A pass the team can play goes to the
 ## setter. An overpass (going in or out) crosses to the other side, which may play it or
@@ -165,12 +195,18 @@ func _after_first_contact(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 		_ball_lands(ctx)
 
 ## The rest of a touch's recorded flight, for the players who meet it next.
+## Balls sent over this way (overpasses, sets over the net, our own shanks) are free
+## balls: slow and readable from the moment they leave the hands.
 func _flight_from_record(origin: Vector3, outcome: AttemptOutcome, sender_team: TeamData) -> Dictionary:
+	var now: float = float(outcome.metadata.get("projected_flight_time", 0.0))
 	return {
 		"origin": origin,
 		"velocity": _vector3_from_metadata(outcome.metadata.get("projected_velocity", {}), Vector3.ZERO),
 		"gravity_scale": float(outcome.metadata.get("gravity_scale", 1.0)),
-		"now": float(outcome.metadata.get("projected_flight_time", 0.0)),
+		"now": now,
+		"read_time": now,
+		"source": "free_ball",
+		"readability": PassAttempt.READABILITY["free_ball"],
 		"sender": outcome.actor,
 		"sender_team": sender_team,
 	}
@@ -256,7 +292,7 @@ func _send_over_as_free_ball(ctx: RallyState) -> void:
 	_ball_crossed_net(ctx)
 	_swap_team_with_ball(ctx)
 	_reset_sideout_assessment(ctx)
-	ctx.incoming_attack = {"block_result": DigAttempt.FREE_BALL}
+	ctx.incoming_attack = {"block_result": "free_ball"}
 	ctx.dig_is_cover = false
 	ctx.next_phase = SimEnums.Phase.Dig
 
@@ -340,7 +376,7 @@ func _resolve_defence_phase(ctx:RallyState) -> RallyState:
 	ctx.incoming_attack = {
 		"unblocked": str(block_outcome.metadata.get("reason", "")) == "no_reachable_blocker",
 		"attacker": ctx.chosen_set_option.get("attacker", null),
-		"spike_skill": float(ctx.chosen_set_option.get("spike_skill", DigAttempt.DEFAULT_SPIKE_SKILL)),
+		"spike_skill": float(ctx.chosen_set_option.get("spike_skill", 60.0)),
 		"set_difficulty": float(ctx.chosen_set_option.get("set_difficulty", 0.45)),
 		"block_result": block_result,
 	}
@@ -348,11 +384,18 @@ func _resolve_defence_phase(ctx:RallyState) -> RallyState:
 	var touched: bool = block_result != AttemptResults.BLOCK_NO_TOUCH
 	var sender: AthleteStats = block_outcome.actor if touched else ctx.incoming_attack.get("attacker")
 	var sender_team: TeamData = ctx.team_without_ball if touched else ctx.team_with_ball
+	# A ball past the block is read from the hitter's arm, the whole flight; one off the
+	# block's hands changed path at the block, so only the time since then counts.
+	var now: float = float(block_outcome.metadata.get("projected_flight_time", 0.0))
+	var source: String = "block" if touched else "attack"
 	ctx.incoming_flight = {
 		"origin": _vector3_from_metadata(block_outcome.metadata.get("flight_origin", {}), ctx.ball_position),
 		"velocity": _vector3_from_metadata(block_outcome.metadata.get("projected_velocity", {}), Vector3.ZERO),
 		"gravity_scale": float(block_outcome.metadata.get("gravity_scale", 1.0)),
-		"now": float(block_outcome.metadata.get("projected_flight_time", 0.0)),
+		"now": now,
+		"read_time": now if touched else float(ctx.attack_flight.get("time_to_dig", now)),
+		"source": source,
+		"readability": PassAttempt.READABILITY[source],
 		"sender": sender,
 		"sender_team": sender_team,
 	}
@@ -382,21 +425,7 @@ func _resolve_dig(ctx: RallyState) -> RallyState:
 	ctx.next_phase = SimEnums.Phase.Set
 	var digger: AthleteStats = choose_digger(ctx)
 	_log_phase(ctx, "dig", "Executing dig.", ctx.team_with_ball, digger)
-	if _leaves_ball(ctx, digger):
-		_ball_lands(ctx)
-		return ctx
-	if _touch_fault(ctx, digger, "dig"):
-		return ctx
-	var attempt := DigAttempt.new(digger, ctx, rng)
-	attempt.reach_distance = _distance_to_ball(ctx, ctx.team_with_ball_match_data, digger)
-	attempt.forced_miss = ctx.attack_count >= MAX_ATTACKS_PER_RALLY
-
-	var outcome := attempt.resolve()
-	_apply_outcome(ctx, outcome)
-	ctx.event_log.add(outcome)
-	var was_cover: bool = ctx.dig_is_cover
-	ctx.dig_is_cover = false
-	_after_first_contact(ctx, outcome, "dig", "COVER" if was_cover else "DIG")
+	_play_first_contact(ctx, digger, "dig")
 	return ctx
 
 ## The court player nearest the ball where it comes down, from where each player actually
@@ -416,13 +445,17 @@ func choose_digger(ctx: RallyState) -> AthleteStats:
 			best = athlete
 	return best
 
-func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: AthleteStats) -> float:
+## How far the player must move to the ball. For a serve reception it is measured from
+## the player's spot in the reception formation, where they stood when the ball was
+## served: the reach model counts the whole flight as time to move, so starting from a
+## tracked position the planner already moved them to would count that movement twice.
+func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: AthleteStats, from_formation: bool = false) -> float:
 	if match_data == null or athlete == null:
 		return 0.0
 	var side: float = ctx.court_side_for(match_data.team)
 	var key: String = "%s::%s" % [match_data.team.teamName, match_data.player_key_for_athlete(athlete)]
 	var position: Vector3
-	if ctx.player_tracking_states.has(key):
+	if not from_formation and ctx.player_tracking_states.has(key):
 		position = ctx.player_tracking_states[key]["position"]
 	else:
 		position = match_data.get_phase_position_for_player(athlete, "receive", side)

@@ -88,11 +88,10 @@ static func _plan_team_phase(
 		match phase:
 			"serve":
 				_plan_serve_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
-			"receive":
-				_plan_receive_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
-			"dig":
-				# A dug ball moves players like a reception; a missed one leaves them where they are.
-				if not outcome.terminal:
+			"receive", "dig":
+				# One first-contact action (M2d). A ball played moves players like a reception;
+				# one nobody reached, or a faulted contact, leaves them where they are.
+				if outcome.metadata.has("reception_target"):
 					_plan_receive_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
 			"set":
 				_plan_set_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)

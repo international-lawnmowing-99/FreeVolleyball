@@ -15,7 +15,7 @@ extends RefCounted
 ##     "rally_time": float,                                           # optional, seconds
 ##     "set_number": int,                                             # optional
 ##     "events": [ {
-##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block" | "fault" | "landing",
+##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block" | "fault" | "landing" | "net_cord",
 ##         "actor_id": String, "actor_name": String, "team": "a" | "b",
 ##         "success": bool, "terminal": bool,
 ##         "result": String,              # AttemptResults value (M2b); optional
@@ -305,8 +305,14 @@ func _credit_block(event: Dictionary, winner: String) -> void:
 		else:
 			line.block_assists += 1
 
+## Serve reception and digs are one action in the sim (M2d), but the box score keeps them
+## apart by what sent the ball: the first contact after a serve (a net cord in between
+## doesn't change that) is a reception; every other first contact is a dig.
 func _is_serve_reception(events: Array, index: int) -> bool:
-	return index > 0 and str(events[index - 1].get("action", "")) == "serve"
+	var previous := index - 1
+	while previous >= 0 and str(events[previous].get("action", "")) == "net_cord":
+		previous -= 1
+	return previous >= 0 and str(events[previous].get("action", "")) == "serve"
 
 func _team_of(event: Dictionary) -> String:
 	var team := str(event.get("team", ""))

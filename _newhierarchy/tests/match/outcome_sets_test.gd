@@ -78,7 +78,9 @@ func test_attack_error_spread_grows_with_worse_sets_and_weaker_hitters() -> void
 func test_allowed_results_lookup() -> void:
 	check(AttemptResults.is_allowed("serve", "fault"), "serve fault")
 	check(AttemptResults.is_allowed("dig", "not_reached"), "dig not reached")
-	check_false(AttemptResults.is_allowed("receive", "not_reached"), "a reception always touches the ball")
+	# One first-contact action (M2d): a serve the receiver can't reach is "not_reached" too.
+	check(AttemptResults.is_allowed("receive", "not_reached"), "a reception can miss the ball like a dig")
+	check(AttemptResults.is_allowed("net_cord", "over"), "net cord")
 	check_false(AttemptResults.is_allowed("spike", "kill"), "a kill isn't a spike result")
 	check_false(AttemptResults.is_allowed("unknown", "in_play"), "unknown action")
 

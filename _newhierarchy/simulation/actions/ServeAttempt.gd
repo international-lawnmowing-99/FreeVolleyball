@@ -40,6 +40,15 @@ const AGGRESSION_ERROR := {"safety": 0.6, "moderate": 1.0, "aggressive": 1.5}
 const TYPE_ERROR := {"underarm": 0.6, "float": 1.0, "jump": 1.3}
 ## Where the receiver plays the ball.
 const RECEIVE_CONTACT_HEIGHT: float = 0.9
+## A float's wobble at serve skill 100: how much it takes off readability (0..1).
+const FLOAT_WOBBLE: float = 0.3
+## How far into the tape (ball bottom below it, metres) a serve can clip it and still
+## roll over; deeper is a plain net fault.
+const NET_CORD_BAND: float = 0.1
+## After a net cord: share of the speed kept along the court, and of the vertical speed
+## turned into a pop upwards.
+const NET_CORD_SPEED_KEPT: float = 0.2
+const NET_CORD_POP: float = 0.2
 
 ## Where the server hits the ball, in world space. The engine sets it before resolve().
 var contact_point: Vector3 = Vector3.ZERO
@@ -51,17 +60,12 @@ func resolve() -> ServeOutcome:
 	var type_name: String = _serve_type_name(serve_type)
 	var aggression_name: String = _serve_aggression_name(serve_aggression)
 	var attack_target: Vector3 = ctx.serve_target
-	var receive_difficulty_rating: float = _receive_difficulty_rating(serve_aggression)
-	receive_difficulty_rating += _targeting_difficulty_modifier()
-	receive_difficulty_rating = clamp(receive_difficulty_rating, 0.0, 100.0)
 
 	var gravity_scale: float = 1.0
 	if serve_type == ServeType.JUMP:
 		gravity_scale = rng.randf_range(JUMP_GRAVITY_SCALE_RANGE.x, JUMP_GRAVITY_SCALE_RANGE.y)
 
 	outcome.actor = actor
-	ctx.serve_execution = float(clamp(receive_difficulty_rating / 100.0, 0.0, 1.0))
-	ctx.serve_receive_difficulty = float(clamp(receive_difficulty_rating / 100.0, 0.05, 1.0))
 
 	outcome.metadata["action"] = "serve"
 	outcome.metadata["serve_type"] = type_name
@@ -72,9 +76,6 @@ func resolve() -> ServeOutcome:
 	outcome.metadata["target_receiver_reception"] = ctx.serve_target_reception
 	outcome.metadata["topspin"] = gravity_scale
 	outcome.metadata["floating"] = serve_type == ServeType.FLOAT
-	outcome.metadata["execution"] = ctx.serve_execution
-	outcome.metadata["receive_difficulty"] = ctx.serve_receive_difficulty
-	outcome.metadata["receive_difficulty_rating"] = receive_difficulty_rating
 
 	var origin: Vector3 = contact_point
 	if attack_target == Vector3.ZERO:
@@ -109,6 +110,19 @@ func resolve() -> ServeOutcome:
 	outcome.metadata["lands_in"] = bool(flight["lands_in"])
 	outcome.metadata["out_kind"] = str(flight["out_kind"])
 	var fault: String = str(flight["fault"])
+	# How much a float wobbles (and so how hard it is to read) grows with the server's skill.
+	var wobble: float = FLOAT_WOBBLE * clampf(float(actor.serve) / 100.0, 0.0, 1.2) if serve_type == ServeType.FLOAT and actor != null else 0.0
+	outcome.metadata["wobble"] = wobble
+	var net_cord: Dictionary = {}
+	if fault == "net" and flight.has("net_clearance") and float(flight["net_clearance"]) >= -NET_CORD_BAND:
+		# The ball clips the tape. The higher it hits it the likelier it rolls over; a serve
+		# that touches the net and goes over is legal.
+		var over_chance: float = (float(flight["net_clearance"]) + NET_CORD_BAND) / NET_CORD_BAND
+		var cord_roll: float = rng.randf()
+		outcome.metadata["net_cord_roll"] = cord_roll
+		if cord_roll < over_chance:
+			net_cord = _net_cord_flight(flight["end"], BallFlight.velocity_at(actual, float(flight["end_time"]), gravity_scale))
+			fault = ""
 	if not fault.is_empty():
 		outcome.success = false
 		outcome.service_error = true
@@ -124,10 +138,30 @@ func resolve() -> ServeOutcome:
 		outcome.metadata["result"] = AttemptResults.SERVE_IN_PLAY
 		ctx.incoming_flight = {
 			"origin": origin, "velocity": actual, "gravity_scale": gravity_scale,
-			"now": float(flight["end_time"]), "sender": actor, "sender_team": ctx.team_without_ball,
+			"now": float(flight["end_time"]), "read_time": float(flight["end_time"]),
+			"source": "serve", "readability": 1.0 - wobble,
+			"sender": actor, "sender_team": ctx.team_without_ball,
 		}
+		if not net_cord.is_empty():
+			# The serve's record stops at the tape; the engine records the net cord and the
+			# ball's new path from there, which the receivers can hardly read.
+			outcome.metadata["net_cord"] = net_cord
+			ctx.incoming_flight = {
+				"origin": net_cord["origin"], "velocity": net_cord["velocity"], "gravity_scale": 1.0,
+				"now": float(net_cord["time"]), "read_time": float(net_cord["time"]),
+				"source": "serve", "readability": PassAttempt.READABILITY["net_cord"],
+				"sender": actor, "sender_team": ctx.team_without_ball,
+			}
 
 	return outcome
+
+## The ball's path after clipping the tape: it keeps a share of its speed along the
+## court and pops up a little. {"origin", "velocity", "target", "time"}; target and time
+## are where the receivers would play it.
+static func _net_cord_flight(cord_point: Vector3, incoming: Vector3) -> Dictionary:
+	var velocity := Vector3(incoming.x * NET_CORD_SPEED_KEPT, absf(incoming.y) * NET_CORD_POP + 0.5, incoming.z * NET_CORD_SPEED_KEPT)
+	var after: Dictionary = BallFlight.follow(cord_point, velocity, 1.0, RECEIVE_CONTACT_HEIGHT)
+	return {"origin": cord_point, "velocity": velocity, "target": after["end"], "time": float(after["end_time"])}
 
 ## Contact height for the serve type: underarm at the hip, a standing float at full
 ## reach, a jump serve at reach plus jump.
@@ -191,40 +225,6 @@ func _planned_serve_aggression() -> int:
 			return ServeAggression.AGGRESSIVE
 		_:
 			return ServeAggression.MODERATE
-
-func _receive_difficulty_rating(serve_aggression: int) -> float:
-	match serve_aggression:
-		ServeAggression.AGGRESSIVE:
-			return rng.randf_range(float(actor.serve) * 2.0 / 3.0, float(actor.serve))
-		ServeAggression.MODERATE:
-			return rng.randf_range(float(actor.serve) / 3.0, float(actor.serve) * 2.0 / 3.0)
-		_:
-			return rng.randf_range(0.0, float(actor.serve) / 3.0)
-
-func _targeting_difficulty_modifier() -> float:
-	if ctx.serve_target_receiver_name == "":
-		match ctx.serve_target_strategy:
-			"target_seam":
-				return 6.0
-			"target_short_zone":
-				return 3.0
-			"target_deep_middle":
-				return 2.0
-			_:
-				return 0.0
-
-	var reception_delta: float = 50.0 - ctx.serve_target_reception
-	match ctx.serve_target_strategy:
-		"target_weakest_receiver":
-			return 7.0 + reception_delta * 0.18
-		"target_middle_attacker":
-			return 5.0 + reception_delta * 0.12
-		"target_strongest_receiver":
-			return -4.0 + reception_delta * 0.08
-		"target_libero":
-			return -6.0 + reception_delta * 0.08
-		_:
-			return reception_delta * 0.1
 
 func _serve_type_name(serve_type: int) -> String:
 	match serve_type:

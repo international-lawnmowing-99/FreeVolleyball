@@ -1,23 +1,51 @@
 class_name PassAttempt
 extends Attempt
 
-## A first contact: serve reception, and through DigAttempt a dig (M2b outcome set).
+## Every first contact (M2d): serve reception, a dig off an attack or a block, a cover off
+## our own block, a free ball or an overpass. It is one action because what differs is
+## how hard the incoming ball is, and that is a continuum, so difficulty comes from the
+## ball (`RallyState.incoming_flight`), not from the action type:
+##   speed       how fast it arrives (launch speed less drag, BallFlight.arrival_speed)
+##   time        how long the player has had to read it since it became predictable
+##   readability a serve's toss or a hitter's arm read cleanly; a block deflection or a
+##               net cord changes the ball's path late, and a float wobbles
+##   spin        topspin dives (gravity scale above 1)
+## The athlete meets speed and spin with handling (`reception`) and time and readability
+## with reading (`gameRead`), blended by how much of each the ball asks for.
 ##
-## The pass aims at the setter's target. How far it misses comes from the skill-vs-
-## difficulty margin, in a random direction; misses towards the net are shortened,
-## since passers play the ball up and back rather than over. Where the ball ends up
-## decides the result:
-##   perfect    within 0.25 m of the target
-##   playable   on the passing team's side and reachable
-##   shank      so far off its own team can't play it: it lands and they lose the point
+## Two steps. First, can the player get to it? Their reach is a lunge plus how far they
+## can run in the time left after reacting. A ball they can't reach comes down (the
+## engine lands it). Then the contact is graded: the pass misses its aim by a distance
+## from the skill-vs-difficulty margin, in a random direction (misses towards the net
+## shortened, since players play the ball up rather than over), and where it ends up
+## decides the result (M2b outcome set):
+##   perfect    within the target tolerance of the aim
+##   playable   on our side and reachable
+##   shank      so far off our team can't play it: it lands and we lose the point
 ##   fault      a ball-handling fault on the contact (lift, double): the rally ends now
 ##   attackable_overpass / free_ball_overpass / overpass_out
 ##              over the net: close to it and high enough to hit, deeper, or out
+##   not_reached  the player couldn't get to it (no contact)
+## The aim and the tolerance follow difficulty: an easy ball is passed precisely to the
+## setter, while on a hard ball "up and playable" in the middle of the court is success.
+##
+## The record says "receive" for the first contact after a serve and "dig" for every
+## other first contact, so the box score keeps reception and dig lines apart.
 
 const GRAVITY: float = 9.8
 const PASS_TOPSPIN: float = 1.0
+## Target tolerance for "perfect": precise on an easy ball, loose on the hardest.
 const PERFECT_DISTANCE: float = 0.25
-## Margin (skill roll minus difficulty) at or above which the pass hits the target.
+const HARD_PERFECT_DISTANCE: float = 1.5
+## Box-score grade "good" (rather than "poor") for a playable pass this close to the aim.
+const GOOD_PASS_DISTANCE: float = 1.5
+const HARD_GOOD_PASS_DISTANCE: float = 3.0
+## On a hard ball the aim moves from the setter's spot to "up in the middle": this far off
+## the net, fully so from SAFE_AIM_FULL difficulty.
+const SAFE_AIM_DEPTH: float = 3.0
+const SAFE_AIM_START: float = 0.3
+const SAFE_AIM_FULL: float = 0.7
+## Margin (skill roll minus difficulty rating) at or above which the pass hits the aim.
 const PERFECT_MARGIN: float = 20.0
 ## Metres of miss per point of margin below PERFECT_MARGIN (before the random spread).
 const MISS_PER_MARGIN_POINT: float = 0.055
@@ -35,46 +63,105 @@ const OVERPASS_CONTACT_HEIGHT: float = 1.0
 const PLAYABLE_PASS_HEIGHT: float = 2.5
 const FAULT_CHANCE_GOOD_MARGIN: float = 0.003
 const FAULT_CHANCE_BAD_MARGIN: float = 0.01
-## Box-score grade for a playable pass this close to the target.
-const GOOD_PASS_DISTANCE: float = 1.5
+
+## Difficulty, 0 (a slow, clean, early-read ball) to 1. Weights of the four inputs.
+const SPEED_WEIGHT: float = 0.2
+const TIME_WEIGHT: float = 0.3
+const UNREADABLE_WEIGHT: float = 0.45
+const SPIN_WEIGHT: float = 0.05
+## Speeds (m/s) between which speed goes from no difficulty to full.
+const EASY_SPEED: float = 8.0
+const HARD_SPEED: float = 30.0
+## Read time (seconds, scaled by readability) at or above which time adds no difficulty,
+## and the span below it over which it adds all of it.
+const AMPLE_READ_TIME: float = 1.0
+const READ_TIME_SPAN: float = 0.7
+## Difficulty 0..1 as a rating on the skill scale (ratings are roughly 0-100).
+const DIFFICULTY_RATING_SCALE: float = 120.0
+## gameRead (about 0.5-2.5) on the 0-100 skill scale.
+const READING_PER_GAME_READ: float = 45.0
+## Reaching the ball: delay before moving, then a lunge plus running.
+const REACTION_BASE: float = 0.2
+const REACTION_POOR_READER: float = 0.2
+const REACTION_UNREADABLE: float = 0.25
+const LUNGE_REACH: float = 1.6
+## Share of top running speed averaged over a short sprint from a standing start.
+const RUN_EFFICIENCY: float = 0.75
+const DEFAULT_RUN_SPEED: float = 6.0
+const MIN_TOUCH_CHANCE: float = 0.03
+const MAX_TOUCH_CHANCE: float = 0.98
+## How readable each kind of incoming ball is, 1 = completely.
+const READABILITY := {"serve": 1.0, "attack": 0.9, "block": 0.3, "free_ball": 1.0, "net_cord": 0.0}
+
+## Metres the player must move to the ball. The engine fills it in from tracking.
+var reach_distance: float = 0.0
+## Set by the engine when the rally has hit its length cap: the ball goes down.
+var forced_miss: bool = false
 
 func resolve() -> AttemptOutcome:
 	var outcome: AttemptOutcome = AttemptOutcome.new()
-	var receive_difficulty_rating: float = _receive_difficulty_rating()
-	var pass_roll: float = rng.randf_range(0.0, float(actor.reception))
-	var margin: float = pass_roll - receive_difficulty_rating
-	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var ball: Dictionary = describe_incoming(ctx.incoming_flight, ctx.ball_velocity)
+	var difficulty: float = difficulty_for(ball)
+	var touch_chance: float = 0.0 if forced_miss or actor == null else touch_chance_for(actor, ball, reach_distance)
+	var touch_roll: float = rng.randf()
 
 	outcome.actor = actor
-	outcome.metadata["action"] = "receive"
-	outcome.metadata["pass_roll"] = pass_roll
-	outcome.metadata["receive_difficulty_rating"] = receive_difficulty_rating
-	outcome.metadata["roll_off_difference"] = margin
+	outcome.metadata["action"] = "receive" if str(ball["source"]) == "serve" else "dig"
+	outcome.metadata["cover"] = ctx.dig_is_cover
+	outcome.metadata["incoming_source"] = str(ball["source"])
+	outcome.metadata["incoming_speed"] = float(ball["speed"])
+	outcome.metadata["read_time"] = float(ball["read_time"])
+	outcome.metadata["readability"] = float(ball["readability"])
+	outcome.metadata["difficulty"] = difficulty
+	outcome.metadata["reach_distance"] = reach_distance
+	outcome.metadata["touch_chance"] = touch_chance
 	outcome.metadata["incoming_ball"] = _serialise_ball_state(ctx.ball_position, ctx.ball_velocity, ctx.ball_topspin)
+	if forced_miss:
+		outcome.metadata["rally_cap"] = true
 
-	var ideal_target: Vector3 = _perfect_pass_target()
-	var ideal_local: Vector3 = CourtGeometry.to_team_relative(ideal_target, side)
+	if touch_roll >= touch_chance:
+		# No contact. Not a fault: the ball comes down and the engine records where it lands.
+		outcome.success = false
+		outcome.terminal = false
+		outcome.metadata["result"] = AttemptResults.DIG_NOT_REACHED
+		outcome.metadata["reception_grade"] = "error"
+		return outcome
+
+	var rating: float = difficulty * DIFFICULTY_RATING_SCALE
+	var skill: float = effective_skill(actor, ball)
+	var pass_roll: float = rng.randf_range(0.0, skill)
+	var margin: float = pass_roll - rating
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	outcome.metadata["effective_skill"] = skill
+	outcome.metadata["pass_roll"] = pass_roll
+	outcome.metadata["receive_difficulty_rating"] = rating
+	outcome.metadata["roll_off_difference"] = margin
+
+	var setter_target: Vector3 = _perfect_pass_target()
+	var aim_local: Vector3 = aim_for(CourtGeometry.to_team_relative(setter_target, side), difficulty)
+	var aim: Vector3 = CourtGeometry.to_world(aim_local, side)
+	var tolerance: Dictionary = tolerance_for(difficulty)
 	var miss: float = miss_distance_for(margin) * rng.randf_range(0.5, 1.5)
 	var angle: float = rng.randf_range(-PI, PI)
 	var offset := Vector2(cos(angle), sin(angle)) * miss
 	if offset.x < 0.0:
 		offset.x *= TOWARD_NET_SCALE
-	var landing_local := Vector3(ideal_local.x + offset.x, ideal_local.y, ideal_local.z + offset.y)
+	var landing_local := Vector3(aim_local.x + offset.x, aim_local.y, aim_local.z + offset.y)
 	if landing_local.x < 0.0:
 		landing_local.x *= OVERPASS_CARRY
 	var miss_from_target: float = offset.length()
 	var fault_roll: float = rng.randf()
 	var fault_chance: float = FAULT_CHANCE_GOOD_MARGIN if margin >= 0.0 else FAULT_CHANCE_BAD_MARGIN
 
-	var result: String = classify(landing_local, miss_from_target, fault_roll < fault_chance)
+	var result: String = classify(landing_local, miss_from_target, fault_roll < fault_chance, float(tolerance["perfect"]))
 	var reception_target: Vector3
 	var ball_max_height: float
 	match result:
 		AttemptResults.PASS_PERFECT:
-			reception_target = ideal_target
+			reception_target = aim
 			ball_max_height = _perfect_pass_max_height(reception_target)
 		AttemptResults.PASS_PLAYABLE:
-			landing_local.y = ideal_local.y if miss_from_target < 1.0 else PLAYABLE_PASS_HEIGHT
+			landing_local.y = aim_local.y if miss_from_target < 1.0 else PLAYABLE_PASS_HEIGHT
 			reception_target = CourtGeometry.to_world(landing_local, side)
 			ball_max_height = _standard_pass_max_height(reception_target)
 		AttemptResults.PASS_FAULT:
@@ -103,7 +190,8 @@ func resolve() -> AttemptOutcome:
 		outcome.point_winner = ctx.team_without_ball
 	outcome.metadata["result"] = result
 	outcome.metadata["miss_distance"] = miss_from_target
-	outcome.metadata["reception_grade"] = reception_grade_for(result, miss_from_target)
+	outcome.metadata["perfect_tolerance"] = float(tolerance["perfect"])
+	outcome.metadata["reception_grade"] = reception_grade_for(result, miss_from_target, float(tolerance["good"]))
 	outcome.metadata["reception_target"] = _serialise_vector3(reception_target)
 	outcome.metadata["projected_target_position"] = _serialise_vector3(reception_target)
 	outcome.metadata["ball_max_height"] = ball_max_height
@@ -113,13 +201,92 @@ func resolve() -> AttemptOutcome:
 
 	return outcome
 
+## The incoming ball as the player meets it: {"source", "speed", "read_time",
+## "readability", "spin"}. `flight` is RallyState.incoming_flight; with none (an unknown
+## ball) it is treated as a clean, readable ball at the given velocity.
+static func describe_incoming(flight: Dictionary, fallback_velocity: Vector3 = Vector3.ZERO) -> Dictionary:
+	if flight.is_empty():
+		return {"source": "free_ball", "speed": fallback_velocity.length(), "read_time": AMPLE_READ_TIME, "readability": 1.0, "spin": 1.0}
+	var gravity_scale: float = float(flight.get("gravity_scale", 1.0))
+	var now: float = float(flight.get("now", 0.0))
+	var origin: Vector3 = flight.get("origin", Vector3.ZERO)
+	var velocity: Vector3 = flight.get("velocity", Vector3.ZERO)
+	var at_contact: Vector3 = BallFlight.velocity_at(velocity, now, gravity_scale)
+	var travelled: float = Vector2(velocity.x, velocity.z).length() * now
+	var source: String = str(flight.get("source", "free_ball"))
+	return {
+		"source": source,
+		"speed": BallFlight.arrival_speed(at_contact.length(), travelled),
+		"read_time": float(flight.get("read_time", now)),
+		"readability": float(flight.get("readability", READABILITY.get(source, 1.0))),
+		"spin": gravity_scale,
+	}
+
+## 0 (easy) to 1 (as hard as a ball gets).
+static func difficulty_for(ball: Dictionary) -> float:
+	var terms: Dictionary = difficulty_terms(ball)
+	return clampf(
+		SPEED_WEIGHT * float(terms["speed"]) + TIME_WEIGHT * float(terms["time"])
+			+ UNREADABLE_WEIGHT * float(terms["unreadable"]) + SPIN_WEIGHT * float(terms["spin"]),
+		0.0, 1.0)
+
+## Each input as 0..1.
+static func difficulty_terms(ball: Dictionary) -> Dictionary:
+	var readability: float = clampf(float(ball.get("readability", 1.0)), 0.0, 1.0)
+	var useful_time: float = float(ball.get("read_time", AMPLE_READ_TIME)) * readability
+	return {
+		"speed": clampf((float(ball.get("speed", 0.0)) - EASY_SPEED) / (HARD_SPEED - EASY_SPEED), 0.0, 1.0),
+		"time": clampf((AMPLE_READ_TIME - useful_time) / READ_TIME_SPAN, 0.0, 1.0),
+		"unreadable": 1.0 - readability,
+		"spin": clampf((float(ball.get("spin", 1.0)) - 1.0) / 2.0, 0.0, 1.0),
+	}
+
+## The athlete's skill against this ball: handling (reception) for pace and spin, reading
+## (gameRead) for time and readability, weighted by how much of each the ball demands.
+static func effective_skill(athlete: AthleteStats, ball: Dictionary) -> float:
+	var handling: float = float(athlete.reception) if athlete != null else 0.0
+	var reading: float = clampf(float(athlete.gameRead) * READING_PER_GAME_READ, 0.0, 100.0) if athlete != null else 0.0
+	var terms: Dictionary = difficulty_terms(ball)
+	var pace_load: float = float(terms["speed"]) + float(terms["spin"])
+	var read_load: float = float(terms["time"]) + float(terms["unreadable"])
+	if pace_load + read_load < 0.01:
+		return handling
+	return (handling * pace_load + reading * read_load) / (pace_load + read_load)
+
+## Chance the player gets to the ball at all: after a reaction delay (longer for a poor
+## reader or an unreadable ball) they can lunge LUNGE_REACH plus run part of their speed.
+static func touch_chance_for(athlete: AthleteStats, ball: Dictionary, distance: float) -> float:
+	var read: float = clampf(float(athlete.gameRead) / 2.0, 0.0, 1.0) if athlete != null else 0.5
+	var readability: float = clampf(float(ball.get("readability", 1.0)), 0.0, 1.0)
+	var delay: float = REACTION_BASE + REACTION_POOR_READER * (1.0 - read) + REACTION_UNREADABLE * (1.0 - readability)
+	var move_time: float = maxf(float(ball.get("read_time", AMPLE_READ_TIME)) - delay, 0.0)
+	var run_speed: float = float(athlete.speed) if athlete != null and athlete.speed > 0.0 else DEFAULT_RUN_SPEED
+	var reach: float = LUNGE_REACH + run_speed * move_time * RUN_EFFICIENCY
+	var ratio: float = maxf(distance, 0.0) / reach
+	return clampf(1.0 - smoothstep(0.7, 1.5, ratio), MIN_TOUCH_CHANCE, MAX_TOUCH_CHANCE)
+
+## Where the player aims, in team-relative space: the setter's spot on an easy ball,
+## moving to "up in the middle", SAFE_AIM_DEPTH off the net, as the ball gets harder.
+static func aim_for(setter_spot_local: Vector3, difficulty: float) -> Vector3:
+	var safety: float = clampf((difficulty - SAFE_AIM_START) / (SAFE_AIM_FULL - SAFE_AIM_START), 0.0, 1.0)
+	var safe := Vector3(maxf(setter_spot_local.x, SAFE_AIM_DEPTH), setter_spot_local.y, 0.0)
+	return setter_spot_local.lerp(safe, safety)
+
+## How close to the aim counts as perfect, and as good (box score), for this difficulty.
+static func tolerance_for(difficulty: float) -> Dictionary:
+	var d: float = clampf(difficulty, 0.0, 1.0)
+	return {
+		"perfect": lerpf(PERFECT_DISTANCE, HARD_PERFECT_DISTANCE, d),
+		"good": lerpf(GOOD_PASS_DISTANCE, HARD_GOOD_PASS_DISTANCE, d),
+	}
+
 ## Metres the pass misses its target by, before the random spread.
 static func miss_distance_for(margin: float) -> float:
 	return maxf(PERFECT_MARGIN - margin, 0.0) * MISS_PER_MARGIN_POINT
 
 ## The pass result for where the ball ends up, in the passing team's frame (+x from the
 ## net into its own half). A negative x is over the net.
-static func classify(landing_local: Vector3, miss_from_target: float, faulted: bool) -> String:
+static func classify(landing_local: Vector3, miss_from_target: float, faulted: bool, perfect_distance: float = PERFECT_DISTANCE) -> String:
 	if faulted:
 		return AttemptResults.PASS_FAULT
 	if landing_local.x < 0.0:
@@ -133,23 +300,20 @@ static func classify(landing_local: Vector3, miss_from_target: float, faulted: b
 			or landing_local.x > CourtGeometry.HALF_LENGTH + PLAYABLE_OVERRUN \
 			or absf(landing_local.z) > CourtGeometry.HALF_WIDTH + PLAYABLE_OVERRUN:
 		return AttemptResults.PASS_SHANK
-	if miss_from_target < PERFECT_DISTANCE:
+	if miss_from_target < perfect_distance:
 		return AttemptResults.PASS_PERFECT
 	return AttemptResults.PASS_PLAYABLE
 
 ## The box score's reception grade (M9) for a pass result.
-static func reception_grade_for(result: String, miss_from_target: float) -> String:
+static func reception_grade_for(result: String, miss_from_target: float, good_distance: float = GOOD_PASS_DISTANCE) -> String:
 	match result:
 		AttemptResults.PASS_PERFECT:
 			return "perfect"
 		AttemptResults.PASS_PLAYABLE:
-			return "good" if miss_from_target < GOOD_PASS_DISTANCE else "poor"
+			return "good" if miss_from_target < good_distance else "poor"
 		AttemptResults.PASS_ATTACKABLE_OVERPASS, AttemptResults.PASS_FREE_BALL_OVERPASS:
 			return "poor"
 	return "error"
-
-func _receive_difficulty_rating() -> float:
-	return float(clamp(ctx.serve_receive_difficulty, 0.05, 1.0) * 100.0)
 
 func _perfect_pass_target() -> Vector3:
 	var side_with_ball: float = ctx.court_side_for(ctx.team_with_ball)

@@ -42,12 +42,13 @@ var attack_flight: Dictionary = {}
 ## The flight of the ball now coming down, so the players about to play it can judge where
 ## it will land (and leave it), and so a ball nobody plays can be landed:
 ## {"origin", "velocity", "gravity_scale", "now" (seconds into the flight at
-##  ball_position), "sender" (who touched it last), "sender_team"}. Empty when unknown.
+##  ball_position), "sender" (who touched it last), "sender_team", "source" ("serve",
+##  "attack", "block", "free_ball"), "readability" (0..1), "read_time" (seconds the
+##  receiver has had to read it)}. Empty when unknown. PassAttempt reads its difficulty
+## from this (M2d).
 var incoming_flight: Dictionary = {}
 ## True when the next dig is the attacking team covering its own ball off the block.
 var dig_is_cover: bool = false
-var serve_execution: float = 0.5
-var serve_receive_difficulty: float = 0.5
 var serve_target: Vector3 = Vector3.ZERO
 var serve_type: String = ""
 var serve_aggression: String = ""

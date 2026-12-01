@@ -136,6 +136,30 @@ static func perturbed(velocity: Vector3, elevation: float, azimuth: float, speed
 	var new_horizontal: float = speed * cos(angle)
 	return Vector3(cos(heading) * new_horizontal, speed * sin(angle), sin(heading) * new_horizontal)
 
+## A ball already over the net (after a net cord, say): where it can be played (at
+## contact_height on the way down) and where it lands. Same keys as judge(), no fault.
+static func follow(origin: Vector3, velocity: Vector3, gravity_scale: float, contact_height: float) -> Dictionary:
+	var landing_time: float = time_to_descend_to(origin, velocity, 0.0, gravity_scale)
+	var landing: Vector3 = position_at(origin, velocity, maxf(landing_time, 0.0), gravity_scale)
+	var result: Dictionary = _landing_summary(landing, landing_time)
+	var contact_time: float = time_to_descend_to(origin, velocity, contact_height, gravity_scale)
+	if contact_time > 0.0:
+		result["end"] = position_at(origin, velocity, contact_time, gravity_scale)
+		result["end_time"] = contact_time
+	return result
+
+static func _landing_summary(landing: Vector3, landing_time: float) -> Dictionary:
+	var lands_inside: bool = lands_in(landing)
+	return {
+		"landing": landing,
+		"landing_time": maxf(landing_time, 0.0),
+		"lands_in": lands_inside,
+		"out_kind": "" if lands_inside else ("long" if absf(landing.x) > CourtGeometry.HALF_LENGTH else "wide"),
+		"fault": "",
+		"end": landing,
+		"end_time": maxf(landing_time, 0.0),
+	}
+
 ## Speed on arrival after `distance` metres of drag.
 static func arrival_speed(launch_speed: float, distance: float) -> float:
 	return launch_speed * maxf(1.0 - DRAG_LOSS_PER_METRE * distance, 0.3)
@@ -152,16 +176,7 @@ static func judge(origin: Vector3, velocity: Vector3, gravity_scale: float, net_
 	var landing_time: float = time_to_descend_to(origin, velocity, 0.0, gravity_scale)
 	var landing: Vector3 = position_at(origin, velocity, maxf(landing_time, 0.0), gravity_scale)
 	var crossing: Dictionary = net_crossing(origin, velocity, net_height, gravity_scale)
-	var lands_inside: bool = lands_in(landing)
-	var result := {
-		"landing": landing,
-		"landing_time": maxf(landing_time, 0.0),
-		"lands_in": lands_inside,
-		"out_kind": "" if lands_inside else ("long" if absf(landing.x) > CourtGeometry.HALF_LENGTH else "wide"),
-		"fault": "",
-		"end": landing,
-		"end_time": maxf(landing_time, 0.0),
-	}
+	var result: Dictionary = _landing_summary(landing, landing_time)
 	if crossing.is_empty() or (landing_time >= 0.0 and float(crossing["time"]) > landing_time):
 		result["fault"] = "net"
 		return result

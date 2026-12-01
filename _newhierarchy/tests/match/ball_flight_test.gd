@@ -153,7 +153,7 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 		for index in range(events.size()):
 			var event: Dictionary = events[index]
 			var action := str(event.get("action", ""))
-			if not action in ["serve", "spike", "block", "landing"]:
+			if not action in ["serve", "spike", "block", "landing", "net_cord"]:
 				continue
 			var metadata: Dictionary = event.get("metadata", {})
 			var origin := _vec(metadata.get("flight_origin", {}))
@@ -183,6 +183,9 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 					serve_faults += 1 if faulted else 0
 				else:
 					spike_errors += 1 if faulted else 0
+				# A serve that clips the tape and rolls over (a net cord) is legal and in play.
+				if action == "serve" and metadata.has("net_cord") and str(judged["fault"]) == "net" and recorded.is_empty():
+					continue
 				if str(judged["fault"]) != recorded:
 					fault_mismatch.append("%s: judged '%s', recorded '%s'" % [action, judged["fault"], recorded])
 				if not faulted and bool(event.get("terminal", false)):
