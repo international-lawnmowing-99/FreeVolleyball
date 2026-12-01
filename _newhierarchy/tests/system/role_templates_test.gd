@@ -20,17 +20,26 @@ var system: TeamSystem
 var team_data: TeamData
 var tmd: TeamMatchData
 var strategy: TeamStrategy
+## The match's own athletes in starting order. The match plays with copies of the
+## club's athletes (sim rule 6), so slots come from these, not `team_data.courtPlayers`.
+var starting_order: Array[AthleteStats]
 
 func before_each() -> void:
 	system = RoleTemplates.five_one_system()
 	team_data = F.team(F.FIVE_ONE)
 	tmd = F.match_data(team_data)
 	strategy = team_data.teamStrategy
+	starting_order = tmd.court_players.duplicate()
 
-## The court is in the 5-1's slot order, so a player's slot is their index in the
+## The court starts in the 5-1's slot order, so a player's slot is their index in the
 ## starting lineup, and their own court position picks the system rotation.
+func _slot(athlete: AthleteStats) -> int:
+	var slot := starting_order.find(athlete)
+	check(slot >= 0, "%s is not a match athlete" % athlete.firstName)
+	return slot
+
 func _instructions(athlete: AthleteStats, phase: int = RoleException.Phase.RECEIVE) -> Dictionary:
-	var slot := team_data.courtPlayers.find(athlete)
+	var slot := _slot(athlete)
 	return system.instructions_for(slot, TeamSystem.rotation_for(slot, athlete.rotationPosition), phase)
 
 func _each_rotation(check_player: Callable) -> void:
@@ -93,8 +102,8 @@ func test_attack_lanes_match_today_except_back_row_middles() -> void:
 			return
 		check_eq(lane, BUCKET_LANES[bucket], "attack lane: %s (today %s)" % [_where(athlete), bucket])
 		# Also for transition attacks, where today's code is the same.
-		var transition := system.instructions_for(team_data.courtPlayers.find(athlete),
-			TeamSystem.rotation_for(team_data.courtPlayers.find(athlete), athlete.rotationPosition), RoleException.Phase.TRANSITION)
+		var transition := system.instructions_for(_slot(athlete),
+			TeamSystem.rotation_for(_slot(athlete), athlete.rotationPosition), RoleException.Phase.TRANSITION)
 		check_eq(int(transition.front_attack_lane if front else transition.back_attack_lane), lane, "transition: %s" % _where(athlete)))
 
 func test_outside_in_position_two_holds_position() -> void:
