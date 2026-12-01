@@ -13,7 +13,7 @@ extends RefCounted
 ##     "serving_team": "a" | "b",
 ##     "point_winner": "a" | "b",
 ##     "events": [ {
-##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block",
+##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block" | "fault",
 ##         "actor_id": String, "actor_name": String, "team": "a" | "b",
 ##         "success": bool, "terminal": bool,
 ##         "reception_grade": "perfect" | "good" | "poor" | "error",  # receive only
@@ -26,7 +26,9 @@ extends RefCounted
 ## with the score. The last contact by the team that won the point earns it
 ## (kill, ace or block); a losing team's own terminal contact is an error.
 
-const CONCEDED_BY_ERROR := {"serve": &"service_errors", "spike": &"attack_errors", "set": &"setting_errors"}
+## A touch-rule fault (four touches, double contact) is a ball-handling error, so it
+## counts with setting errors.
+const CONCEDED_BY_ERROR := {"serve": &"service_errors", "spike": &"attack_errors", "set": &"setting_errors", "fault": &"setting_errors"}
 
 var result: MatchResult = MatchResult.new()
 

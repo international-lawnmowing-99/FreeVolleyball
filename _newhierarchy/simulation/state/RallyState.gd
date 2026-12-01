@@ -22,7 +22,21 @@ var current_team: TeamData
 var rally_number: int
 var next_phase:SimEnums.Phase = SimEnums.Phase.PreMatch
 
+## Every ball contact in the rally, blocks included (drives the replay's touch index).
 var touch_count: int = 0
+## Contacts by the team with the ball since the ball last came to its side. A block touch
+## doesn't count, and the count restarts when the ball crosses the net (M2).
+var team_touches: int = 0
+## Who made the last team contact, for the double-contact rule. Cleared by a block touch,
+## since a blocker may play the ball again straight after.
+var last_toucher: AthleteStats = null
+## Attacks so far this rally (the rally-length measure the cap and tests use).
+var attack_count: int = 0
+## The attack the next dig or cover has to play, kept after the set assessment is reset:
+## {"attacker", "spike_skill", "set_difficulty", "block_result"}.
+var incoming_attack: Dictionary = {}
+## True when the next dig is the attacking team covering its own ball off the block.
+var dig_is_cover: bool = false
 var serve_execution: float = 0.5
 var serve_receive_difficulty: float = 0.5
 var serve_target: Vector3 = Vector3.ZERO
