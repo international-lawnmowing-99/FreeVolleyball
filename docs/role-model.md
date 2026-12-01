@@ -336,10 +336,10 @@ match fingerprint identical; behaviour changes only once the new model reproduce
      position, so exceptions work whatever order the lineup is in.
    - *Set preference:* the "middle" or "outside" kind used for `prefer_*_sets` follows the
      role's unresolved front attack lane.
-   - *One known difference:* today a back-row middle attacks from the front-row middle spot,
-     which isn't legal. The template keeps them as an option from the back-row middle lane,
-     so M5f moves that contact behind the 3 m line (a fingerprint change). Managers can give a
-     back-row middle any back-row lane, or a `decoy_lane` to dummy a quick from the front.
+   - *Back-row middles:* until M5f a back-row middle waited for the set at the front-row
+     middle spot. The template attacks from the back-row middle lane, and M5f made the sim
+     follow it. Managers can give a back-row middle any back-row lane, or a `decoy_lane` to
+     dummy a quick from the front.
 3. **M5c. RoleResolver and the rules filter.** Implement 2.4/2.5 with unit tests per layer, but
    don't use it yet. *(Done.)* `RoleResolver.behaviours_for(match_data, athlete, phase, situation)` stacks the
    layers in this order:
@@ -390,6 +390,18 @@ match fingerprint identical; behaviour changes only once the new model reproduce
      - Open: with no setter on court, the fallback is now the best raw `set` rating, not
        the lineup's setter score. That doesn't happen in seeded matches (substitutes keep
        the outgoing role).
+   - *M5f (Done.)* Attack options read roles:
+     - `SetPlayAnalysis._eligible_attackers` and the bail-out (`choose_attacker`) use
+       `TeamAttackStrategy.can_attack` (resolved `attack_lane`, libero rules included).
+     - Attack spots come from the resolved lane (`attack_role_bucket`).
+     - `RoleResolver.attack_kind` (middle / outside / other, from the role's own front lane)
+       groups attackers for `prefer_*_sets`, option stats, the "middle" attack lane and serve
+       targeting.
+     - Two commits. The first kept the fingerprint identical, using two marked legacy
+       branches. The second removed them deliberately: a back-row middle now waits behind
+       the 3 m line instead of at the front-row middle spot, and a front-row setter in
+       position 3 uses the common right-side spot. Only player positions changed; rally
+       counts and set scores in the probe matches are identical.
 5. **M5h. Slot assignment and role fit.** Roles move to lineup slots, `AthleteStats.role` and
    `Enums.Role` are removed, behaviours declare their attribute demands, and fit-based lineup
    selection replaces the setter/middle/outside requirement counts. Squad and scouting screens

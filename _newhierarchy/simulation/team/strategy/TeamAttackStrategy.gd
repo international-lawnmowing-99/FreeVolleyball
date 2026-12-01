@@ -14,7 +14,6 @@ const OUTLET_ATTACK_ORDER: Array[int] = [4, 2, 3, 1, 6, 5]
 ## Where each attacking job waits for the set (after the pass, before the run-up).
 const ATTACK_TRANSITION_BY_ROLE := {
 	"outside_left": Vector3(4.7, 0.0, 3.55),
-	"outside_right": Vector3(4.7, 0.0, -3.55),
 	"middle": Vector3(3.5, 0.0, 0.0),
 	"opposite_front": Vector3(4.1, 0.0, -2.65),
 	"back_left": Vector3(6.7, 0.0, 1.6),
@@ -25,7 +24,6 @@ const ATTACK_TRANSITION_BY_ROLE := {
 ## Where each attacking job contacts the ball.
 const ATTACK_CONTACT_BY_ROLE := {
 	"outside_left": Vector3(1.1, 0.0, 4.05),
-	"outside_right": Vector3(1.1, 0.0, -4.05),
 	"middle": Vector3(0.9, 0.0, 0.0),
 	"opposite_front": Vector3(1.3, 0.0, -3.15),
 	"back_left": Vector3(5.5, 0.0, 2.4),
@@ -90,15 +88,7 @@ func attack_role_bucket(athlete: AthleteStats, team_match_data: TeamMatchData = 
 	if lane == PlayerRoleDefinition.Lane.NONE:
 		lane = PlayerRoleDefinition.lane_for_position(int(instructions.physical_position))
 	if instructions.is_front_row:
-		# Legacy, removed in the next commit: a non-pin, non-middle attacker in position 3
-		# (a front-row setter) used a second right-side spot.
-		if int(instructions.physical_position) == 3 and RoleResolver.attack_kind(team_match_data, athlete) == "other":
-			return "outside_right"
 		return FRONT_BUCKETS.get(lane, "middle")
-	# Legacy, removed in the next commit: a back-row middle waited at the front-row
-	# middle spot.
-	if RoleResolver.attack_kind(team_match_data, athlete) == "middle":
-		return "middle"
 	return BACK_BUCKETS.get(lane, "back_middle")
 
 func attack_transition_local(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
