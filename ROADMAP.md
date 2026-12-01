@@ -370,7 +370,22 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 ## 6. Still open
 
-Nothing at the moment. Add new questions here as they come up.
+Questions about reusing legacy code in the current iteration (M2c, M2b, M3 and the code they touch). Section 9 gives the file-level context. Each question has my recommendation in brackets.
+
+1. **Score.** `Scenes/Score.gd` is the only legacy scene script the sim uses (`MatchSimulation.gd`, `MatchStatsRecorder.gd`). Move it into `simulation/match/` now with the same API? [Yes. It is small and depends only on `TeamData`.]
+2. **AthleteStats.** About 30 files in `_newhierarchy` still use it. For M2c, should I keep it and read only the serve, reception, spike, block and set fields, or start F4 first? [Keep it. F4 should not block M2c.]
+3. **Serve solver order.** Should I port `Maths.CalculateBallOverNetVelocity` as it is, to get a regression baseline, and then make the M2c changes (speed first, net clearance as the result)? Or go straight to the speed-first solver? [Baseline first, in its own commit, so the fingerprint change can be explained.]
+4. **Serve inaccuracy.** The legacy human serve uses `(100 − serve) / 25` metres as target spread. Use that as the starting point for the M2c execution error (item 4), so that calibration stays comparable? [Yes, as the starting value only.]
+5. **Snick block.** `BlockResolver.SnickBlock` sends the ball back over the net with a new target. M2b has no outcome for it. Map it to "deflection onward", or add an outcome? [Map it to deflection onward.]
+6. **Blocker reach.** The legacy code checks each blocker's reach height at the net crossing and resolves a roll-off between two blockers. Keep this geometric reach test in `BlockAttempt`, and leave the who-commits decision to M3b? [Yes.]
+7. **Attack types.** `AthleteSpikeState.ChooseSpikingStrategy` picks among a menu of attacks after reading the block and defence. Is M3's list (spike, controlled spike, tip, tooling the block, recycling off the block) the full set for the first version? [Yes, add the others later.]
+8. **Bad sets and dumps.** `TeamSet.gd` (835 lines) has bad-set rolls, scrambles, dumps and out-of-system setter search. Should M2b's set outcomes (imperfect on own side, over the net, fault) be the only bad-set rule, or should I bring over the dump rules too? [Only the outcomes now, dumps in M3.]
+9. **Legacy serve states.** `AthleteComputerServeState` and `AthleteHumanServeState` are the only serve choosers that cover serve type and aggression. Keep them as reference for the M7b `DecisionProvider`, and delete them at R7? [Yes.]
+10. **PseudoTeam.** `Scripts/MatchScene/PseudoTeam.gd` simulates rotations, subs and libero changes without nodes. Is that worth porting into M6, or should M6 use `RoleLineupValidator` directly? [Check the validator first. Port only what it misses.]
+11. **Debug and test scenes.** Delete all of them (`debugCube`, `debugCylinder`, `debugSphere`, `makehumanTest`, `Lads`, `Fatness test`, `woman giving finger`, `new new woman import`), or keep any assets? [Delete the code; keep only assets a later chunk needs.]
+12. **Finance and training scenes.** `FinanceScene.tscn` and `TrainingScene.tscn` have no scripts. Keep them as layout references for E3 and A2, or delete them now? [Keep until E3 and A2 start.]
+13. **Box-score columns.** Should M9 and the G5 stats screen use the legacy columns (serve, passing, set, attack, block) from `PlayerStatsTable`? [Yes.]
+14. **Unused evaluations.** Nothing in `_newhierarchy` calls the position evaluations in `AthleteStats.gd` (setter, libero, middle, opposite, outside, `SkillTotal`). Port them into `AthleteData` with F4, or drop them? [Check the role model's needs first, then port with F4.]
 
 ## 7. Where the design documents landed
 
@@ -488,4 +503,115 @@ git rm --cached save_test.tres Scenes.zip Scripts.zip _newhierarchy.zip _newhier
 5. **Give managers beliefs.** Each AI manager has a "timeout faith" trait (E4) that drives *when* they call timeouts, independent of the true effect. The calling patterns found in the research make good defaults: mostly at −2 to −4, more often late in the set, rarely by the serving team.
 
 Sources: [The Truth About Timeouts](https://marklebedew.com/2016/07/07/3496) · [Timeout Studies – Loose Ends](https://marklebedew.com/2016/07/21/timeout-studies-loose-ends/) · [Timing Timeouts](https://marklebedew.com/2013/12/01/timing-timeouts) · [Timeouts In Beach Volleyball](https://marklebedew.com/2019/11/05/timeouts-in-beach-volleyball/) · [Huynh et al. 2025](https://openresearch-repository.anu.edu.au/entities/publication/1d92088a-d838-46b8-9f5d-a34310604d66) · [Fernández-Echeverría et al. 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6844263) · [Gold Medal Squared on Trinsey](https://goldmedalsquared.com/post/when-do-volleyball-timeouts-work-best) · [evollve (NCAA)](https://evollve.substack.com/p/dont-just-do-something-stand-there)
+
+## 9. Legacy code inventory
+
+Written 2026-12-01 from the function headers, comments and the parts of each file the roadmap needed (not every line of the 11.6k). Line counts are for each file. Chunk IDs show who owns the decision. Open decisions are in section 6.
+
+Decision key: **Port** (rewrite the logic in `_newhierarchy`, then delete the legacy file), **Reference** (read for rules and numbers, write fresh code), **Keep** (reuse as presentation or assets when the R-chunks start), **Replace** (superseded by a named chunk; delete when it lands), **Delete** (dead, debug or stub now).
+
+### 9.1 Serve, flight and blocking (M2b, M2c)
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scripts/Maths.gd` (autoload) | 293 | Parabola solvers: `FindParabolaForGivenSpeed`, `CalculateBallOverNetVelocity`, `FindNetPass`, `FindWellBehavedParabola`, `FindDownwardsParabola`, `BallMaxHeight`, `TimeTillBallAtPosition` | Port the solver maths; take the net crossing from `CourtGeometry` (Q3) | M2c |
+| `Scripts/MatchScene/Ball.gd` | 137 | `Serve()` applies an impulse; `MAX_SERVE_SPEED = 140`; topspin as a gravity scale | Reference (the speed cap and topspin idea); the rest is Replace | M2c |
+| `Scripts/MatchScene/BlockResolver.gd` | 219 | Kill, reflect, touch, snick and net-fault outcomes; roll-off between blockers by reach height; attack roll against block roll | Reference for `BlockAttempt` (Q5, Q6) | M2b, M3 |
+| `Scripts/State/Team/TeamDefend.gd` | 212 | Blocking shapes: triple left and right, double, triple pipe; reacts to the set and to an opposite pass | Reference | M3b, M5 |
+| `Scripts/State/Athlete/AthleteBlockState.gd` | 161 | Block commitment | Replace | M3b |
+| `Scripts/ServingMachine.gd`, `Scenes/ServingMachine.tscn` | 40 | Practice ball launcher | Delete | R7 |
+
+### 9.2 Serve choice, first contact and defence (M2c, M2d, M7b)
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scripts/State/Athlete/AthleteComputer/AthleteComputerServeState.gd` | 265 | AI serve: type and target | Reference | M2c, M7b |
+| `Scripts/State/Athlete/AthleteHuman/AthleteHumanServeState.gd` | 389 | Human serve: type (under-arm, jump, float), aggression and target marker; inaccuracy `(100 − serve) / 25` | Reference: inaccuracy is the starting value for M2c item 4 (Q4); the rest is an example `DecisionProvider` (Q9) | M2c, M7b |
+| `Scenes/ServeUI.gd` (its scene is `Scenes/MatchScene/MatchUI/ServeUI.tscn`) | 120 | Serve type and aggression buttons; repeat last serve | Keep for the human provider (Q9) | R6 |
+| `Scripts/State/Athlete/AthletePassState.gd` | 275 | First contact: pass to target | Reference | M2d |
+| `Scripts/State/Athlete/AthleteDefendState.gd`, `AthleteCoverState.gd`, `AthleteFreeBallState.gd`, `AthleteTransitionState.gd`, `AthleteChillState.gd` | 26, 29, 18, 31, 25 | Defence, cover, free-ball, transition and idle states | Replace | M2d, M3 |
+| `Scripts/State/Team/TeamReceive.gd`, `TeamPreReceive.gd`, `TeamPreService.gd`, `TeamServe.gd`, `TeamSpike.gd`, `TeamMiddleBlock.gd`, `TeamCelebrate.gd` | 69, 41, 59, 15, 133, 9, 9 | Team-level phase states | Replace | R7 |
+| `Scripts/State/TeamState.gd`, `AthleteState.gd`, `State.gd`, `StateMachine.gd` | 15, 12, 10, 30 | State machine base classes | Replace | R7 |
+
+### 9.3 Attack and set (M2b, M3, M3b)
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scripts/State/Athlete/AthleteSpikeState.gd` | 1182 | Attack choice: `ChooseSpikingStrategy`, `ReadBlock`, `ReadDefence`, permissible angles, landing check | Reference: the largest attack-decision code, source of attack types (Q7) and of perception for M3b | M3, M3b |
+| `Scripts/State/Athlete/AthleteSetState.gd` | 167 | Setter's jump or standing set | Reference | M2b, M3 |
+| `Scripts/State/Team/TeamSet.gd` | 835 | Setter choice, dumps, bad-set scrambles, out-of-system setter search | Reference for dumps and bad sets (Q8) | M3 |
+| `Scripts/MatchScene/Set.gd` | 17 | Set request: target and height | Delete after a check (`_newhierarchy` has no `Set.new`) | now |
+
+### 9.4 Team, rotation and libero (M5, M6, M7)
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scripts/TeamNode.gd` | 793 | Rotation, libero change, auto lineup, transition positions, block attempt | Reference for M6; Replace as a node (R7) | M6 |
+| `Scripts/MatchScene/PseudoTeam.gd` | 131 | Copies a team and simulates rotation, subs and libero changes without nodes (`RefCounted`) | Port only what `RoleLineupValidator` misses (Q10) | M6, M7 |
+| `Scripts/MatchScene/MatchManager.gd` | 396 | Match and set flow, point and set events, fifth-set swap | Replace. The 8-point side swap already lives in `RallyState` | R7 |
+| `Scenes/MatchScene/MatchUI/TeamLineUpsUI.gd`, `TeamSubstitutionUI.gd`, `LiberoOptionsPanel.gd`, `LiberoOptionsNameCard.gd` | 212, 200, 258, 20 | Captain, libero and substitution UI and their rules | Keep the UI for R6; move the rules into `TeamSetLedger` | M6, R6 |
+| `Scripts/SubstitutionInfo.gd`, `Scripts/Stats/AthleteMatchPassingStats.gd` | 6, 11 | Empty resources | Delete (M9 has `PlayerMatchStats`) | now |
+
+### 9.5 Score, logging and the current dependency
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scenes/Score.gd` | 85 | Set and match score, fifth set, winner, `serialise` | **Port now** (Q1). `MatchSimulation.gd` already calls `Score.new`, so this is the one legacy scene script the sim depends on | now |
+| `Scenes/MatchScene/MatchUI/Console.gd`, `ConsoleLine.gd` (+ `Console.tscn`) | 31, 12 | Autoload log panel used by most legacy scripts | Replace. The sim logs through `SimulationEventLog`; the panel comes back as a presentation view | R6 |
+| `Scripts/World/Enums.gd` (autoload) | 47 | Legacy enums | Delete once the legacy UI moves to `SimEnums` (follows F5) | F5 follow-up |
+| `Scripts/GlobalVariables.gd` | 4 | Stub, not an autoload | Delete | now |
+
+### 9.6 Athletes and world data (F4, W1, C1, C2, C6, P1)
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scripts/World/AthleteStats.gd` | 139 | The athlete resource used by about 30 `_newhierarchy` files; position evaluations and `SkillTotal` | Port into `AthleteData` (Q2, Q14) | F4 |
+| `Scripts/World/PlayerChoiceState.gd` | 43 | UI selection of nation, club and team; random pick (continent, then nation) | Replace. The uniform continent-then-nation pick (lines 36–38) is the Antarctica bias | G0, G1 |
+| `Scripts/World/NewMatchData.gd` | 73 | Random match setup: gender, home side, serving side | Replace | G0 |
+| `Scripts/World/GameWorld.gd` | 276 | World container. `LoadText` and `split` parse `nationsAndPop.txt`; `SimulateDay` collects fixtures; `CreateYearlyTournaments` only prints; `UpdateWorldRankings` sorts | Port the text loader into W1; Replace the rest | W1, C1, C6 |
+| `Scripts/World/Nation.gd`, `Scripts/World/Continent.gd` | 39, 9 | Nation and continent resources | Replace | W1 |
+| `Scripts/World/NationalTeam.gd` | 17 | Extends the new `TeamData` with `SelectNationalTeam` | Replace | W5 |
+| `Scripts/Tournament.gd` | 91 | Round robin with a bye, home teams, past winners, ranking seeding | Reference for the round-robin logic; Replace the resource type | C2 |
+| `Scripts/ScheduledMatch.gd` | 21 | Scheduled match resource | Replace | C1 |
+| `Scripts/SavedCareer.gd` | 27 | Saves a `GameWorld` resource to `user://save_test.tres` | Replace with an ID-based, versioned format | P1 |
+| `Scripts/Logs/MatchLog.gd` | 3 | Empty resource | Delete | now |
+
+### 9.7 Menus, career and calendar UI
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scenes/MainMenu.gd` (+ `.tscn`) | 63 | Main menu: new game, career, quick and custom match, load | Replace | G0 |
+| `Scenes/CareerStartScene.gd` (+ `.tscn`) | 62 | Career start; uses `Tournament` and `ScheduledMatch` | Replace | G1 |
+| `Scenes/TeamPicker.gd` (+ `.tscn`) | 58 | Team picker and `probabilities()` for random choice | Reference for weighting by nation; Replace | G0 |
+| `Scenes/ManagementScene/ManagementScene.gd` (+ `.tscn`) | 61 | Next match and next day buttons, `SimulateDay`, date formatting | Replace | G2 |
+| `Scenes/ManagementScene/CalendarScene/` (`CalendarScene.gd`, `SeasonOverviewBackground.gd`, `WeekLine.gd`, `MonthLine.tscn`, `TournamentDisplayRect.tscn`) | 19, 116, 5 | Season overview and week-line calendar | Reference for layout; Replace | C1, G2 |
+| `Scenes/ManagementScene/Conventional Calendar Scene/calendarStandardUI.gd` (+ `CalendarStandard.tscn`) | 108 | Standard calendar screen | Reference | C1 |
+| `Scenes/ManagementScene/FinanceScene.tscn`, `TrainingScene.tscn` | scenes only | Finance and training screens with no scripts | Keep as layout references (Q12) | E3, A2 |
+| `Scenes/ManagementScene/Roles/SystemEditor.gd`, `SystemCourtView.gd` (+ `PlayerRoleEditor.tscn`, `SystemEditor.tscn`) | 527, 15 | System and role editor. Already loads `TeamSystem`, `SystemLibrary`, `SystemValidator` and `PlayerRoleDefinition` from `_newhierarchy` | Keep and extend; the only legacy UI running on new code | G4 |
+
+### 9.8 Match UI (R6, G5, M9)
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scenes/MatchScene/MatchUI/PreMatchUI.gd` (+ `.tscn`) | 243 | Pre-match flow: intro, lineups, substitution, start options | Keep for G5 | G5 |
+| `Scenes/MatchScene/MatchUI/TeamChoice.gd` | 195 | Team choice | Replace | G1 |
+| `Scenes/MatchScene/MatchUI/PostMatchUI.gd`, `MatchStatistics.gd`, `PlayerStatsTable.gd`, `PlayerStatsRow.gd`, `PlayerStatsViewer.gd`, `StatsTable.gd`, `PassingStatsRow.gd` | 34, 75, 149, 50, 12, 7, 46 | Box-score screens and tables (serve, passing, set, attack, block) | Keep the layouts (Q13) | G5, M9 |
+| `Scenes/MatchScene/MatchUI/TeamTacticsUI.gd`, `ServeOptionsUI.gd`, `ReceiveOptionsUI.gd`, `BlockOptionsUI.gd`, `BlockingIndividualUI.gd` | 82, 33, 183, 72, 73 | Tactic editors for serve, receive, set, attack and block | Keep for R6 and G4; each edit becomes a `MatchCommand` (M7) | R6, G4 |
+| `Scenes/MatchScene/MatchUI/MatchUI.gd`, `NameCard.gd`, `OnCourtPlayerUI.gd`, `TirednessBar.gd`, `CourtRepresentationUI.gd`, `ReceiverRepresentationUI.gd`, `TeamInfoUI.gd`, `Scenes/ScoreUI.gd` | 33, 90, 24, 17, 38, 36, 51, 111 | On-court and bench cards, freshness bar, 2D court and scoreboard | Keep; `CourtRepresentationUI` is a reference for R2 | R2, R6, M8 |
+| `Scenes/MatchScene/MatchUI/DodgyTossUI.gd` | 160 | Coin toss and the serve, receive and side choices | Keep; the toss becomes a timeline event (R1) | R1, R6 |
+| `Scenes/MatchScene/FrameStepper.gd`, `MatchUI/AthleteTacticsPickerUI.gd` (empty), `MatchUI/InteractWithOnCourtPlayerButton.gd`, `Scenes/sillydebug.gd`, `Scripts/AthleteDebugTextHolder.gd` | 36, 1, 6, 13, 28 | Debug and helper scripts | Delete | now |
+
+### 9.9 3D match and presentation (R4, R5)
+
+| File | Lines | What it holds | Decision | Chunk |
+| - | - | - | - | - |
+| `Scripts/MatchScene/Athlete.gd` | 303 | Athlete node: movement, dig platform, jump timing, transitions | Replace as a node; keep the model and animation hooks | R5 |
+| `Scripts/MatchScene/CameraController.gd` | 245 | Camera rig (third-party; keep the name) | Keep | R4 |
+| `Scripts/MatchScene/camera_control_gui.gd`, `fps_counter.gd` | 302, 27 | Camera GUI and FPS label (third-party) | Keep if R4 uses them; otherwise Delete | R4 |
+| `Scripts/IKTarget.gd` | 7 | IK target stub | Keep | R5 |
+| `Scenes/MatchScene/*.tscn` (`MatchScene`, `Match Root`, `default stadium`, `net`, `ball`, `ballModel`, `Athlete/`, the match-UI scenes) | scenes | 3D match scene and assets | Keep the assets; Replace the scene shell | R4, R5 |
+
+### 9.10 Test and experiment scenes (no chunk)
+
+`Scenes/debugCube.tscn`, `debugCylinder.tscn`, `debugSphere.tscn`, `makehumanTest.tscn` with `Scripts/makehumanTest.gd`, `Scenes/Lads.tscn`, `Scenes/Fatness test.tscn` with `Scripts/Fatness test.gd`, `Scenes/woman giving finger.tscn`, `Scenes/new new woman import.tscn` with `.gd`. Decision: Delete the code; keep only assets a later chunk needs (Q11).
 
