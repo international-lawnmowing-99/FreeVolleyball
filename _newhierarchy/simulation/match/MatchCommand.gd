@@ -22,9 +22,9 @@ enum Type {
 	SET_LINEUP,
 }
 
-## TeamStrategy settings a TACTIC_CHANGE may set, with their allowed range. The
-## original values are put back when the match ends, so in-match changes don't
-## leak into the club's saved tactics.
+## TeamStrategy settings a TACTIC_CHANGE may set, with their allowed range. They
+## change the match's own strategy copy (TeamMatchData.strategy), so in-match
+## changes never reach the club's saved tactics.
 const TACTIC_RANGES := {
 	"block_commit_tendency": Vector2(0.3, 1.7),
 	"set_distribution_preference": Vector2(0.0, 1.0),

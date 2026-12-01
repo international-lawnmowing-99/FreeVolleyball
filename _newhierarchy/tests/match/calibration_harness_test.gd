@@ -37,3 +37,15 @@ func test_one_match_report() -> void:
 	var report := harness.format_report()
 	check(report.contains("Matches: 1 (1 per gap)"), "report says how many matches")
 	check(report.contains("Upset curve"), "upset curve")
+
+## Every integer box-score field must be summed by the harness, so a new stat
+## (like M2b's blocking_errors) can't be silently left out of the report.
+func test_harness_sums_every_box_score_field() -> void:
+	for pair in [[TeamMatchStats.new(), CalibrationHarness.TEAM_FIELDS],
+			[PlayerMatchStats.new(), CalibrationHarness.PLAYER_FIELDS]]:
+		var stats: Object = pair[0]
+		var listed: Array[StringName] = pair[1]
+		for property in stats.get_property_list():
+			if property["type"] == TYPE_INT and property["usage"] & PROPERTY_USAGE_STORAGE:
+				check(listed.has(StringName(property["name"])),
+					"%s.%s is not in the calibration harness" % [stats.get_script().get_global_name(), property["name"]])

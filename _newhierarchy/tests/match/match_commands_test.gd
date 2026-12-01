@@ -107,18 +107,19 @@ func test_invalid_commands_are_refused() -> void:
 	check(sim.submit_command(bad) != "", "second swap uses a player already on")
 	check(sim.submit_command(MatchCommand.libero_change("b", six[0])).contains("libero"), "no liberos designated yet")
 
-func test_tactic_changes_and_roles_are_restored_after_the_match() -> void:
+func test_full_match_leaves_the_club_team_untouched() -> void:
 	var team_a := _team("Alpha", 21)
 	var team_b := _team("Bravo", 22)
 	team_a.teamStrategy.plan_setter_opposite_double_sub = true
-	var roles_before: Array[int] = []
-	for athlete in team_a.matchPlayers:
-		roles_before.append(int(athlete.role))
+	var before := _world_state(team_a)
 	var sim := MatchSimulation.new(team_a, team_b, 2101)
 	sim.play_point()
 	check_eq(sim.submit_command(MatchCommand.tactic_change("a", "block_commit_tendency", 1.5)), "", "tactic accepted")
 	sim.play_point()
-	check(is_equal_approx(team_a.teamStrategy.block_commit_tendency, 1.5), "applied during the match")
+	check(is_equal_approx(sim.match_data_for_slot("a").strategy.block_commit_tendency, 1.5), "applied to the match copy")
+	check(is_equal_approx(team_a.teamStrategy.block_commit_tendency, 1.0), "the club's strategy is untouched")
+	for athlete in sim.match_data_for_slot("a").court_players:
+		check(not team_a.matchPlayers.has(athlete), "the match plays with athlete copies")
 
 	var first_servers: Array[TeamData] = [sim.first_server_of_set]
 	var set_number := sim.current_set_number()
@@ -129,11 +130,8 @@ func test_tactic_changes_and_roles_are_restored_after_the_match() -> void:
 			sim.play_point()
 			first_servers.append(sim.first_server_of_set)
 
-	check(is_equal_approx(team_a.teamStrategy.block_commit_tendency, 1.0), "tactic restored at the end")
-	var roles_after: Array[int] = []
-	for athlete in team_a.matchPlayers:
-		roles_after.append(int(athlete.role))
-	check_eq(roles_after, roles_before, "roles restored at the end")
+	check(is_equal_approx(team_a.teamStrategy.block_commit_tendency, 1.0), "club strategy untouched after the match")
+	check_eq(_world_state(team_a), before, "club athletes' roles and rotation spots untouched")
 	for i in range(1, mini(first_servers.size(), 4)):
 		check(first_servers[i] != first_servers[i - 1], "first serve alternates (set %d)" % (i + 1))
 
@@ -194,6 +192,13 @@ func test_ai_timeout_on_a_run() -> void:
 
 
 # --- helpers ---
+
+## Roles and rotation spots of the club's own athletes, which a match must not write.
+func _world_state(team: TeamData) -> Array:
+	var state: Array = []
+	for athlete in team.matchPlayers:
+		state.append([int(athlete.role), athlete.rotationPosition])
+	return state
 
 func _try(ledger: TeamSetLedger, data: TeamMatchData, liberos: Array[AthleteStats],
 		outgoing: AthleteStats, incoming: AthleteStats) -> String:

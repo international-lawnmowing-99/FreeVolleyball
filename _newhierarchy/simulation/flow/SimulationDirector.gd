@@ -31,8 +31,8 @@ func _init(_log: SimulationEventLog = null) -> void:
 
 	player_condition = PlayerConditionStage.new(event_log)
 
-func generate_game_world(world: SimulationWorldState) -> void:
-	world_bootstrap.create_initial_world(world)
+func generate_game_world(world: SimulationWorldState, rng: RandomNumberGenerator = null) -> void:
+	world_bootstrap.create_initial_world(world, rng)
 	national_programme.build_national_teams(world)
 
 func plan_team_season(team: TeamData, plan: TeamSeasonPlan) -> void:

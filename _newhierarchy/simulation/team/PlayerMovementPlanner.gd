@@ -549,9 +549,9 @@ static func _build_attack_geometry(current_position: Vector3, contact_position: 
 static func _attack_runup_start(contact_position: Vector3, team_side: float, athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
 	if contact_position == Vector3.ZERO:
 		return Vector3(team_side * 6.4, 0.0, 0.0)
-	if team_match_data != null and team_match_data.team != null and team_match_data.team.teamStrategy != null:
+	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
 		var local_contact := CourtGeometry.to_team_relative(contact_position, team_side)
-		return _local_to_world(team_match_data.team.teamStrategy.attack_runup_start_local(local_contact, athlete), team_side)
+		return _local_to_world(team_match_data.strategy.attack_runup_start_local(local_contact, athlete), team_side)
 	return Vector3(
 		contact_position.x + team_side * (3.0 + float(athlete.verticalJump) * 0.5),
 		0.0,
@@ -576,9 +576,9 @@ static func _receive_transition_target(
 	pass_target: Vector3,
 	chosen_option: Dictionary
 ) -> Vector3:
-	if team_match_data == null or team_match_data.team == null or team_match_data.team.teamStrategy == null:
+	if team_match_data == null or team_match_data.team == null or team_match_data.strategy == null:
 		return _transition_target(team_match_data, athlete, team_side, pass_target)
-	var local_target: Vector3 = team_match_data.team.teamStrategy.receive_transition_local(
+	var local_target: Vector3 = team_match_data.strategy.receive_transition_local(
 		team_match_data,
 		athlete,
 		team_side,
@@ -590,25 +590,25 @@ static func _receive_transition_target(
 static func _attack_cover_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float, chosen_option: Dictionary) -> Vector3:
 	if team_match_data == null:
 		return Vector3(team_side * 6.0, 0.0, 0.0)
-	if team_match_data.team == null or team_match_data.team.teamStrategy == null:
+	if team_match_data.team == null or team_match_data.strategy == null:
 		return team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
-	var local_target: Vector3 = team_match_data.team.teamStrategy.attack_cover_local(athlete, team_side, chosen_option)
+	var local_target: Vector3 = team_match_data.strategy.attack_cover_local(athlete, team_side, chosen_option)
 	return _local_to_world(local_target, team_side)
 
 static func _setter_window_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float) -> Vector3:
-	if team_match_data != null and team_match_data.team != null and team_match_data.team.teamStrategy != null:
-		return team_match_data.team.teamStrategy.reception_target_for_side(team_side)
+	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
+		return team_match_data.strategy.reception_target_for_side(team_side)
 	return team_match_data.get_phase_position_for_player(athlete, "set", team_side, athlete, true)
 
 static func _defensive_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float) -> Vector3:
-	if team_match_data == null or team_match_data.team == null or team_match_data.team.teamStrategy == null:
+	if team_match_data == null or team_match_data.team == null or team_match_data.strategy == null:
 		return team_match_data.get_phase_position_for_player(athlete, "block", team_side)
-	var local_target: Vector3 = team_match_data.team.teamStrategy.defensive_plan_local_target(athlete, team_side, {})
+	var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, {})
 	return _local_to_world(local_target, team_side)
 
 static func _block_plan_target(ctx: RallyState, athlete: AthleteStats, team_match_data: TeamMatchData, team_side: float) -> Vector3:
-	if team_match_data != null and team_match_data.team != null and team_match_data.team.teamStrategy != null:
-		var local_target: Vector3 = team_match_data.team.teamStrategy.defensive_plan_local_target(athlete, team_side, ctx.defensive_positioning_plan)
+	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
+		var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, ctx.defensive_positioning_plan)
 		return _local_to_world(local_target, team_side)
 	for blocker_plan in ctx.defensive_positioning_plan.get("blockers", []):
 		if blocker_plan.get("athlete") == athlete:

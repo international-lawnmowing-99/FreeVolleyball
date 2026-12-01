@@ -34,6 +34,18 @@ extends Resource
 @export var timeouts: int = 0
 @export var substitutions: int = 0
 
+@export_group("Timeouts (M7c)")
+## This team's receive rallies just before its timeouts (up to 4 per timeout,
+## in the same set), and how many it sided out.
+@export var timeout_pre_receive_rallies: int = 0
+@export var timeout_pre_side_outs: int = 0
+## The receive rally straight after its timeout.
+@export var timeout_next_receive_rallies: int = 0
+@export var timeout_next_side_outs: int = 0
+## For comparison: receive rallies facing an opponent run of 3+ with no timeout.
+@export var run_no_timeout_receive_rallies: int = 0
+@export var run_no_timeout_side_outs: int = 0
+
 @export var players: Array[PlayerMatchStats] = []
 
 func side_out_rate() -> float:
@@ -86,5 +98,11 @@ func add(other: TeamMatchStats) -> void:
 	points_unattributed += other.points_unattributed
 	timeouts += other.timeouts
 	substitutions += other.substitutions
+	timeout_pre_receive_rallies += other.timeout_pre_receive_rallies
+	timeout_pre_side_outs += other.timeout_pre_side_outs
+	timeout_next_receive_rallies += other.timeout_next_receive_rallies
+	timeout_next_side_outs += other.timeout_next_side_outs
+	run_no_timeout_receive_rallies += other.run_no_timeout_receive_rallies
+	run_no_timeout_side_outs += other.run_no_timeout_side_outs
 	for other_line in other.players:
 		ensure_player(other_line.athlete_id, other_line.player_name).add(other_line)

@@ -43,6 +43,15 @@ var run_slot: String = ""
 var run_length: int = 0
 ## Commands applied at the decision point before the rally being played.
 var last_decision_events: Array[Dictionary] = []
+## The save's hidden timeout effect (M7c). Pass the world's model in
+## (SimulationWorldState.timeout_effect); the default has no effect at all.
+var timeout_effect: TimeoutEffectModel = TimeoutEffectModel.new()
+## Re-simulations allowed when forcing a timeout's favoured result; a cap so
+## a hopeless rally can't loop for long.
+const MAX_TIMEOUT_RESIMULATIONS := 12
+## "a"/"b" -> change in that team's chance to win the next rally, from a
+## timeout it called at this decision point. Cleared at every decision point.
+var _timeout_effect_by_slot: Dictionary = {}
 var _set_break_pending: bool = true
 ## The team that served first in the current set.
 var first_server_of_set: TeamData
@@ -285,8 +294,6 @@ func _handle_score_event(score_attempt):
 		# From now until the next set's first rally, managers may give a new lineup.
 		_set_break_pending = true
 		command_queue.at_set_break = true
-	if score_attempt["type"] == "match_over":
-		command_queue.restore_team_settings(self)
 	if score_attempt["type"] == "set_over":
 		_echo("[Match] Set won by %s. Sets: %d-%d" % [score_attempt["winner"].teamName, score.sets_won[team_a], score.sets_won[team_b]])
 	if score_attempt["type"] == "match_over":
@@ -312,7 +319,7 @@ func _prepare_pending_rally() -> bool:
 		start_message = "[Sim][rally] Starting rally simulation. | Team=%s | Player=%s" % [team_name, athlete_name]
 		workflow_log.log("rally", "Starting rally simulation.", serving_team, rally_ctx.server)
 
-	var rally_result = rally_engine.Resolve(rally_ctx)
+	var rally_result := _resolve_rally(rally_ctx)
 	pending_rally_steps = rally_result.step_messages.duplicate()
 	if start_message != "":
 		pending_rally_steps.push_front(start_message)
@@ -390,6 +397,7 @@ func _commit_pending_rally() -> Dictionary:
 ## (from human managers, or anyone calling submit_command) are applied too.
 func _run_decision_point() -> void:
 	last_decision_events.clear()
+	_timeout_effect_by_slot.clear()
 	if _set_break_pending:
 		_run_set_break()
 	else:
@@ -412,6 +420,48 @@ func _apply_pending(slot: String, types: Array = []) -> void:
 		var event := command_queue.apply(self, command)
 		stats_recorder.record_command_event(event)
 		last_decision_events.append(event)
+		if event.get("applied", false) and command.type == MatchCommand.Type.TIMEOUT:
+			_on_timeout(slot)
+
+## A timeout's hidden effect on the next rally (M7c), scaled by the run it
+## stopped and the score. Its other real effect, the chance to change tactics,
+## is the decision point itself; M8 adds a little fatigue recovery here.
+func _on_timeout(slot: String) -> void:
+	var opponent := other_slot(slot)
+	var run := run_length if run_slot == opponent else 0
+	var margin := points_for_slot(slot) - points_for_slot(opponent)
+	_timeout_effect_by_slot[slot] = float(_timeout_effect_by_slot.get(slot, 0.0)) \
+		+ timeout_effect.rally_effect(run, margin)
+
+## Plays the rally. After a timeout with a non-zero hidden effect, the favoured
+## team's chance to win is lifted by that effect: with probability
+## effect / (1 - q) the rally is re-simulated until the favoured team wins it,
+## where q is its estimated chance anyway. Every rally shown is a real simulated
+## rally, and a zero effect draws no extra random numbers, so it changes nothing.
+func _resolve_rally(rally_ctx: RallyState) -> RallyState:
+	var result: RallyState = rally_engine.Resolve(rally_ctx)
+	var net := float(_timeout_effect_by_slot.get("a", 0.0)) - float(_timeout_effect_by_slot.get("b", 0.0))
+	if is_zero_approx(net):
+		return result
+	var favoured := "a" if net > 0.0 else "b"
+	var chance := _estimated_win_chance(favoured)
+	var force := clampf(absf(net) / maxf(1.0 - chance, 0.05), 0.0, 1.0)
+	if rng.randf() >= force:
+		return result
+	var tries := 0
+	while slot_for_team(result.point_winner) != favoured and tries < MAX_TIMEOUT_RESIMULATIONS:
+		result = rally_engine.Resolve(_create_rally_context())
+		tries += 1
+	return result
+
+## The team's rate of winning rallies in its phase (side-out when receiving,
+## break-point when serving) so far this match, pulled towards 0.5 early on.
+func _estimated_win_chance(slot: String) -> float:
+	var stats := stats_recorder.result.team(slot)
+	var receiving := serving_team != (team_a if slot == "a" else team_b)
+	var won := stats.side_outs if receiving else stats.break_points
+	var played := stats.receive_rallies if receiving else stats.serve_rallies
+	return (float(won) + 5.0) / (float(played) + 10.0)
 
 ## Start of a set: undo last set's substitutions, let each team choose its six
 ## and rotation, open new ledgers, reset the run and pick the first server
@@ -520,6 +570,7 @@ func create_save_data() -> MatchSaveData:
 	save.serving_team_name = serving_team.teamName
 	save.rally_replays = rally_replays.duplicate(true)
 	save.match_events = match_events().duplicate(true)
+	save.timeout_effect = timeout_effect
 	#save.team_a_rotation_index = team_a_state.rotation_index
 	#save.team_b_rotation_index = team_b_state.rotation_index
 

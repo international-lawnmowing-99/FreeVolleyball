@@ -6,8 +6,12 @@ var event_log: SimulationEventLog
 func _init(_log: SimulationEventLog) -> void:
 	event_log = _log
 
-func create_initial_world(world: SimulationWorldState) -> void:
+## `rng` is the new game's RNG. Without one, the hidden per-save values are
+## left undrawn (debug flows), since the sim never seeds its own randomness.
+func create_initial_world(world: SimulationWorldState, rng: RandomNumberGenerator = null) -> void:
 	event_log.log("world", "Initial world creation started.")
+	if rng != null:
+		world.ensure_hidden_traits(rng)
 	generate_professional_athletes(world)
 	generate_professional_teams(world)
 	for team in world.professional_teams:
