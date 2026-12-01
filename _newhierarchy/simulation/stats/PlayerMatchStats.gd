@@ -47,6 +47,14 @@ extends Resource
 @export_group("Defence")
 @export var digs: int = 0
 
+@export_group("Load (M8)")
+## Max-effort jumps (spikes, blocks, jump serves).
+@export var jumps: int = 0
+## Jump-equivalent load left at the end of the match, after in-match rest.
+## The world applies JumpDecayModel.recover() before the next match. Not summed
+## by add(): it's a state, not a count.
+@export var end_load: float = 0.0
+
 ## Attack percentage as volleyball statisticians quote it: (kills - errors - blocked) / attempts.
 func attack_efficiency() -> float:
 	if attack_attempts == 0:
@@ -89,6 +97,7 @@ func add(other: PlayerMatchStats) -> void:
 	block_assists += other.block_assists
 	digs += other.digs
 	blocking_errors += other.blocking_errors
+	jumps += other.jumps
 
 ## Errors by this player that handed the opponent a point. A blocked attack is
 ## not one: that point is credited to the blockers instead.

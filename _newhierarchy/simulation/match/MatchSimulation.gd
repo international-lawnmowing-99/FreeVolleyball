@@ -52,6 +52,8 @@ const MAX_TIMEOUT_RESIMULATIONS := 12
 ## "a"/"b" -> change in that team's chance to win the next rally, from a
 ## timeout it called at this decision point. Cleared at every decision point.
 var _timeout_effect_by_slot: Dictionary = {}
+## Fatigue, pressure and momentum for both squads (M8). Match-local.
+var condition_tracker: MatchConditionTracker
 var _set_break_pending: bool = true
 ## The team that served first in the current set.
 var first_server_of_set: TeamData
@@ -85,6 +87,7 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 	rally_engine = RallyEngine.new(rng, workflow_log)
 	stats_recorder = MatchStatsRecorder.new(team_a, team_b)
 	command_queue = MatchCommandQueue.new(team_a_match_data, team_b_match_data)
+	condition_tracker = MatchConditionTracker.new(team_a_match_data, team_b_match_data)
 	point_break_stage = PointBreakStage.new(workflow_log)
 	set_review_stage = SetReviewStage.new(workflow_log)
 
@@ -111,7 +114,9 @@ func play_match() -> Dictionary:
 ## The box score so far, with set scores filled in from the current Score.
 ## The same MatchResult instance is updated as more rallies are played.
 func build_match_result() -> MatchResult:
-	return stats_recorder.finish(score.serialise())
+	var result := stats_recorder.finish(score.serialise())
+	condition_tracker.write_to(result)
+	return result
 
 ## Queues a between-rally command (M7) for the next decision point, which is
 ## just before the next rally starts. Returns "" when accepted, otherwise the
@@ -307,7 +312,11 @@ func _prepare_pending_rally() -> bool:
 	if not pending_rally_steps.is_empty():
 		return true
 
+	# Decisions see fatigue only, so a tired starter and a fresh bench player are
+	# compared like for like; pressure and momentum are added for the rally.
+	condition_tracker.apply_fatigue_only()
 	_run_decision_point()
+	condition_tracker.apply_before_rally(self)
 	rally_number += 1
 	var rally_ctx := _create_rally_context()
 	var start_message := ""
@@ -366,6 +375,7 @@ func _commit_pending_rally() -> Dictionary:
 	last_point_winner_slot = winner_slot
 
 	stats_recorder.record_rally_state(rally_result)
+	condition_tracker.record_rally(rally_result, team_a_match_data, team_b_match_data)
 	var score_event: Dictionary = score.award_point(rally_result.point_winner)
 	if workflow_log != null:
 		workflow_log.log("rally", "Rally completed.", rally_result.point_winner)
@@ -425,13 +435,14 @@ func _apply_pending(slot: String, types: Array = []) -> void:
 
 ## A timeout's hidden effect on the next rally (M7c), scaled by the run it
 ## stopped and the score. Its other real effect, the chance to change tactics,
-## is the decision point itself; M8 adds a little fatigue recovery here.
+## is the decision point itself; both teams also rest for the timeout (M8).
 func _on_timeout(slot: String) -> void:
 	var opponent := other_slot(slot)
 	var run := run_length if run_slot == opponent else 0
 	var margin := points_for_slot(slot) - points_for_slot(opponent)
 	_timeout_effect_by_slot[slot] = float(_timeout_effect_by_slot.get(slot, 0.0)) \
 		+ timeout_effect.rally_effect(run, margin)
+	condition_tracker.rest_everyone(MatchConditionTracker.TIMEOUT_SECONDS)
 
 ## Plays the rally. After a timeout with a non-zero hidden effect, the favoured
 ## team's chance to win is lifted by that effect: with probability
@@ -468,6 +479,8 @@ func _estimated_win_chance(slot: String) -> float:
 ## (alternating between sets, a fresh coin toss for the fifth).
 func _run_set_break() -> void:
 	_set_break_pending = false
+	if current_set_number() > 1:
+		condition_tracker.rest_everyone(MatchConditionTracker.SET_BREAK_SECONDS)
 	var set_types := [MatchCommand.Type.SET_LINEUP, MatchCommand.Type.TACTIC_CHANGE]
 	for slot in _decision_order():
 		var match_data := match_data_for_slot(slot)
