@@ -551,7 +551,7 @@ static func _attack_runup_start(contact_position: Vector3, team_side: float, ath
 		return Vector3(team_side * 6.4, 0.0, 0.0)
 	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
 		var local_contact := CourtGeometry.to_team_relative(contact_position, team_side)
-		return _local_to_world(team_match_data.strategy.attack_runup_start_local(local_contact, athlete), team_side)
+		return _local_to_world(team_match_data.strategy.attack_runup_start_local(local_contact, athlete, team_match_data), team_side)
 	return Vector3(
 		contact_position.x + team_side * (3.0 + float(athlete.verticalJump) * 0.5),
 		0.0,
@@ -597,7 +597,7 @@ static func _attack_cover_target(team_match_data: TeamMatchData, athlete: Athlet
 		return Vector3(team_side * 6.0, 0.0, 0.0)
 	if team_match_data.team == null or team_match_data.strategy == null:
 		return team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
-	var local_target: Vector3 = team_match_data.strategy.attack_cover_local(athlete, team_side, chosen_option)
+	var local_target: Vector3 = team_match_data.strategy.attack_cover_local(athlete, team_side, chosen_option, team_match_data)
 	return _local_to_world(local_target, team_side)
 
 static func _setter_window_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float) -> Vector3:

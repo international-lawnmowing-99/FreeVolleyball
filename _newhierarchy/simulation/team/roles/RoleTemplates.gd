@@ -15,20 +15,19 @@ class_name RoleTemplates
 ##   back, everyone else goes to attack. (Read from roles since M5d.)
 ## - Second ball: the setter; anyone else by setting skill when the setter played the
 ##   first ball. (Read from roles since M5e.)
-## - Attack spots (`TeamAttackStrategy.attack_role_bucket`): middles in the middle,
-##   opposites on the right, outsides on the left except from position 2 (they stay
-##   right), everyone else by court position, except a setter in position 3, who goes
-##   right. Back-row attacks are by court position. Liberos never attack.
+## - Attack spots: middles in the middle, opposites on the right, outsides on the left
+##   except from position 2 (they stay right), everyone else by court position, except a
+##   setter in position 3, who goes right. Back-row attacks are by court position.
+##   Liberos never attack. (Read from roles since M5f.)
 ## - Block and defence (`SetPlayAnalysis.build_defensive_positioning_plan`,
 ##   `TeamBlockStrategy`): every front-row player blocks where they stand, the middle
 ##   pulls harder (`block_can_shift_to`); the back row digs by court position.
 ## - Cover: by court position.
 ##
-## One known difference, left for M5f to settle deliberately: today a back-row middle is
-## still an attack option but attacks from the front-row middle spot, which the rules
-## don't allow. Here a back-row middle attacks from the back-row middle lane instead
-## (managers can pick any back-row lane, or a front-row `decoy_lane`). See
-## `KNOWN_DIFFERENCES`.
+## Until M5f a back-row middle waited for the set at the front-row middle spot, which
+## the rules don't allow for an attack. The Middle template attacks from the back-row
+## middle lane instead (managers can pick any back-row lane, or a front-row
+## `decoy_lane`), and M5f made the sim follow it.
 
 const Role = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd")
 const RoleException = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleException.gd")
@@ -46,11 +45,6 @@ const FIVE_ONE_SLOT_LABELS: Array[SimEnums.Role] = [
 	SimEnums.Role.Setter, SimEnums.Role.Outside, SimEnums.Role.Middle,
 	SimEnums.Role.Opposite, SimEnums.Role.Outside, SimEnums.Role.Middle,
 ]
-
-## Where the templates knowingly differ from the code they describe.
-const KNOWN_DIFFERENCES := {
-	"back_row_middle_attack": "Today a back-row middle attacks from the front-row middle spot; the Middle template attacks from the back-row middle lane, behind the 3 m line.",
-}
 
 static func setter() -> PlayerRoleDefinition:
 	var role := _role(SETTER_ID, "Setter (5-1)")

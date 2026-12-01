@@ -106,10 +106,10 @@ func receive_transition_local(
 		return shade_toward_ball(libero_base, CourtGeometry.to_team_relative(pass_target_world, team_side), 0.18, 7.5)
 
 	var attack := team_strategy.attack_strategy
-	var transition := attack.attack_transition_local(athlete)
+	var transition := attack.attack_transition_local(athlete, team_match_data)
 	if not chosen_option.is_empty():
 		var contact_local := CourtGeometry.to_team_relative(chosen_option.get("contact_position", Vector3.ZERO), team_side)
-		var runup_start := attack.attack_runup_start_local(contact_local, athlete)
+		var runup_start := attack.attack_runup_start_local(contact_local, athlete, team_match_data)
 		var approach_time := attack.attack_approach_time(transition, runup_start, athlete)
 		var set_time := float(chosen_option.get("set_time", 0.0))
 		if contact_local != Vector3.ZERO and set_time <= approach_time + 0.18:

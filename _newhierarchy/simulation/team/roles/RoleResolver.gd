@@ -23,7 +23,8 @@ class_name RoleResolver
 ## slots, an athlete takes the first free slot whose built-in template matches their
 ## position label, in court order; a substitute takes the slot their role left free. An
 ## athlete with no matching slot (a custom system, or a libero the system doesn't list)
-## plays their label's built-in template with no exceptions.
+## plays their label's built-in template with no exceptions. Without match data (tools,
+## tests), the default 5-1 stands in and the athlete takes the first slot of their label.
 ##
 ## Nothing in the rally calls this yet; M5d–M5g switch decision points over one by one.
 ##
@@ -44,6 +45,7 @@ const RULE_LIBERO_NO_ATTACK := "libero_no_attack"
 const RULE_LIBERO_NO_BLOCK := "libero_no_block"
 
 static var _template_cache: Dictionary = {}
+static var _default_system: TeamSystem
 
 ## The player's resolved instructions. Every behaviour field (lanes and slots are
 ## concrete, never `CURRENT`), plus:
@@ -156,22 +158,30 @@ static func setter_for(team_match_data: TeamMatchData, phase: int = RoleExceptio
 ## The team's system for this match (the match copy of the strategy carries it).
 static func system_for(team_match_data: TeamMatchData) -> TeamSystem:
 	if team_match_data == null:
-		return null
+		return _the_default_system()
 	var system: TeamSystem = null
 	if team_match_data.strategy != null:
 		system = team_match_data.strategy.active_system
 	if system == null and team_match_data.team != null:
 		system = team_match_data.team.active_system
-	if system != null:
-		system.initialise_default_roles()
+	if system == null:
+		return _the_default_system()
+	system.initialise_default_roles()
 	return system
+
+static func _the_default_system() -> TeamSystem:
+	if _default_system == null:
+		_default_system = RoleTemplates.five_one_system()
+	return _default_system
 
 ## The athlete's slot in the team's system for this match, or −1 if no slot fits.
 ## Assignments live in `team_match_data.role_slots` and survive rotations; they are
 ## redone for athletes who are new on court or whose slot another athlete now holds.
 static func slot_for(team_match_data: TeamMatchData, athlete: AthleteStats) -> int:
-	if team_match_data == null or athlete == null:
+	if athlete == null:
 		return -1
+	if team_match_data == null:
+		return _first_slot_for_label(_the_default_system(), int(athlete.role), {})
 	if not _assignment_is_current(team_match_data, athlete):
 		_assign_slots(team_match_data)
 	return int(team_match_data.role_slots.get(athlete, -1))
@@ -208,18 +218,33 @@ static func _assign_slots(team_match_data: TeamMatchData) -> void:
 	for athlete in team_match_data.court_players:
 		if kept.has(athlete):
 			continue
-		var found := -1
-		if system != null:
-			for slot in range(6):
-				if taken.has(slot):
-					continue
-				if RoleTemplates.label_for_id(system.role_for_slot(slot).id) == int(athlete.role):
-					found = slot
-					break
+		var found := _first_slot_for_label(system, int(athlete.role), taken)
 		if found >= 0:
 			taken[found] = true
 		kept[athlete] = found
 	team_match_data.role_slots = kept
+
+static func _first_slot_for_label(system: TeamSystem, label: int, taken: Dictionary) -> int:
+	for slot in range(6):
+		if not taken.has(slot) and RoleTemplates.label_for_id(system.role_for_slot(slot).id) == label:
+			return slot
+	return -1
+
+## What kind of attacker the player's role makes them, from the role's own front-row
+## lane (before exceptions and "play where you are"): "middle" for the middle lane,
+## "outside" for a pin, "other" otherwise. Set-distribution preferences
+## (`prefer_middle_sets`, `prefer_outside_sets`) and stats group attackers by it.
+static func attack_kind(team_match_data: TeamMatchData, athlete: AthleteStats) -> String:
+	if athlete == null or is_libero(team_match_data, athlete):
+		return "other"
+	var slot := slot_for(team_match_data, athlete)
+	var role: PlayerRoleDefinition = system_for(team_match_data).role_for_slot(slot) if slot >= 0 else _role_for_label(athlete.role)
+	var lane := int(role.front_attack_lane)
+	if lane == Role.Lane.MIDDLE:
+		return "middle"
+	if lane == Role.Lane.LEFT or lane == Role.Lane.RIGHT:
+		return "outside"
+	return "other"
 
 static func _role_for_label(label: int) -> PlayerRoleDefinition:
 	if not _template_cache.has(label):

@@ -11,7 +11,7 @@ const RoleException = preload("res://_newhierarchy/simulation/team/roles/PlayerR
 
 ## Today's attack buckets as lanes (team's own point of view).
 const BUCKET_LANES := {
-	"outside_left": Role.Lane.LEFT, "outside_right": Role.Lane.RIGHT,
+	"outside_left": Role.Lane.LEFT,
 	"opposite_front": Role.Lane.RIGHT, "middle": Role.Lane.MIDDLE,
 	"back_left": Role.Lane.LEFT, "back_right": Role.Lane.RIGHT, "back_middle": Role.Lane.MIDDLE,
 }
@@ -87,20 +87,16 @@ func test_second_ball_matches_today() -> void:
 			# Today anyone may stand in when the setter played the first ball.
 			check_eq(int(_instructions(athlete).set_priority), Role.SetPriority.EMERGENCY, _where(athlete)))
 
-func test_attack_lanes_match_today_except_back_row_middles() -> void:
+func test_attack_lanes_match_the_attack_spots() -> void:
 	_each_rotation(func(athlete: AthleteStats) -> void:
 		var instructions := _instructions(athlete)
 		var front := CourtCoordinateSystem.is_front_court(athlete.rotationPosition)
 		var lane := int(instructions.front_attack_lane if front else instructions.back_attack_lane)
-		var bucket := strategy.attack_strategy.attack_role_bucket(athlete)
-		if athlete.role == F.MB and not front:
-			# RoleTemplates.KNOWN_DIFFERENCES["back_row_middle_attack"]
-			check_eq(bucket, "middle", "today a back-row middle is an attack option")
-			check(strategy.attack_strategy.attack_contact_local(athlete).x < CourtGeometry.ATTACK_LINE,
-				"today it attacks in front of the 3 m line")
-			check_eq(lane, Role.Lane.MIDDLE, "the template keeps it as a back-row middle attack")
-			return
-		check_eq(lane, BUCKET_LANES[bucket], "attack lane: %s (today %s)" % [_where(athlete), bucket])
+		var bucket := strategy.attack_strategy.attack_role_bucket(athlete, tmd)
+		check_eq(lane, BUCKET_LANES[bucket], "attack lane: %s (spot %s)" % [_where(athlete), bucket])
+		if not front:
+			check(strategy.attack_strategy.attack_contact_local(athlete, tmd).x > CourtGeometry.ATTACK_LINE,
+				"back-row attacks contact behind the 3 m line: %s" % _where(athlete))
 		# Also for transition attacks, where today's code is the same.
 		var transition := system.instructions_for(_slot(athlete),
 			TeamSystem.rotation_for(_slot(athlete), athlete.rotationPosition), RoleException.Phase.TRANSITION)

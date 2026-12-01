@@ -14,7 +14,6 @@ const OUTLET_ATTACK_ORDER: Array[int] = [4, 2, 3, 1, 6, 5]
 ## Where each attacking job waits for the set (after the pass, before the run-up).
 const ATTACK_TRANSITION_BY_ROLE := {
 	"outside_left": Vector3(4.7, 0.0, 3.55),
-	"outside_right": Vector3(4.7, 0.0, -3.55),
 	"middle": Vector3(3.5, 0.0, 0.0),
 	"opposite_front": Vector3(4.1, 0.0, -2.65),
 	"back_left": Vector3(6.7, 0.0, 1.6),
@@ -25,7 +24,6 @@ const ATTACK_TRANSITION_BY_ROLE := {
 ## Where each attacking job contacts the ball.
 const ATTACK_CONTACT_BY_ROLE := {
 	"outside_left": Vector3(1.1, 0.0, 4.05),
-	"outside_right": Vector3(1.1, 0.0, -4.05),
 	"middle": Vector3(0.9, 0.0, 0.0),
 	"opposite_front": Vector3(1.3, 0.0, -3.15),
 	"back_left": Vector3(5.5, 0.0, 2.4),
@@ -43,6 +41,17 @@ const ATTACK_COVER_OFFSETS := {
 	"back_right": Vector3(5.1, 0.0, -1.45)
 }
 
+const FRONT_BUCKETS := {
+	PlayerRoleDefinition.Lane.LEFT: "outside_left",
+	PlayerRoleDefinition.Lane.MIDDLE: "middle",
+	PlayerRoleDefinition.Lane.RIGHT: "opposite_front",
+}
+const BACK_BUCKETS := {
+	PlayerRoleDefinition.Lane.LEFT: "back_left",
+	PlayerRoleDefinition.Lane.MIDDLE: "back_middle",
+	PlayerRoleDefinition.Lane.RIGHT: "back_right",
+}
+
 var team_strategy: TeamStrategy
 
 func _init(_team_strategy: TeamStrategy = null) -> void:
@@ -50,53 +59,49 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 
 ## Fallback when the set analysis found no option: the setter bails out to the high
 ## outside ball (position 4), then the right side, then the middle, then back row.
-## Never the setter or a libero.
+## Never the setter, nor anyone whose role (or the libero rules) gives no attack.
 func choose_attacker(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null) -> AthleteStats:
 	var players := team_strategy.players_for(team_match_data)
 	var setter := team_strategy.setting_strategy.choose_setter(team_match_data)
 	for rotation_position in OUTLET_ATTACK_ORDER:
 		for player in players:
-			if player == setter or player.role == SimEnums.Role.Libero:
+			if player == setter or not can_attack(player, team_match_data):
 				continue
 			if int(player.rotationPosition) == rotation_position:
 				return player
 	return players[0] if not players.is_empty() else null
 
-## The attacking job a player has this rotation: middles always attack the middle;
-## other front-row players attack from the right if they are the opposite or stand in
-## position 2, otherwise from the left (outsides always swing left); back-row players
-## attack from their back-row zone.
-func attack_role_bucket(athlete: AthleteStats) -> String:
+## Whether the player is an attack option from where they stand: their resolved
+## `attack_lane` (front lane in the front row, back lane in the back row) isn't NONE.
+static func can_attack(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> bool:
+	return int(RoleResolver.behaviours_for(team_match_data, athlete).attack_lane) != PlayerRoleDefinition.Lane.NONE
+
+## The attacking spot a player has this rotation, from their resolved attack lane
+## (M5f): front row left/middle/right are `outside_left`, `middle` and `opposite_front`;
+## back row by lane. A player with no attack lane waits on the lane of their own court
+## position.
+func attack_role_bucket(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> String:
 	if athlete == null:
 		return "back_middle"
+	var instructions := RoleResolver.behaviours_for(team_match_data, athlete)
+	var lane := int(instructions.attack_lane)
+	if lane == PlayerRoleDefinition.Lane.NONE:
+		lane = PlayerRoleDefinition.lane_for_position(int(instructions.physical_position))
+	if instructions.is_front_row:
+		return FRONT_BUCKETS.get(lane, "middle")
+	return BACK_BUCKETS.get(lane, "back_middle")
 
-	var rotation_position: int = int(clamp(athlete.rotationPosition, 1, 6))
-	if athlete.role == SimEnums.Role.Middle:
-		return "middle"
-	if CourtCoordinateSystem.is_front_court(rotation_position):
-		if athlete.role == SimEnums.Role.Opposite or rotation_position == 2:
-			return "opposite_front"
-		return "outside_left" if rotation_position == 4 or athlete.role == SimEnums.Role.Outside else "outside_right"
+func attack_transition_local(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
+	return ATTACK_TRANSITION_BY_ROLE.get(attack_role_bucket(athlete, team_match_data), ATTACK_TRANSITION_BY_ROLE["back_middle"])
 
-	match rotation_position:
-		5:
-			return "back_left"
-		1:
-			return "back_right"
-		_:
-			return "back_middle"
-
-func attack_transition_local(athlete: AthleteStats) -> Vector3:
-	return ATTACK_TRANSITION_BY_ROLE.get(attack_role_bucket(athlete), ATTACK_TRANSITION_BY_ROLE["back_middle"])
-
-func attack_contact_local(athlete: AthleteStats) -> Vector3:
-	return ATTACK_CONTACT_BY_ROLE.get(attack_role_bucket(athlete), ATTACK_CONTACT_BY_ROLE["back_middle"])
+func attack_contact_local(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
+	return ATTACK_CONTACT_BY_ROLE.get(attack_role_bucket(athlete, team_match_data), ATTACK_CONTACT_BY_ROLE["back_middle"])
 
 ## Where a player waits during the attack when they are not the hitter: at least
 ## 3.7 m off the net in the front row and 6.3 m in the back row, pulled towards the
 ## centre.
-func attack_cover_base_local(athlete: AthleteStats) -> Vector3:
-	var transition := attack_transition_local(athlete)
+func attack_cover_base_local(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
+	var transition := attack_transition_local(athlete, team_match_data)
 	var cover_x: float = max(transition.x, 3.7)
 	if not CourtCoordinateSystem.is_front_court(int(athlete.rotationPosition)):
 		cover_x = max(transition.x, 6.3)
@@ -104,11 +109,11 @@ func attack_cover_base_local(athlete: AthleteStats) -> Vector3:
 
 ## Where the approach starts for a contact point: further back for higher jumpers,
 ## between 4.4 and 8.3 m from the net.
-func attack_runup_start_local(contact_local: Vector3, athlete: AthleteStats) -> Vector3:
+func attack_runup_start_local(contact_local: Vector3, athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
 	if athlete == null:
 		return contact_local
 	if contact_local == Vector3.ZERO:
-		return attack_transition_local(athlete)
+		return attack_transition_local(athlete, team_match_data)
 	return Vector3(
 		min(max(contact_local.x + 4.4 + float(athlete.verticalJump) * 0.9, 4.4), 8.3),
 		0.0,
@@ -126,15 +131,15 @@ func attack_approach_time(from_local: Vector3, runup_start_local: Vector3, athle
 ## Where a non-hitter covers once the attack is chosen: an offset from the contact
 ## point by the coverer's rotation slot. Front-row coverers stay at least 2.7 m off the
 ## net.
-func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: Dictionary) -> Vector3:
+func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
 	if chosen_option.is_empty():
-		return attack_cover_base_local(athlete)
+		return attack_cover_base_local(athlete, team_match_data)
 
 	var contact_local := CourtGeometry.to_team_relative(chosen_option.get("contact_position", Vector3.ZERO), team_side)
 	if contact_local == Vector3.ZERO:
-		return attack_cover_base_local(athlete)
+		return attack_cover_base_local(athlete, team_match_data)
 
 	var offset: Vector3 = ATTACK_COVER_OFFSETS.get(_cover_role_bucket(athlete), ATTACK_COVER_OFFSETS["back_middle"])
 	var cover_target := Vector3(

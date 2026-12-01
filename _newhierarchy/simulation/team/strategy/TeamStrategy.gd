@@ -181,11 +181,11 @@ func phase_local_target(
 		"set":
 			if is_highlighted or _is_primary_setter(team_match_data, athlete):
 				return setting_strategy.setter_window_local(team_match_data, athlete)
-			return attack_strategy.attack_transition_local(athlete)
+			return attack_strategy.attack_transition_local(athlete, team_match_data)
 		"attack":
 			if is_highlighted:
-				return attack_strategy.attack_contact_local(athlete)
-			return attack_strategy.attack_cover_base_local(athlete)
+				return attack_strategy.attack_contact_local(athlete, team_match_data)
+			return attack_strategy.attack_cover_base_local(athlete, team_match_data)
 		"block":
 			return block_strategy.block_phase_local(athlete)
 	return CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
@@ -226,20 +226,20 @@ func receive_transition_local(
 func choose_setter(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null, first_contact: AthleteStats = null) -> AthleteStats:
 	return setting_strategy.choose_setter(team_match_data, rng, first_contact)
 
-func setting_preference_weight_for_attacker(attacker: AthleteStats) -> float:
-	return setting_strategy.setting_preference_weight_for_attacker(attacker)
+func setting_preference_weight_for_attacker(attacker: AthleteStats, team_match_data: TeamMatchData = null) -> float:
+	return setting_strategy.setting_preference_weight_for_attacker(attacker, team_match_data)
 
 func choose_attacker(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteStats:
 	return attack_strategy.choose_attacker(team_match_data, rng)
 
-func attack_runup_start_local(contact_local: Vector3, athlete: AthleteStats) -> Vector3:
-	return attack_strategy.attack_runup_start_local(contact_local, athlete)
+func attack_runup_start_local(contact_local: Vector3, athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
+	return attack_strategy.attack_runup_start_local(contact_local, athlete, team_match_data)
 
 func attack_approach_time(from_local: Vector3, runup_start_local: Vector3, athlete: AthleteStats) -> float:
 	return attack_strategy.attack_approach_time(from_local, runup_start_local, athlete)
 
-func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: Dictionary) -> Vector3:
-	return attack_strategy.attack_cover_local(athlete, team_side, chosen_option)
+func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
+	return attack_strategy.attack_cover_local(athlete, team_side, chosen_option, team_match_data)
 
 func choose_blocker(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteStats:
 	return block_strategy.choose_blocker(team_match_data, rng)

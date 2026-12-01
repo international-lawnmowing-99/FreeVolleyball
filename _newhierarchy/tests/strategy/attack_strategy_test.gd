@@ -23,12 +23,13 @@ func test_bail_out_never_goes_to_the_setter_or_a_libero() -> void:
 	check_eq(other.teamStrategy.attack_strategy.choose_attacker(other_tmd), F.at(other_tmd, 3))
 
 func test_attack_jobs_by_position_and_role() -> void:
-	check_eq(attack.attack_role_bucket(F.athlete("M", F.MB, 6)), "middle", "middles always attack the middle")
+	check_eq(attack.attack_role_bucket(F.athlete("M", F.MB, 3)), "middle", "middles attack the middle")
+	check_eq(attack.attack_role_bucket(F.athlete("M", F.MB, 6)), "back_middle", "a back-row middle attacks from behind the 3 m line")
 	check_eq(attack.attack_role_bucket(F.athlete("O", F.OH, 4)), "outside_left")
 	check_eq(attack.attack_role_bucket(F.athlete("O", F.OH, 3)), "outside_left", "outsides swing left")
 	check_eq(attack.attack_role_bucket(F.athlete("O", F.OH, 2)), "opposite_front", "position 2 attacks the right")
 	check_eq(attack.attack_role_bucket(F.athlete("X", F.OPP, 4)), "opposite_front", "opposites attack the right")
-	check_eq(attack.attack_role_bucket(F.athlete("S", F.S, 3)), "outside_right")
+	check_eq(attack.attack_role_bucket(F.athlete("S", F.S, 3)), "opposite_front", "a front-row setter in 3 attacks right")
 	check_eq(attack.attack_role_bucket(F.athlete("B", F.OH, 5)), "back_left")
 	check_eq(attack.attack_role_bucket(F.athlete("B", F.OH, 6)), "back_middle")
 	check_eq(attack.attack_role_bucket(F.athlete("B", F.OPP, 1)), "back_right")
