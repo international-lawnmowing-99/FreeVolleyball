@@ -144,7 +144,7 @@ static func _plan_serve_phase(
 	var receive_target: Vector3
 	var movement_state := "receive_shape"
 	var movement_intent := "serve_receive_positioning"
-	if athlete.role == SimEnums.Role.Setter:
+	if _receive_preparation(team_match_data, athlete) == PlayerRoleDefinition.Preparation.SET_SECOND_BALL:
 		receive_target = _setter_window_target(team_match_data, athlete, team_side)
 		movement_state = "setter_release"
 		movement_intent = "beat_ball_to_window"
@@ -192,9 +192,10 @@ static func _plan_receive_phase(
 			ctx.last_pass_target,
 			ctx.chosen_set_option
 		)
-		var movement_state: String = "transition_to_set" if athlete.role == SimEnums.Role.Setter else "transition_to_attack"
-		var movement_intent: String = "setter_window" if athlete.role == SimEnums.Role.Setter else "attack_timing"
-		if athlete != ctx.chosen_set_option.get("attacker", null) and athlete.role != SimEnums.Role.Setter:
+		var releases := _receive_preparation(team_match_data, athlete) == PlayerRoleDefinition.Preparation.SET_SECOND_BALL
+		var movement_state: String = "transition_to_set" if releases else "transition_to_attack"
+		var movement_intent: String = "setter_window" if releases else "attack_timing"
+		if athlete != ctx.chosen_set_option.get("attacker", null) and not releases:
 			movement_state = "coverage_balance"
 			movement_intent = "preserve_transition_spacing"
 		_apply_ground_plan(state, athlete, transition_target, "receive", movement_state, movement_intent, start_time, end_time)
@@ -557,12 +558,17 @@ static func _attack_runup_start(contact_position: Vector3, team_side: float, ath
 		contact_position.z
 	)
 
+## What a player does while the first ball is played, from their resolved role (M5d).
+static func _receive_preparation(team_match_data: TeamMatchData, athlete: AthleteStats) -> int:
+	return int(RoleResolver.behaviours_for(team_match_data, athlete, PlayerRoleException.Phase.RECEIVE).receive_preparation)
+
 static func _transition_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float, pass_target: Vector3) -> Vector3:
-	if athlete.role == SimEnums.Role.Setter:
+	var preparation := _receive_preparation(team_match_data, athlete)
+	if preparation == PlayerRoleDefinition.Preparation.SET_SECOND_BALL:
 		if pass_target != Vector3.ZERO:
 			return Vector3(pass_target.x, 0.0, pass_target.z)
 		return team_match_data.get_phase_position_for_player(athlete, "set", team_side, athlete, true)
-	if athlete.role == SimEnums.Role.Libero:
+	if preparation == PlayerRoleDefinition.Preparation.NONE:
 		return team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
 	var transition_base: Vector3 = team_match_data.get_phase_position_for_player(athlete, "attack", team_side)
 	var x_sign: float = -1.0 if transition_base.x < 0.0 else 1.0

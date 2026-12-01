@@ -364,6 +364,19 @@ match fingerprint identical; behaviour changes only once the new model reproduce
    attack options (f), block, defence and cover (g). Each step deletes the matching
    `Enums.Role` checks. *Done for each:* with the default system, the seeded match fingerprint
    is unchanged, and symmetry, determinism and the full suite all pass.
+   - *M5d (Done.)* Serve receive reads roles through `RoleResolver`:
+     - `TeamMatchData.get_serve_receive_candidates` uses `receive_priority`: primary
+       receivers, else secondary, else everyone.
+     - `TeamReceiveStrategy.choose_passer_for_ball` also honours `receive_zone`: a zoned
+       receiver covers only their third of the width, unless nobody covers the landing
+       third.
+     - `receive_transition_local` and the movement planner's release and transition targets
+       use `receive_preparation`.
+     - Seven label checks are gone. The fingerprint is unchanged, and the resolver costs
+       about 1% of match time.
+     - Open: the movement planner passes no phase, so digs resolve receive-phase exceptions.
+       That's identical for the default 5-1, but it should pass TRANSITION once the rally
+       track wants that.
 5. **M5h. Slot assignment and role fit.** Roles move to lineup slots, `AthleteStats.role` and
    `Enums.Role` are removed, behaviours declare their attribute demands, and fit-based lineup
    selection replaces the setter/middle/outside requirement counts. Squad and scouting screens

@@ -131,13 +131,17 @@ func get_libero_on_court() -> AthleteStats:
 			return athlete
 	return null
 
+## Who takes the serve, from each player's resolved `receive_priority` (M5d): the
+## primary receivers; if there are none, the secondary ones; if there are none of those
+## either, everyone. In court order.
 func get_serve_receive_candidates() -> Array[AthleteStats]:
 	var primary: Array[AthleteStats] = []
 	var secondary: Array[AthleteStats] = []
 	for athlete in court_players:
-		if athlete.role == SimEnums.Role.Outside or athlete.role == SimEnums.Role.Libero or athlete.role == SimEnums.Role.Opposite:
+		var priority := int(RoleResolver.behaviours_for(self, athlete, PlayerRoleException.Phase.RECEIVE).receive_priority)
+		if priority == PlayerRoleDefinition.ReceivePriority.PRIMARY:
 			primary.append(athlete)
-		elif athlete.role != SimEnums.Role.Middle:
+		elif priority == PlayerRoleDefinition.ReceivePriority.SECONDARY:
 			secondary.append(athlete)
 
 	if not primary.is_empty():

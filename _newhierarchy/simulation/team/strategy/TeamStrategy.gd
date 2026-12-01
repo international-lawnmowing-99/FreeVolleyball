@@ -212,9 +212,10 @@ func receive_transition_local(
 	athlete: AthleteStats,
 	team_side: float,
 	pass_target_world: Vector3 = Vector3.ZERO,
-	chosen_option: Dictionary = {}
+	chosen_option: Dictionary = {},
+	phase: int = PlayerRoleException.Phase.RECEIVE
 ) -> Vector3:
-	return receive_strategy.receive_transition_local(team_match_data, athlete, team_side, pass_target_world, chosen_option)
+	return receive_strategy.receive_transition_local(team_match_data, athlete, team_side, pass_target_world, chosen_option, phase)
 
 func choose_setter(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteStats:
 	return setting_strategy.choose_setter(team_match_data, rng)

@@ -5,8 +5,12 @@ class_name TeamReceiveStrategy
 ## and where everyone moves once the pass is made.
 ##
 ## The formations are `TeamStrategy.defaultReceiveRotations` (manager data; the legacy
-## receive editor reads it too). M5d replaces the candidate list with `ReceiveServe`
-## behaviours.
+## receive editor reads it too). Who receives and what non-receivers do come from each
+## player's resolved role (`RoleResolver`, M5d): `receive_priority`, `receive_zone` and
+## `receive_preparation`.
+
+## Thirds of the court width for `receive_zone`, in team-relative z (+z is the left).
+const ZONE_EDGE := 1.5
 
 var team_strategy: TeamStrategy
 
@@ -14,16 +18,18 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 	team_strategy = _team_strategy
 
 ## The receiver is whoever in the reception formation covers the spot the serve lands
-## on. Players without a receiving job (setter, middles) stay out of it.
+## on. Only players with the highest receive priority on court take part
+## (`TeamMatchData.get_serve_receive_candidates`), and a receiver assigned a zone covers
+## only that third of the court, unless no receiver covers the landing spot's third.
 func choose_passer_for_ball(team_match_data: TeamMatchData, ball_position: Vector3, team_side: float) -> AthleteStats:
 	var players := team_strategy.players_for(team_match_data)
 	if players.is_empty() or team_match_data == null or ball_position == Vector3.ZERO:
 		return players[0] if not players.is_empty() else null
 
-	var receivers: Array[AthleteStats] = team_match_data.get_serve_receive_candidates()
+	var landing_local := CourtGeometry.to_team_relative(ball_position, team_side)
+	var receivers: Array[AthleteStats] = _covering_zone(team_match_data, team_match_data.get_serve_receive_candidates(), landing_local)
 	if receivers.is_empty():
 		receivers = players
-	var landing_local := CourtGeometry.to_team_relative(ball_position, team_side)
 	var passer: AthleteStats = receivers[0]
 	var shortest_distance: float = INF
 	for player in receivers:
@@ -36,6 +42,25 @@ func choose_passer_for_ball(team_match_data: TeamMatchData, ball_position: Vecto
 			shortest_distance = distance
 			passer = player
 	return passer
+
+## The receivers whose zone covers the landing spot (`ANY` covers everything), or all
+## of them if none does.
+static func _covering_zone(team_match_data: TeamMatchData, receivers: Array[AthleteStats], landing_local: Vector3) -> Array[AthleteStats]:
+	var zone := zone_for(landing_local)
+	var covering: Array[AthleteStats] = []
+	for receiver in receivers:
+		var receiver_zone := int(RoleResolver.behaviours_for(team_match_data, receiver, PlayerRoleException.Phase.RECEIVE).receive_zone)
+		if receiver_zone == PlayerRoleDefinition.ReceiveZone.ANY or receiver_zone == zone:
+			covering.append(receiver)
+	return covering if not covering.is_empty() else receivers
+
+## The third of the court a team-relative spot is in.
+static func zone_for(local: Vector3) -> int:
+	if local.z >= ZONE_EDGE:
+		return PlayerRoleDefinition.ReceiveZone.LEFT
+	if local.z <= -ZONE_EDGE:
+		return PlayerRoleDefinition.ReceiveZone.RIGHT
+	return PlayerRoleDefinition.ReceiveZone.MIDDLE
 
 ## Where the team aims its pass, in world space.
 func reception_target_for_side(team_side: float) -> Vector3:
@@ -58,21 +83,25 @@ func receive_layout_local(team_match_data: TeamMatchData, athlete: AthleteStats)
 static func formation_index_for_setter(setter_rotation_position: int) -> int:
 	return (7 - setter_rotation_position) % 6
 
-## Where a player moves once the pass is made: the setter to the setting window, the
-## libero to the back court (shaded towards the pass), and attackers to their attack
-## spot, or straight to their run-up if the chosen set arrives too soon to wait.
+## Where a player moves once the first ball is played, by their resolved
+## `receive_preparation`: SET_SECOND_BALL releases to the setting window; NONE stays in
+## the back court, shaded towards the pass (the libero); ATTACK goes to the attack spot,
+## or straight to the run-up if the chosen set arrives too soon to wait. Digs move
+## players the same way; `phase` picks which exceptions apply.
 func receive_transition_local(
 	team_match_data: TeamMatchData,
 	athlete: AthleteStats,
 	team_side: float,
 	pass_target_world: Vector3 = Vector3.ZERO,
-	chosen_option: Dictionary = {}
+	chosen_option: Dictionary = {},
+	phase: int = PlayerRoleException.Phase.RECEIVE
 ) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
-	if athlete.role == SimEnums.Role.Setter:
+	var preparation := int(RoleResolver.behaviours_for(team_match_data, athlete, phase).receive_preparation)
+	if preparation == PlayerRoleDefinition.Preparation.SET_SECOND_BALL:
 		return team_strategy.setting_strategy.setter_window_local(team_match_data, athlete)
-	if athlete.role == SimEnums.Role.Libero:
+	if preparation == PlayerRoleDefinition.Preparation.NONE:
 		var libero_base := team_strategy.block_strategy.backcourt_defence_local(athlete)
 		return shade_toward_ball(libero_base, CourtGeometry.to_team_relative(pass_target_world, team_side), 0.18, 7.5)
 
