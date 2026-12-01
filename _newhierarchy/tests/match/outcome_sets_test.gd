@@ -69,13 +69,10 @@ func test_miss_distance_grows_as_the_margin_falls() -> void:
 
 # --- other attempts ---
 
-func test_attack_error_chance_is_never_certain() -> void:
-	for skill in [0.0, 50.0, 100.0]:
-		for difficulty in [0.0, 0.5, 1.0]:
-			var chance := AttackAttempt.error_chance_for(skill, difficulty)
-			check(chance > 0.0 and chance < 1.0, "error chance %.2f for skill %.0f" % [chance, skill])
-	check(AttackAttempt.error_chance_for(90.0, 0.3) < AttackAttempt.error_chance_for(40.0, 0.3), "better hitters err less")
-	check(AttackAttempt.error_chance_for(70.0, 0.9) > AttackAttempt.error_chance_for(70.0, 0.1), "harder sets cause more errors")
+func test_attack_error_spread_grows_with_worse_sets_and_weaker_hitters() -> void:
+	check(AttackAttempt.error_factor_for(90.0, 0.3) < AttackAttempt.error_factor_for(40.0, 0.3), "better hitters err less")
+	check(AttackAttempt.error_factor_for(70.0, 0.9) > AttackAttempt.error_factor_for(70.0, 0.1), "harder sets cause more errors")
+	check(AttackAttempt.error_factor_for(200.0, 0.0) > 0.0, "nobody is perfect")
 
 func test_allowed_results_lookup() -> void:
 	check(AttemptResults.is_allowed("serve", "fault"), "serve fault")

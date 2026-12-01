@@ -35,6 +35,10 @@ var attack_count: int = 0
 ## The attack the next dig or cover has to play, kept after the set assessment is reset:
 ## {"attacker", "spike_skill", "set_difficulty", "block_result"}.
 var incoming_attack: Dictionary = {}
+## The last attack's whole flight (M2c), so the block can meet it and pass it on:
+## {"origin", "velocity", "gravity_scale", "time_to_block", "block_point",
+##  "time_to_dig", "dig_point", "landing"}.
+var attack_flight: Dictionary = {}
 ## True when the next dig is the attacking team covering its own ball off the block.
 var dig_is_cover: bool = false
 var serve_execution: float = 0.5

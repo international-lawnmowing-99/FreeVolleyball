@@ -200,7 +200,14 @@ checkable headless wherever possible. IDs are for reference in commits and issue
     blocking error.
 
   Ball-handling errors are explicit outcomes, not side effects.
-- **M2c. Ball flight for serve, attack and block.** Replace the fixed flight times and contact
+- **M2c. Ball flight for serve, attack and block.** *(Done. `simulation/physics/BallFlight.gd` holds the
+  pure flight maths (three-point fit, speed solutions, net crossing with ball radius, antennae, in/out).
+  Serves aim at a net clearance when the server has the power and are otherwise speed-limited; attacks
+  pick the hardest shot that clears the tape; execution error perturbs the launch, and serve faults,
+  spike errors and blocking errors (net touch at the tape) now come from the flight. Each touch starts
+  where the last left the ball, and the replay's `topspin` is the flight's gravity scale. Drag is a
+  recorded `arrival_speed`, not integrated.)*
+  Replace the fixed flight times and contact
   heights left by M1b (`RallyEngine.PLANNED_FLIGHT_TIMES`, `SERVE_CONTACT_HEIGHT`) with real
   trajectories, as pass and set already have. Put the maths in one pure static helper in the sim
   (e.g. `simulation/physics/BallFlight.gd`) with no `Maths`/`Console` autoloads, and use the

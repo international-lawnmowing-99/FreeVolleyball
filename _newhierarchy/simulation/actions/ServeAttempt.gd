@@ -15,57 +15,149 @@ enum ServeAggression {
 
 ## Fault chance for a moderate serve by an average server. Aggression scales it and serve
 ## skill shrinks it. M2c replaces this roll with faults that come out of the ball flight.
-const BASE_SERVE_ERROR_PROBABILITY: float = 0.08
-## How a fault goes wrong, for the record and the replay. Weights, net / long / wide.
-const FAULT_KIND_WEIGHTS := {"net": 0.45, "long": 0.4, "wide": 0.15}
+## The serve's flight (M2c). The server picks a target (the serve plan) and how much to
+## clear the net by, from aggression; if they have the power to hit that flat a ball, the
+## flight is the parabola through contact, that point over the net and the target.
+## Otherwise they hit as hard as they can and the clearance is whatever that gives.
+## Execution error then turns the launch by an amount scaled by skill, aggression and serve
+## type, and the fault (net, antenna, long, wide) comes out of the actual flight.
+
+## Gap between ball and tape the server aims for, by aggression (metres).
+const AIMED_CLEARANCE := {"safety": 0.6, "moderate": 0.35, "aggressive": 0.2}
+## Fraction of the server's top speed they swing at, by aggression.
+const SPEED_FRACTION := {"safety": 0.8, "moderate": 0.9, "aggressive": 0.98}
+## Top speed (m/s) = base + per_skill × serve/100, by serve type. Replaces legacy's single
+## 140 km/h cap. Speeds are at contact; drag is BallFlight.arrival_speed().
+const TOP_SPEED := {"underarm": [9.0, 3.0], "float": [15.0, 6.0], "jump": [20.0, 12.0]}
+## Effective gravity per serve type: topspin pulls a jump serve down; a float has none.
+const JUMP_GRAVITY_SCALE_RANGE := Vector2(2.0, 3.0)
+## Execution error at error factor 1 (radians, radians, fraction of speed).
+const ELEVATION_ERROR: float = 0.011
+const AZIMUTH_ERROR: float = 0.035
+const SPEED_ERROR: float = 0.035
+const AGGRESSION_ERROR := {"safety": 0.6, "moderate": 1.0, "aggressive": 1.5}
+const TYPE_ERROR := {"underarm": 0.6, "float": 1.0, "jump": 1.3}
+## Where the receiver plays the ball.
+const RECEIVE_CONTACT_HEIGHT: float = 0.9
+
+## Where the server hits the ball, in world space. The engine sets it before resolve().
+var contact_point: Vector3 = Vector3.ZERO
 
 func resolve() -> ServeOutcome:
 	var outcome: ServeOutcome = ServeOutcome.new()
 	var serve_type: int = _planned_serve_type()
 	var serve_aggression: int = _planned_serve_aggression()
+	var type_name: String = _serve_type_name(serve_type)
+	var aggression_name: String = _serve_aggression_name(serve_aggression)
 	var attack_target: Vector3 = ctx.serve_target
-	var topspin: float = 1.0
-	var serve_error_probability: float = _serve_error_probability(serve_aggression)
-	var roll: float = rng.randf()
 	var receive_difficulty_rating: float = _receive_difficulty_rating(serve_aggression)
 	receive_difficulty_rating += _targeting_difficulty_modifier()
 	receive_difficulty_rating = clamp(receive_difficulty_rating, 0.0, 100.0)
 
+	var gravity_scale: float = 1.0
 	if serve_type == ServeType.JUMP:
-		topspin = 1.0 + rng.randf_range(0.5, 1.8)
+		gravity_scale = rng.randf_range(JUMP_GRAVITY_SCALE_RANGE.x, JUMP_GRAVITY_SCALE_RANGE.y)
 
 	outcome.actor = actor
 	ctx.serve_execution = float(clamp(receive_difficulty_rating / 100.0, 0.0, 1.0))
 	ctx.serve_receive_difficulty = float(clamp(receive_difficulty_rating / 100.0, 0.05, 1.0))
 
 	outcome.metadata["action"] = "serve"
-	outcome.metadata["serve_type"] = _serve_type_name(serve_type)
-	outcome.metadata["serve_aggression"] = _serve_aggression_name(serve_aggression)
+	outcome.metadata["serve_type"] = type_name
+	outcome.metadata["serve_aggression"] = aggression_name
 	outcome.metadata["attack_target"] = _serialise_vector3(attack_target)
 	outcome.metadata["serve_target_strategy"] = ctx.serve_target_strategy
 	outcome.metadata["target_receiver_name"] = ctx.serve_target_receiver_name
 	outcome.metadata["target_receiver_reception"] = ctx.serve_target_reception
-	outcome.metadata["topspin"] = topspin
+	outcome.metadata["topspin"] = gravity_scale
 	outcome.metadata["floating"] = serve_type == ServeType.FLOAT
 	outcome.metadata["execution"] = ctx.serve_execution
 	outcome.metadata["receive_difficulty"] = ctx.serve_receive_difficulty
 	outcome.metadata["receive_difficulty_rating"] = receive_difficulty_rating
-	outcome.metadata["serve_error_probability"] = serve_error_probability
-	outcome.metadata["roll"] = roll
 
-	if roll < serve_error_probability:
+	var origin: Vector3 = contact_point
+	if attack_target == Vector3.ZERO:
+		attack_target = CourtGeometry.to_world(Vector3(6.0, 0.0, 0.0), ctx.court_side_for(ctx.team_with_ball))
+	var target := Vector3(attack_target.x, 0.0, attack_target.z)
+	var top_speed: float = top_speed_for(type_name, float(actor.serve) if actor != null else 50.0)
+	var intended: Vector3 = intended_velocity(origin, target, top_speed * float(SPEED_FRACTION[aggression_name]),
+		float(AIMED_CLEARANCE[aggression_name]), gravity_scale)
+
+	var error_factor: float = _error_factor(type_name, aggression_name)
+	var actual: Vector3 = BallFlight.perturbed(
+		intended,
+		rng.randfn(0.0, ELEVATION_ERROR * error_factor),
+		rng.randfn(0.0, AZIMUTH_ERROR * error_factor),
+		1.0 + rng.randfn(0.0, SPEED_ERROR * error_factor)
+	)
+	var flight: Dictionary = BallFlight.judge(origin, actual, gravity_scale, RallyEngine.NET_HEIGHT, RECEIVE_CONTACT_HEIGHT)
+
+	outcome.metadata["flight_origin"] = _serialise_vector3(origin)
+	outcome.metadata["gravity_scale"] = gravity_scale
+	outcome.metadata["intended_velocity"] = _serialise_vector3(intended)
+	outcome.metadata["error_factor"] = error_factor
+	outcome.metadata["serve_speed_kmh"] = actual.length() * 3.6
+	outcome.metadata["net_clearance"] = float(flight.get("net_clearance", -1.0))
+	outcome.metadata["landing_position"] = _serialise_vector3(flight["landing"])
+	outcome.metadata["arrival_speed"] = BallFlight.arrival_speed(actual.length(), Vector2(flight["landing"].x - origin.x, flight["landing"].z - origin.z).length())
+	outcome.metadata["projected_velocity"] = _serialise_vector3(actual)
+	outcome.metadata["projected_topspin"] = gravity_scale
+	outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
+	outcome.metadata["projected_flight_time"] = float(flight["end_time"])
+
+	var fault: String = str(flight["fault"])
+	if not fault.is_empty():
 		outcome.success = false
 		outcome.service_error = true
 		outcome.terminal = true
 		outcome.point_winner = ctx.team_with_ball
 		outcome.metadata["result"] = AttemptResults.SERVE_FAULT
-		outcome.metadata["fault_kind"] = _fault_kind()
+		outcome.metadata["fault_kind"] = fault
 	else:
 		outcome.success = true
 		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.SERVE_IN_PLAY
 
 	return outcome
+
+## Contact height for the serve type: underarm at the hip, a standing float at full
+## reach, a jump serve at reach plus jump.
+static func contact_height_for(athlete: AthleteStats, serve_type: String) -> float:
+	var height: float = float(athlete.height) if athlete != null and athlete.height > 0.0 else 1.85
+	var jump: float = float(athlete.verticalJump) if athlete != null else 0.8
+	match serve_type:
+		"underarm":
+			return 1.0
+		"jump":
+			return height * 1.25 + jump
+	return height * 1.25
+
+static func top_speed_for(serve_type: String, serve_skill: float) -> float:
+	var row: Array = TOP_SPEED.get(serve_type, TOP_SPEED["float"])
+	return float(row[0]) + float(row[1]) * clampf(serve_skill / 100.0, 0.0, 1.2)
+
+## The launch the server means to make: through the aimed point over the net if they can
+## hit that hard, otherwise at the speed they have (the clearance is then the result).
+static func intended_velocity(origin: Vector3, target: Vector3, speed: float, aimed_clearance: float, gravity_scale: float) -> Vector3:
+	var to_net: float = (BallFlight.NET_X - origin.x) / (target.x - origin.x) if absf(target.x - origin.x) > 1e-4 else 0.5
+	var net_point: Vector3 = origin.lerp(target, clampf(to_net, 0.05, 0.95))
+	net_point.y = RallyEngine.NET_HEIGHT + BallFlight.BALL_RADIUS + aimed_clearance
+	var through: Vector3 = BallFlight.velocity_through(origin, net_point, target, gravity_scale)
+	if through != Vector3.ZERO and through.length() <= speed:
+		return through
+	# Not strong enough for that flat a ball: hit as hard as possible, flat if that still
+	# gets over the tape, otherwise lofted.
+	var usable: float = maxf(speed, BallFlight.minimum_speed(origin, target, gravity_scale) * 1.01)
+	var flat: Vector3 = BallFlight.velocity_for_speed(origin, target, usable, false, gravity_scale)
+	var crossing: Dictionary = BallFlight.net_crossing(origin, flat, RallyEngine.NET_HEIGHT, gravity_scale)
+	if not crossing.is_empty() and float(crossing["clearance"]) >= aimed_clearance:
+		return flat
+	var lofted: Vector3 = BallFlight.velocity_for_speed(origin, target, usable, true, gravity_scale)
+	return lofted if lofted != Vector3.ZERO else flat
+
+func _error_factor(type_name: String, aggression_name: String) -> float:
+	var skill: float = float(actor.serve) / 100.0 if actor != null else 0.5
+	return clampf(1.2 - skill, 0.25, 1.2) * float(AGGRESSION_ERROR[aggression_name]) * float(TYPE_ERROR[type_name])
 
 func _choose_serve_type() -> int:
 	return rng.randi_range(0, 2)
@@ -90,26 +182,6 @@ func _planned_serve_aggression() -> int:
 			return ServeAggression.AGGRESSIVE
 		_:
 			return ServeAggression.MODERATE
-
-func _serve_error_probability(serve_aggression: int) -> float:
-	var error_probability: float = BASE_SERVE_ERROR_PROBABILITY
-
-	match serve_aggression:
-		ServeAggression.AGGRESSIVE:
-			error_probability *= 2.0
-		ServeAggression.SAFETY:
-			error_probability /= 2.0
-
-	var skill_factor: float = clampf(1.6 - float(actor.serve) / 100.0, 0.5, 1.4) if actor != null else 1.0
-	return error_probability * skill_factor
-
-func _fault_kind() -> String:
-	var roll: float = rng.randf()
-	for kind in FAULT_KIND_WEIGHTS:
-		roll -= float(FAULT_KIND_WEIGHTS[kind])
-		if roll < 0.0:
-			return kind
-	return "net"
 
 func _receive_difficulty_rating(serve_aggression: int) -> float:
 	match serve_aggression:
