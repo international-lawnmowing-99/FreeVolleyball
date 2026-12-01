@@ -5,8 +5,8 @@ class_name TeamSettingStrategy
 ## setting each attacker.
 ##
 ## Reads `preferred_setter_system`, `fixed_setter_position`, `reception_target_local`
-## and the `prefer_*_sets` weights from `TeamStrategy`. M5e replaces the label checks
-## with `SetSecondBall` priorities and a reach check.
+## and the `prefer_*_sets` weights from `TeamStrategy`. Who sets comes from each
+## player's resolved `set_priority` (`RoleResolver.setter_for`, M5e).
 
 var team_strategy: TeamStrategy
 
@@ -14,28 +14,20 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 	team_strategy = _team_strategy
 
 ## Who takes the second ball. Movement and the rally both ask here, so the player who
-## runs to the setting window is the one who sets. With two setters on court, the
-## back-row one sets so all three front-row players can attack (6-2). A fixed-position
-## system uses whoever stands in that slot. With no setter on court, the best setter
-## by attributes does it.
-func choose_setter(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null) -> AthleteStats:
+## runs to the setting window is the one who sets. The primary setter sets; with two on
+## court, the back-row one, so all three front-row players can attack (6-2). If
+## `first_contact` (whoever played the first ball) is the setter, the backup sets, else
+## the best hands among the emergency setters. A fixed-position system uses whoever
+## stands in that slot unless they played the first ball.
+func choose_setter(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null, first_contact: AthleteStats = null) -> AthleteStats:
 	var players: Array[AthleteStats] = team_strategy.players_for(team_match_data)
 	if players.is_empty():
 		return null
 	if team_strategy.preferred_setter_system == TeamStrategy.SetterSystem.FIXED_POSITION_SETTER:
-		return players[int(clamp(team_strategy.fixed_setter_position - 1, 0, players.size() - 1))]
-
-	var front_row_setter: AthleteStats = null
-	for athlete in players:
-		if athlete.role != SimEnums.Role.Setter:
-			continue
-		if not CourtCoordinateSystem.is_front_court(athlete.rotationPosition):
-			return athlete
-		if front_row_setter == null:
-			front_row_setter = athlete
-	if front_row_setter != null:
-		return front_row_setter
-	return team_strategy.lineup_strategy.best_player_for_role(players, "setter")
+		var fixed: AthleteStats = players[int(clamp(team_strategy.fixed_setter_position - 1, 0, players.size() - 1))]
+		if fixed != first_contact:
+			return fixed
+	return RoleResolver.setter_for(team_match_data, PlayerRoleException.Phase.RECEIVE, {"first_contact": first_contact}, players)
 
 ## The setter's rotation position (1 if there is no setter), which picks the receive
 ## formation and the side of the setting window.

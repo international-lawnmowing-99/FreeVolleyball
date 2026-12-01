@@ -122,14 +122,16 @@ static func apply_situation(instructions: Dictionary, athlete: AthleteStats, sit
 ## Who takes the second ball: PRIMARY (back row first, then court order), then BACKUP
 ## (court order), then EMERGENCY (best setting skill), then anyone (best setting skill).
 ## Skips `situation.first_contact` and anyone `situation.can_reach_ball` rules out.
-static func setter_for(team_match_data: TeamMatchData, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}) -> AthleteStats:
-	if team_match_data == null:
-		return null
+## `players` defaults to the match's court players (pass the team's own court list when
+## there is no match data).
+static func setter_for(team_match_data: TeamMatchData, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}, players: Array = []) -> AthleteStats:
+	if players.is_empty() and team_match_data != null:
+		players = team_match_data.court_players
 	var first_contact: AthleteStats = situation.get("first_contact", null)
 	var can_reach_ball: Callable = situation.get("can_reach_ball", Callable())
 	var by_priority := {}
 	var available: Array[AthleteStats] = []
-	for athlete in team_match_data.court_players:
+	for athlete in players:
 		if athlete == null or athlete == first_contact:
 			continue
 		if can_reach_ball.is_valid() and not bool(can_reach_ball.call(athlete)):

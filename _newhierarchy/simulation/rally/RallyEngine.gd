@@ -304,9 +304,10 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 
 	var setter: AthleteStats = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	if setter != null and setter == ctx.last_toucher:
-		# The setter took the first ball, so someone else sets. The set options were read
-		# for the usual setter; read them again so the stand-in isn't also the attacker.
-		setter = _stand_in_setter(ctx.team_with_ball_match_data, setter)
+		# The setter took the first ball, so someone else sets: the backup, else the best
+		# hands (their roles' set priorities, M5e). The set options were read for the usual
+		# setter; read them again so the stand-in isn't also the attacker.
+		setter = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng, setter)
 		_assess_set_phase(ctx, setter)
 	elif ctx.chosen_set_option.is_empty():
 		_assess_set_phase(ctx, setter)
@@ -462,18 +463,6 @@ func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: Athl
 	var player_local: Vector3 = CourtGeometry.to_team_relative(position, side)
 	var ball_local: Vector3 = CourtGeometry.to_team_relative(ctx.ball_position, side)
 	return Vector2(player_local.x, player_local.z).distance_to(Vector2(ball_local.x, ball_local.z))
-
-## Who sets when the setter took the first ball: the best setter among the others.
-func _stand_in_setter(match_data: TeamMatchData, unavailable: AthleteStats) -> AthleteStats:
-	var best: AthleteStats = unavailable
-	var best_skill: float = -INF
-	for athlete in match_data.court_players:
-		if athlete == null or athlete == unavailable:
-			continue
-		if float(athlete.set) > best_skill:
-			best_skill = float(athlete.set)
-			best = athlete
-	return best
 
 ## Counts a team contact and checks the touch rules. On a fault (a fourth contact, or the
 ## same player twice in a row) the rally ends with the point to the other team, the fault

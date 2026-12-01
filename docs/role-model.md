@@ -364,6 +364,32 @@ match fingerprint identical; behaviour changes only once the new model reproduce
    attack options (f), block, defence and cover (g). Each step deletes the matching
    `Enums.Role` checks. *Done for each:* with the default system, the seeded match fingerprint
    is unchanged, and symmetry, determinism and the full suite all pass.
+   - *M5d (Done.)* Serve receive reads roles through `RoleResolver`:
+     - `TeamMatchData.get_serve_receive_candidates` uses `receive_priority`: primary
+       receivers, else secondary, else everyone.
+     - `TeamReceiveStrategy.choose_passer_for_ball` also honours `receive_zone`: a zoned
+       receiver covers only their third of the width, unless nobody covers the landing
+       third.
+     - `receive_transition_local` and the movement planner's release and transition targets
+       use `receive_preparation`.
+     - Seven label checks are gone. The fingerprint is unchanged, and the resolver costs
+       about 1% of match time.
+     - Open: the movement planner passes no phase, so digs resolve receive-phase exceptions.
+       That's identical for the default 5-1, but it should pass TRANSITION once the rally
+       track wants that.
+   - *M5e (Done.)* The second ball reads roles:
+     - `TeamSettingStrategy.choose_setter(match_data, rng, first_contact)` asks
+       `RoleResolver.setter_for`: PRIMARY with the back row first, then BACKUP, then the
+       best hands among EMERGENCY, then anyone.
+     - `RallyEngine._stand_in_setter` is gone; the rally passes the first-contact player
+       instead.
+     - A fixed-position setter hands over when they played the first ball.
+     - The set-phase window target (`TeamStrategy.phase_local_target`, movement planner)
+       goes to primary setters.
+     - The fingerprint is unchanged.
+     - Open: with no setter on court, the fallback is now the best raw `set` rating, not
+       the lineup's setter score. That doesn't happen in seeded matches (substitutes keep
+       the outgoing role).
 5. **M5h. Slot assignment and role fit.** Roles move to lineup slots, `AthleteStats.role` and
    `Enums.Role` are removed, behaviours declare their attribute demands, and fit-based lineup
    selection replaces the setter/middle/outside requirement counts. Squad and scouting screens
