@@ -19,7 +19,9 @@ class_name TeamData
 @export var playerChoiceState: Resource
 
 @export var teamLineupWeightProfile: TeamLineupWeightProfile
-@export var active_system: TeamSystem = TeamSystem.new()
+## The team's playing system. New teams start with the built-in 5-1, which describes
+## what the simulation does today (the sim reads it from M5d on).
+@export var active_system: TeamSystem = RoleTemplates.five_one_system()
 
 @export var squad:Array[AthleteData] = []
 
@@ -32,7 +34,7 @@ func _init() -> void:
 	if teamLineupWeightProfile == null:
 		teamLineupWeightProfile = TeamLineupWeightProfile.new()
 	if active_system == null:
-		active_system = TeamSystem.new()
+		active_system = RoleTemplates.five_one_system()
 	active_system.initialise_default_roles()
 	teamStrategy.configure_system(active_system)
 

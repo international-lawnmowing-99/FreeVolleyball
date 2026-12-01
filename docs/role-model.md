@@ -324,7 +324,19 @@ match fingerprint identical; behaviour changes only once the new model reproduce
    by the v1 code and validates and previews as before.
 2. **M5b. Built-in templates.** Create templates that reproduce today's hard-coded behaviour
    (standard 5-1 setter, outside, opposite, middle, libero), plus a default 5-1 system built
-   from them.
+   from them. *(Done.)* `RoleTemplates` builds the five templates and the default 5-1
+   (slots S, OH, MB, OPP, OH, MB), which new teams now get as `active_system`. Today's code
+   has two positional quirks, and both are system exceptions: an outside in position 2 holds
+   the right side, and a setter in position 3 attacks right. Nobody switches for block or
+   defence today, so those are `CURRENT`. `tests/system/role_templates_test.gd` checks every
+   player in every rotation against today's decisions. For M5d–M5g:
+   - *Mapping:* until M5h, an athlete's slot comes from their label, and
+     `TeamSystem.rotation_for(slot, position)` picks the rotation from their own court
+     position, so exceptions work whatever order the lineup is in.
+   - *Set preference:* the "middle" or "outside" kind used for `prefer_*_sets` follows the
+     role's unresolved front attack lane.
+   - *One known difference:* today a back-row middle attacks from the front-row middle spot.
+     The template has no back-row middle attack, so M5f must change this deliberately.
 3. **M5c. RoleResolver and the rules filter.** Implement 2.4/2.5 with unit tests per layer, but
    don't use it yet.
 4. **M5d–M5g. Switch decision points one family at a time:** receive (d), second ball (e),
