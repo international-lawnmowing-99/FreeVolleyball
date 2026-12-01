@@ -13,8 +13,8 @@ class_name RoleTemplates
 ##   of those is on court; middles never. (Read from roles since M5d.)
 ## - Movement after the pass: the setter releases to the setting window, the libero stays
 ##   back, everyone else goes to attack. (Read from roles since M5d.)
-## - Second ball (`TeamSettingStrategy.choose_setter`, `RallyEngine._stand_in_setter`):
-##   the setter; anyone else by setting skill when the setter played the first ball.
+## - Second ball: the setter; anyone else by setting skill when the setter played the
+##   first ball. (Read from roles since M5e.)
 ## - Attack spots (`TeamAttackStrategy.attack_role_bucket`): middles in the middle,
 ##   opposites on the right, outsides on the left except from position 2 (they stay
 ##   right), everyone else by court position, except a setter in position 3, who goes

@@ -223,7 +223,7 @@ static func _plan_set_phase(
 			_apply_ground_plan(state, athlete, runup_start, "set", "approach_preparation", "attack_runup_start", start_time, end_time)
 			return
 
-		if athlete.role == SimEnums.Role.Setter:
+		if TeamStrategy._is_primary_setter(team_match_data, athlete):
 			var set_origin: Vector3 = ctx.last_pass_target
 			if set_origin == Vector3.ZERO:
 				set_origin = team_match_data.get_phase_position_for_player(athlete, "set", team_side, athlete, true)

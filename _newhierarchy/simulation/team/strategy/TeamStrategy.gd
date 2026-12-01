@@ -179,7 +179,7 @@ func phase_local_target(
 		"receive":
 			return receive_strategy.receive_layout_local(team_match_data, athlete)
 		"set":
-			if athlete.role == SimEnums.Role.Setter or is_highlighted:
+			if is_highlighted or _is_primary_setter(team_match_data, athlete):
 				return setting_strategy.setter_window_local(team_match_data, athlete)
 			return attack_strategy.attack_transition_local(athlete)
 		"attack":
@@ -189,6 +189,12 @@ func phase_local_target(
 		"block":
 			return block_strategy.block_phase_local(athlete)
 	return CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+
+## Whether the player's role makes them a primary setter, who heads for the setting
+## window while the ball is set (both setters in a 6-2, as before M5e).
+static func _is_primary_setter(team_match_data: TeamMatchData, athlete: AthleteStats) -> bool:
+	var set_priority := int(RoleResolver.behaviours_for(team_match_data, athlete, PlayerRoleException.Phase.RECEIVE).set_priority)
+	return set_priority == PlayerRoleDefinition.SetPriority.PRIMARY
 
 # Shortcuts to the modules.
 
@@ -217,8 +223,8 @@ func receive_transition_local(
 ) -> Vector3:
 	return receive_strategy.receive_transition_local(team_match_data, athlete, team_side, pass_target_world, chosen_option, phase)
 
-func choose_setter(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteStats:
-	return setting_strategy.choose_setter(team_match_data, rng)
+func choose_setter(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null, first_contact: AthleteStats = null) -> AthleteStats:
+	return setting_strategy.choose_setter(team_match_data, rng, first_contact)
 
 func setting_preference_weight_for_attacker(attacker: AthleteStats) -> float:
 	return setting_strategy.setting_preference_weight_for_attacker(attacker)
