@@ -39,6 +39,11 @@ var incoming_attack: Dictionary = {}
 ## {"origin", "velocity", "gravity_scale", "time_to_block", "block_point",
 ##  "time_to_dig", "dig_point", "landing"}.
 var attack_flight: Dictionary = {}
+## The flight of the ball now coming down, so the players about to play it can judge where
+## it will land (and leave it), and so a ball nobody plays can be landed:
+## {"origin", "velocity", "gravity_scale", "now" (seconds into the flight at
+##  ball_position), "sender" (who touched it last), "sender_team"}. Empty when unknown.
+var incoming_flight: Dictionary = {}
 ## True when the next dig is the attacking team covering its own ball off the block.
 var dig_is_cover: bool = false
 var serve_execution: float = 0.5

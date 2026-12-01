@@ -9,8 +9,8 @@ extends Attempt
 ## decides the result:
 ##   perfect    within 0.25 m of the target
 ##   playable   on the passing team's side and reachable
-##   shank      so far off it can't be played: the passing team loses the point
-##   fault      a ball-handling fault on the contact (lift, double)
+##   shank      so far off its own team can't play it: it lands and they lose the point
+##   fault      a ball-handling fault on the contact (lift, double): the rally ends now
 ##   attackable_overpass / free_ball_overpass / overpass_out
 ##              over the net: close to it and high enough to hit, deeper, or out
 
@@ -96,7 +96,9 @@ func resolve() -> AttemptOutcome:
 		result_velocity = _find_well_behaved_parabola(ctx.ball_position, reception_target, ball_max_height)
 
 	outcome.success = result in [AttemptResults.PASS_PERFECT, AttemptResults.PASS_PLAYABLE]
-	outcome.terminal = result in [AttemptResults.PASS_SHANK, AttemptResults.PASS_FAULT, AttemptResults.PASS_OVERPASS_OUT]
+	# Only a ball-handling fault ends the rally at the contact. A shank or an overpass going
+	# out is still in play until it lands (the engine follows it).
+	outcome.terminal = result == AttemptResults.PASS_FAULT
 	if outcome.terminal:
 		outcome.point_winner = ctx.team_without_ball
 	outcome.metadata["result"] = result

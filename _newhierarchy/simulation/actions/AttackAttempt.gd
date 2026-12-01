@@ -1,21 +1,24 @@
 extends Attempt
 class_name AttackAttempt
 
-## A spike is either an error (net, antenna, out) or in play (M2b). Whether a ball in play
+## A spike is either an error (net, antenna) or in play (M2b). A spike heading out is in
+## play until it lands: the block may touch it, the defence may play it or leave it. Whether a ball in play
 ## scores is decided by the block and the dig.
 ##
 ## The flight (M2c): the attacker picks a landing spot between line and cross-court and
 ## hits at a speed from spike skill. If that hard a shot from this contact can't clear the
 ## net, they roll it over instead (the parabola through a point just over the tape).
 ## Execution error turns the launch by an amount that grows with a worse set and a weaker
-## hitter, and an error comes out of the actual flight. The record leaves the ball at the
+## hitter, and an error at the net comes out of the actual flight. The record leaves the ball at the
 ## block plane; BlockAttempt carries it on from there.
 
 ## Spike speed (m/s) = base + per skill point × spike/100.
 const BASE_SPEED: float = 16.0
 const SPEED_PER_SKILL: float = 12.0
-## Effective gravity of a topspin spike.
-const SPIKE_GRAVITY_SCALE: float = 1.3
+## Effective gravity of a topspin spike. Topspin (and drag, which the flight doesn't
+## integrate) brings a hard spike down much faster than gravity alone: legacy used 3.0.
+## At 1.3 a hard ball from 0.8 m off the net could only clear the tape by going long.
+const SPIKE_GRAVITY_SCALE: float = 2.0
 ## Gap over the tape below which the attacker gives up on a hard shot and rolls it.
 const MIN_HARD_CLEARANCE: float = 0.15
 const ROLL_SHOT_CLEARANCE: float = 0.35
@@ -42,7 +45,10 @@ func resolve() -> AttackOutcome:
 	if contact == Vector3.ZERO:
 		contact = CourtGeometry.to_world(Vector3(1.0, RallyEngine.NET_HEIGHT + 0.35, 0.0), attacking_side)
 	var target: Vector3 = _landing_target(contact, defending_side)
-	var speed: float = (BASE_SPEED + SPEED_PER_SKILL * clampf(spike_skill / 100.0, 0.0, 1.2)) * rng.randf_range(0.9, 1.0)
+	# Forward momentum from the approach adds a little (docs/spike-contact.md, step 7).
+	var share: float = float(chosen_option.get("horizontal_share", SpikeJump.FRONT_HORIZONTAL_SHARE))
+	var speed: float = (BASE_SPEED + SPEED_PER_SKILL * clampf(spike_skill / 100.0, 0.0, 1.2)) * rng.randf_range(0.9, 1.0) \
+		+ SpikeJump.momentum_speed_bonus(actor, share)
 	var intended: Vector3 = intended_velocity(contact, target, speed, SPIKE_GRAVITY_SCALE)
 	var error_factor: float = error_factor_for(spike_skill, set_difficulty)
 	var actual: Vector3 = BallFlight.perturbed(
@@ -75,7 +81,7 @@ func resolve() -> AttackOutcome:
 		# An attack error gives the point to the other side.
 		outcome.point_winner = ctx.team_without_ball
 		outcome.metadata["result"] = AttemptResults.SPIKE_ERROR
-		outcome.metadata["error_kind"] = "out" if fault in ["long", "wide"] else fault
+		outcome.metadata["error_kind"] = fault
 		outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
 		outcome.metadata["projected_flight_time"] = float(flight["end_time"])
 		return outcome
@@ -85,6 +91,8 @@ func resolve() -> AttackOutcome:
 	var time_to_block: float = maxf(BallFlight.time_to_plane_x(contact, actual, block_plane_x), 0.0)
 	var time_to_dig: float = maxf(float(flight["end_time"]), time_to_block)
 	var block_point: Vector3 = BallFlight.position_at(contact, actual, time_to_block, SPIKE_GRAVITY_SCALE)
+	outcome.metadata["lands_in"] = bool(flight["lands_in"])
+	outcome.metadata["out_kind"] = str(flight["out_kind"])
 	ctx.attack_flight = {
 		"origin": contact,
 		"velocity": actual,
@@ -94,6 +102,7 @@ func resolve() -> AttackOutcome:
 		"time_to_dig": time_to_dig,
 		"dig_point": flight["end"],
 		"landing": flight["landing"],
+		"lands_in": bool(flight["lands_in"]),
 	}
 	outcome.success = true
 	outcome.terminal = false

@@ -41,15 +41,19 @@ func test_speed_solutions_land_on_target_at_that_speed() -> void:
 	var slowest := BallFlight.minimum_speed(start, target)
 	check(BallFlight.velocity_for_speed(start, target, slowest * 1.001, false) != Vector3.ZERO, "minimum speed reaches")
 
-func test_judge_finds_net_antenna_long_and_wide() -> void:
+func test_judge_faults_only_at_the_net_and_reads_long_and_wide() -> void:
 	var start := Vector3(-9.5, 2.3, 0.0)
-	var in_play := _through(start, 0.4, Vector3(6.0, 0.0, 0.0))
-	check_eq(BallFlight.judge(start, in_play, 1.0, NET, 0.9)["fault"], "", "clears and lands in")
+	var in_play := BallFlight.judge(start, _through(start, 0.4, Vector3(6.0, 0.0, 0.0)), 1.0, NET, 0.9)
+	check_eq([in_play["fault"], in_play["lands_in"]], ["", true], "clears and lands in")
 	check_eq(BallFlight.judge(start, _through(start, -0.2, Vector3(6.0, 0.0, 0.0)), 1.0, NET, 0.9)["fault"], "net", "into the tape")
-	check_eq(BallFlight.judge(start, _through(start, 0.4, Vector3(10.5, 0.0, 0.0)), 1.0, NET, 0.9)["fault"], "long", "past the end line")
-	check_eq(BallFlight.judge(start, _through(start, 0.4, Vector3(4.0, 0.0, 6.0)), 1.0, NET, 0.9)["fault"], "wide", "outside the sideline")
 	var antenna_start := Vector3(-9.5, 2.3, 9.0)
 	check_eq(BallFlight.judge(antenna_start, _through(antenna_start, 0.4, Vector3(2.0, 0.0, 4.0)), 1.0, NET, 0.9)["fault"], "antenna", "crosses outside the antenna")
+	# Long and wide are not faults at the hit: the ball is still in play until it lands.
+	var long_ball := BallFlight.judge(start, _through(start, 0.4, Vector3(10.5, 0.0, 0.0)), 1.0, NET, 0.9)
+	check_eq([long_ball["fault"], long_ball["lands_in"], long_ball["out_kind"]], ["", false, "long"], "past the end line")
+	var wide_ball := BallFlight.judge(start, _through(start, 0.4, Vector3(4.0, 0.0, 6.0)), 1.0, NET, 0.9)
+	check_eq([wide_ball["fault"], wide_ball["lands_in"], wide_ball["out_kind"]], ["", false, "wide"], "outside the sideline")
+	check(float(long_ball["end"].y) > 0.5, "a ball going long still has a point where it can be played")
 	# A ball on the line is in.
 	check(BallFlight.lands_in(Vector3(9.0 + BallFlight.BALL_RADIUS * 0.5, 0.0, 0.0)), "touching the end line is in")
 
@@ -98,10 +102,10 @@ func test_every_serve_attack_and_block_lands_on_its_target() -> void:
 func test_each_flight_starts_where_the_last_touch_left_the_ball() -> void:
 	check_eq(_seeded_rallies().broken_chain, [], "flight origin differs from the previous touch's position")
 
-func test_faults_come_from_the_flight() -> void:
+func test_faults_come_from_the_flight_when_the_rule_is_broken() -> void:
 	var played := _seeded_rallies()
-	check(played.serve_faults > 0, "some serves should fault")
-	check(played.spike_errors > 0, "some attacks should err")
+	check(played.serve_faults > 0, "some serves should go into the net")
+	check(played.landings > 0, "some balls should be left to land")
 	check_eq(played.fault_mismatch, [], "a recorded fault the flight doesn't show (or the reverse)")
 
 # --- helpers ---
@@ -139,6 +143,7 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 	var fault_mismatch: Array[String] = []
 	var serve_faults := 0
 	var spike_errors := 0
+	var landings := 0
 	for _i in range(rally_count):
 		if sim.match_over:
 			break
@@ -148,7 +153,7 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 		for index in range(events.size()):
 			var event: Dictionary = events[index]
 			var action := str(event.get("action", ""))
-			if not action in ["serve", "spike", "block"]:
+			if not action in ["serve", "spike", "block", "landing"]:
 				continue
 			var metadata: Dictionary = event.get("metadata", {})
 			var origin := _vec(metadata.get("flight_origin", {}))
@@ -167,23 +172,26 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 				var previous := _vec(touches[index - 1].get("position", {}))
 				if previous.distance_to(origin) > EPSILON:
 					broken_chain.append("%s from %s, last touch left it at %s" % [action, str(origin), str(previous)])
-			if action == "serve":
-				var judged: Dictionary = BallFlight.judge(origin, velocity, gravity_scale, NET, ServeAttempt.RECEIVE_CONTACT_HEIGHT)
-				var recorded := str(metadata.get("fault_kind", "")) if str(event.get("result", "")) == "fault" else ""
-				if recorded == "fault":
-					recorded = ""
-				serve_faults += 1 if not recorded.is_empty() else 0
+			if action in ["serve", "spike"]:
+				# Only a rule broken at the net is a fault at the hit. A ball heading out is
+				# in play, and becomes a fault only if it lands ("landing" out).
+				var contact_height: float = ServeAttempt.RECEIVE_CONTACT_HEIGHT if action == "serve" else AttackAttempt.DIG_CONTACT_HEIGHT
+				var judged: Dictionary = BallFlight.judge(origin, velocity, gravity_scale, NET, contact_height)
+				var faulted: bool = str(event.get("result", "")) in ["fault", "error"]
+				var recorded := str(metadata.get("fault_kind" if action == "serve" else "error_kind", "")) if faulted else ""
+				if action == "serve":
+					serve_faults += 1 if faulted else 0
+				else:
+					spike_errors += 1 if faulted else 0
 				if str(judged["fault"]) != recorded:
-					fault_mismatch.append("serve: judged '%s', recorded '%s'" % [judged["fault"], recorded])
-			elif action == "spike":
-				var judged: Dictionary = BallFlight.judge(origin, velocity, gravity_scale, NET, AttackAttempt.DIG_CONTACT_HEIGHT)
-				var fault := str(judged["fault"])
-				if fault in ["long", "wide"]:
-					fault = "out"
-				var recorded := str(metadata.get("error_kind", "")) if str(event.get("result", "")) == "error" else ""
-				spike_errors += 1 if not recorded.is_empty() else 0
-				if fault != recorded:
-					fault_mismatch.append("spike: judged '%s', recorded '%s'" % [fault, recorded])
+					fault_mismatch.append("%s: judged '%s', recorded '%s'" % [action, judged["fault"], recorded])
+				if not faulted and bool(event.get("terminal", false)):
+					fault_mismatch.append("%s heading %s ended the rally at the hit" % [action, judged["out_kind"]])
+			elif action == "landing":
+				landings += 1
+				# The point goes by where it lands: out, against whoever touched it last.
+				if str(event.get("result", "")) == "out" and str(touches[index].get("team_name", "")) == str(point.get("point_winner_name", "")):
+					fault_mismatch.append("a ball landing out scored for the team that sent it")
 	return {
 		"flights_checked": flights_checked,
 		"missed_target": missed_target,
@@ -191,6 +199,7 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 		"fault_mismatch": fault_mismatch,
 		"serve_faults": serve_faults,
 		"spike_errors": spike_errors,
+		"landings": landings,
 	}
 
 func _vec(serialised: Variant) -> Vector3:

@@ -78,9 +78,10 @@ func test_rally_cap_forces_the_dig_to_miss() -> void:
 	var attempt := DigAttempt.new(digger, ctx, _rng(3))
 	attempt.forced_miss = true
 	var outcome := attempt.resolve()
-	check(outcome.terminal, "capped dig ends the rally")
+	# A miss isn't a fault: the engine lands the ball next, which ends the rally.
+	check_false(outcome.terminal, "the dig itself doesn't end the rally")
 	check_false(outcome.success, "capped dig is a miss")
-	check_eq(outcome.point_winner, ctx.team_without_ball, "attacking team wins the point")
+	check_eq(str(outcome.metadata.get("result")), "not_reached", "recorded as not reached")
 	check(bool(outcome.metadata.get("rally_cap", false)), "the cap is marked in the record")
 	check_eq(str(outcome.metadata.get("action")), "dig", "recorded as a dig")
 

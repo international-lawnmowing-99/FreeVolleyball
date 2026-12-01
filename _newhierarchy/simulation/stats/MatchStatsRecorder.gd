@@ -14,7 +14,7 @@ extends RefCounted
 ##     "point_winner": "a" | "b",
 ##     "rally_time": float,                                           # optional, seconds
 ##     "events": [ {
-##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block" | "fault",
+##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block" | "fault" | "landing",
 ##         "actor_id": String, "actor_name": String, "team": "a" | "b",
 ##         "success": bool, "terminal": bool,
 ##         "result": String,              # AttemptResults value (M2b); optional
@@ -171,6 +171,20 @@ func _credit_point(events: Array, winner: String) -> void:
 		return
 	var last_index := events.size() - 1
 	var last: Dictionary = events[last_index]
+	if str(last.get("action", "")) == "landing":
+		# The ball came down untouched. In court, it is scored like the contact that sent
+		# it (an ace, a kill, a block). Out, it is the error of whoever touched it last, so
+		# score it as if their own contact had ended the rally.
+		var before: Array = events.slice(0, last_index)
+		if str(last.get("result", "")) == AttemptResults.LANDING_OUT:
+			var sender_id := str(last.get("actor_id", ""))
+			var index := before.size() - 1
+			while index >= 0 and str(before[index].get("actor_id", "")) != sender_id:
+				index -= 1
+			if index >= 0:
+				before = before.slice(0, index + 1)
+		_credit_point(before, winner)
+		return
 	if _team_of(last) == winner:
 		_credit_winning_contact(events, last_index, winner)
 		return

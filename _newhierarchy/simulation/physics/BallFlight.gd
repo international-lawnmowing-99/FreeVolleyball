@@ -140,14 +140,28 @@ static func perturbed(velocity: Vector3, elevation: float, azimuth: float, speed
 static func arrival_speed(launch_speed: float, distance: float) -> float:
 	return launch_speed * maxf(1.0 - DRAG_LOSS_PER_METRE * distance, 0.3)
 
-## Follows a launch to its end and judges it. "fault" is "" (in play), "net", "antenna",
-## "long" or "wide". "end" is where the record leaves the ball: the receiver's contact
-## point for a ball in play, otherwise where the fault happens.
+## Follows a launch sent over the net and judges it. "fault" is a rule broken at the net,
+## at the moment it happens: "net" (it doesn't get over) or "antenna" (it crosses outside
+## the crossing space). Anything else is still in play, however it will land: "lands_in"
+## says whether it would come down inside the court if nobody touches it, and "out_kind"
+## is "long" or "wide" when it wouldn't. Landing out is only a fault once the ball lands,
+## because until then the other team may play it. "end" is where the record leaves the
+## ball: where a player would play it (at contact_height on the way down) for a ball over
+## the net, otherwise where the fault happens.
 static func judge(origin: Vector3, velocity: Vector3, gravity_scale: float, net_height: float, contact_height: float) -> Dictionary:
-	var landing_time: float = BallFlight.time_to_descend_to(origin, velocity, 0.0, gravity_scale)
-	var landing: Vector3 = BallFlight.position_at(origin, velocity, maxf(landing_time, 0.0), gravity_scale)
-	var crossing: Dictionary = BallFlight.net_crossing(origin, velocity, net_height, gravity_scale)
-	var result := {"landing": landing, "fault": "", "end": landing, "end_time": maxf(landing_time, 0.0)}
+	var landing_time: float = time_to_descend_to(origin, velocity, 0.0, gravity_scale)
+	var landing: Vector3 = position_at(origin, velocity, maxf(landing_time, 0.0), gravity_scale)
+	var crossing: Dictionary = net_crossing(origin, velocity, net_height, gravity_scale)
+	var lands_inside: bool = lands_in(landing)
+	var result := {
+		"landing": landing,
+		"landing_time": maxf(landing_time, 0.0),
+		"lands_in": lands_inside,
+		"out_kind": "" if lands_inside else ("long" if absf(landing.x) > CourtGeometry.HALF_LENGTH else "wide"),
+		"fault": "",
+		"end": landing,
+		"end_time": maxf(landing_time, 0.0),
+	}
 	if crossing.is_empty() or (landing_time >= 0.0 and float(crossing["time"]) > landing_time):
 		result["fault"] = "net"
 		return result
@@ -157,14 +171,13 @@ static func judge(origin: Vector3, velocity: Vector3, gravity_scale: float, net_
 		result["end"] = crossing["position"]
 		result["end_time"] = float(crossing["time"])
 		return result
-	if not BallFlight.inside_antennae(crossing["position"]):
+	if not inside_antennae(crossing["position"]):
 		result["fault"] = "antenna"
+		result["end"] = crossing["position"]
+		result["end_time"] = float(crossing["time"])
 		return result
-	if not BallFlight.lands_in(landing):
-		result["fault"] = "long" if absf(landing.x) > CourtGeometry.HALF_LENGTH else "wide"
-		return result
-	var contact_time: float = BallFlight.time_to_descend_to(origin, velocity, contact_height, gravity_scale)
+	var contact_time: float = time_to_descend_to(origin, velocity, contact_height, gravity_scale)
 	if contact_time > float(crossing["time"]):
-		result["end"] = BallFlight.position_at(origin, velocity, contact_time, gravity_scale)
+		result["end"] = position_at(origin, velocity, contact_time, gravity_scale)
 		result["end_time"] = contact_time
 	return result

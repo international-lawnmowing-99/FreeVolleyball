@@ -255,7 +255,13 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   dumps, dog-shot serve receives (there are TODO hooks in `_resolve_pass` and `_resolve_set`),
   and block-cover on soft blocks. Attack types are spike, controlled spike, tip, tooling the
   block, and recycling off the block.
-- **M3b. Perception and the threat model.** Blockers estimate each attacker's threat as
+- **M3b. Perception and the threat model.** **Must also fix blocker reachability** (found in M2c):
+  `SetPlayAnalysis.identify_reachable_blockers` drops a blocker whenever the attacker's contact
+  height is above the blocker's `blockHeight`, and only allows `height / 3` of sideways reach with no
+  time to move along the net. So in about 70 % of attacks nobody blocks (`no_reachable_blocker`).
+  Blockers should be judged on whether they can get their hands into the ball's path at the block
+  plane in time (move along the net, then jump), using the attack's flight (`RallyState.attack_flight`)
+  rather than the contact height. Do this before M10b calibration. Blockers estimate each attacker's threat as
   P(score) × P(being set), shaped by pass quality, and use it to stack, commit or drop off. The
   setter's view of the options and the attacker's read of the block and defence are imperfect,
   scaled by `gameRead`. The maximum set velocity (~10 m/s) limits which options can be reached.

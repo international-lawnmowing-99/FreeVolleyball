@@ -4,6 +4,12 @@ extends RefCounted
 ## The outcome set of every rally attempt (M2b), as listed in the process flow. Each
 ## attempt writes exactly one of these into `metadata["result"]`, and the rally engine
 ## routes the rally on it. Tests check that no other value ever appears.
+##
+## A fault is recorded only at the moment a rule is broken: a ball-handling error at the
+## contact, a ball into the net or outside the antennae as it reaches the net, a net touch
+## while blocking, a fourth touch or double contact. A ball heading out, a shank or an
+## overpass going out stays in play until it lands ("landing"); until then the other team
+## may judge it out and leave it, or play it.
 
 # Serve
 const SERVE_IN_PLAY := "in_play"
@@ -38,6 +44,11 @@ const BLOCK_REFLECTION := "reflection"
 const BLOCK_KILL := "kill_block"
 const BLOCK_ERROR := "blocking_error"
 
+# A ball that nobody played comes down (engine record). The team on whose side it lands
+# in court loses the point; a ball landing out loses it for whoever touched it last.
+const LANDING_IN := "in"
+const LANDING_OUT := "out"
+
 # Touch-rule faults recorded by the engine (M2)
 const FAULT_FOUR_TOUCHES := "four_touches"
 const FAULT_DOUBLE_CONTACT := "double_contact"
@@ -57,6 +68,7 @@ const BY_ACTION := {
 	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY],
 	"block": [BLOCK_NO_TOUCH, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
 	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT],
+	"landing": [LANDING_IN, LANDING_OUT],
 }
 
 ## Pass results that send the ball over the net for the other team to play.

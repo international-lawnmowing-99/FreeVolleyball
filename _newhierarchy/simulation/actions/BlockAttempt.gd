@@ -111,10 +111,10 @@ func resolve() -> BlockOutcome:
 		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.BLOCK_NO_TOUCH
 	elif block_roll > attack_roll * (1.0 + KILL_BLOCK_GRADIENT):
+		# Straight back down into the attackers' court. The point is scored when it lands
+		# (the engine records the landing), not at the touch.
 		outcome.success = true
-		outcome.terminal = true
-		# A stuff block scores for the blocking team (the one without the ball).
-		outcome.point_winner = ctx.team_without_ball
+		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.BLOCK_KILL
 	elif block_roll > attack_roll * (1.0 + deflect_gradient):
 		# Blocked back, but not straight down: the attacking team can cover it.

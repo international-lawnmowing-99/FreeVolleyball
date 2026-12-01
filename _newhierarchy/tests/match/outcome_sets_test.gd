@@ -29,13 +29,14 @@ func test_main_outcomes_all_occur() -> void:
 		"spike/in_play", "spike/error",
 		"block/no_touch", "block/deflection", "block/reflection", "block/kill_block",
 		"dig/playable", "dig/not_reached",
+		"landing/in", "landing/out",
 	]:
 		check(seen.has(key), "never saw %s in %d rallies: %s" % [key, RALLIES, str(seen.keys())])
 
 func test_ball_over_the_net_is_played_by_the_other_team() -> void:
 	var played := _seeded_rallies()
 	check(played.over_net_checked > 0, "expected at least one overpass in play")
-	check_eq(played.over_net_wrong, 0, "after an overpass the other team must play the ball next, with a dig")
+	check_eq(played.over_net_wrong, 0, "after an overpass the other team must dig the ball or leave it")
 
 # --- pass classification ---
 
@@ -152,7 +153,10 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 				over_net_checked += 1
 				var next: Dictionary = events[index + 1]
 				var same_team: bool = str(touches[index + 1].get("team_name", "")) == str(touches[index].get("team_name", ""))
-				if str(next.get("action", "")) != "dig" or same_team:
+				# The other team plays it (a dig) or leaves it to land.
+				if str(next.get("action", "")) == "dig" and same_team:
+					over_net_wrong += 1
+				elif not str(next.get("action", "")) in ["dig", "landing"]:
 					over_net_wrong += 1
 	return {
 		"seen": seen,

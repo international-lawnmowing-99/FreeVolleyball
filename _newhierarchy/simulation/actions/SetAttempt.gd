@@ -4,6 +4,16 @@ class_name SetAttempt
 const GRAVITY: float = 9.8
 const SET_TOPSPIN: float = 0.35
 const MAX_SET_SPEED: float = 10.0
+## Hitter's read of a bad set (choose_contact).
+const REACTION_TIME: float = 0.3
+const HEIGHT_LOSS_COST: float = 3.0
+const DISTANCE_COST: float = 1.0
+const LATE_COST: float = 4.0
+const CONTACT_SAMPLE_STEP: float = 0.02
+## Lowest point on the set's path a hitter considers.
+const CONTACT_FLOOR: float = 1.5
+## Where the other team plays a set that drifts over the net.
+const OVER_NET_CONTACT_HEIGHT: float = 1.0
 
 func resolve() -> SetOutcome:
 	var outcome := SetOutcome.new()
@@ -31,40 +41,41 @@ func resolve() -> SetOutcome:
 	outcome.metadata["error_threshold"] = error_threshold
 	outcome.metadata["perfect_threshold"] = perfect_threshold
 
-	if set_execution < error_threshold or desired_target == Vector3.ZERO:
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	if desired_target == Vector3.ZERO:
+		# No option was read: the setter bails out with a high ball to the left side.
+		desired_target = CourtGeometry.to_world(Vector3(1.0, 3.0, 3.0), side)
+		set_execution = minf(set_execution, perfect_threshold)
+
+	# Only a ball-handling error (a lift or double contact) is a fault, and it happens at
+	# the contact. A set that comes out badly is still in play; the hitter adapts to it.
+	if set_execution < error_threshold:
 		outcome.success = false
 		outcome.terminal = true
 		outcome.point_winner = ctx.team_without_ball
 		set_quality = "error"
 		outcome.metadata["result"] = AttemptResults.SET_FAULT
+		outcome.metadata["fault_kind"] = "ball_handling"
 		outcome.metadata["set_quality"] = set_quality
 		return outcome
 
+	var attacker: AthleteStats = chosen_option.get("attacker", null)
+	var back_row: bool = str(chosen_option.get("court_bucket", "")) == "back"
+	var share: float = SpikeJump.BACK_HORIZONTAL_SHARE if back_row else SpikeJump.FRONT_HORIZONTAL_SHARE
+	var perfect_velocity: Vector3 = Vector3.ZERO
 	if set_execution > perfect_threshold:
-		projected_velocity = _perfect_set_velocity(set_origin, desired_target, desired_velocity)
-		if projected_velocity == Vector3.ZERO or projected_velocity.length() > MAX_SET_SPEED:
-			outcome.success = false
-			outcome.terminal = true
-			outcome.point_winner = ctx.team_without_ball
-			set_quality = "error"
-			outcome.metadata["result"] = AttemptResults.SET_FAULT
-			outcome.metadata["set_quality"] = set_quality
-			return outcome
+		perfect_velocity = _perfect_set_velocity(set_origin, desired_target, desired_velocity)
+	if perfect_velocity != Vector3.ZERO and perfect_velocity.length() <= MAX_SET_SPEED:
+		projected_velocity = perfect_velocity
 		actual_target = desired_target
 		set_quality = "perfect"
 	else:
-		projected_velocity = _bad_set_velocity(set_origin, desired_target, desired_velocity, perfect_threshold, set_execution)
-		var adjusted_target = _ball_position_at_given_height(set_origin, projected_velocity, desired_target.y, 1.0)
-		if adjusted_target == null:
-			outcome.success = false
-			outcome.terminal = true
-			outcome.point_winner = ctx.team_without_ball
-			set_quality = "error"
-			outcome.metadata["result"] = AttemptResults.SET_FAULT
-			outcome.metadata["set_quality"] = set_quality
-			return outcome
-		actual_target = adjusted_target
+		projected_velocity = _bad_set_velocity(set_origin, desired_target, desired_velocity, perfect_threshold, maxf(set_execution, 0.0))
+		var contact: Dictionary = choose_contact(set_origin, projected_velocity, attacker, side, back_row, desired_target)
+		actual_target = contact["position"]
+		share = float(contact["share"])
 		set_quality = "imperfect"
+		outcome.metadata["contact_adjustment"] = contact["adjustment"]
 
 	outcome.metadata["projected_velocity"] = _serialise_vector3(projected_velocity)
 	outcome.metadata["projected_topspin"] = SET_TOPSPIN
@@ -78,6 +89,7 @@ func resolve() -> SetOutcome:
 	ctx.chosen_set_option["set_velocity"] = projected_velocity
 	ctx.chosen_set_option["set_speed"] = projected_velocity.length()
 	ctx.chosen_set_option["set_time"] = float(outcome.metadata["projected_flight_time"])
+	ctx.chosen_set_option["horizontal_share"] = share
 	ctx.chosen_set_option["set_difficulty"] = clamp(
 		float(ctx.chosen_set_option.get("set_difficulty", difficulty)) + (0.18 if set_quality == "imperfect" else 0.0),
 		0.0,
@@ -91,6 +103,62 @@ func resolve() -> SetOutcome:
 		outcome.point_winner = ctx.team_without_ball
 
 	return outcome
+
+## Where the hitter meets a set that didn't go where it was meant to (docs/spike-contact.md,
+## "Adjusting to the set"). Samples the set's path from its apex down and scores each
+## point the hitter could legally and safely reach: height lost below their reach costs
+## most, then distance from their ideal contact, then running further than they can
+## before they must jump. Returns {"position", "share", "adjustment"}; adjustment is
+## "adjusted", "over_net" (no point on our side: it goes over) or "scramble" (nothing
+## legal: the safest reachable point, for M3's off-system play).
+static func choose_contact(origin: Vector3, velocity: Vector3, attacker: AthleteStats, side: float, back_row: bool, planned: Vector3) -> Dictionary:
+	var reach: float = maxf(float(attacker.spikeHeight), 2.2) if attacker != null else 3.0
+	if back_row:
+		reach = maxf(reach - 0.08, 2.25)
+	var ideal: float = SpikeJump.ideal_contact_distance(attacker, back_row)
+	var minimum: float = SpikeJump.min_contact_distance(attacker, back_row)
+	var run_speed: float = float(attacker.speed) if attacker != null and attacker.speed > 0.0 else 6.0
+	var jump_time: float = SpikeJump.time_to_apex(float(attacker.verticalJump) if attacker != null else SpikeJump.DEFAULT_JUMP)
+	var planned_local: Vector3 = CourtGeometry.to_team_relative(planned, side)
+	var apex_time: float = maxf(velocity.y / GRAVITY, 0.0)
+	var end_time: float = BallFlight.time_to_descend_to(origin, velocity, CONTACT_FLOOR, 1.0)
+	if end_time < apex_time:
+		end_time = apex_time
+	var best: Dictionary = {}
+	var best_cost: float = INF
+	var fallback: Dictionary = {}
+	var fallback_cost: float = INF
+	var crossed: bool = false
+	var t: float = apex_time
+	while t <= end_time + 1e-6:
+		var point: Vector3 = BallFlight.position_at(origin, velocity, t, 1.0)
+		var local: Vector3 = CourtGeometry.to_team_relative(point, side)
+		if local.x < 0.0:
+			crossed = true
+		else:
+			var shift: float = Vector2(local.x - planned_local.x, local.z - planned_local.z).length()
+			var running: float = run_speed * maxf(t - REACTION_TIME - jump_time, 0.0)
+			var cost: float = maxf(reach - point.y, 0.0) * HEIGHT_LOSS_COST \
+				+ absf(local.x - ideal) * DISTANCE_COST \
+				+ maxf(shift - running, 0.0) * LATE_COST
+			var reachable: bool = point.y <= reach + 1e-3
+			if reachable and local.x >= minimum and cost < best_cost:
+				best_cost = cost
+				best = {"position": point, "distance": local.x}
+			if cost + absf(minf(local.x - minimum, 0.0)) * LATE_COST < fallback_cost:
+				fallback_cost = cost + absf(minf(local.x - minimum, 0.0)) * LATE_COST
+				fallback = {"position": point, "distance": local.x}
+		t += CONTACT_SAMPLE_STEP
+	if not best.is_empty():
+		return {"position": best["position"], "share": SpikeJump.usable_share(attacker, float(best["distance"]), back_row), "adjustment": "adjusted"}
+	if crossed:
+		var far_time: float = BallFlight.time_to_descend_to(origin, velocity, OVER_NET_CONTACT_HEIGHT, 1.0)
+		var far_point: Vector3 = BallFlight.position_at(origin, velocity, maxf(far_time, 0.0), 1.0)
+		if CourtGeometry.to_team_relative(far_point, side).x < 0.0:
+			return {"position": far_point, "share": 0.0, "adjustment": "over_net"}
+	if fallback.is_empty():
+		return {"position": planned, "share": 0.0, "adjustment": "scramble"}
+	return {"position": fallback["position"], "share": 0.0, "adjustment": "scramble"}
 
 ## Set result for a ball that left the setter's hands cleanly. An imperfect set that comes
 ## down on the far side of the net is a free ball for the other team.

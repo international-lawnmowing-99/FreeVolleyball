@@ -6,9 +6,10 @@ extends PassAttempt
 ##
 ## Two steps. First, does the digger get a playable touch on the ball at all? That depends
 ## on how hard the attack was, what the block did to it and how far the digger has to
-## move. A miss ends the rally for the attacking side (the box score credits the attack,
-## or the block for a failed cover). Then a touched ball is graded and sent to the setter
-## exactly like a serve reception, with the dig's own difficulty in place of the serve's.
+## move. A miss isn't a fault: the ball comes down and the engine records where it lands
+## (in court: the other side's point; out: lost by whoever touched it last). Then a touched
+## ball is graded and sent to the setter exactly like a serve reception, with the dig's own
+## difficulty in place of the serve's.
 ##
 ## Dig skill is `reception` for now: AthleteStats has no separate dig rating (F4).
 
@@ -54,9 +55,9 @@ func resolve() -> AttemptOutcome:
 		outcome = AttemptOutcome.new()
 		outcome.actor = actor
 		outcome.success = false
-		outcome.terminal = true
-		# The team that sent the ball over (or blocked it back) wins the point.
-		outcome.point_winner = ctx.team_without_ball
+		# Not a fault: the ball comes down and the engine records where it lands, which
+		# decides the point (in court, or out off the other team).
+		outcome.terminal = false
 		outcome.metadata["incoming_ball"] = _serialise_ball_state(ctx.ball_position, ctx.ball_velocity, ctx.ball_topspin)
 
 	outcome.metadata["action"] = "dig"

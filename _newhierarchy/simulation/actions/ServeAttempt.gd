@@ -20,7 +20,8 @@ enum ServeAggression {
 ## flight is the parabola through contact, that point over the net and the target.
 ## Otherwise they hit as hard as they can and the clearance is whatever that gives.
 ## Execution error then turns the launch by an amount scaled by skill, aggression and serve
-## type, and the fault (net, antenna, long, wide) comes out of the actual flight.
+## type. A serve that hits the net or crosses outside the antennae is a fault right then;
+## one heading long or wide stays in play until it lands (the receivers may play it).
 
 ## Gap between ball and tape the server aims for, by aggression (metres).
 const AIMED_CLEARANCE := {"safety": 0.6, "moderate": 0.35, "aggressive": 0.2}
@@ -105,6 +106,8 @@ func resolve() -> ServeOutcome:
 	outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
 	outcome.metadata["projected_flight_time"] = float(flight["end_time"])
 
+	outcome.metadata["lands_in"] = bool(flight["lands_in"])
+	outcome.metadata["out_kind"] = str(flight["out_kind"])
 	var fault: String = str(flight["fault"])
 	if not fault.is_empty():
 		outcome.success = false
@@ -114,9 +117,15 @@ func resolve() -> ServeOutcome:
 		outcome.metadata["result"] = AttemptResults.SERVE_FAULT
 		outcome.metadata["fault_kind"] = fault
 	else:
+		# A serve heading out is still in play: the receivers may play it, or leave it and
+		# let it land (the fault is recorded then, by the engine).
 		outcome.success = true
 		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.SERVE_IN_PLAY
+		ctx.incoming_flight = {
+			"origin": origin, "velocity": actual, "gravity_scale": gravity_scale,
+			"now": float(flight["end_time"]), "sender": actor, "sender_team": ctx.team_without_ball,
+		}
 
 	return outcome
 

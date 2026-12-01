@@ -160,8 +160,14 @@ func test_seeded_match_box_score_reconciles() -> void:
 		check_eq(team.side_outs + team.break_points, team.points_won, "%s side-outs + break points" % slot)
 		check_eq(team.serve_rallies + team.receive_rallies, sim.rally_number, "%s rally phases" % slot)
 		check_eq(team.player_total(&"serve_attempts"), team.serve_rallies, "%s one serve per serving rally" % slot)
-		check_eq(team.player_total(&"reception_attempts"), team.receive_rallies - opponent.player_total(&"service_errors"),
-			"%s one reception per serve in play" % slot)
+		# Every serve in play is received unless the receivers left it to land: if it lands
+		# in that is an ace with no reception, so receptions can fall short by at most the
+		# opponent's aces (a serve left to land out is a service error).
+		var serves_in_play: int = team.receive_rallies - opponent.player_total(&"service_errors")
+		var receptions: int = team.player_total(&"reception_attempts")
+		check(receptions <= serves_in_play and receptions >= serves_in_play - opponent.player_total(&"aces"),
+			"%s one reception per serve in play, less untouched aces: %d receptions, %d serves in play, %d aces"
+			% [slot, receptions, serves_in_play, opponent.player_total(&"aces")])
 		check(team.points_unattributed * 20 <= team.points_won, "%s almost every point is attributed" % slot)
 		var grades := team.player_total(&"reception_perfect") + team.player_total(&"reception_good") \
 			+ team.player_total(&"reception_poor") + team.player_total(&"reception_errors")

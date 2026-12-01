@@ -160,6 +160,10 @@ static func choose_reacting_blocker(positioning_plan: Dictionary, actual_option:
 
 	return best
 
+## KNOWN ISSUE (ROADMAP M3b, must fix before M10b): this drops a blocker whenever the
+## attacker's contact is higher than the blocker's reach, and allows only height / 3 of
+## sideways reach with no time to move. So about 70 % of attacks go unblocked. A blocker
+## should instead be judged on reaching the ball's path at the block plane in time.
 static func identify_reachable_blockers(positioning_plan: Dictionary, actual_option: Dictionary) -> Array[Dictionary]:
 	var reachable: Array[Dictionary] = []
 	if positioning_plan.is_empty() or actual_option.is_empty():
@@ -208,12 +212,20 @@ static func _eligible_attackers(team_match_data: TeamMatchData, setter: AthleteS
 
 	return attackers
 
+## The planned contact: the role's spot along the net, at the hitter's maximum reach, at
+## the distance from the net the spike jump puts the hand (SpikeJump, docs/spike-contact.md).
 static func _attack_contact_position(team_match_data: TeamMatchData, attacker: AthleteStats, team_side: float) -> Vector3:
-	var contact_position: Vector3 = team_match_data.get_phase_position_for_player(attacker, "attack", team_side, attacker, true)
+	var role_spot: Vector3 = CourtGeometry.to_team_relative(
+		team_match_data.get_phase_position_for_player(attacker, "attack", team_side, attacker, true),
+		team_side
+	)
+	var back_row: bool = attacker.rotationPosition < 2 or attacker.rotationPosition > 4
 	var attack_height: float = max(float(attacker.spikeHeight), 2.2)
-	if attacker.rotationPosition < 2 or attacker.rotationPosition > 4:
+	if back_row:
+		# A broad jump from behind the 3 m line reaches slightly lower.
 		attack_height = max(attack_height - 0.08, 2.25)
-	return Vector3(contact_position.x, attack_height, contact_position.z)
+	var distance: float = SpikeJump.ideal_contact_distance(attacker, back_row)
+	return CourtGeometry.to_world(Vector3(distance, attack_height, role_spot.z), team_side)
 
 static func _set_difficulty(
 	set_origin: Vector3,
