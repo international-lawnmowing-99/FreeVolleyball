@@ -341,7 +341,25 @@ match fingerprint identical; behaviour changes only once the new model reproduce
      so M5f moves that contact behind the 3 m line (a fingerprint change). Managers can give a
      back-row middle any back-row lane, or a `decoy_lane` to dummy a quick from the front.
 3. **M5c. RoleResolver and the rules filter.** Implement 2.4/2.5 with unit tests per layer, but
-   don't use it yet.
+   don't use it yet. *(Done.)* `RoleResolver.behaviours_for(match_data, athlete, phase, situation)` stacks the
+   layers in this order:
+   1. the slot's role;
+   2. the out-of-system patch;
+   3. the system's exceptions;
+   4. the match's own exceptions (`TeamMatchData.role_exceptions`, for M7 tactic changes);
+   5. `CURRENT` turned into a lane;
+   6. the rules filter (a back-row player has no block; a designated libero can't attack or
+      block, can't serve, and their front-zone overhand set can't be attacked above the net);
+   7. the reach fallback (`situation.can_reach`).
+
+   `setter_for()` walks PRIMARY (back row first), BACKUP, then EMERGENCY by setting skill,
+   skipping whoever played the first ball or can't reach it.
+   - *Slots:* match-local (`TeamMatchData.role_slots`). Until M5h they are assigned by
+     label, and a substitute takes the slot their role left free.
+   - *Tests:* `tests/system/role_resolver_test.gd`.
+   - *For M5d–M5g:* build `situation` from `RallyState` (`in_system`, `first_contact`, and
+     reach callables from the movement model). Today's `choose_setter` and
+     `RallyEngine._stand_in_setter` both match `setter_for()`.
 4. **M5d–M5g. Switch decision points one family at a time:** receive (d), second ball (e),
    attack options (f), block, defence and cover (g). Each step deletes the matching
    `Enums.Role` checks. *Done for each:* with the default system, the seeded match fingerprint

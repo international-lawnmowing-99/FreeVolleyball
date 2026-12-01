@@ -112,6 +112,21 @@ static func for_label(label: SimEnums.Role) -> PlayerRoleDefinition:
 			return libero()
 	return null
 
+## The position label a built-in template stands for, or −1 for any other role.
+static func label_for_id(role_id: String) -> int:
+	match role_id:
+		SETTER_ID:
+			return SimEnums.Role.Setter
+		OUTSIDE_ID:
+			return SimEnums.Role.Outside
+		OPPOSITE_ID:
+			return SimEnums.Role.Opposite
+		MIDDLE_ID:
+			return SimEnums.Role.Middle
+		LIBERO_ID:
+			return SimEnums.Role.Libero
+	return -1
+
 static func all() -> Array[PlayerRoleDefinition]:
 	return [setter(), outside(), opposite(), middle(), libero()]
 
