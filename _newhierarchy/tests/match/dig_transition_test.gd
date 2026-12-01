@@ -69,34 +69,20 @@ func test_touch_fault_ends_the_rally_for_the_other_team() -> void:
 	check_eq(str(fault.metadata.get("fault")), "four_touches", "fault kind")
 	check_eq(ctx.event_log.ball_touches.size(), ctx.event_log.events.size(), "events and ball touches stay paired")
 
-# --- DigAttempt ---
+# --- first contact at the rally cap ---
 
-func test_rally_cap_forces_the_dig_to_miss() -> void:
+func test_rally_cap_forces_the_first_contact_to_miss() -> void:
 	var ctx := _dig_context()
 	var digger := AthleteStats.new()
 	digger.reception = 100.0
-	var attempt := DigAttempt.new(digger, ctx, _rng(3))
+	var attempt := PassAttempt.new(digger, ctx, _rng(3))
 	attempt.forced_miss = true
 	var outcome := attempt.resolve()
-	check(outcome.terminal, "capped dig ends the rally")
-	check_false(outcome.success, "capped dig is a miss")
-	check_eq(outcome.point_winner, ctx.team_without_ball, "attacking team wins the point")
+	# A miss isn't a fault: the engine lands the ball next, which ends the rally.
+	check_false(outcome.terminal, "the contact itself doesn't end the rally")
+	check_false(outcome.success, "capped contact is a miss")
+	check_eq(str(outcome.metadata.get("result")), "not_reached", "recorded as not reached")
 	check(bool(outcome.metadata.get("rally_cap", false)), "the cap is marked in the record")
-	check_eq(str(outcome.metadata.get("action")), "dig", "recorded as a dig")
-
-func test_touch_chance_is_never_certain() -> void:
-	check(DigAttempt.touch_chance_for(1.5, 0.0, 0.0) < 1.0, "a great digger against nothing still can miss")
-	check(DigAttempt.touch_chance_for(0.0, 1.5, 3.0) > 0.0, "a hopeless dig still sometimes comes up")
-	check(DigAttempt.touch_chance_for(0.8, 0.5, 0.0) > DigAttempt.touch_chance_for(0.8, 0.5, 0.4), "running further makes it harder")
-
-func test_deflection_is_easier_to_dig_than_a_clean_hit() -> void:
-	var ctx := _dig_context()
-	var digger := AthleteStats.new()
-	ctx.incoming_attack = {"spike_skill": 80.0, "set_difficulty": 0.3, "block_result": AttemptResults.BLOCK_NO_TOUCH}
-	var clean := DigAttempt.new(digger, ctx, _rng(1)).attack_threat()
-	ctx.incoming_attack["block_result"] = AttemptResults.BLOCK_DEFLECTION
-	var deflected := DigAttempt.new(digger, ctx, _rng(1)).attack_threat()
-	check(deflected < clean, "a block touch slows the ball (%.2f vs %.2f)" % [deflected, clean])
 
 # --- box score ---
 

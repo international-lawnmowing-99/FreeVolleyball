@@ -29,13 +29,14 @@ func test_main_outcomes_all_occur() -> void:
 		"spike/in_play", "spike/error",
 		"block/no_touch", "block/deflection", "block/reflection", "block/kill_block",
 		"dig/playable", "dig/not_reached",
+		"landing/in", "landing/out",
 	]:
 		check(seen.has(key), "never saw %s in %d rallies: %s" % [key, RALLIES, str(seen.keys())])
 
 func test_ball_over_the_net_is_played_by_the_other_team() -> void:
 	var played := _seeded_rallies()
 	check(played.over_net_checked > 0, "expected at least one overpass in play")
-	check_eq(played.over_net_wrong, 0, "after an overpass the other team must play the ball next, with a dig")
+	check_eq(played.over_net_wrong, 0, "after an overpass the other team must dig the ball or leave it")
 
 # --- pass classification ---
 
@@ -69,18 +70,17 @@ func test_miss_distance_grows_as_the_margin_falls() -> void:
 
 # --- other attempts ---
 
-func test_attack_error_chance_is_never_certain() -> void:
-	for skill in [0.0, 50.0, 100.0]:
-		for difficulty in [0.0, 0.5, 1.0]:
-			var chance := AttackAttempt.error_chance_for(skill, difficulty)
-			check(chance > 0.0 and chance < 1.0, "error chance %.2f for skill %.0f" % [chance, skill])
-	check(AttackAttempt.error_chance_for(90.0, 0.3) < AttackAttempt.error_chance_for(40.0, 0.3), "better hitters err less")
-	check(AttackAttempt.error_chance_for(70.0, 0.9) > AttackAttempt.error_chance_for(70.0, 0.1), "harder sets cause more errors")
+func test_attack_error_spread_grows_with_worse_sets_and_weaker_hitters() -> void:
+	check(AttackAttempt.error_factor_for(90.0, 0.3) < AttackAttempt.error_factor_for(40.0, 0.3), "better hitters err less")
+	check(AttackAttempt.error_factor_for(70.0, 0.9) > AttackAttempt.error_factor_for(70.0, 0.1), "harder sets cause more errors")
+	check(AttackAttempt.error_factor_for(200.0, 0.0) > 0.0, "nobody is perfect")
 
 func test_allowed_results_lookup() -> void:
 	check(AttemptResults.is_allowed("serve", "fault"), "serve fault")
 	check(AttemptResults.is_allowed("dig", "not_reached"), "dig not reached")
-	check_false(AttemptResults.is_allowed("receive", "not_reached"), "a reception always touches the ball")
+	# One first-contact action (M2d): a serve the receiver can't reach is "not_reached" too.
+	check(AttemptResults.is_allowed("receive", "not_reached"), "a reception can miss the ball like a dig")
+	check(AttemptResults.is_allowed("net_cord", "over"), "net cord")
 	check_false(AttemptResults.is_allowed("spike", "kill"), "a kill isn't a spike result")
 	check_false(AttemptResults.is_allowed("unknown", "in_play"), "unknown action")
 
@@ -155,7 +155,10 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 				over_net_checked += 1
 				var next: Dictionary = events[index + 1]
 				var same_team: bool = str(touches[index + 1].get("team_name", "")) == str(touches[index].get("team_name", ""))
-				if str(next.get("action", "")) != "dig" or same_team:
+				# The other team plays it (a dig) or leaves it to land.
+				if str(next.get("action", "")) == "dig" and same_team:
+					over_net_wrong += 1
+				elif not str(next.get("action", "")) in ["dig", "landing"]:
 					over_net_wrong += 1
 	return {
 		"seen": seen,

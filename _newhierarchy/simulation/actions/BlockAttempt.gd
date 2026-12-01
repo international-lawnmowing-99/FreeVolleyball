@@ -5,9 +5,21 @@ class_name BlockAttempt
 ## Between the deflection gradient (0.25) and this, the block sends the ball back and the
 ## attackers can cover it (M2). M2b turns these bands into the design's outcome set.
 const KILL_BLOCK_GRADIENT: float = 0.6
-## Chance the block touches the net or crosses the centre line. Worse when the blockers
-## are out of position (low alignment). Placeholder until M10b calibration.
-const BLOCKING_ERROR_CHANCE: float = 0.02
+## Blocking errors come from the flight (M2c): when the hands meet the ball this close
+## above the tape, the ball drives them into the net. A badly aligned block (reaching
+## sideways) is caught lower down, so the band widens as squareness falls.
+const NET_TOUCH_BAND: float = 0.2
+## Speed kept by the ball off the block, as a fraction of the attack's speed at the hands,
+## scaled by how square the hands are (0 = reaching, 1 = square).
+const KILL_REBOUND := Vector2(0.35, 0.6)
+const REFLECTION_REBOUND := Vector2(0.15, 0.3)
+const DEFLECTION_REBOUND := Vector2(0.45, 0.2)
+const DIG_CONTACT_HEIGHT: float = 0.8
+## Flight times used when no launch at the rebound speed reaches the chosen spot.
+const FALLBACK_TIMES := {"kill_block": 0.35, "reflection": 0.8, "deflection": 0.9}
+
+## How square the block was, 0 to 1, from block_alignment (0.72 to 1.2).
+var squareness: float = 1.0
 
 func resolve() -> BlockOutcome:
 	var outcome := BlockOutcome.new()
@@ -42,11 +54,30 @@ func resolve() -> BlockOutcome:
 
 	# The block no longer ends the rally when the attack gets past it: the ball goes on
 	# to the defence, which digs it or lets it drop (M2).
+	squareness = clampf((block_alignment - 0.72) / (1.2 - 0.72), 0.0, 1.0)
+	outcome.metadata["squareness"] = squareness
 	if actor == null or available_blockers.is_empty():
 		outcome.success = false
 		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.BLOCK_NO_TOUCH
 		outcome.metadata["reason"] = "no_reachable_blocker"
+		_write_flight(outcome)
+		return outcome
+
+	# The attack's flight decides whether the hands can get to the ball at all.
+	var block_point: Vector3 = ctx.attack_flight.get("block_point", Vector3(0.0, RallyEngine.NET_HEIGHT + 0.5, 0.0))
+	var highest_reach: float = 0.0
+	for blocker in available_blockers:
+		highest_reach = maxf(highest_reach, float(blocker.blockHeight))
+	var height_over_tape: float = block_point.y - RallyEngine.NET_HEIGHT
+	outcome.metadata["ball_height_at_block"] = block_point.y
+	outcome.metadata["highest_reach"] = highest_reach
+	if block_point.y - BallFlight.BALL_RADIUS > highest_reach:
+		outcome.success = false
+		outcome.terminal = false
+		outcome.metadata["result"] = AttemptResults.BLOCK_NO_TOUCH
+		outcome.metadata["reason"] = "over_the_block"
+		_write_flight(outcome)
 		return outcome
 
 	var support_factor: float = 1.0 + max(0.0, float(available_blockers.size() - 1)) * 0.18
@@ -65,25 +96,25 @@ func resolve() -> BlockOutcome:
 	outcome.metadata["lane_delta"] = lane_delta
 	outcome.metadata["primary_blocker_name"] = "%s %s" % [actor.firstName, actor.lastName]
 
-	var error_chance: float = BLOCKING_ERROR_CHANCE * (2.2 - block_alignment)
-	var error_roll: float = rng.randf()
-	outcome.metadata["blocking_error_chance"] = error_chance
-	if error_roll < error_chance:
+	var net_touch_band: float = NET_TOUCH_BAND * (1.5 - squareness)
+	outcome.metadata["net_touch_band"] = net_touch_band
+	if height_over_tape < net_touch_band and attack_roll > block_roll:
+		# Caught at the tape by a stronger hit: the hands go into the net.
 		outcome.success = false
 		outcome.terminal = true
 		outcome.point_winner = ctx.team_with_ball
 		outcome.metadata["result"] = AttemptResults.BLOCK_ERROR
-		outcome.metadata["error_kind"] = "net_touch" if rng.randf() < 0.8 else "centre_line"
+		outcome.metadata["error_kind"] = "net_touch"
 	elif attack_roll > block_roll * (1.0 + deflect_gradient):
 		# The attack beats the block cleanly and carries on to its landing point.
 		outcome.success = false
 		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.BLOCK_NO_TOUCH
 	elif block_roll > attack_roll * (1.0 + KILL_BLOCK_GRADIENT):
+		# Straight back down into the attackers' court. The point is scored when it lands
+		# (the engine records the landing), not at the touch.
 		outcome.success = true
-		outcome.terminal = true
-		# A stuff block scores for the blocking team (the one without the ball).
-		outcome.point_winner = ctx.team_without_ball
+		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.BLOCK_KILL
 	elif block_roll > attack_roll * (1.0 + deflect_gradient):
 		# Blocked back, but not straight down: the attacking team can cover it.
@@ -96,4 +127,62 @@ func resolve() -> BlockOutcome:
 		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.BLOCK_DEFLECTION
 
+	_write_flight(outcome)
 	return outcome
+
+## The ball's flight from the block plane, by result. A ball the block didn't touch
+## carries on along the attack's flight to the dig; one it did leaves the hands with a
+## share of its speed that depends on how square they were.
+func _write_flight(outcome: AttemptOutcome) -> void:
+	var flight: Dictionary = ctx.attack_flight
+	var attack_scale: float = float(flight.get("gravity_scale", 1.0))
+	var attack_velocity: Vector3 = flight.get("velocity", Vector3.ZERO)
+	var time_to_block: float = float(flight.get("time_to_block", 0.0))
+	var origin: Vector3 = flight.get("block_point", ctx.ball_position)
+	var incoming: Vector3 = BallFlight.velocity_at(attack_velocity, time_to_block, attack_scale)
+	var result: String = str(outcome.metadata.get("result", ""))
+	var blocking_side: float = ctx.court_side_for(ctx.team_without_ball)
+	var attacking_side: float = ctx.court_side_for(ctx.team_with_ball)
+	var velocity: Vector3 = incoming
+	var target: Vector3 = flight.get("dig_point", origin)
+	var time: float = maxf(float(flight.get("time_to_dig", time_to_block)) - time_to_block, 0.0)
+	var gravity_scale: float = attack_scale
+
+	if result == AttemptResults.BLOCK_ERROR:
+		target = origin
+		time = 0.0
+	elif result in [AttemptResults.BLOCK_KILL, AttemptResults.BLOCK_REFLECTION, AttemptResults.BLOCK_DEFLECTION]:
+		gravity_scale = 1.0
+		var block_z_attacking: float = CourtGeometry.to_team_relative(origin, attacking_side).z
+		var block_z_blocking: float = CourtGeometry.to_team_relative(origin, blocking_side).z
+		var rebound: Vector2
+		var high: bool = false
+		match result:
+			AttemptResults.BLOCK_KILL:
+				rebound = KILL_REBOUND
+				target = CourtGeometry.to_world(Vector3(rng.randf_range(0.5, 2.5), 0.0, block_z_attacking), attacking_side)
+			AttemptResults.BLOCK_REFLECTION:
+				rebound = REFLECTION_REBOUND
+				target = CourtGeometry.to_world(Vector3(rng.randf_range(1.0, 3.5), DIG_CONTACT_HEIGHT, block_z_attacking), attacking_side)
+			_:
+				rebound = DEFLECTION_REBOUND
+				high = true
+				var z: float = clampf(block_z_blocking + rng.randf_range(-1.0, 1.0), -(CourtGeometry.HALF_WIDTH - 0.3), CourtGeometry.HALF_WIDTH - 0.3)
+				target = CourtGeometry.to_world(Vector3(rng.randf_range(2.0, 4.5), DIG_CONTACT_HEIGHT, z), blocking_side)
+		var speed: float = incoming.length() * lerpf(rebound.x, rebound.y, squareness)
+		velocity = BallFlight.velocity_for_speed(origin, target, speed, high, gravity_scale)
+		if velocity == Vector3.ZERO:
+			velocity = BallFlight.velocity_for_time(origin, target, float(FALLBACK_TIMES[result]), gravity_scale)
+		var horizontal: float = Vector2(velocity.x, velocity.z).length()
+		time = Vector2(target.x - origin.x, target.z - origin.z).length() / maxf(horizontal, 0.01)
+		outcome.metadata["rebound_speed"] = velocity.length()
+
+	outcome.metadata["flight_origin"] = _serialise_vector3(origin)
+	outcome.metadata["gravity_scale"] = gravity_scale
+	outcome.metadata["projected_topspin"] = gravity_scale
+	outcome.metadata["projected_velocity"] = _serialise_vector3(velocity)
+	outcome.metadata["projected_target_position"] = _serialise_vector3(target)
+	outcome.metadata["projected_flight_time"] = time
+
+func _serialise_vector3(value: Vector3) -> Dictionary:
+	return {"x": value.x, "y": value.y, "z": value.z}

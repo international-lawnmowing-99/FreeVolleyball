@@ -1,59 +1,165 @@
 extends Attempt
 class_name AttackAttempt
 
-## A spike is either an error (net, antenna, out) or in play (M2b). Whether a ball in play
+## A spike is either an error (net, antenna) or in play (M2b). A spike heading out is in
+## play until it lands: the block may touch it, the defence may play it or leave it. Whether a ball in play
 ## scores is decided by the block and the dig.
 ##
-## The error chance replaces the old in-bounds roll, which put about half of all attacks
-## out and made attack errors end most rallies. It is a placeholder, not calibration:
-## M2c makes errors come out of the ball flight, and M10b tunes rates.
-const BASE_ERROR_CHANCE: float = 0.06
-const SET_DIFFICULTY_ERROR: float = 0.15
-const LOW_SKILL_ERROR: float = 0.15
-const MIN_ERROR_CHANCE: float = 0.03
-const MAX_ERROR_CHANCE: float = 0.5
-const ERROR_KIND_WEIGHTS := {"out": 0.5, "net": 0.35, "antenna": 0.15}
+## The flight (M2c): the attacker picks a landing spot between line and cross-court and
+## hits at a speed from spike skill. If that hard a shot from this contact can't clear the
+## net, they roll it over instead (the parabola through a point just over the tape).
+## Execution error turns the launch by an amount that grows with a worse set and a weaker
+## hitter, and an error at the net comes out of the actual flight. The record leaves the ball at the
+## block plane; BlockAttempt carries it on from there.
+
+## Spike speed (m/s) = base + per skill point × spike/100.
+const BASE_SPEED: float = 16.0
+const SPEED_PER_SKILL: float = 12.0
+## Effective gravity of a topspin spike. Topspin (and drag, which the flight doesn't
+## integrate) brings a hard spike down much faster than gravity alone: legacy used 3.0.
+## At 1.3 a hard ball from 0.8 m off the net could only clear the tape by going long.
+const SPIKE_GRAVITY_SCALE: float = 2.0
+## Gap over the tape below which the attacker gives up on a hard shot and rolls it.
+const MIN_HARD_CLEARANCE: float = 0.15
+const ROLL_SHOT_CLEARANCE: float = 0.35
+## Fractions of full speed tried, hardest first, before falling back to a roll shot.
+const SPEED_STEPS: Array[float] = [1.0, 0.85, 0.7, 0.55]
+## How far inside the end line a hard ball aimed deep lands.
+const DEEP_MARGIN: float = 1.0
+## Execution error at error factor 1 (radians, radians, fraction of speed).
+const ELEVATION_ERROR: float = 0.035
+const AZIMUTH_ERROR: float = 0.08
+const SPEED_ERROR: float = 0.07
+## Blockers' hands meet the ball this far into the blocking side.
+const BLOCK_PLANE_DEPTH: float = 0.25
+const DIG_CONTACT_HEIGHT: float = 0.8
 
 func resolve() -> AttackOutcome:
 	var outcome := AttackOutcome.new()
 	var chosen_option: Dictionary = ctx.chosen_set_option
 	var set_difficulty: float = float(chosen_option.get("set_difficulty", 0.45))
 	var spike_skill: float = float(actor.spike) if actor != null else 0.0
-	var error_chance: float = error_chance_for(spike_skill, set_difficulty)
-	var roll := rng.randf()
+	var attacking_side: float = ctx.court_side_for(ctx.team_with_ball)
+	var defending_side: float = ctx.court_side_for(ctx.team_without_ball)
+	var contact: Vector3 = chosen_option.get("contact_position", Vector3.ZERO)
+	if contact == Vector3.ZERO:
+		contact = CourtGeometry.to_world(Vector3(1.0, RallyEngine.NET_HEIGHT + 0.35, 0.0), attacking_side)
+	var target: Vector3 = _landing_target(contact, defending_side)
+	# Forward momentum from the approach adds a little (docs/spike-contact.md, step 7).
+	var share: float = float(chosen_option.get("horizontal_share", SpikeJump.FRONT_HORIZONTAL_SHARE))
+	var speed: float = (BASE_SPEED + SPEED_PER_SKILL * clampf(spike_skill / 100.0, 0.0, 1.2)) * rng.randf_range(0.9, 1.0) \
+		+ SpikeJump.momentum_speed_bonus(actor, share)
+	var intended: Vector3 = intended_velocity(contact, target, speed, SPIKE_GRAVITY_SCALE)
+	var error_factor: float = error_factor_for(spike_skill, set_difficulty)
+	var actual: Vector3 = BallFlight.perturbed(
+		intended,
+		rng.randfn(0.0, ELEVATION_ERROR * error_factor),
+		rng.randfn(0.0, AZIMUTH_ERROR * error_factor),
+		1.0 + rng.randfn(0.0, SPEED_ERROR * error_factor)
+	)
+	var flight: Dictionary = BallFlight.judge(contact, actual, SPIKE_GRAVITY_SCALE, RallyEngine.NET_HEIGHT, DIG_CONTACT_HEIGHT)
 
 	outcome.actor = actor
-	outcome.success = roll >= error_chance
-	outcome.metadata["roll"] = roll
 	outcome.metadata["action"] = "spike"
 	outcome.metadata["set_difficulty"] = set_difficulty
-	outcome.metadata["error_chance"] = error_chance
+	outcome.metadata["error_factor"] = error_factor
 	outcome.metadata["attack_lane"] = str(chosen_option.get("attack_lane", ""))
+	outcome.metadata["flight_origin"] = _serialise_vector3(contact)
+	outcome.metadata["gravity_scale"] = SPIKE_GRAVITY_SCALE
+	outcome.metadata["projected_topspin"] = SPIKE_GRAVITY_SCALE
+	outcome.metadata["intended_velocity"] = _serialise_vector3(intended)
+	outcome.metadata["attack_target"] = _serialise_vector3(target)
+	outcome.metadata["spike_speed_kmh"] = actual.length() * 3.6
+	outcome.metadata["net_clearance"] = float(flight.get("net_clearance", -1.0))
+	outcome.metadata["landing_position"] = _serialise_vector3(flight["landing"])
+	outcome.metadata["projected_velocity"] = _serialise_vector3(actual)
 
-	if outcome.success:
-		outcome.terminal = false
-		outcome.metadata["result"] = AttemptResults.SPIKE_IN_PLAY
-	else:
+	var fault: String = str(flight["fault"])
+	if not fault.is_empty():
+		outcome.success = false
 		outcome.terminal = true
 		# An attack error gives the point to the other side.
 		outcome.point_winner = ctx.team_without_ball
 		outcome.metadata["result"] = AttemptResults.SPIKE_ERROR
-		outcome.metadata["error_kind"] = _error_kind()
+		outcome.metadata["error_kind"] = fault
+		outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
+		outcome.metadata["projected_flight_time"] = float(flight["end_time"])
+		return outcome
 
+	# In play: the record stops at the block plane, where the block meets or misses it.
+	var block_plane_x: float = CourtGeometry.to_world(Vector3(BLOCK_PLANE_DEPTH, 0.0, 0.0), defending_side).x
+	var time_to_block: float = maxf(BallFlight.time_to_plane_x(contact, actual, block_plane_x), 0.0)
+	var time_to_dig: float = maxf(float(flight["end_time"]), time_to_block)
+	var block_point: Vector3 = BallFlight.position_at(contact, actual, time_to_block, SPIKE_GRAVITY_SCALE)
+	outcome.metadata["lands_in"] = bool(flight["lands_in"])
+	outcome.metadata["out_kind"] = str(flight["out_kind"])
+	ctx.attack_flight = {
+		"origin": contact,
+		"velocity": actual,
+		"gravity_scale": SPIKE_GRAVITY_SCALE,
+		"time_to_block": time_to_block,
+		"block_point": block_point,
+		"time_to_dig": time_to_dig,
+		"dig_point": flight["end"],
+		"landing": flight["landing"],
+		"lands_in": bool(flight["lands_in"]),
+	}
+	outcome.success = true
+	outcome.terminal = false
+	outcome.metadata["result"] = AttemptResults.SPIKE_IN_PLAY
+	outcome.metadata["projected_target_position"] = _serialise_vector3(block_point)
+	outcome.metadata["projected_flight_time"] = time_to_block
 	return outcome
 
-static func error_chance_for(spike_skill: float, set_difficulty: float) -> float:
-	var low_skill: float = clampf(1.0 - spike_skill / 100.0, 0.0, 1.0)
-	return clampf(
-		BASE_ERROR_CHANCE + set_difficulty * SET_DIFFICULTY_ERROR + low_skill * LOW_SKILL_ERROR,
-		MIN_ERROR_CHANCE,
-		MAX_ERROR_CHANCE
-	)
+## The attacker's shot: as hard as they can to the chosen spot if that clears the tape
+## comfortably; else as hard as they can deeper along the same line (a hard ball from a
+## contact off the net has to go long to get over); else slower, which arcs the ball over;
+## and as a last resort a roll shot just over the tape.
+static func intended_velocity(contact: Vector3, target: Vector3, speed: float, gravity_scale: float) -> Vector3:
+	var targets: Array[Vector3] = [target, _deeper_target(contact, target)]
+	for speed_scale in SPEED_STEPS:
+		for aim in targets:
+			var shot: Vector3 = BallFlight.velocity_for_speed(contact, aim, speed * speed_scale, false, gravity_scale)
+			if shot == Vector3.ZERO:
+				continue
+			var crossing: Dictionary = BallFlight.net_crossing(contact, shot, RallyEngine.NET_HEIGHT, gravity_scale)
+			if not crossing.is_empty() and float(crossing["clearance"]) >= MIN_HARD_CLEARANCE:
+				return shot
+	var to_net: float = (BallFlight.NET_X - contact.x) / (target.x - contact.x) if absf(target.x - contact.x) > 1e-4 else 0.5
+	var over_tape: Vector3 = contact.lerp(target, clampf(to_net, 0.05, 0.95))
+	over_tape.y = maxf(RallyEngine.NET_HEIGHT + BallFlight.BALL_RADIUS + ROLL_SHOT_CLEARANCE, contact.y + 0.1)
+	var roll: Vector3 = BallFlight.velocity_through(contact, over_tape, target, gravity_scale)
+	if roll != Vector3.ZERO:
+		return roll
+	return BallFlight.velocity_for_speed(contact, target, BallFlight.minimum_speed(contact, target, gravity_scale) * 1.01, false, gravity_scale)
 
-func _error_kind() -> String:
-	var roll: float = rng.randf()
-	for kind in ERROR_KIND_WEIGHTS:
-		roll -= float(ERROR_KIND_WEIGHTS[kind])
-		if roll < 0.0:
-			return kind
-	return "out"
+## The same direction from the contact, landing DEEP_MARGIN inside the end line.
+static func _deeper_target(contact: Vector3, target: Vector3) -> Vector3:
+	var flat := Vector2(target.x - contact.x, target.z - contact.z)
+	if absf(flat.x) < 1e-4:
+		return target
+	var end_line_x: float = signf(target.x) * (CourtGeometry.HALF_LENGTH - DEEP_MARGIN)
+	var scale: float = (end_line_x - contact.x) / flat.x
+	if scale <= 1.0:
+		return target
+	var deeper := Vector3(contact.x + flat.x * scale, 0.0, contact.z + flat.y * scale)
+	deeper.z = clampf(deeper.z, -(CourtGeometry.HALF_WIDTH - 0.5), CourtGeometry.HALF_WIDTH - 0.5)
+	return deeper
+
+## How wild the swing is: a harder set and a weaker hitter both widen it.
+static func error_factor_for(spike_skill: float, set_difficulty: float) -> float:
+	return clampf(1.25 - spike_skill / 100.0, 0.3, 1.25) + clampf(set_difficulty, 0.0, 1.0) * 0.8
+
+## Where the attacker aims, on the floor of the defending half: somewhere between line
+## (same sideline) and cross-court (the far sideline), between the 3 m line and the end
+## line. Drawn in the defending team's frame, so both ends of the court behave alike.
+func _landing_target(contact: Vector3, defending_side: float) -> Vector3:
+	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, defending_side)
+	var cross_amount: float = rng.randf()
+	var z: float = lerpf(contact_local.z, -contact_local.z, cross_amount) + rng.randf_range(-1.0, 1.0)
+	z = clampf(z, -(CourtGeometry.HALF_WIDTH - 0.5), CourtGeometry.HALF_WIDTH - 0.5)
+	var depth: float = rng.randf_range(CourtGeometry.ATTACK_LINE, CourtGeometry.HALF_LENGTH - 1.0)
+	return CourtGeometry.to_world(Vector3(depth, 0.0, z), defending_side)
+
+func _serialise_vector3(value: Vector3) -> Dictionary:
+	return {"x": value.x, "y": value.y, "z": value.z}

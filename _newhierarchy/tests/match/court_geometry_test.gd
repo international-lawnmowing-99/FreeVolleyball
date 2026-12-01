@@ -48,8 +48,10 @@ func test_rallies_use_the_full_court() -> void:
 	check(deepest_serve > 6.0, "some serves should land deep in a 9 m half (deepest was %.2f m)" % deepest_serve)
 
 func test_server_contacts_near_the_end_line() -> void:
-	# The first replay snapshot is at serve contact. A jump server may already be
-	# in the air over the court, so allow contact up to 1 m inside the end line.
+	# The serve record's flight origin is the contact point (M2c). A jump server may
+	# already be in the air over the court, so allow contact up to 1 m inside the end
+	# line. The first snapshot is taken when the serve arrives, so it is only used to
+	# check who served.
 	var sim := _sim(32)
 	for _i in range(20):
 		var serving_team_name: String = sim.serving_team.teamName
@@ -65,7 +67,9 @@ func test_server_contacts_near_the_end_line() -> void:
 		if not check_eq(servers.size(), 1, "exactly one server per rally"):
 			continue
 		check_eq(servers[0]["team"], serving_team_name, "server belongs to the serving team")
-		check(servers[0]["x"] >= CourtGeometry.HALF_LENGTH - 1.0, "server should contact near the 9 m end line, was at %.2f m" % servers[0]["x"])
+		var serve_event: Dictionary = point.get("replay", {}).get("events", [{}])[0]
+		var contact_x: float = absf(float(serve_event.get("metadata", {}).get("flight_origin", {}).get("x", 0.0)))
+		check(contact_x >= CourtGeometry.HALF_LENGTH - 1.0, "server should contact near the 9 m end line, was at %.2f m" % contact_x)
 
 func _sim(seed_value: int) -> MatchSimulation:
 	var rng := RandomNumberGenerator.new()

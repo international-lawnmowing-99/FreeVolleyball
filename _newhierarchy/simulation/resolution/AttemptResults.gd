@@ -4,6 +4,12 @@ extends RefCounted
 ## The outcome set of every rally attempt (M2b), as listed in the process flow. Each
 ## attempt writes exactly one of these into `metadata["result"]`, and the rally engine
 ## routes the rally on it. Tests check that no other value ever appears.
+##
+## A fault is recorded only at the moment a rule is broken: a ball-handling error at the
+## contact, a ball into the net or outside the antennae as it reaches the net, a net touch
+## while blocking, a fourth touch or double contact. A ball heading out, a shank or an
+## overpass going out stays in play until it lands ("landing"); until then the other team
+## may judge it out and leave it, or play it.
 
 # Serve
 const SERVE_IN_PLAY := "in_play"
@@ -17,8 +23,8 @@ const PASS_FAULT := "fault"
 const PASS_ATTACKABLE_OVERPASS := "attackable_overpass"
 const PASS_FREE_BALL_OVERPASS := "free_ball_overpass"
 const PASS_OVERPASS_OUT := "overpass_out"
-## A dig the defender never reached: the attack scores. Not a pass outcome, since there
-## was no contact, but it is the dig attempt's record.
+## A first contact the player never reached: no contact, so the ball comes down. Not a
+## pass outcome, but it is the attempt's record.
 const DIG_NOT_REACHED := "not_reached"
 
 # Set
@@ -38,6 +44,13 @@ const BLOCK_REFLECTION := "reflection"
 const BLOCK_KILL := "kill_block"
 const BLOCK_ERROR := "blocking_error"
 
+# A ball that nobody played comes down (engine record). The team on whose side it lands
+# in court loses the point; a ball landing out loses it for whoever touched it last.
+const LANDING_IN := "in"
+const LANDING_OUT := "out"
+
+const NET_CORD_OVER := "over"
+
 # Touch-rule faults recorded by the engine (M2)
 const FAULT_FOUR_TOUCHES := "four_touches"
 const FAULT_DOUBLE_CONTACT := "double_contact"
@@ -47,16 +60,25 @@ const PASS_RESULTS: Array[String] = [
 	PASS_ATTACKABLE_OVERPASS, PASS_FREE_BALL_OVERPASS, PASS_OVERPASS_OUT,
 ]
 
+const FIRST_CONTACT_RESULTS: Array[String] = [
+	PASS_PERFECT, PASS_PLAYABLE, PASS_SHANK, PASS_FAULT,
+	PASS_ATTACKABLE_OVERPASS, PASS_FREE_BALL_OVERPASS, PASS_OVERPASS_OUT, DIG_NOT_REACHED,
+]
+
 ## Allowed results per `metadata["action"]`.
 const BY_ACTION := {
 	"serve": [SERVE_IN_PLAY, SERVE_FAULT],
-	"receive": PASS_RESULTS,
-	"dig": [PASS_PERFECT, PASS_PLAYABLE, PASS_SHANK, PASS_FAULT,
-		PASS_ATTACKABLE_OVERPASS, PASS_FREE_BALL_OVERPASS, PASS_OVERPASS_OUT, DIG_NOT_REACHED],
+	# One first-contact action (M2d): a reception and a dig share the outcome set, so a
+	# serve the receiver can't get to is "not_reached" like a dig.
+	"receive": FIRST_CONTACT_RESULTS,
+	"dig": FIRST_CONTACT_RESULTS,
 	"set": [SET_PERFECT, SET_IMPERFECT_OWN_SIDE, SET_IMPERFECT_OVER_NET, SET_FAULT],
 	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY],
 	"block": [BLOCK_NO_TOUCH, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
 	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT],
+	"landing": [LANDING_IN, LANDING_OUT],
+	# A serve clipping the tape and rolling over (engine record; the serve itself is in play).
+	"net_cord": [NET_CORD_OVER],
 }
 
 ## Pass results that send the ball over the net for the other team to play.

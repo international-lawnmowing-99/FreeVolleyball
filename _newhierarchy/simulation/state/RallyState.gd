@@ -35,10 +35,20 @@ var attack_count: int = 0
 ## The attack the next dig or cover has to play, kept after the set assessment is reset:
 ## {"attacker", "spike_skill", "set_difficulty", "block_result"}.
 var incoming_attack: Dictionary = {}
+## The last attack's whole flight (M2c), so the block can meet it and pass it on:
+## {"origin", "velocity", "gravity_scale", "time_to_block", "block_point",
+##  "time_to_dig", "dig_point", "landing"}.
+var attack_flight: Dictionary = {}
+## The flight of the ball now coming down, so the players about to play it can judge where
+## it will land (and leave it), and so a ball nobody plays can be landed:
+## {"origin", "velocity", "gravity_scale", "now" (seconds into the flight at
+##  ball_position), "sender" (who touched it last), "sender_team", "source" ("serve",
+##  "attack", "block", "free_ball"), "readability" (0..1), "read_time" (seconds the
+##  receiver has had to read it)}. Empty when unknown. PassAttempt reads its difficulty
+## from this (M2d).
+var incoming_flight: Dictionary = {}
 ## True when the next dig is the attacking team covering its own ball off the block.
 var dig_is_cover: bool = false
-var serve_execution: float = 0.5
-var serve_receive_difficulty: float = 0.5
 var serve_target: Vector3 = Vector3.ZERO
 var serve_type: String = ""
 var serve_aggression: String = ""
