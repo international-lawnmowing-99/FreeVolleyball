@@ -174,7 +174,12 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   landing zone, a block deflection), so the receiver is whoever in the reception formation covers
   the serve's landing spot. Setter, fallback attacker and fallback blocker are chosen by role and
   rotation position; M5d–M5g replace these with behaviours.
-- **M2. Dig & transition loop.** Add `DigAttempt`, then let the rally cycle
+- **M2. Dig & transition loop.** *(Done. `DigAttempt` plays the first ball off an attack or block,
+  and a ball the block sends back is covered by the attackers, so rallies now cycle until a dig misses,
+  an attack errs, a kill block lands or a touch rule is broken (four touches, double contact; recorded
+  as `fault` events). A cap of 25 attacks forces the next dig to miss. Seeded play gives about 80 %
+  one-attack rallies, 16 % two, 3 % three; attack errors still end most rallies until M2b/M2c.)*
+  Add `DigAttempt`, then let the rally cycle
   dig → set → attack → block → (dig | cover) as many times as needed. Add a touch counter,
   four-touch and double faults, and a rally-length cap as a safety net. *Done:* the engine
   produces multi-attack rallies, and the rally-length histogram looks plausible.
@@ -276,7 +281,7 @@ checkable headless wherever possible. IDs are for reference in commits and issue
 - **M9. Box score & stats.** *(Done.)* *Lives in `simulation/stats/`. `MatchStatsRecorder` reads each
   finished rally's event log into a `MatchResult` resource; `MatchSimulation.build_match_result()`.
   Points are credited from the rally's point winner, so the box score always matches the score.
-  Digs stay at zero until M2 adds `DigAttempt`. The first box scores showed that a failed spike
+  Digs are counted from M2's `DigAttempt` records. The first box scores showed that a failed spike
   and a stuff block both gave the point to the attacking team (side-out about 95 %); that is
   fixed. Attack errors now run near 50 %, so side-out is about 35 %. Don't tune this yet: the
   rates will move a lot as M2–M8 fill in the gameplay (see M10b).* Track per-player kills,

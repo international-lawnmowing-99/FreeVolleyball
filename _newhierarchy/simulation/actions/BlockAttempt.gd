@@ -1,6 +1,11 @@
 extends Attempt
 class_name BlockAttempt
 
+## How far the block roll must beat the attack roll for the ball to go straight down.
+## Between the deflection gradient (0.25) and this, the block sends the ball back and the
+## attackers can cover it (M2). M2b turns these bands into the design's outcome set.
+const KILL_BLOCK_GRADIENT: float = 0.6
+
 func resolve() -> BlockOutcome:
 	var outcome := BlockOutcome.new()
 	var actual_option: Dictionary = ctx.chosen_set_option
@@ -32,11 +37,12 @@ func resolve() -> BlockOutcome:
 		blocker_ids.append(blocker.athlete_id)
 	outcome.metadata["blocker_ids"] = blocker_ids
 
+	# The block no longer ends the rally when the attack gets past it: the ball goes on
+	# to the defence, which digs it or lets it drop (M2).
 	if actor == null or available_blockers.is_empty():
 		outcome.success = false
-		outcome.terminal = true
-		outcome.point_winner = ctx.team_with_ball
-		#outcome.metadata["result"] = "attack_scores"
+		outcome.terminal = false
+		outcome.metadata["block_result"] = "no_block"
 		outcome.metadata["reason"] = "no_reachable_blocker"
 		return outcome
 
@@ -57,19 +63,25 @@ func resolve() -> BlockOutcome:
 	outcome.metadata["primary_blocker_name"] = "%s %s" % [actor.firstName, actor.lastName]
 
 	if attack_roll > block_roll * (1.0 + deflect_gradient):
+		# The attack beats the block cleanly and carries on to its landing point.
 		outcome.success = false
-		outcome.terminal = true
-		outcome.point_winner = ctx.team_with_ball
-		#outcome.metadata["result"] = "attack_scores"
-	elif block_roll > attack_roll * (1.0 + deflect_gradient):
+		outcome.terminal = false
+		outcome.metadata["block_result"] = "through"
+	elif block_roll > attack_roll * (1.0 + KILL_BLOCK_GRADIENT):
 		outcome.success = true
 		outcome.terminal = true
 		# A stuff block scores for the blocking team (the one without the ball).
 		outcome.point_winner = ctx.team_without_ball
-		#outcome.metadata["result"] = "stuff_block"
-	else:
+		outcome.metadata["block_result"] = "kill_block"
+	elif block_roll > attack_roll * (1.0 + deflect_gradient):
+		# Blocked back, but not straight down: the attacking team can cover it.
 		outcome.success = true
 		outcome.terminal = false
-		#outcome.metadata["result"] = "soft_touch_continues"
+		outcome.metadata["block_result"] = "reflection"
+	else:
+		# A soft touch that slows the ball down for the blockers' own defence.
+		outcome.success = true
+		outcome.terminal = false
+		outcome.metadata["block_result"] = "deflection"
 
 	return outcome

@@ -17,7 +17,13 @@ const SERVE_CONTACT_HEIGHT: float = 2.7
 const RECEIVE_CONTACT_HEIGHT: float = 0.9
 const DIG_CONTACT_HEIGHT: float = 0.8
 ## Flight times for touches that don't project their own trajectory yet.
-const PLANNED_FLIGHT_TIMES := {"serve": 0.78, "attack": 0.38, "block": 0.24}
+const PLANNED_FLIGHT_TIMES := {"serve": 0.78, "attack": 0.38, "block": 0.24, "dig": 0.12, "fault": 0.0}
+## Contacts a team may make before the ball must cross the net.
+const MAX_TEAM_TOUCHES: int = 3
+## Safety net against endless rallies: once this many attacks have been made, the next dig
+## or cover misses. Real rallies almost never get near it; it exists so a balance bug can't
+## hang a match.
+const MAX_ATTACKS_PER_RALLY: int = 25
 
 func _init(_rng, _workflow_log: SimulationEventLog = null) -> void:
 	rng = _rng
@@ -63,6 +69,15 @@ func Resolve(ctx: RallyState) -> RallyState:
 				current_result = _resolve_defence_phase(current_result)
 				if current_result.is_terminal: break
 
+			SimEnums.Phase.Dig:
+				_log_phase(ctx, "dig", "Executing dig or block cover.", current_result.team_with_ball)
+				current_result = _resolve_dig(current_result)
+				if current_result.is_terminal: break
+
+			_:
+				push_error("RallyEngine: no handler for phase %d" % current_result.next_phase)
+				break
+
 	_log_rally_end(current_result)
 	return current_result
 
@@ -80,6 +95,7 @@ func _resolve_serve(ctx: RallyState) -> RallyState:
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "serve", ctx.serving_team, ctx.team_with_ball)
 	_log_action(ctx, "SERVE", outcome, ctx.serving_team)
+	_ball_crossed_net(ctx)
 
 	ctx.next_phase = SimEnums.Phase.Receive
 	return ctx
@@ -96,6 +112,8 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 		ctx.court_side_for(ctx.team_with_ball)
 	)
 	_log_phase(ctx, "pass", "Executing pass.", ctx.team_with_ball, passer)
+	if _touch_fault(ctx, passer, "receive"):
+		return ctx
 	var attempt := PassAttempt.new(passer, ctx, rng)
 
 	var outcome := attempt.resolve()
@@ -115,10 +133,17 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	if true:
 		ctx.next_phase = SimEnums.Phase.Attack
 
-	var setter = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
-	if ctx.chosen_set_option.is_empty():
+	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
+	if setter != null and setter == ctx.last_toucher:
+		# The setter took the first ball, so someone else sets. The set options were read
+		# for the usual setter; read them again so the stand-in isn't also the attacker.
+		setter = _stand_in_setter(ctx.team_with_ball_match_data, setter)
+		_assess_set_phase(ctx, setter)
+	elif ctx.chosen_set_option.is_empty():
 		_assess_set_phase(ctx, setter)
 	_log_phase(ctx, "set", "Executing set.", ctx.team_with_ball, setter)
+	if _touch_fault(ctx, setter, "set"):
+		return ctx
 	var attempt := SetAttempt.new(setter, ctx, rng)
 
 	var outcome := attempt.resolve()
@@ -135,6 +160,9 @@ func _resolve_attack(ctx:RallyState) -> RallyState:
 	if attacker == null:
 		attacker = ctx.team_with_ball.teamStrategy.choose_attacker(ctx.team_with_ball_match_data, rng)
 	_log_phase(ctx, "attack", "Executing spike.", ctx.team_with_ball, attacker)
+	if _touch_fault(ctx, attacker, "attack"):
+		return ctx
+	ctx.attack_count += 1
 	var attempt := AttackAttempt.new(attacker, ctx, rng)
 
 	var outcome := attempt.resolve()
@@ -142,6 +170,7 @@ func _resolve_attack(ctx:RallyState) -> RallyState:
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "attack", ctx.team_with_ball, ctx.team_without_ball)
 	_log_action(ctx, "SPIKE", outcome, ctx.team_with_ball)
+	_ball_crossed_net(ctx)
 
 	return ctx
 
@@ -162,15 +191,139 @@ func _resolve_block(ctx:RallyState) -> RallyState:
 
 	return ctx
 
+## After a block that didn't end the rally, decide who plays the ball next. The block
+## touch doesn't count as one of the blocking team's three, and a blocker may play the
+## ball again straight away. A ball blocked back is covered by the attackers; anything
+## else is dug by the blocking team, which now has the ball.
 func _resolve_defence_phase(ctx:RallyState) -> RallyState:
+	var block_outcome: AttemptOutcome = ctx.event_log.events.back()
+	var block_result: String = str(block_outcome.metadata.get("block_result", "no_block"))
+	ctx.incoming_attack = {
+		"attacker": ctx.chosen_set_option.get("attacker", null),
+		"spike_skill": float(ctx.chosen_set_option.get("spike_skill", DigAttempt.DEFAULT_SPIKE_SKILL)),
+		"set_difficulty": float(ctx.chosen_set_option.get("set_difficulty", 0.45)),
+		"block_result": block_result,
+	}
+	ctx.dig_is_cover = block_result == "reflection"
+	if not ctx.dig_is_cover:
+		_swap_team_with_ball(ctx)
+	ctx.team_touches = 0
+	ctx.last_toucher = null
+	_reset_sideout_assessment(ctx)
+	ctx.next_phase = SimEnums.Phase.Dig
+	return ctx
+
+func _swap_team_with_ball(ctx: RallyState) -> void:
 	var previous_team_without_ball: TeamData = ctx.team_without_ball
 	var previous_team_without_ball_match_data: TeamMatchData = ctx.team_without_ball_match_data
 	ctx.team_without_ball = ctx.team_with_ball
 	ctx.team_without_ball_match_data = ctx.team_with_ball_match_data
 	ctx.team_with_ball = previous_team_without_ball
 	ctx.team_with_ball_match_data = previous_team_without_ball_match_data
-	_reset_sideout_assessment(ctx)
+
+## The first contact off an attack: the defence digs, or the attackers cover their own ball
+## off the block. A dug ball goes to the setter like a serve reception.
+func _resolve_dig(ctx: RallyState) -> RallyState:
+	ctx.next_phase = SimEnums.Phase.Set
+	var digger: AthleteStats = choose_digger(ctx)
+	_log_phase(ctx, "dig", "Executing dig.", ctx.team_with_ball, digger)
+	if _touch_fault(ctx, digger, "dig"):
+		return ctx
+	var attempt := DigAttempt.new(digger, ctx, rng)
+	attempt.reach_distance = _distance_to_ball(ctx, ctx.team_with_ball_match_data, digger)
+	attempt.forced_miss = ctx.attack_count >= MAX_ATTACKS_PER_RALLY
+
+	var outcome := attempt.resolve()
+	_apply_outcome(ctx, outcome)
+	ctx.event_log.add(outcome)
+	if not outcome.terminal:
+		ctx.last_pass_target = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
+		_assess_set_phase(ctx)
+	_record_ball_touch(ctx, outcome, "dig", ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, "COVER" if ctx.dig_is_cover else "DIG", outcome, ctx.team_with_ball)
+	ctx.dig_is_cover = false
 	return ctx
+
+## The court player nearest the ball where it comes down, from where each player actually
+## is after the block phase. M5's dig behaviours replace this.
+func choose_digger(ctx: RallyState) -> AthleteStats:
+	var match_data: TeamMatchData = ctx.team_with_ball_match_data
+	if match_data == null or match_data.court_players.is_empty():
+		return null
+	var best: AthleteStats = null
+	var best_distance: float = INF
+	for athlete in match_data.court_players:
+		if athlete == null:
+			continue
+		var distance: float = _distance_to_ball(ctx, match_data, athlete)
+		if distance < best_distance:
+			best_distance = distance
+			best = athlete
+	return best
+
+func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: AthleteStats) -> float:
+	if match_data == null or athlete == null:
+		return 0.0
+	var side: float = ctx.court_side_for(match_data.team)
+	var key: String = "%s::%s" % [match_data.team.teamName, match_data.player_key_for_athlete(athlete)]
+	var position: Vector3
+	if ctx.player_tracking_states.has(key):
+		position = ctx.player_tracking_states[key]["position"]
+	else:
+		position = match_data.get_phase_position_for_player(athlete, "receive", side)
+	var player_local: Vector3 = CourtGeometry.to_team_relative(position, side)
+	var ball_local: Vector3 = CourtGeometry.to_team_relative(ctx.ball_position, side)
+	return Vector2(player_local.x, player_local.z).distance_to(Vector2(ball_local.x, ball_local.z))
+
+## Who sets when the setter took the first ball: the best setter among the others.
+func _stand_in_setter(match_data: TeamMatchData, unavailable: AthleteStats) -> AthleteStats:
+	var best: AthleteStats = unavailable
+	var best_skill: float = -INF
+	for athlete in match_data.court_players:
+		if athlete == null or athlete == unavailable:
+			continue
+		if float(athlete.set) > best_skill:
+			best_skill = float(athlete.set)
+			best = athlete
+	return best
+
+## Counts a team contact and checks the touch rules. On a fault (a fourth contact, or the
+## same player twice in a row) the rally ends with the point to the other team, the fault
+## is recorded as its own event, and this returns true. Ball-handling errors from the
+## contact itself are M2b's.
+func _touch_fault(ctx: RallyState, actor: AthleteStats, phase: String) -> bool:
+	var fault: String = touch_fault_for(ctx, actor)
+	ctx.team_touches += 1
+	ctx.last_toucher = actor
+	if fault.is_empty():
+		return false
+	var outcome := AttemptOutcome.new()
+	outcome.actor = actor
+	outcome.success = false
+	outcome.terminal = true
+	outcome.point_winner = ctx.team_without_ball
+	outcome.metadata["action"] = "fault"
+	outcome.metadata["fault"] = fault
+	outcome.metadata["attempted_phase"] = phase
+	outcome.metadata["result"] = fault
+	outcome.metadata["team_touches"] = ctx.team_touches
+	_apply_outcome(ctx, outcome)
+	ctx.event_log.add(outcome)
+	_record_ball_touch(ctx, outcome, "fault", ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, "FAULT", outcome, ctx.team_with_ball)
+	return true
+
+## The touch-rule fault the next contact by `actor` would commit, or "" if it is legal.
+static func touch_fault_for(ctx: RallyState, actor: AthleteStats) -> String:
+	if ctx.team_touches >= MAX_TEAM_TOUCHES:
+		return "four_touches"
+	if actor != null and actor == ctx.last_toucher:
+		return "double_contact"
+	return ""
+
+func _ball_crossed_net(ctx: RallyState) -> void:
+	ctx.team_touches = 0
+	ctx.last_toucher = null
 
 func _apply_outcome(ctx: RallyState, outcome: AttemptOutcome) -> void:
 	if outcome.terminal:
@@ -301,7 +454,7 @@ func _build_phase_context_snapshot(ctx: RallyState, phase: String, outcome: Atte
 	match phase:
 		"serve":
 			target_position = ctx.serve_target
-		"receive":
+		"receive", "dig":
 			target_position = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
 		"set":
 			target_position = _vector3_from_metadata(outcome.metadata.get("projected_target_position", {}), Vector3.ZERO)
@@ -327,7 +480,7 @@ func _build_phase_context_snapshot(ctx: RallyState, phase: String, outcome: Atte
 ## Where a touch without its own projected trajectory (serve, attack, block) sends the
 ## ball. Like the projected touches, the snapshot's position is where the ball is going:
 ## the next contact point. Everything is built in team-relative space so both ends of the
-## court behave identically. M2's DigAttempt will start from the attack's landing point.
+## court behave identically. A DigAttempt starts from where the attack or block sends it.
 func _planned_ball_flight(ctx: RallyState, outcome: AttemptOutcome, phase: String, source_team: TeamData, target_team: TeamData) -> Dictionary:
 	var source_side: float = ctx.court_side_for(source_team)
 	var target_side: float = ctx.court_side_for(target_team)
@@ -350,6 +503,11 @@ func _planned_ball_flight(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 			}
 		"block":
 			return _block_flight(ctx, outcome, source_side, target_side, travel_time)
+		"dig":
+			# A missed dig: the ball carries on down to the floor.
+			var floor_point: Vector3 = ctx.ball_position
+			floor_point.y = 0.0
+			return {"origin": ctx.ball_position, "target": floor_point, "travel_time": travel_time}
 	return {"origin": ctx.ball_position, "target": ctx.ball_position, "travel_time": travel_time}
 
 func _serve_contact_point(ctx: RallyState, server: AthleteStats, serving_team: TeamData, serving_side: float) -> Vector3:
@@ -389,14 +547,19 @@ func _block_flight(ctx: RallyState, outcome: AttemptOutcome, blocking_side: floa
 	var block_z: float = CourtGeometry.to_team_relative(contact, blocking_side).z if contact != Vector3.ZERO else 0.0
 	var origin: Vector3 = CourtGeometry.to_world(Vector3(0.3, NET_HEIGHT + CONTACT_HEIGHT_MARGIN, block_z), blocking_side)
 	var target: Vector3
-	if outcome.terminal and outcome.success:
-		var attacking_z: float = CourtGeometry.to_team_relative(origin, attacking_side).z
-		target = CourtGeometry.to_world(Vector3(rng.randf_range(0.5, 2.5), 0.0, attacking_z), attacking_side)
-	elif outcome.terminal:
-		target = ctx.ball_position
-	else:
-		var z: float = clampf(block_z + rng.randf_range(-1.0, 1.0), -(CourtGeometry.HALF_WIDTH - 0.3), CourtGeometry.HALF_WIDTH - 0.3)
-		target = CourtGeometry.to_world(Vector3(rng.randf_range(2.0, 4.5), DIG_CONTACT_HEIGHT, z), blocking_side)
+	var attacking_z: float = CourtGeometry.to_team_relative(origin, attacking_side).z
+	match str(outcome.metadata.get("block_result", "")):
+		"kill_block":
+			target = CourtGeometry.to_world(Vector3(rng.randf_range(0.5, 2.5), 0.0, attacking_z), attacking_side)
+		"reflection":
+			# Back into the attackers' half, high enough for a cover to play it.
+			target = CourtGeometry.to_world(Vector3(rng.randf_range(1.0, 3.5), DIG_CONTACT_HEIGHT, attacking_z), attacking_side)
+		"deflection":
+			var z: float = clampf(block_z + rng.randf_range(-1.0, 1.0), -(CourtGeometry.HALF_WIDTH - 0.3), CourtGeometry.HALF_WIDTH - 0.3)
+			target = CourtGeometry.to_world(Vector3(rng.randf_range(2.0, 4.5), DIG_CONTACT_HEIGHT, z), blocking_side)
+		_:
+			# No touch: the attack carries on to where it was going to land.
+			target = ctx.ball_position
 	return {"origin": origin, "target": target, "travel_time": travel_time}
 
 func _match_data_for_team(ctx: RallyState, team: TeamData) -> TeamMatchData:

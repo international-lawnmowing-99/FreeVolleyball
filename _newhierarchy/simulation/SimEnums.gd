@@ -19,6 +19,8 @@ enum Phase {
 	Attack,
 	Block,
 	CelebrateOrCommiserate,
+	## First contact off an attack or a block (M2). Sim-only: appended after the legacy values.
+	Dig,
 }
 
 ## Player archetype. Mirrors legacy `SimEnums.Role` value for value (UNDEFINED must stay 0).
