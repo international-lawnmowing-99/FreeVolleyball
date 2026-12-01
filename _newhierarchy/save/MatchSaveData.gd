@@ -11,3 +11,6 @@ extends Resource
 @export var rally_replays: Array[Dictionary] = []
 ## Between-rally commands applied or rejected so far (M7, MatchCommandQueue.events).
 @export var match_events: Array[Dictionary] = []
+## The save's hidden timeout effect the match is using (M7c), so a resumed
+## match keeps it.
+@export var timeout_effect: TimeoutEffectModel

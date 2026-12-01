@@ -7,7 +7,8 @@ const F = preload("res://_newhierarchy/tests/strategy/strategy_fixtures.gd")
 func test_five_one_setter_sets_in_every_rotation() -> void:
 	var team_data := F.team()
 	var tmd := F.match_data(team_data)
-	var setter := team_data.courtPlayers[0]
+	# The match plays with its own athlete copies (sim rule 6).
+	var setter := tmd.court_players[0]
 	for _rotation in range(6):
 		check_eq(team_data.teamStrategy.setting_strategy.choose_setter(tmd), setter)
 		tmd.rotate_on_sideout()
@@ -33,13 +34,13 @@ func test_fixed_position_uses_whoever_is_in_the_slot() -> void:
 func test_without_a_setter_the_best_setter_by_attributes_sets() -> void:
 	var team_data := F.team([F.OH, F.OH, F.MB, F.OPP, F.OH, F.MB], {4: {"set": 95.0}})
 	var tmd := F.match_data(team_data)
-	check_eq(team_data.teamStrategy.setting_strategy.choose_setter(tmd), team_data.courtPlayers[4])
+	check_eq(team_data.teamStrategy.setting_strategy.choose_setter(tmd), tmd.court_players[4])
 
 func test_setting_window_is_shaded_to_the_side_the_setter_comes_from() -> void:
 	var team_data := F.team()
 	var tmd := F.match_data(team_data)
 	var setting := team_data.teamStrategy.setting_strategy
-	var setter := team_data.courtPlayers[0]
+	var setter := tmd.court_players[0]
 	check(setting.setter_window_local(tmd, setter).z < 0.0, "setter in 1: right side")
 	for _i in range(2):
 		tmd.rotate_on_sideout()

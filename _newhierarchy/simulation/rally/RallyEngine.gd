@@ -117,7 +117,7 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 	if true: #how do we decide this?
 		ctx.next_phase = SimEnums.Phase.Set
 
-	var passer = ctx.team_with_ball.teamStrategy.choose_passer_for_ball(
+	var passer = ctx.strategy_for(ctx.team_with_ball).choose_passer_for_ball(
 		ctx.team_with_ball_match_data,
 		ctx.ball_position,
 		ctx.court_side_for(ctx.team_with_ball)
@@ -266,7 +266,7 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	if true:
 		ctx.next_phase = SimEnums.Phase.Attack
 
-	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
+	var setter: AthleteStats = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	if setter != null and setter == ctx.last_toucher:
 		# The setter took the first ball, so someone else sets. The set options were read
 		# for the usual setter; read them again so the stand-in isn't also the attacker.
@@ -296,7 +296,7 @@ func _resolve_attack(ctx:RallyState) -> RallyState:
 	ctx.next_phase = SimEnums.Phase.Block
 	var attacker: AthleteStats = ctx.chosen_set_option.get("attacker", null)
 	if attacker == null:
-		attacker = ctx.team_with_ball.teamStrategy.choose_attacker(ctx.team_with_ball_match_data, rng)
+		attacker = ctx.strategy_for(ctx.team_with_ball).choose_attacker(ctx.team_with_ball_match_data, rng)
 	_log_phase(ctx, "attack", "Executing spike.", ctx.team_with_ball, attacker)
 	if _touch_fault(ctx, attacker, "attack"):
 		return ctx
@@ -318,7 +318,7 @@ func _resolve_block(ctx:RallyState) -> RallyState:
 	if blocker == null:
 				blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)
 	if blocker == null:
-		blocker = ctx.team_without_ball.teamStrategy.choose_blocker(ctx.team_without_ball_match_data, rng)
+		blocker = ctx.strategy_for(ctx.team_without_ball).choose_blocker(ctx.team_without_ball_match_data, rng)
 	_log_phase(ctx, "block", "Executing block.", ctx.team_without_ball, blocker)
 	var attempt := BlockAttempt.new(blocker, ctx, rng)
 
@@ -680,7 +680,7 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) ->
 
 	var setter: AthleteStats = provided_setter
 	if setter == null:
-		setter = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
+		setter = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	if setter == null:
 		return
 
@@ -694,14 +694,14 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) ->
 		side_with_ball,
 		ctx.team_with_ball_match_data,
 		setter,
-		ctx.team_with_ball.teamStrategy
+		ctx.strategy_for(ctx.team_with_ball)
 	)
 	ctx.set_options = _refine_set_options_for_pass(ctx.set_options)
-	ctx.chosen_set_option = SetPlayAnalysisScript.choose_attacking_option(ctx.set_options, ctx.team_with_ball.teamStrategy, rng)
+	ctx.chosen_set_option = SetPlayAnalysisScript.choose_attacking_option(ctx.set_options, ctx.strategy_for(ctx.team_with_ball), rng)
 	ctx.defensive_positioning_plan = SetPlayAnalysisScript.build_defensive_positioning_plan(
 		ctx.court_side_for(ctx.team_without_ball),
 		ctx.team_without_ball_match_data,
-		ctx.team_without_ball.teamStrategy if ctx.team_without_ball != null else null,
+		ctx.strategy_for(ctx.team_without_ball),
 		ctx.set_options
 	)
 	ctx.chosen_blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)
@@ -785,12 +785,12 @@ func _serialise_ball_snapshot(snapshot: Dictionary) -> Dictionary:
 
 
 func _choose_receiving_strategy(ctx: RallyState) -> void:
-	if ctx.receiving_team == null or ctx.receiving_team.teamStrategy == null:
+	if ctx.receiving_team == null or ctx.strategy_for(ctx.receiving_team) == null:
 		return
 	_emit_step(ctx, "To do: have the receiving team decide on a serve reception layout")
 
 func _choose_serving_strategy(ctx: RallyState) -> void:
-	if ctx.serving_team == null or ctx.serving_team.teamStrategy == null:
+	if ctx.serving_team == null or ctx.strategy_for(ctx.serving_team) == null:
 		return
 
 
@@ -801,7 +801,7 @@ func _choose_serving_strategy(ctx: RallyState) -> void:
 	if ctx.server == null:
 		return
 
-	var plan: Dictionary = ctx.serving_team.teamStrategy.choose_serve_plan(
+	var plan: Dictionary = ctx.strategy_for(ctx.serving_team).choose_serve_plan(
 		ctx.server,
 		ctx.serving_team_match_data,
 		ctx.receiving_team_match_data,

@@ -1,64 +1,45 @@
 # FreeVolleyball — Roadmap
 
-Written 2026-11-29 from a full read of the repo at commit `b1cffbd` (plus uncommitted edits),
-and from two design documents kept outside the repo: *Volleyball GDD slash checklist.odt*
-(the GDD) and *volleyball process flow outline.odt* (the process flow). Section 7 maps their
-contents onto chunks.
-The goal is a semi-serious volleyball manager: every nation gets club competitions, nations
-play international tournaments, and matches are simulated first and *replayed* by the graphics.
+Written 2026-11-29 from a full read of the repo at commit `b1cffbd` (plus uncommitted edits), and from two design documents kept outside the repo: *Volleyball GDD slash checklist.odt* (the GDD) and *volleyball process flow outline.odt* (the process flow). Section 7 maps their contents onto chunks. The goal is a semi-serious volleyball manager: every nation gets club competitions, nations play international tournaments, and matches are simulated first and *replayed* by the graphics.
 
----
 
 ## 1. Where the project is now
 
 ### Two codebases live side by side
 
-| | Legacy (`Scripts/`, `Scenes/`, ~11.5k lines) | New (`_newhierarchy/`, ~7.9k lines) |
-|---|---|---|
+|  | Legacy (`Scripts/`, `Scenes/`, ~11.5k lines) | New (`_newhierarchy/`, ~7.9k lines) |
+| - | :-: | :-: |
 | Match logic | Inside 3D nodes: `TeamNode`, `Athlete`, per-athlete/per-team state machines (`AthleteSpikeState` alone is 1,180 lines). Sim and rendering are fused. | `MatchSimulation` → `RallyEngine` → `*Attempt` → `*Outcome`. Pure `RefCounted`, seedable RNG. This is the right direction. |
 | World | `GameWorld` → `Continent` → `Nation` → league of `TeamData`, built from `Data/nationsAndPop.txt`. Works, but it's tied to UI state (`PlayerChoiceState`). | `SimulationWorldState`, `SimulationDirector` and the stage classes (`WorldBootstrap`, `NationalProgram`, `SeasonPlanning`, `Training`, …) are **all stubs**: they log and leave TODOs. |
 | Calendar/competitions | `Tournament` (round robin), `ScheduledMatch`, calendar UIs. | Nothing yet. |
 | Graphics | 3D court, MakeHuman models, animations, camera, match UI panels. | `CourtMiniMap` 2D view and `simulation_scene.gd` debug harness (it's the current main scene). `presentation/{adapters,athlete,match}` are **empty folders**. |
 | Tactics | Serve/receive/block option UIs. | `TeamSystem` with 36 `PlayerRoleDefinition`s (6 rotations × 6 players), `SystemValidator`, `SystemLibrary`, and the role/system editor in `Scenes/ManagementScene/Roles`. |
 
+
 ### What the new match engine does
-- Serve → receive → set → attack → block, with skill-vs-skill rolls, serve plans (target,
-  type, aggression), set-option analysis (`SetPlayAnalysis`), reachable-blocker analysis, and
-  player movement tracking (`PlayerMovementPlanner`).
-- It produces step messages, per-phase court snapshots and a replay dictionary
-  (`RallyReplayBuilder`) per rally, and `Score` handles sets, the fifth set and side switches.
+
+- Serve → receive → set → attack → block, with skill-vs-skill rolls, serve plans (target, type, aggression), set-option analysis (`SetPlayAnalysis`), reachable-blocker analysis, and player movement tracking (`PlayerMovementPlanner`).
+
+- It produces step messages, per-phase court snapshots and a replay dictionary (`RallyReplayBuilder`) per rally, and `Score` handles sets, the fifth set and side switches.
 
 ### Gaps and problems I found (with evidence)
-1. **Rallies can't go past one attack.** `AttackAttempt` either errors or goes "in play". Then
-   `BlockAttempt` resolves as *kill*, *stuff* or *soft touch*. A soft touch swaps teams but leaves
-   `next_phase = Block` (`RallyEngine.gd:126`, `_resolve_defence_phase`), so the next loop
-   blocks again with an empty set option and ends the rally as "no reachable blocker". There's
-   no dig, transition attack, free ball, overpass, cover or tip.
-2. **The sim still depends on the legacy layer.** The new code refers to `AthleteStats` 188
-   times. `AthleteData` is an empty `Resource`. `TeamData.Populate` calls the `Console`
-   autoload (a UI scene) and takes `PlayerChoiceState`. Because of this a headless script
-   **can't compile the match sim**: `godot --headless -s probe.gd` fails with *"Identifier not
-   found: Console"*. I couldn't run a full match outside the editor to measure balance.
-3. **Naming makes the rally hard to follow.** In `RallyState`, `attacker`/`defender` mean "team
-   that last sent the ball over" and "team that has it now". `defender` is the side that sets and
-   spikes.
-4. **Tests are thin and one fails.** `SystemValidatorSmokeTest.gd:20` fails an assertion, and
-   because `quit()` is never reached the process hangs. There's no test runner and nothing
-   tests the match engine.
-5. **Payloads are untyped.** Replays, snapshots and set options are nested `Dictionary`s with
-   string keys, so the contract between sim and graphics isn't written down anywhere.
-6. **`TeamStrategy.gd` is 1,242 lines**, and the commit message says it's "still junk". The
-   folder `team/strategy/` already holds split-out stubs (`TeamServeStrategy`,
-   `TeamBlockStrategy`, …) of 10–19 lines each.
-7. **World scale.** The legacy rule `clamp(pop / 700000, 2, 30)` gives 223 nations, about
-   2,970 clubs and about 35,650 players. Every nation gets at least 2 clubs of 12, so the Vatican
-   (pop. 900) fields 24 professionals. Whether full rally simulation of ~3k clubs' fixtures each
-   week is fast enough in GDScript hasn't been measured.
-8. **Repo hygiene.** `save_test.tres` (34 MB) and six `.zip` snapshot backups are tracked
-   in git even though `.gitignore` lists `save_test.tres`. There's also a stray root
-   `ServingStrategyIndividual.gd` and an empty `.codex` file.
 
----
+1. **Rallies can't go past one attack.** `AttackAttempt` either errors or goes "in play". Then `BlockAttempt` resolves as *kill*, *stuff* or *soft touch*. A soft touch swaps teams but leaves `next_phase = Block` (`RallyEngine.gd:126`, `_resolve_defence_phase`), so the next loop blocks again with an empty set option and ends the rally as "no reachable blocker". There's no dig, transition attack, free ball, overpass, cover or tip.
+
+2. **The sim still depends on the legacy layer.** The new code refers to `AthleteStats` 188 times. `AthleteData` is an empty `Resource`. `TeamData.Populate` calls the `Console` autoload (a UI scene) and takes `PlayerChoiceState`. Because of this a headless script **can't compile the match sim**: `godot --headless -s probe.gd` fails with *"Identifier not* *found: Console"*. I couldn't run a full match outside the editor to measure balance.
+
+3. **Naming makes the rally hard to follow.** In `RallyState`, `attacker`/`defender` mean "team that last sent the ball over" and "team that has it now". `defender` is the side that sets and spikes.
+
+4. **Tests are thin and one fails.** `SystemValidatorSmokeTest.gd:20` fails an assertion, and because `quit()` is never reached the process hangs. There's no test runner and nothing tests the match engine.
+
+5. **Payloads are untyped.** Replays, snapshots and set options are nested `Dictionary`s with string keys, so the contract between sim and graphics isn't written down anywhere.
+
+6. **`TeamStrategy.gd` is 1,242 lines**, and the commit message says it's "still junk". The folder `team/strategy/` already holds split-out stubs (`TeamServeStrategy`, `TeamBlockStrategy`, …) of 10–19 lines each.
+
+7. **World scale.** The legacy rule `clamp(pop / 700000, 2, 30)` gives 223 nations, about 2,970 clubs and about 35,650 players. Every nation gets at least 2 clubs of 12, so the Vatican (pop. 900) fields 24 professionals. Whether full rally simulation of ~3k clubs' fixtures each week is fast enough in GDScript hasn't been measured.
+
+8. **Repo hygiene.** `save_test.tres` (34 MB) and six `.zip` snapshot backups are tracked in git even though `.gitignore` lists `save_test.tres`. There's also a stray root `ServingStrategyIndividual.gd` and an empty `.codex` file.
+
 
 ## 2. Target architecture
 
@@ -76,39 +57,28 @@ Data (txt/json/tres)          ┌───────────────�
 ```
 
 Rules I suggest committing to:
-- **The simulation never touches `Node`, the scene tree or autoloads**, and every random roll goes
-  through an injected `RandomNumberGenerator`. The same seed and inputs give the same match, and
-  everything runs headless.
-- **The graphics only consume records.** A 3D athlete animates toward keyframes; it never
-  decides outcomes.
-- **Players influence the sim only through commands** applied at legal decision points. At first
-  that means between rallies (subs, timeouts, tactic changes) and before a match (lineups,
-  systems). Keep the door open for an "arcade" mode with in-rally input (e.g. calling the set or
-  the serve target), depending on user testing. Decision points inside the rally engine should go
-  through one `DecisionProvider` interface (AI by default) so a human provider can be plugged in
-  later.
-- **Gender is chosen at new game.** Each save is one world, either men's or women's. Anything
-  that depends on gender reads it from the world/competition rules: net height (2.43 m / 2.24 m), athlete
-  generation ranges, calibration targets and models.
-- **The world advances in daily ticks.** Coarsen only if performance requires it.
-- **Simulation work is deterministic and isolatable**, so it can run on worker threads. Each
-  match gets its own seed derived from `(world_seed, match_id)`, reads a snapshot of its inputs
-  and returns a result without touching shared state. See section 8.
-- **Every match is simulated in detail.** Don't optimise early. A statistical *fast* fidelity is
-  added only once profiling shows world-scale detailed simulation is too slow (see M11, P2).
-  Keep `MatchResult` / box score independent of the engine so a fast mode can be added later.
-- **The replay is a timeline of key events.** Each entry has a timestamp, the event (serve,
-  touch, block, substitution, timeout, fifth-set coin toss, side switch, …) and where every player
-  is and what they're doing at that moment. Players react to events of every kind, not only
-  ball contacts. The first consumer is a text printout, then the 2D helper. 3D comes last and
-  interpolates between the same entries.
 
----
+- **The simulation never touches `Node`, the scene tree or autoloads**, and every random roll goes through an injected `RandomNumberGenerator`. The same seed and inputs give the same match, and everything runs headless.
+
+- **The graphics only consume records.** A 3D athlete animates toward keyframes; it never decides outcomes.
+
+- **Players influence the sim only through commands** applied at legal decision points. At first that means between rallies (subs, timeouts, tactic changes) and before a match (lineups, systems). Keep the door open for an "arcade" mode with in-rally input (e.g. calling the set or the serve target), depending on user testing. Decision points inside the rally engine should go through one `DecisionProvider` interface (AI by default) so a human provider can be plugged in later.
+
+- **Gender is chosen at new game.** Each save is one world, either men's or women's. Anything that depends on gender reads it from the world/competition rules: net height (2.43 m / 2.24 m), athlete generation ranges, calibration targets and models.
+
+- **The world advances in daily ticks.** Coarsen only if performance requires it.
+
+- **Simulation work is deterministic and isolatable**, so it can run on worker threads. Each match gets its own seed derived from `(world_seed, match_id)`, reads a snapshot of its inputs and returns a result without touching shared state. See section 8.
+
+- **Every match is simulated in detail.** Don't optimise early. A statistical *fast* fidelity is added only once profiling shows world-scale detailed simulation is too slow (see M11, P2). Keep `MatchResult` / box score independent of the engine so a fast mode can be added later.
+
+- **The replay is a timeline of key events.** Each entry has a timestamp, the event (serve, touch, block, substitution, timeout, fifth-set coin toss, side switch, …) and where every player is and what they're doing at that moment. Players react to events of every kind, not only ball contacts. The first consumer is a text printout, then the 2D helper. 3D comes last and interpolates between the same entries.
+
 
 ## 3. High-level phases
 
 | Phase | Outcome | Depends on |
-|---|---|---|
+| - | - | - |
 | **0. Foundations** | The sim compiles and runs headless, a test runner exists, the repo is cleaned, the legacy dependency is cut | — |
 | **1. Complete match engine** | Full rally loop (dig/transition/free ball), libero, subs, timeouts, fatigue, box-score stats, AI in-match decisions, balance targets met | 0 |
 | **2. Replay contract & presentation** | Typed, versioned replay schema, a 2D replay player, then a 3D replay that reuses legacy models and animations | 1 (schema can start in 0) |
@@ -119,453 +89,284 @@ Rules I suggest committing to:
 | **7. Manager game loop & UI** | Career start, inbox/day advance, squad, tactics editor, match day (watch/skip), tables and stats | 1–6 |
 | **8. Persistence, performance, polish** | Save/load of the whole world, multi-season soak tests, profiling, balance passes, retiring the legacy code | all |
 
+
 Phases 1–2 and 3–4 can run in parallel once Phase 0 is done.
 
----
 
 ## 4. Session-sized chunks
 
-Each chunk should fit one agent session. Each one lists what "done" means, which should be
-checkable headless wherever possible. IDs are for reference in commits and issues.
+Each chunk should fit one agent session. Each one lists what "done" means, which should be checkable headless wherever possible. IDs are for reference in commits and issues.
 
 ### Phase 0 — Foundations
-- **F1. Repo hygiene.** *(Done.)* Untrack `save_test.tres` and the `*.zip` backups (`git rm --cached`, see
-  section 8 for the commands). `*.zip` is already in the working-tree `.gitignore`. Move or
-  delete the root `ServingStrategyIndividual.gd`, `blankfile.txt` and `.codex`. Saves should go
-  to `user://`, not `res://`. *Done:* `git ls-files` has no zips or saves, and the project opens
-  without errors.
-- **F2. Headless test runner.** *(Done.)* Add `_newhierarchy/tests/run_all.gd` (a SceneTree script) that finds `*_test.gd`,
-  runs each test, prints pass/fail, always `quit(code)`s, and never hangs on a failed assertion.
-  Use explicit checks instead of `assert`. Fix or update `SystemValidatorSmokeTest` (it fails at
-  line 20). *Done:* `godot --headless -s res://_newhierarchy/tests/run_all.gd` exits 0 or 1.
-- **F3. Cut the Console/UI dependency from sim data.** *(Done.)* Remove `Console` and `PlayerChoiceState`
-  from `TeamData`. Move player generation into a sim-side `AthleteGenerator(rng)` and route
-  logging through `SimulationEventLog`. *Done:* a headless script builds two teams and runs
-  `MatchSimulation.play_match()` to completion with a fixed seed.
-- **F4. Own athlete model.** Fill in `AthleteData` (identity, nationality, DOB, physicals, skills,
-  potential, hidden attributes) and give it a separate per-match runtime state (fatigue, on
-  court, stats). Migrate `_newhierarchy` off `AthleteStats` (an adapter at first, then a full
-  replacement). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
-- **F5. Move Enums into the sim.** *(Done: `SimEnums`; the boundary test forbids the legacy `Enums`.)* Copy the needed enums (`Phase`, `Role`, …) into
-  `_newhierarchy/simulation/` and remove the `res://Scripts/World/Enums.gd` preloads.
-- **F6. Determinism test.** *(Done: `tests/match/determinism_test.gd`, replay hash over 60 seeded rallies, both starting ends.)* Run the same seed twice and require identical results and replay
-  hashes. Add it to the runner.
-- **F7. Write down conventions.** *(Done: `AGENTS.md`, imported by `CLAUDE.md`.)* Add a short `CLAUDE.md`/`AGENTS.md`: sim rules (section 2),
-  coordinate system (which axis is the net, which sign is which side), units (m, s), naming,
-  and how to run tests. This saves every later session from rediscovering them.
-- **F9. One source of court geometry.** *(Done: `CourtGeometry`, real 9 m halves, symmetry test.)* The new sim treats a half-court as 4.5 m deep
-  (`RallyEngine.COURT_HALF_LENGTH`, serve-target bounds, server position), but a real half-court
-  is 9 m, and the legacy 3D scene uses real depths. Put court dimensions in one `CourtGeometry`
-  (later part of F8's `RulesProfile`), use real dimensions, and fix the inconsistent local-Z
-  mirroring (see `AGENTS.md`, "Known geometry issues"). Expect rally balance to shift, so do this
-  before M10 calibration.
-- **F8. Gender setting.** The gender is chosen once at new game and stored in the world. Add a `RulesProfile` (net height, court dimensions, squad sizes,
-  sub/timeout limits) chosen by world gender and competition. Replace the `NET_HEIGHT`
-  constant in `RallyEngine` with a lookup. *Done:* a women's match uses 2.24 m, and a test
-  checks it.
+
+- **F1. Repo hygiene.** *(Done.)* Untrack `save_test.tres` and the `*.zip` backups (`git rm --cached`, see section 8 for the commands). `*.zip` is already in the working-tree `.gitignore`. Move or delete the root `ServingStrategyIndividual.gd`, `blankfile.txt` and `.codex`. Saves should go to `user://`, not `res://`. *Done:* `git ls-files` has no zips or saves, and the project opens without errors.
+
+- **F2. Headless test runner.** *(Done.)* Add `_newhierarchy/tests/run_all.gd` (a SceneTree script) that finds `*_test.gd`, runs each test, prints pass/fail, always `quit(code)`s, and never hangs on a failed assertion. Use explicit checks instead of `assert`. Fix or update `SystemValidatorSmokeTest` (it fails at line 20). *Done:* `godot --headless -s res://_newhierarchy/tests/run_all.gd` exits 0 or 1.
+
+- **F3. Cut the Console/UI dependency from sim data.** *(Done.)* Remove `Console` and `PlayerChoiceState` from `TeamData`. Move player generation into a sim-side `AthleteGenerator(rng)` and route logging through `SimulationEventLog`. *Done:* a headless script builds two teams and runs `MatchSimulation.play_match()` to completion with a fixed seed.
+
+- **F4. Own athlete model.** Fill in `AthleteData` (identity, nationality, DOB, physicals, skills, potential, hidden attributes) and give it a separate per-match runtime state (fatigue, on court, stats). Migrate `_newhierarchy` off `AthleteStats` (an adapter at first, then a full replacement). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
+
+- **F5. Move Enums into the sim.** *(Done: `SimEnums`; the boundary test forbids the legacy `Enums`.)* Copy the needed enums (`Phase`, `Role`, …) into `_newhierarchy/simulation/` and remove the `res://Scripts/World/Enums.gd` preloads.
+
+- **F6. Determinism test.** *(Done: `tests/match/determinism_test.gd`, replay hash over 60 seeded rallies, both starting ends.)* Run the same seed twice and require identical results and replay hashes. Add it to the runner.
+
+- **F7. Write down conventions.** *(Done: `AGENTS.md`, imported by `CLAUDE.md`.)* Add a short `CLAUDE.md`/`AGENTS.md`: sim rules (section 2), coordinate system (which axis is the net, which sign is which side), units (m, s), naming, and how to run tests. This saves every later session from rediscovering them.
+
+- **F9. One source of court geometry.** *(Done: `CourtGeometry`, real 9 m halves, symmetry test.)* The new sim treats a half-court as 4.5 m deep (`RallyEngine.COURT_HALF_LENGTH`, serve-target bounds, server position), but a real half-court is 9 m, and the legacy 3D scene uses real depths. Put court dimensions in one `CourtGeometry` (later part of F8's `RulesProfile`), use real dimensions, and fix the inconsistent local-Z mirroring (see `AGENTS.md`, "Known geometry issues"). Expect rally balance to shift, so do this before M10 calibration.
+
+- **F8. Gender setting.** The gender is chosen once at new game and stored in the world. Add a `RulesProfile` (net height, court dimensions, squad sizes, sub/timeout limits) chosen by world gender and competition. Replace the `NET_HEIGHT` constant in `RallyEngine` with a lookup. *Done:* a women's match uses 2.24 m, and a test checks it.
 
 ### Phase 1 — Complete match engine
-- **M1. Rename rally roles.** *(Done: `team_with_ball` / `team_without_ball`.)* Replace `attacker`/`defender` in `RallyState` with
-  `possessing_team` / `opponent_team` (or similar) and update all call sites. Pure refactor;
-  F6 must still pass.
-- **M1b. Remove leftovers flagged in the process flow.** *(Done.)* Remove `_phase_trajectory` and
-  `_choose_player_by_skill` (7 references) and replace them with role- and position-based
-  choices. Serve, attack and block touches now fly to real points (serve target, a line-to-cross
-  landing zone, a block deflection), so the receiver is whoever in the reception formation covers
-  the serve's landing spot. Setter, fallback attacker and fallback blocker are chosen by role and
-  rotation position; M5d–M5g replace these with behaviours.
-- **M2. Dig & transition loop.** *(Done. `DigAttempt` plays the first ball off an attack or block,
-  and a ball the block sends back is covered by the attackers, so rallies now cycle until a dig misses,
-  an attack errs, a kill block lands or a touch rule is broken (four touches, double contact; recorded
-  as `fault` events). A cap of 25 attacks forces the next dig to miss. Seeded play gives about 80 %
-  one-attack rallies, 16 % two, 3 % three; attack errors still end most rallies until M2b/M2c.)*
-  Add `DigAttempt`, then let the rally cycle
-  dig → set → attack → block → (dig | cover) as many times as needed. Add a touch counter,
-  four-touch and double faults, and a rally-length cap as a safety net. *Done:* the engine
-  produces multi-attack rallies, and the rally-length histogram looks plausible.
-- **M2b. Outcome sets from the process flow.** *(Done. `AttemptResults` lists each action's outcome
-  set; every attempt writes one into `metadata["result"]` and `RallyEngine` routes on it. Passes and
-  digs now miss their target by a distance from the skill margin and are classified by where the
-  ball ends up; overpasses in play and sets over the net become a free ball for the other team (M3
-  adds attacking them). Serve faults, spike errors and blocking errors are placeholder rolls until
-  M2c; the spike error roll replaced one that put half of all attacks out.)*
-  Make every attempt return exactly the outcomes
-  the design lists:
-  - Serve: in play or fault.
-  - Pass: perfect (< 0.25 m from target), playable, shank or fault, attackable overpass,
-    free-ball overpass, overpass out.
-  - Set: perfect, imperfect on own side, imperfect over the net, fault.
-  - Spike: error (net, antenna, out) or in play.
-  - Block: no touch, deflection onward, reflection back to the attacker's side, kill block,
-    blocking error.
 
-  Ball-handling errors are explicit outcomes, not side effects.
-- **M2c. Ball flight for serve, attack and block.** *(Done. `simulation/physics/BallFlight.gd` holds the
-  pure flight maths (three-point fit, speed solutions, net crossing with ball radius, antennae, in/out).
-  Serves aim at a net clearance when the server has the power and are otherwise speed-limited; attacks
-  pick the hardest shot that clears the tape; execution error perturbs the launch, and serve faults,
-  spike errors and blocking errors (net touch at the tape) now come from the flight. Each touch starts
-  where the last left the ball, and the replay's `topspin` is the flight's gravity scale. Drag is a
-  recorded `arrival_speed`, not integrated.)*
-  Replace the fixed flight times and contact
-  heights left by M1b (`RallyEngine.PLANNED_FLIGHT_TIMES`, `SERVE_CONTACT_HEIGHT`) with real
-  trajectories, as pass and set already have. Put the maths in one pure static helper in the sim
-  (e.g. `simulation/physics/BallFlight.gd`) with no `Maths`/`Console` autoloads, and use the
-  injected RNG for every random roll.
-  - **Contact point from the athlete:** a standing float is hit at about height + arm reach; a
-    jump float or jump serve adds `verticalJump`; the attack already uses `spikeHeight`.
-  - **Port, provisionally, the legacy serve logic** (`Ball.Serve`, `Maths.CalculateBallOverNetVelocity`,
-    `Maths.FindParabolaForGivenSpeed`). It picks a net-crossing height, solves for the velocity,
-    and, if that's faster than `MAX_SERVE_SPEED` (140 km/h), switches to the low-angle parabola
-    at about the maximum speed and then checks whether the ball still clears the net.
+- **M1. Rename rally roles.** *(Done: `team_with_ball` / `team_without_ball`.)* Replace `attacker`/`defender` in `RallyState` with `possessing_team` / `opponent_team` (or similar) and update all call sites. Pure refactor; F6 must still pass.
+
+- **M1b. Remove leftovers flagged in the process flow.** *(Done.)* Remove `_phase_trajectory` and `_choose_player_by_skill` (7 references) and replace them with role- and position-based choices. Serve, attack and block touches now fly to real points (serve target, a line-to-cross landing zone, a block deflection), so the receiver is whoever in the reception formation covers the serve's landing spot. Setter, fallback attacker and fallback blocker are chosen by role and rotation position; M5d–M5g replace these with behaviours.
+
+- **M2. Dig & transition loop.** *(Done. `DigAttempt` plays the first ball off an attack or block,* *and a ball the block sends back is covered by the attackers, so rallies now cycle until a dig misses,* *an attack errs, a kill block lands or a touch rule is broken (four touches, double contact; recorded* *as `fault` events). A cap of 25 attacks forces the next dig to miss. Seeded play gives about 80 %* *one-attack rallies, 16 % two, 3 % three; attack errors still end most rallies until M2b/M2c.)* Add `DigAttempt`, then let the rally cycle dig → set → attack → block → (dig | cover) as many times as needed. Add a touch counter, four-touch and double faults, and a rally-length cap as a safety net. *Done:* the engine produces multi-attack rallies, and the rally-length histogram looks plausible.
+
+  - M2 question: Is it necessary to separate out digs from reception more generally. My preference is not to do so, but please let me know of the arguments for. I can see that deflections off a block change the reception skill, as the receiver can no longer rely on information gained from observing the spiker and must adjust to a new trajectory, but serves also clip the net. 
+
+  - *Answered 2026-12-01: one first-contact action (chunk M2d).* Serve reception and digs are the same action. What differs is how hard the incoming ball is, and that is a continuum (a block deflection or a net-cord serve takes away the read in the same way), so difficulty comes from the ball, not from the action type.
+
+- **M2d. One first-contact action.** Merge `DigAttempt` into `PassAttempt` (or one new attempt that replaces both). Compute difficulty from the incoming ball: speed, time available to react, how readable it was (a serve's toss and approach or a hitter's arm read cleanly; a block deflection, a net cord or a float's wobble don't) and spin. Athletes may have two ratings that weigh differently with those inputs, for example reading/anticipation against handling pace. The target tolerance also follows difficulty: reception aims precisely at the setter, while on a hard dig "up and playable" counts as success. Who takes the ball (setters hidden from reception) stays with the role model. Statistics stay separate: the first contact after a serve is recorded as serve reception (with its reception grade), and every later first contact (off an attack, block, free ball or overpass) is recorded as a dig, so the box score keeps reception and dig lines apart even though the sim uses one action. *Done:* one attempt class handles every first contact; the outcome set from M2b is unchanged; tests cover a serve, a spike, a block deflection and a net-cord serve getting progressively harder; symmetry and determinism pass.
+
+- **M2b. Outcome sets from the process flow.** *(Done. `AttemptResults` lists each action's outcome* *set; every attempt writes one into `metadata["result"]` and `RallyEngine` routes on it. Passes and* *digs now miss their target by a distance from the skill margin and are classified by where the* *ball ends up; overpasses in play and sets over the net become a free ball for the other team (M3* *adds attacking them). Serve faults, spike errors and blocking errors are placeholder rolls until* *M2c; the spike error roll replaced one that put half of all attacks out.)* Make every attempt return exactly the outcomes the design lists:
+
+  - Serve: in play or fault.
+
+  - Pass: perfect (\< 0.25 m from target), playable, shank or fault, attackable overpass, free-ball overpass, overpass out.
+
+  - Set: perfect, imperfect on own side, imperfect over the net, fault.
+
+  - Spike: error (net, antenna, out) or in play.
+
+  - Block: no touch, deflection onward, reflection back to the attacker's side, kill block, blocking error.
+
+- Ball-handling errors are explicit outcomes, not side effects.
+
+- **M2c. Ball flight for serve, attack and block.** *(Done. `simulation/physics/BallFlight.gd` holds the pure flight maths (three-point fit, speed solutions, net crossing with ball radius, antennae, in/out). Serves aim at a net clearance when the server has the power and are otherwise speed-limited; attacks pick the hardest shot that clears the tape; execution error perturbs the launch. Faults are recorded only when a rule is broken: into the net or outside the antennae at the hit, otherwise when the ball lands (a new `landing` event), and the receiving side may read a ball as out and leave it. Attack contact distance comes from the physics of the spike jump (`physics/SpikeJump.gd`, derived in [docs/spike-contact.md](docs/spike-contact.md)), and the hitter adjusts to an imperfect set. Each touch starts where the last left the ball, and the replay's `topspin` is the flight's gravity scale. Drag is a recorded `arrival_speed`, not integrated.)* Replace the fixed flight times and contact heights left by M1b (`RallyEngine.PLANNED_FLIGHT_TIMES`, `SERVE_CONTACT_HEIGHT`) with real trajectories, as pass and set already have. Put the maths in one pure static helper in the sim (e.g. `simulation/physics/BallFlight.gd`) with no `Maths`/`Console` autoloads, and use the injected RNG for every random roll.
+
+  - **Contact point from the athlete:** a standing float is hit at about height + arm reach; a jump float or jump serve adds `verticalJump`; the attack already uses `spikeHeight`.
+
+  - **Port, provisionally, the legacy serve logic** (`Ball.Serve`, `Maths.CalculateBallOverNetVelocity`, `Maths.FindParabolaForGivenSpeed`). It picks a net-crossing height, solves for the velocity, and, if that's faster than `MAX_SERVE_SPEED` (140 km/h), switches to the low-angle parabola at about the maximum speed and then checks whether the ball still clears the net.
+
   - **Then improve how the speed over the net is calculated:**
-    1. *Invert the inputs.* A server controls speed and spin, not the height the ball crosses the
-       net. Take the intended speed from serve type, aggression and the server's power, solve the
-       angle with the low-angle parabola for that speed, and let net clearance be the *result*.
-       The legacy order (height first, speed second, then clamp) changes the clearance
-       arbitrarily whenever the clamp fires, so a net fault depends on a cap rather than skill.
-    2. *Replace the closed form nobody can derive.* "Through start, net point and target under
-       gravity g" is a parabola through three points in the vertical plane of the flight:
-       fit `y(s) = a·s² + b·s + c` along horizontal distance `s`; the horizontal speed is then
-       `sqrt(-g / (2a))` (impossible if `a ≥ 0`, i.e. the net point is under the straight
-       line) and the initial vertical speed is `b` times that. This is exact, short and testable,
-       and fits the "aim at a clearance" mode for floats and safe serves.
-    3. *Compute the net crossing with `CourtGeometry`,* not `startPos.x / (|start.x| + |target.x|)`,
-       and check clearance against `NET_HEIGHT` plus the ball radius (0.105 m), not a hard-coded
-       2.5 m. Check the crossing `z` against the antennae too.
-    4. *Execution error, not clamps.* Perturb the intended speed, angle and direction by an amount
-       scaled by skill and aggression; serving into the net, long or wide then comes out of the
-       flight (the serve faults M2b needs) instead of a separate probability roll.
-    5. *Per-athlete speed limits* replace the 140 km/h constant (above the elite men's
-       maximum), from serve power and serve type.
-    6. *Spin and drag.* Legacy models topspin as a larger gravity scale; keep that as an
-       effective-gravity parameter per serve type (jump serve > 1, float = 1). Air drag is
-       significant (a jump serve loses roughly a third of its speed by the receiver), so add a
-       simple drag term or a calibrated flight-time factor; a float's wobble stays a reception
-       difficulty modifier.
-  - **Attack and block:** the same helper solves the attack from contact to landing at a speed
-    from spike power and attack type (M3's tips and roll shots are slow, high solutions), with a
-    check that the ball clears or meets the block. Block deflections get a speed and angle from
-    how square the hands are.
-  - *Done:* every serve, attack and block touch records a velocity that lands on its target under
-    the same gravity the replay uses; tests cover hitting the target, net clearance, the antenna
-    check and a side swap (symmetry); faults come from the flight, and the seeded fingerprint
-    change is explained in the commit.
-- **M3. Off-system play.** Add free balls, down balls, overpasses (and attacks on them), setter
-  dumps, dog-shot serve receives (there are TODO hooks in `_resolve_pass` and `_resolve_set`),
-  and block-cover on soft blocks. Attack types are spike, controlled spike, tip, tooling the
-  block, and recycling off the block.
-- **M3b. Perception and the threat model.** **Must also fix blocker reachability** (found in M2c):
-  `SetPlayAnalysis.identify_reachable_blockers` drops a blocker whenever the attacker's contact
-  height is above the blocker's `blockHeight`, and only allows `height / 3` of sideways reach with no
-  time to move along the net. So in about 70 % of attacks nobody blocks (`no_reachable_blocker`).
-  Blockers should be judged on whether they can get their hands into the ball's path at the block
-  plane in time (move along the net, then jump), using the attack's flight (`RallyState.attack_flight`)
-  rather than the contact height. Do this before M10b calibration. Blockers estimate each attacker's threat as
-  P(score) × P(being set), shaped by pass quality, and use it to stack, commit or drop off. The
-  setter's view of the options and the attacker's read of the block and defence are imperfect,
-  scaled by `gameRead`. The maximum set velocity (~10 m/s) limits which options can be reached.
-  Set distribution preference (spread vs feed the best hitter) is a manager trait, and opponents
-  adapt to it.
-- **M3c. Receiver choice per athlete.** Each athlete decides whether to take the serve. Collisions
-  and "both leave it" become possible, with probabilities driven by communication, familiarity
-  and gameRead.
-- **M4. Finish the TeamStrategy split.** Move logic out of the 1,242-line `TeamStrategy` into the
-  existing `TeamServe/Receive/Setting/Attack/Block/LineupStrategy` files, with a clear interface
-  each. Add behaviour tests per module. *(Done.)* `TeamStrategy` keeps the manager's settings
-  and a thin facade; each module owns its logic and constants and reaches siblings through
-  `team_strategy`. Tests are in `tests/strategy/`, and `tests/framework/fingerprint_probe.gd`
-  prints a seeded full-match fingerprint for checking that refactors (M5a–M5g) change nothing. The
-  new tests found two bugs, fixed in a separate commit: the receive formation was looked up
-  by `setter position − 1` although `defaultReceiveRotations` runs setter in 1, 6, 5, 4, 3, 2;
-  and lineup selection fell back to "the first six in the squad" for about 70% of generated
-  squads, because the capped position pools left no valid assignment (they now widen).
-- **M5. Drive rallies from roles.** *(Expanded into M5a–M5i in [docs/role-model.md](docs/role-model.md): roles as bundles of independent behaviours.)* Make `PlayerRoleDefinition.instructions_for()` decide
-  receivers, setter, attack lanes, blockers and defensive slots during a rally, instead of the
-  hard-coded `_attack_role_bucket`-style logic. *Done:* 5-1, 6-2 and 4-2 systems from the
-  editor produce different, valid rotations.
-- **M6. Libero & rotation legality.** Add libero replacements, the restrictions on liberos
-  setting with overhand fingers in front of the 3 m line, and back-row attack rules. Add
-  overlap and rotation validity checks against `RoleLineupValidator`.
-- **M7. Between-rally commands.** *(Done.)* *`MatchCommand` (substitution, multi-player
-  substitution, timeout, tactic change, libero change, set lineup) is queued with
-  `MatchSimulation.submit_command()` and applied at the decision point before the next rally, the
-  team that lost the point first. `TeamSetLedger` holds the per-set limits (6 subs, 2 timeouts;
-  F8 moves them to `RulesProfile`) and the FIVB re-entry rules, returning a reason string so M6 can
-  add libero and rotation checks. Each set starts with a set break: substitutions are undone, AI
-  teams pick their rotation via `TeamLineupStrategy.choose_rotation_for()` (`SetReviewStage`),
-  humans may submit a `SET_LINEUP`, and first serve alternates (coin toss for the fifth set).
-  `PointBreakStage` gives AI timeouts on opponent runs (ROADMAP 8.4 patterns, no RNG) and the
-  planned 5-1 setter/opposite double sub when `TeamStrategy.plan_setter_opposite_double_sub` is
-  on (off by default). Tactic changes are whitelisted (`MatchCommand.TACTIC_RANGES`); tactics and
-  athlete roles are restored when the match ends. Applied and rejected commands are recorded in
-  `match_events()` and the save; `TeamMatchStats` counts timeouts and substitutions. Timeouts have
-  no effect on play yet (M7c). Calibration after M2 + M7 (40 matches): upset 25 / 12.5 / 12.5 / 0 / 0 %,
-  side-out 34 / 35 / 34 / 26 / 23 %, about 1.6–2 AI timeouts per team per set, no AI subs.* Add a `MatchCommand` queue for substitutions (6 per set,
-  re-entry rules), timeouts (2 per set) and tactic changes. The team that lost the point gets
-  first chance to call a timeout. Add planned double-subs for the setter/opposite swap, libero
-  changes, and a choice of new rotation at the end of each set. Wire up `PointBreakStage` and
-  `SetReviewStage` for AI teams.
-- **M7c. Timeout effect model.** Implement the hidden, per-save timeout effect described in
-  section 8.4. *Done:* the M10 harness reproduces the "sideout looks better after a timeout"
-  pattern even when the drawn effect is zero, and a test checks the drawn value is stored in the
-  save and reused.
-- **M7b. DecisionProvider seam.** Route every in-rally choice (serve plan, receiver, set choice,
-  attack type, block commitment) through a provider interface. The AI implementation is the
-  default; a human "arcade" provider is a later experiment.
-- **M8. In-match fatigue, momentum and pressure.** Add per-touch load (`LoadTrackingStage`) using
-  the two-phase `JumpDecayModel` from the process flow: the first ~60–85 max-effort jumps are
-  close to free, then elastic capacity falls off sigmoidally, followed by a slow exponential
-  strength loss. Add a stamina recovery curve between sets and matches, and score-pressure/nerves
-  modifiers. AI subs should use them.
-- **M9. Box score & stats.** *(Done.)* *Lives in `simulation/stats/`. `MatchStatsRecorder` reads each
-  finished rally's event log into a `MatchResult` resource; `MatchSimulation.build_match_result()`.
-  Points are credited from the rally's point winner, so the box score always matches the score.
-  Digs are counted from M2's `DigAttempt` records. The first box scores showed that a failed spike
-  and a stuff block both gave the point to the attacking team (side-out about 95 %); that is
-  fixed. Attack errors now run near 50 %, so side-out is about 35 %. Don't tune this yet: the
-  rates will move a lot as M2–M8 fill in the gameplay (see M10b).* Track per-player kills,
-  errors, attack %, aces, reception grades, blocks and digs, and per-team side-out % and
-  break-point %. Store a `MatchResult` resource.
-- **M10. Calibration harness (report only).** *(Done.)* *`_newhierarchy/tools/calibration/`; run
-  `godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd` (`-- --large` for
-  60 matches per gap). Gaps 0/5/10/20/30 rating points, set exactly by shifting each squad's
-  ratings about their common mean; match i uses the same squads and seed at every gap. First report
-  (40 matches, base seed 10000): upset rate 62.5 / 25 / 12.5 / 12.5 / 0 %; weaker team's point
-  share 51.8 / 47.1 / 43.0 / 38.2 / 30.0 %; side-out about 29–32 % at every gap; kill % about 30,
-  attack error % about 60, blocked about 8; aces and service errors 0 % (the serve never fails or
-  scores); reception error 2.5–12.5 % rising with gap; 4.4 contacts and 3.6 s ball time per rally;
-  digs 0 (no `DigAttempt` until M2); about 150 rallies a match at gap 0.* Simulate N thousand matches between
-  known-strength teams and report side-out %, ace/error rates, kill %, rally length and the
-  upset curve against strength gap, all broken down by strength gap. No targets and no failing
-  test yet: the point is to see how each later chunk moves the numbers. *Done:* one headless
-  command prints the report from a fixed set of seeds, built on the M9 `MatchResult` stats.
-- **M10b. Calibration target bands.** Do this only once the gameplay chunks (M2–M8) are in.
-  Commit target bands as a curve against strength gap, not single numbers: men's elite
-  side-out ≈ 65–70 % for evenly matched teams, falling for the weaker team as the gap grows
-  (but staying high, since receiving is an advantage), plus an upset rate at each gap. Fail
-  the test when results drift outside the bands, then tune the engine to fit.
-- **M11. Fast-sim fidelity (deferred, only if needed).** Build this only if P2 shows detailed
-  simulation of every match is too slow. It would be a statistical match model (point-by-point,
-  rotation-aware, driven by aggregated team ratings) fitted to M10's output. *Done:* the
-  distributions match within tolerance, and the season time budget is met.
+
+    1. *Invert the inputs.* A server controls speed and spin, not the height the ball crosses the net. Take the intended speed from serve type, aggression and the server's power, solve the angle with the low-angle parabola for that speed, and let net clearance be the *result*. The legacy order (height first, speed second, then clamp) changes the clearance arbitrarily whenever the clamp fires, so a net fault depends on a cap rather than skill.
+
+    2. *Replace the closed form nobody can derive.* "Through start, net point and target under gravity g" is a parabola through three points in the vertical plane of the flight: fit `y(s) = a·s² + b·s + c` along horizontal distance `s`; the horizontal speed is then `sqrt(-g / (2a))` (impossible if `a ≥ 0`, i.e. the net point is under the straight line) and the initial vertical speed is `b` times that. This is exact, short and testable, and fits the "aim at a clearance" mode for floats and safe serves.
+
+    3. *Compute the net crossing with `CourtGeometry`,* not `startPos.x / (|start.x| + |target.x|)`, and check clearance against `NET_HEIGHT` plus the ball radius (0.105 m), not a hard-coded 2.5 m. Check the crossing `z` against the antennae too.
+
+    4. *Execution error, not clamps.* Perturb the intended speed, angle and direction by an amount scaled by skill and aggression; serving into the net, long or wide then comes out of the flight (the serve faults M2b needs) instead of a separate probability roll.
+
+    5. *Per-athlete speed limits* replace the 140 km/h constant (above the elite men's maximum), from serve power and serve type.
+
+    6. *Spin and drag.* Legacy models topspin as a larger gravity scale; keep that as an effective-gravity parameter per serve type (jump serve \> 1, float = 1). Air drag is significant (a jump serve loses roughly a third of its speed by the receiver), so add a simple drag term or a calibrated flight-time factor; a float's wobble stays a reception difficulty modifier.
+
+  - **Attack and block:** the same helper solves the attack from contact to landing at a speed from spike power and attack type (M3's tips and roll shots are slow, high solutions), with a check that the ball clears or meets the block. Block deflections get a speed and angle from how square the hands are.
+
+  - *Done:* every serve, attack and block touch records a velocity that lands on its target under the same gravity the replay uses; tests cover hitting the target, net clearance, the antenna check and a side swap (symmetry); faults come from the flight, and the seeded fingerprint change is explained in the commit.
+
+- **M3. Off-system play.** Add free balls, down balls, overpasses (and attacks on them), setter dumps, dog-shot serve receives (there are TODO hooks in `_resolve_pass` and `_resolve_set`), and block-cover on soft blocks. Attack types are spike, controlled spike, tip, tooling the block, and recycling off the block.
+
+- **M3b. Perception and the threat model.** **Must also fix blocker reachability** (found in M2c): `SetPlayAnalysis.identify_reachable_blockers` drops a blocker whenever the attacker's contact height is above the blocker's `blockHeight`, and only allows `height / 3` of sideways reach with no time to move along the net, so in about 70 % of attacks nobody blocks (`no_reachable_blocker`). Blockers should be judged on whether they can get their hands into the ball's path at the block plane in time (move along the net, then jump), using the attack's flight (`RallyState.attack_flight`) rather than the contact height. Do this before M10b calibration. Blockers estimate each attacker's threat as P(score) × P(being set), shaped by pass quality, and use it to stack, commit or drop off. The setter's view of the options and the attacker's read of the block and defence are imperfect, scaled by `gameRead`. The maximum set velocity (~10 m/s) limits which options can be reached. Set distribution preference (spread vs feed the best hitter) is a manager trait, and opponents adapt to it.
+
+- **M3c. Receiver choice per athlete.** Each athlete decides whether to take the serve. Collisions and "both leave it" become possible, with probabilities driven by communication, familiarity and gameRead.
+
+- **M4. Finish the TeamStrategy split.** Move logic out of the 1,242-line `TeamStrategy` into the existing `TeamServe/Receive/Setting/Attack/Block/LineupStrategy` files, with a clear interface each. Add behaviour tests per module. *(Done.)* `TeamStrategy` keeps the manager's settings and a thin facade; each module owns its logic and constants and reaches siblings through `team_strategy`. Tests are in `tests/strategy/`, and `tests/framework/fingerprint_probe.gd` prints a seeded full-match fingerprint for checking that refactors (M5a–M5g) change nothing. The new tests found two bugs, fixed in a separate commit: the receive formation was looked up by `setter position − 1` although `defaultReceiveRotations` runs setter in 1, 6, 5, 4, 3, 2; and lineup selection fell back to "the first six in the squad" for about 70% of generated squads, because the capped position pools left no valid assignment (they now widen).
+
+- **M5. Drive rallies from roles.** *(Expanded into M5a–M5i in [docs/role-model.md](docs/role-model.md): roles as bundles of independent behaviours.)* Make `PlayerRoleDefinition.instructions_for()` decide receivers, setter, attack lanes, blockers and defensive slots during a rally, instead of the hard-coded `_attack_role_bucket`-style logic. *Done:* 5-1, 6-2 and 4-2 systems from the editor produce different, valid rotations.
+
+- **M6. Libero & rotation legality.** Add libero replacements, the restrictions on liberos setting with overhand fingers in front of the 3 m line, and back-row attack rules. Add overlap and rotation validity checks against `RoleLineupValidator`.
+
+- **M7. Between-rally commands.** *(Done.)* *`MatchCommand` (substitution, multi-player* *substitution, timeout, tactic change, libero change, set lineup) is queued with* *`MatchSimulation.submit_command()` and applied at the decision point before the next rally, the* *team that lost the point first. `TeamSetLedger` holds the per-set limits (6 subs, 2 timeouts;* *F8 moves them to `RulesProfile`) and the FIVB re-entry rules, returning a reason string so M6 can* *add libero and rotation checks. Each set starts with a set break: substitutions are undone, AI* *teams pick their rotation via `TeamLineupStrategy.choose_rotation_for()` (`SetReviewStage`),* *humans may submit a `SET_LINEUP`, and first serve alternates (coin toss for the fifth set).* *`PointBreakStage` gives AI timeouts on opponent runs (ROADMAP 8.4 patterns, no RNG) and the* *planned 5-1 setter/opposite double sub when `TeamStrategy.plan_setter_opposite_double_sub` is* *on (off by default). Tactic changes are whitelisted (`MatchCommand.TACTIC_RANGES`); tactics and* *athlete roles are restored when the match ends. Applied and rejected commands are recorded in* *`match_events()` and the save; `TeamMatchStats` counts timeouts and substitutions. Timeouts have* *no effect on play yet (M7c). Calibration after M2 + M7 (40 matches): upset 25 / 12.5 / 12.5 / 0 / 0 %,* *side-out 34 / 35 / 34 / 26 / 23 %, about 1.6–2 AI timeouts per team per set, no AI subs.* Add a `MatchCommand` queue for substitutions (6 per set, re-entry rules), timeouts (2 per set) and tactic changes. The team that lost the point gets first chance to call a timeout. Add planned double-subs for the setter/opposite swap, libero changes, and a choice of new rotation at the end of each set. Wire up `PointBreakStage` and `SetReviewStage` for AI teams.
+
+- **M7c. Timeout effect model.** *(Done.)* *`TimeoutEffectModel` (a Resource) is drawn once at new game (`SimulationWorldState.ensure_hidden_traits`, via `WorldBootstrapStage` when given the new game's RNG): normal, mean +0.5 pp, sd 1.5 pp, clamped −3…+5. It is stored in the new `WorldSaveData` (save as binary `.res`; text rounds floats) and in `MatchSaveData`, and never redrawn. Matches take it as `MatchSimulation.timeout_effect` (default: no effect). It applies only to the rally after the timeout, at full strength for runs ≤ 3 and margins ≤ 3, fading to zero by a run of 7 or a margin of 8, times `level_factor`. It is applied by rejection: with probability effect / (1 − q) the rally is re-simulated until the favoured team wins it (q = that team's phase win rate so far), so every rally shown is a real one and a zero effect draws no extra random numbers. The box score records side-out before and after timeouts and after runs of 3+ with no timeout; the harness reports them (`--timeout-effect=PP`). First report with a zero effect (40 matches, after M2b): the calling team sided out about 30 % in its last 4 receives before a timeout and 49–57 % straight after (35 % at gap 30), much like after runs with no timeout (38–58 %) and its overall side-out (48–55 %). Fatigue recovery at a timeout waits for M8. The harness default is now 6 matches per gap (about 110 s) since M2b made rallies longer.* Implement the hidden, per-save timeout effect described in section 8.4. *Done:* the M10 harness reproduces the "sideout looks better after a timeout" pattern even when the drawn effect is zero, and a test checks the drawn value is stored in the save and reused.
+
+- **M7b. DecisionProvider seam.** Route every in-rally choice (serve plan, receiver, set choice, attack type, block commitment) through a provider interface. The AI implementation is the default; a human "arcade" provider is a later experiment.
+
+- **M8. In-match fatigue, momentum and pressure.** Add per-touch load (`LoadTrackingStage`) using the two-phase `JumpDecayModel` from the process flow: the first ~60–85 max-effort jumps are close to free, then elastic capacity falls off sigmoidally, followed by a slow exponential strength loss. Add a stamina recovery curve between sets and matches, and score-pressure/nerves modifiers. AI subs should use them.
+
+- **M9. Box score & stats.** *(Done.)* *Lives in `simulation/stats/`. `MatchStatsRecorder` reads each* *finished rally's event log into a `MatchResult` resource; `MatchSimulation.build_match_result()`.* *Points are credited from the rally's point winner, so the box score always matches the score.* *Digs are counted from M2's `DigAttempt` records. The first box scores showed that a failed spike* *and a stuff block both gave the point to the attacking team (side-out about 95 %); that is* *fixed. Attack errors now run near 50 %, so side-out is about 35 %. Don't tune this yet: the* *rates will move a lot as M2–M8 fill in the gameplay (see M10b).* Track per-player kills, errors, attack %, aces, reception grades, blocks and digs, and per-team side-out % and break-point %. Store a `MatchResult` resource.
+
+- **M10. Calibration harness (report only).** *(Done.)* *`_newhierarchy/tools/calibration/`; run* *`godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd` (`-- --large` for* *60 matches per gap). Gaps 0/5/10/20/30 rating points, set exactly by shifting each squad's* *ratings about their common mean; match i uses the same squads and seed at every gap. First report* *(40 matches, base seed 10000): upset rate 62.5 / 25 / 12.5 / 12.5 / 0 %; weaker team's point* *share 51.8 / 47.1 / 43.0 / 38.2 / 30.0 %; side-out about 29–32 % at every gap; kill % about 30,* *attack error % about 60, blocked about 8; aces and service errors 0 % (the serve never fails or* *scores); reception error 2.5–12.5 % rising with gap; 4.4 contacts and 3.6 s ball time per rally;* *digs 0 (no `DigAttempt` until M2); about 150 rallies a match at gap 0.* Simulate N thousand matches between known-strength teams and report side-out %, ace/error rates, kill %, rally length and the upset curve against strength gap, all broken down by strength gap. No targets and no failing test yet: the point is to see how each later chunk moves the numbers. *Done:* one headless command prints the report from a fixed set of seeds, built on the M9 `MatchResult` stats.
+
+- **M10b. Calibration target bands.** Do this only once the gameplay chunks (M2–M8) are in. Commit target bands as a curve against strength gap, not single numbers: men's elite side-out ≈ 65–70 % for evenly matched teams, falling for the weaker team as the gap grows (but staying high, since receiving is an advantage), plus an upset rate at each gap. Fail the test when results drift outside the bands, then tune the engine to fit.
+
+- **M11. Fast-sim fidelity (deferred, only if needed).** Build this only if P2 shows detailed simulation of every match is too slow. It would be a statistical match model (point-by-point, rotation-aware, driven by aggregated team ratings) fitted to M10's output. *Done:* the distributions match within tolerance, and the season time budget is met.
 
 ### Phase 2 — Replay contract & presentation
-- **R1. Match event timeline schema.** Define a versioned `MatchTimeline` made of `TimelineEvent`s.
-  Each event has a time, type, cause, ball state (trajectory parameters, not sampled positions)
-  and a snapshot of every player (position, facing, action/intent, e.g. "reacting to block",
-  "jogging to bench"). It covers events that aren't touches too: coin tosses (match and fifth
-  set), lineups, substitutions, libero swaps, timeouts and side switches. It replaces the
-  ad-hoc dictionaries and the step-message alignment in `_snapshots_for_rally_steps`.
-- **R1b. Text replay printer.** Add a headless printer that turns a `MatchTimeline` into a
-  readable log of each key step and where every player was. This is the first presentation
-  layer and the main debugging tool for agents. *Done:* a test prints a full match from a seed.
-- **R2. 2D replay helper.** Turn `CourtMiniMap` into a timeline player that steps event by event
-  (play, pause, scrub) and draws players and ball. It reads only the `MatchTimeline`. Its job
-  is to show what the sim is doing without needing the 3D work.
-- **R3. Presentation adapter scaffold.** Fill `presentation/adapters` with
-  `MatchPlaybackController` (a clock and the current record), which emits events to views.
-  `simulation_scene.gd` becomes a thin debug UI on top of it.
-- **R4. 3D court replay, ball only.** Port the court and camera (`CameraController`) and drive
-  `Ball` from the trajectory parameters in the record.
-- **R5. 3D athletes (late; visuals are lowest priority).** Write a new `ReplayAthlete` node that
-  reuses the legacy models (placeholders for now),
-  animations and IK but takes keyframes and contact events from the record. No state machine
-  should decide outcomes. Add animation selection per touch type. Carry over the GDD's open 3D
-  bug list as acceptance checks: acceleration and deceleration on direction changes, a cooldown
-  on repeated block jumps, dig IK in the vertical plane, and no diagonal jumps from unfinished
-  transitions.
-- **R6. Live "watch" mode.** Simulate one rally, play it back, then wait for commands before the
-  next. Show score, rotation and stats overlays. Re-host the legacy match UI panels
-  (lineups, subs, tactics) so they talk to M7's command queue.
-- **R7. Retire legacy match logic.** Once R5 and R6 match the old features, delete the
-  `Scripts/State/*` state machines and the `TeamNode`/`MatchManager` logic.
+
+- **R1. Match event timeline schema.** Define a versioned `MatchTimeline` made of `TimelineEvent`s. Each event has a time, type, cause, ball state (trajectory parameters, not sampled positions) and a snapshot of every player (position, facing, action/intent, e.g. "reacting to block", "jogging to bench"). It covers events that aren't touches too: coin tosses (match and fifth set), lineups, substitutions, libero swaps, timeouts and side switches. It replaces the ad-hoc dictionaries and the step-message alignment in `_snapshots_for_rally_steps`.
+
+- **R1b. Text replay printer.** Add a headless printer that turns a `MatchTimeline` into a readable log of each key step and where every player was. This is the first presentation layer and the main debugging tool for agents. *Done:* a test prints a full match from a seed.
+
+- **R2. 2D replay helper.** Turn `CourtMiniMap` into a timeline player that steps event by event (play, pause, scrub) and draws players and ball. It reads only the `MatchTimeline`. Its job is to show what the sim is doing without needing the 3D work.
+
+- **R3. Presentation adapter scaffold.** Fill `presentation/adapters` with `MatchPlaybackController` (a clock and the current record), which emits events to views. `simulation_scene.gd` becomes a thin debug UI on top of it.
+
+- **R4. 3D court replay, ball only.** Port the court and camera (`CameraController`) and drive `Ball` from the trajectory parameters in the record.
+
+- **R5. 3D athletes (late; visuals are lowest priority).** Write a new `ReplayAthlete` node that reuses the legacy models (placeholders for now), animations and IK but takes keyframes and contact events from the record. No state machine should decide outcomes. Add animation selection per touch type. Carry over the GDD's open 3D bug list as acceptance checks: acceleration and deceleration on direction changes, a cooldown on repeated block jumps, dig IK in the vertical plane, and no diagonal jumps from unfinished transitions.
+
+- **R6. Live "watch" mode.** Simulate one rally, play it back, then wait for commands before the next. Show score, rotation and stats overlays. Re-host the legacy match UI panels (lineups, subs, tactics) so they talk to M7's command queue.
+
+- **R7. Retire legacy match logic.** Once R5 and R6 match the old features, delete the `Scripts/State/*` state machines and the `TeamNode`/`MatchManager` logic.
 
 ### Phase 3 — World model
-- **W1. Data-driven nations.** Convert `nationsAndPop.txt` to structured data (JSON or `.tres`)
-  with an ISO/IOC code, continent/confederation (CAVB, AVC, CEV, NORCECA, CSV), population, GDP
-  (for gate takings and naturalisation) and a **volleyball-culture factor**. Keep Antarctica
-  (pop. 3,000). The GDD groups it with Oceania and Asia as one of "five continents". Add a name-pool region per nation; currently first and last
-  names are one global list.
-- **W2. Talent pool model.** Size each nation's pool and its average strength from inputs
-  (population, volleyball culture, and later societal factors) behind one interface, so they can
-  evolve over time. Every nation keeps a league and national team, the Vatican included,
-  however unrealistic. Generate athletes with `AthleteGenerator` using a skill distribution,
-  age pyramid and nationality.
-- **W3. Clubs & leagues.** Generate clubs (name, city, reputation, budget, facilities) and
-  league pyramids per nation: tier count, teams per tier, foreign-player caps. Implement
-  `WorldBootstrapStage`.
-- **W4. Initial rosters.** Use a simple initial assignment (best players to the best clubs, with
-  some international movement) so the world starts in a plausible state. The real negotiation
-  comes in E1.
-- **W4b. Backer and easter-egg injection.** Add a data file of hand-authored athletes, teams and
-  sponsors placed into the world at generation. This covers the funding gimmick (backers become
-  players in a minor professional league) and the easter eggs: Vatican Jesus, who blocks
-  crucifixion-style; Venus Packaging as the default sponsor; the elephant stadium upgrade; the
-  Linux-penguin "Penguins" team.
-- **W5. National teams.** Implement `NationalProgrammeStage`: eligibility, selection of the best
-  12–14 by role, and national coaches as abstract AI.
+
+- **W1. Data-driven nations.** Convert `nationsAndPop.txt` to structured data (JSON or `.tres`) with an ISO/IOC code, continent/confederation (CAVB, AVC, CEV, NORCECA, CSV), population, GDP (for gate takings and naturalisation) and a **volleyball-culture factor**. Keep Antarctica (pop. 3,000). The GDD groups it with Oceania and Asia as one of "five continents". Add a name-pool region per nation; currently first and last names are one global list.
+
+- **W2. Talent pool model.** Size each nation's pool and its average strength from inputs (population, volleyball culture, and later societal factors) behind one interface, so they can evolve over time. Every nation keeps a league and national team, the Vatican included, however unrealistic. Generate athletes with `AthleteGenerator` using a skill distribution, age pyramid and nationality.
+
+- **W3. Clubs & leagues.** Generate clubs (name, city, reputation, budget, facilities) and league pyramids per nation: tier count, teams per tier, foreign-player caps. Implement `WorldBootstrapStage`.
+
+- **W4. Initial rosters.** Use a simple initial assignment (best players to the best clubs, with some international movement) so the world starts in a plausible state. The real negotiation comes in E1.
+
+- **W4b. Backer and easter-egg injection.** Add a data file of hand-authored athletes, teams and sponsors placed into the world at generation. This covers the funding gimmick (backers become players in a minor professional league) and the easter eggs: Vatican Jesus, who blocks crucifixion-style; Venus Packaging as the default sponsor; the elephant stadium upgrade; the Linux-penguin "Penguins" team.
+
+- **W5. National teams.** Implement `NationalProgrammeStage`: eligibility, selection of the best 12–14 by role, and national coaches as abstract AI.
 
 ### Phase 4 — Calendar & competitions
-- **C1. Calendar core.** Add an in-game date, a **daily** advance loop and an event queue. Each
-  day gets a "what to simulate" flag set (the GDD's simulation flags), and the useful parts of
-  legacy `ScheduledMatch`/`Tournament` are ported. Avoid one big central list that has items
-  removed from it; the GDD names this as the slowest operation. Keep per-day buckets or indices
-  instead.
-- **C2. Competition formats as data.** Support round robin (single or double), pools to knockout,
-  serpentine seeding, best-third-place qualifiers, play-off series (best of 3/5),
-  promotion/relegation, and tie-breakers (match points, set ratio, point ratio). Points rules
-  should be data too, e.g. 3-0 / 3-1 = 3 points and 3-2 = 2 + 1. Squad size is a rule (12, plus
-  an injury 13th at the Olympics; 14 at the Pan-Am Games).
-- **C3. Domestic season.** Leagues and national cups for every nation, run with the detailed sim (note the time per season).
-  *Done:* a headless one-season run produces tables and champions for all nations.
-- **C4. Continental club competitions.** Champions League-style competitions, the Asian Club
-  Championship (qualification mirrors the Asian national event) and the Club World
-  Championship, with qualification from the domestic results.
-- **C5. International calendar.** Schedule these around club seasons, using the qualification
-  rules written in the GDD:
-  - **Olympics** (every 4 years): host, continental champions from 2 years before, top 3 from the
-    previous year's World Championship, and the top 3 in the rankings. Three pools of 4, with
-    serpentine seeding; the top 2 plus the two best thirds go through to quarter-finals.
-  - **Continental championships** (every 2 years).
-  - **World Championship**: hosts, holder, top 3 from each continental championship, and the rest
-    from the rankings.
-  - **VNL**: last place is relegated; the highest-ranked unrepresented team comes in.
-  - **Multi-sport games**: African, Asian, European, Pan American, Pacific, Arab and Commonwealth
-    Games, and the Pan-Am event in August with 6–14 teams.
 
-  The GDD's timing notes conflict slightly. Confirm the real cycle when this chunk is
-  implemented: FIVB moved the World Championship to a two-year cycle in odd years from 2025.
-  Keep the cycle in data so it's easy to correct.
-- **C6. Rankings.** A national ranking points system (Elo-like or similar to the real one),
-  plus club coefficients if needed for seeding.
+- **C1. Calendar core.** Add an in-game date, a **daily** advance loop and an event queue. Each day gets a "what to simulate" flag set (the GDD's simulation flags), and the useful parts of legacy `ScheduledMatch`/`Tournament` are ported. Avoid one big central list that has items removed from it; the GDD names this as the slowest operation. Keep per-day buckets or indices instead.
+
+- **C2. Competition formats as data.** Support round robin (single or double), pools to knockout, serpentine seeding, best-third-place qualifiers, play-off series (best of 3/5), promotion/relegation, and tie-breakers (match points, set ratio, point ratio). Points rules should be data too, e.g. 3-0 / 3-1 = 3 points and 3-2 = 2 + 1. Squad size is a rule (12, plus an injury 13th at the Olympics; 14 at the Pan-Am Games).
+
+- **C3. Domestic season.** Leagues and national cups for every nation, run with the detailed sim (note the time per season). *Done:* a headless one-season run produces tables and champions for all nations.
+
+- **C4. Continental club competitions.** Champions League-style competitions, the Asian Club Championship (qualification mirrors the Asian national event) and the Club World Championship, with qualification from the domestic results.
+
+- **C5. International calendar.** Schedule these around club seasons, using the qualification rules written in the GDD:
+
+  - **Olympics** (every 4 years): host, continental champions from 2 years before, top 3 from the previous year's World Championship, and the top 3 in the rankings. Three pools of 4, with serpentine seeding; the top 2 plus the two best thirds go through to quarter-finals.
+
+  - **Continental championships** (every 2 years).
+
+  - **World Championship**: hosts, holder, top 3 from each continental championship, and the rest from the rankings.
+
+  - **VNL**: last place is relegated; the highest-ranked unrepresented team comes in.
+
+  - **Multi-sport games**: African, Asian, European, Pan American, Pacific, Arab and Commonwealth Games, and the Pan-Am event in August with 6–14 teams.
+
+- The GDD's timing notes conflict slightly. Confirm the real cycle when this chunk is implemented: FIVB moved the World Championship to a two-year cycle in odd years from 2025. Keep the cycle in data so it's easy to correct.
+
+- **C6. Rankings.** A national ranking points system (Elo-like or similar to the real one), plus club coefficients if needed for seeding.
 
 ### Phase 5 — Athlete lifecycle
-- **A1. Ageing & potential.** Model development curves per attribute (physical attributes peak
-  earlier than technical ones and game-read) and decline from about 28–30.
-- **A2. Training.** Implement `TrainingStage` for time split per player by skill focus,
-  physical training (jump, speed, acceleration, arm swing; needed from about 28 to slow
-  decline), load, and the connection (chemistry) bonus. Setter–hitter connection allows riskier
-  quick sets off bad passes. Clubs only; national teams don't train long-term.
-- **A2b. Play designer & familiarity.** Teams design plays (dummy runs plus attack options meant
-  to overload blockers), and players' familiarity with each play grows through training and
-  raises its success in matches.
-- **A3. Form & injuries.** Implement `PlayerConditionStage`. Form comes from stacked sine waves
-  plus a separate training/match-performance term. Injuries are either *acute* (out for a set
-  time) or *ongoing niggles* (reduced physicals and higher acute risk while the player pushes
-  through). Risk depends on load and age. A physio shortens recovery (E3).
-- **A4. Youth intake & retirement.** Add yearly intake per club scaled by facilities and the
-  nation's talent-pool inputs (W2), and retirement driven by age, ability and contract.
-  *Done:* a 20-season soak keeps the population size and age pyramid stable.
-- **A5. Long-term societal factors (later).** Add slowly drifting per-nation factors (sport
-  popularity, investment, demographics, …) that change the size and average strength of youth
-  intake over decades. Plug them into the W2 interface.
+
+- **A1. Ageing & potential.** Model development curves per attribute (physical attributes peak earlier than technical ones and game-read) and decline from about 28–30.
+
+- **A2. Training.** Implement `TrainingStage` for time split per player by skill focus, physical training (jump, speed, acceleration, arm swing; needed from about 28 to slow decline), load, and the connection (chemistry) bonus. Setter–hitter connection allows riskier quick sets off bad passes. Clubs only; national teams don't train long-term.
+
+- **A2b. Play designer & familiarity.** Teams design plays (dummy runs plus attack options meant to overload blockers), and players' familiarity with each play grows through training and raises its success in matches.
+
+- **A2c. Novel tactics and how the world adapts to them (idea, not yet scheduled).** A new tactic works best before opponents have seen it. Examples: a back-row middle dummying a quick from the front (a legal `decoy_lane`, see docs/role-model.md); a hitter who approaches the second ball as if to spike it and releases a set at the last moment. Model each tactic's surprise value as something opponents erode:
+
+  - *Direct encounters:* each time a team defends against the tactic, its blockers and defenders read it better next time (feeds M3b perception: less chance of biting on the decoy or the fake).
+
+  - *Scouting:* a club's scouts (E3) and video of matches it didn't play in (G3's fog of war) let it learn the tactic without facing it, more slowly and less completely.
+
+  - *Diffusion:* as the tactic spreads, more teams know the counter by default, so the edge shrinks league- or world-wide. Copying is an AI manager choice (E4, E5): innovative managers adopt early, conservative ones late.
+
+  - *Data:* per team (or manager), per tactic, a counter-familiarity value that rises with exposure and decays slowly when unused. It is stored in the save and updated only between matches, so in-match simulation stays a pure snapshot (section 8.1).
+
+  It builds on M3b (perception), A2b (plays and familiarity) and E4/E5 (manager preferences).
+
+- **A3. Form & injuries.** Implement `PlayerConditionStage`. Form comes from stacked sine waves plus a separate training/match-performance term. Injuries are either *acute* (out for a set time) or *ongoing niggles* (reduced physicals and higher acute risk while the player pushes through). Risk depends on load and age. A physio shortens recovery (E3).
+
+- **A4. Youth intake & retirement.** Add yearly intake per club scaled by facilities and the nation's talent-pool inputs (W2), and retirement driven by age, ability and contract. *Done:* a 20-season soak keeps the population size and age pyramid stable.
+
+- **A5. Long-term societal factors (later).** Add slowly drifting per-nation factors (sport popularity, investment, demographics, …) that change the size and average strength of youth intake over decades. Plug them into the W2 interface.
 
 ### Phase 6 — Economy & AI clubs
-- **E1. Contracts & free agency.** Add wage demands, length, promises (playing time) and
-  happiness. Implement `negotiate_contracts` using the TODOs already in `WorldBootstrapStage`.
-- **E2. Transfers.** Add buying/loaning between clubs, transfer windows and foreign-player caps.
-  Add naturalisation later: a player from a lower-GDP nation who signs in a richer one may
-  naturalise, unless national-team pay or a move to another country stops it.
+
+- **E1. Contracts & free agency.** Add wage demands, length, promises (playing time) and happiness. Implement `negotiate_contracts` using the TODOs already in `WorldBootstrapStage`.
+
+- **E2. Transfers.** Add buying/loaning between clubs, transfer windows and foreign-player caps. Add naturalisation later: a player from a lower-GDP nation who signs in a richer one may naturalise, unless national-team pay or a move to another country stops it.
+
 - **E3. Finances.** Add income and costs, with board expectations (`SeasonPlanningStage`).
-  - **Income:** sponsors, possibly with performance or composition clauses (Venus Packaging is the
-    default); gate takings from stadium size, form, style of play, star popularity, local economy
-    (PPP), weekday and whether it's a final; concession prices; prize money.
+
+  - **Income:** sponsors, possibly with performance or composition clauses (Venus Packaging is the default); gate takings from stadium size, form, style of play, star popularity, local economy (PPP), weekday and whether it's a final; concession prices; prize money.
+
   - **Costs:** wages, coach salary, stadium overheads and upgrades.
+
   - **Staff:** physio, assistant coaches, fitness coach, scouts.
-- **E4. Managers as entities.** Each manager (AI or human) is a world entity with tactical
-  preferences (systems, serve/attack style, sub habits) and strategic ones (youth vs stars,
-  rest policy, contract style), plus reputation and a career history. Team behaviour is read
-  from the manager, not the club. Reuse the `TeamLineupWeightProfile` concepts.
-- **E5. AI manager decisions.** Implement squad building, choosing a system per squad, lineup and
-  rest rotation, and season goals, all driven by the manager's preferences.
-- **E6. Manager job market.** Add sacking (board expectations against results), vacancies, job
-  offers and moves between clubs. National-team jobs can be held together with a club job,
-  depending on game mode: offered on performance, assigned automatically, or declined entirely.
+
+- **E4. Managers as entities.** Each manager (AI or human) is a world entity with tactical preferences (systems, serve/attack style, sub habits) and strategic ones (youth vs stars, rest policy, contract style), plus reputation and a career history. Team behaviour is read from the manager, not the club. Reuse the `TeamLineupWeightProfile` concepts.
+
+- **E5. AI manager decisions.** Implement squad building, choosing a system per squad, lineup and rest rotation, and season goals, all driven by the manager's preferences.
+
+- **E6. Manager job market.** Add sacking (board expectations against results), vacancies, job offers and moves between clubs. National-team jobs can be held together with a club job, depending on game mode: offered on performance, assigned automatically, or declined entirely.
 
 ### Phase 7 — Manager game loop & UI
-- **G0. Main menu & game modes.** The main menu offers new one-off game, new career, new
-  tournament, load and settings. One-off game: pick two teams or random, with team evaluations.
-  Random picks should be weighted by nation, not continent-then-nation, which currently
-  over-picks Antarctica (a bug, to be fixed). Tournament mode: pick the
-  Olympics, VNL, Champions League or a custom format, and optionally use a team from a save.
-  Settings include autosave and its interval.
-- **G1. Career start.** New game: choose a game mode (club only / club + national team offered on
-  performance / national team assigned automatically / national team only), then a nation, club
-  and difficulty, plus the world's gender (men's or women's). Rework `CareerStartScene`/`TeamPicker` against the new world model, using
-  signals instead of the old dependency on the pre-match UI (a GDD bug). Show the squad,
-  stadium and budget, and set up initial training and budget allocation.
-- **G2. Management hub.** Add the calendar, inbox/news, a "continue" button that advances to the
-  next event, and stop conditions (a match day, an offer arrives).
-- **G3. Squad & player screens.** Add the squad list, player profile with attribute history,
-  and scouting with fog of war on other players' attributes.
-- **G4. Tactics.** Integrate the System/Role editor into the club flow, save systems per team,
-  and assign a system per match.
-- **G5. Match day.** Pre-match (lineup, starting rotation, libero), then watch (R6), quick-sim
-  or instant result, then post-match stats.
-- **G6. Competition & world browsing.** Add tables, fixtures, brackets, world rankings and
-  historical champions.
+
+- **G0. Main menu & game modes.** The main menu offers new one-off game, new career, new tournament, load and settings. One-off game: pick two teams or random, with team evaluations. Random picks should be weighted by nation, not continent-then-nation, which currently over-picks Antarctica (a bug, to be fixed). Tournament mode: pick the Olympics, VNL, Champions League or a custom format, and optionally use a team from a save. Settings include autosave and its interval.
+
+- **G1. Career start.** New game: choose a game mode (club only / club + national team offered on performance / national team assigned automatically / national team only), then a nation, club and difficulty, plus the world's gender (men's or women's). Rework `CareerStartScene`/`TeamPicker` against the new world model, using signals instead of the old dependency on the pre-match UI (a GDD bug). Show the squad, stadium and budget, and set up initial training and budget allocation.
+
+- **G2. Management hub.** Add the calendar, inbox/news, a "continue" button that advances to the next event, and stop conditions (a match day, an offer arrives).
+
+- **G3. Squad & player screens.** Add the squad list, player profile with attribute history, and scouting with fog of war on other players' attributes.
+
+- **G4. Tactics.** Integrate the System/Role editor into the club flow, save systems per team, and assign a system per match.
+
+- **G5. Match day.** Pre-match (lineup, starting rotation, libero), then watch (R6), quick-sim or instant result, then post-match stats.
+
+- **G6. Competition & world browsing.** Add tables, fixtures, brackets, world rankings and historical champions.
 
 ### Phase 8 — Persistence, performance, polish
-- **P1. Save/load.** Serialize the whole world: athletes, team strategies, stadiums, the date,
-  and standings in every competition. Use IDs instead of object references, versioned
-  migrations, and a replay storage policy (keep only the user's matches?). Saving mid-match
-  should store a `MatchSimulation` snapshot (seed, timeline so far, rotations, states), which the
-  sim/replay split makes small. Add autosave. *Done:* save, load,
-  advance a season, and the result matches a run that never saved.
-- **P2. Performance.** Profile a full world season, set a time budget per in-game day, and run
-  independent matches on the `WorkerThreadPool`, with background pre-simulation (section 8).
-  Then consider moving the rally engine to a native extension (section 8).
-- **P2b. Native sim core (exploratory).** Port the rally engine to Rust (gdext) or C++
-  (godot-cpp) behind the same interface. Validate it seed-for-seed against the GDScript version
-  using the M10 harness.
-- **P3. Balance passes.** Use the M10 harness at world scale and check that dynasties, upsets
-  and talent flows look plausible.
-- **P4. Remove legacy.** Delete whatever in `Scripts/` and `Scenes/` has been superseded, and
-  promote `_newhierarchy/` to the top level.
-- **P5. Calendar display (fun, late).** Show dates in local calendars, e.g. the Juche calendar
-  for the DPRK.
 
-**Suggested first ten sessions:** F1 → F2 → F3 → F7 → F4 → F6 → R1 → R1b → M1 → M2 (F1–F3 and F7 done; slot F9 in before M2).
-The timeline and text printer come early because they are how you (and agents) will see what
-the engine does during M2 and onwards. M10 calibration follows.
-Once the sim runs headless with tests, everything else gets cheaper and safer for agents.
+- **P1. Save/load.** Serialize the whole world: athletes, team strategies, stadiums, the date, and standings in every competition. Use IDs instead of object references, versioned migrations, and a replay storage policy (keep only the user's matches?). Saving mid-match should store a `MatchSimulation` snapshot (seed, timeline so far, rotations, states), which the sim/replay split makes small. Add autosave. *Done:* save, load, advance a season, and the result matches a run that never saved.
 
----
+- **P2. Performance.** Profile a full world season, set a time budget per in-game day, and run independent matches on the `WorkerThreadPool`, with background pre-simulation (section 8). Then consider moving the rally engine to a native extension (section 8).
+
+- **P2b. Native sim core (exploratory).** Port the rally engine to Rust (gdext) or C++ (godot-cpp) behind the same interface. Validate it seed-for-seed against the GDScript version using the M10 harness.
+
+- **P3. Balance passes.** Use the M10 harness at world scale and check that dynasties, upsets and talent flows look plausible.
+
+- **P4. Remove legacy.** Delete whatever in `Scripts/` and `Scenes/` has been superseded, and promote `_newhierarchy/` to the top level.
+
+- **P5. Calendar display (fun, late).** Show dates in local calendars, e.g. the Juche calendar for the DPRK.
+
+**Suggested first ten sessions:** F1 → F2 → F3 → F7 → F4 → F6 → R1 → R1b → M1 → M2 (F1–F3 and F7 done; slot F9 in before M2). The timeline and text printer come early because they are how you (and agents) will see what the engine does during M2 and onwards. M10 calibration follows. Once the sim runs headless with tests, everything else gets cheaper and safer for agents.
+
 
 ## 5. Design decisions (answered 2026-11-29)
 
-1. **The Vatican stays.** Every nation gets clubs and a national team, however unrealistic.
-   Later, long-term societal factors will drive the number and average strength of youth
-   players (W2, A5).
-2. **Visuals are placeholders.** The single female model is a stand-in, and tidying the visuals
-   is last on the list.
+1. **The Vatican stays.** Every nation gets clubs and a national team, however unrealistic. Later, long-term societal factors will drive the number and average strength of youth players (W2, A5).
+
+2. **Visuals are placeholders.** The single female model is a stand-in, and tidying the visuals is last on the list.
+
 3. **Use real names** for nations and competitions for now.
+
 4. **Simulate every match in detail.** Scale down (M11) only when profiling shows it's too slow.
-5. **Managers are entities** with tactical and strategic preferences. They can move between jobs
-   or be sacked. Depending on game mode, a manager can run a club and a national team at once.
-   The national job can be offered on performance, assigned automatically, or turned off
-   (E4–E6, G1). This replaces the process flow's "separate coaches, maybe for the sequel".
-6. **The replay is a timeline of key events** with every player's position and reaction: to a
-   block, a substitution, even the fifth-set coin toss. A text printout comes first, then the 2D
-   helper, then 3D (R1, R1b, R2, R5).
+
+5. **Managers are entities** with tactical and strategic preferences. They can move between jobs or be sacked. Depending on game mode, a manager can run a club and a national team at once. The national job can be offered on performance, assigned automatically, or turned off (E4–E6, G1). This replaces the process flow's "separate coaches, maybe for the sequel".
+
+6. **The replay is a timeline of key events** with every player's position and reaction: to a block, a substitution, even the fifth-set coin toss. A text printout comes first, then the 2D helper, then 3D (R1, R1b, R2, R5).
+
 7. **Reuse the legacy 3D assets** in a new replay-only renderer.
-8. **Men's and women's both exist.** Net height and other rules follow the game's gender
-   setting (F8).
+
+8. **Men's and women's both exist.** Net height and other rules follow the game's gender setting (F8).
+
 9. **Daily ticks**, coarsened only if performance requires it.
-10. **In-match control is between rallies first.** An in-rally "arcade" input mode stays possible
-    via the `DecisionProvider` seam (M7b), depending on user testing.
-11. **Stay in GDScript for now.** No C#. A native Rust/C++ sim core is something to explore later
-    (P2b; see section 8).
+
+10. **In-match control is between rallies first.** An in-rally "arcade" input mode stays possible via the `DecisionProvider` seam (M7b), depending on user testing.
+
+11. **Stay in GDScript for now.** No C\#. A native Rust/C++ sim core is something to explore later (P2b; see section 8).
+
 12. **No beach volleyball.**
 
 13. **Gender is chosen at new game**, one gender per save (F8, G1).
+
 14. **The Antarctica bias in random team selection is a bug** (G0).
-15. **Timeouts get a hidden effect drawn at random for each new game**, based on the research
-    in section 8.4 (M7c).
-16. **Youth/development teams are deferred to a later release.** They are not in the current
-    scope. Youth intake (A4) still exists so the population renews; there's just no separate
-    development squad to manage.
+
+15. **Timeouts get a hidden effect drawn at random for each new game**, based on the research in section 8.4 (M7c).
+
+16. **Youth/development teams are deferred to a later release.** They are not in the current scope. Youth intake (A4) still exists so the population renews; there's just no separate development squad to manage.
 
 ## 6. Still open
 
@@ -574,7 +375,7 @@ Nothing at the moment. Add new questions here as they come up.
 ## 7. Where the design documents landed
 
 | Document item | Chunk |
-|---|---|
+| - | - |
 | Main menu, one-off game, tournament mode, settings and autosave | G0, P1 |
 | New career, budget, home screen, transfers, naturalisation | G1, G2, E2, E3 |
 | Calendar, list of matches, injury duration display | C1, G2, A3 |
@@ -593,143 +394,98 @@ Nothing at the moment. Add new questions here as they come up.
 | Process flow: form sine waves, acute vs ongoing injuries | A3 |
 | Process flow: remove `_phase_trajectory`, `_choose_player_by_skill` | M1b |
 
+
 ## 8. Technical advice
 
 ### 8.1 Background simulation thread
 
-Yes, a thread can keep simulating while the player clicks around. Determinism makes it safe,
-as long as the design follows three rules:
+Yes, a thread can keep simulating while the player clicks around. Determinism makes it safe, as long as the design follows three rules:
 
-1. **Match-local seeds.** Seed each match from `hash(world_seed, match_id)`, not from a shared
-   RNG. The result is then the same whether the match is simulated now, later, or on another
-   thread.
-2. **Snapshot in, result out.** A worker gets a frozen copy of its inputs (both squads with
-   their condition, tactics and rules) and returns a `MatchResult` + `MatchTimeline`. Only the
-   main thread applies results to the world, in a fixed order (by date, then match ID). Godot
-   `Resource`/`RefCounted` objects are not safe to mutate from two threads, so workers must never
-   write to shared world objects.
-3. **Know what is "frozen".** A fixture can be pre-simulated only once nothing the player can
-   still do could change its inputs. A conservative rule is: pre-simulate fixtures that don't
-   involve the player's teams, up to the next point where the player could affect them
-   (transfer deadlines, national call-ups). Results are only *revealed* when the calendar
-   reaches their day. If the player does something that touches a pre-simulated match's inputs,
-   throw that result away and re-simulate. With fixed seeds, results that don't depend on the
-   change come out identical anyway.
+1. **Match-local seeds.** Seed each match from `hash(world_seed, match_id)`, not from a shared RNG. The result is then the same whether the match is simulated now, later, or on another thread.
+
+2. **Snapshot in, result out.** A worker gets a frozen copy of its inputs (both squads with their condition, tactics and rules) and returns a `MatchResult` + `MatchTimeline`. Only the main thread applies results to the world, in a fixed order (by date, then match ID). Godot `Resource`/`RefCounted` objects are not safe to mutate from two threads, so workers must never write to shared world objects.
+
+3. **Know what is "frozen".** A fixture can be pre-simulated only once nothing the player can still do could change its inputs. A conservative rule is: pre-simulate fixtures that don't involve the player's teams, up to the next point where the player could affect them (transfer deadlines, national call-ups). Results are only *revealed* when the calendar reaches their day. If the player does something that touches a pre-simulated match's inputs, throw that result away and re-simulate. With fixed seeds, results that don't depend on the change come out identical anyway.
 
 Two other points:
-- **Day-to-day dependency.** A team's match on day D depends on fatigue and injuries from its
-  match on day D-n. Pre-simulation therefore runs as a pipeline per team rather than all at once.
-- **Within a day,** independent matches are parallel by nature, so use
-  `WorkerThreadPool.add_group_task`. GDScript threading works, but each GDScript thread is still
-  interpreted. A native core (8.2) multiplies the gain.
 
-This matches the GDD's idea of doing the work "in the background while the player isn't spamming
-the simulate button", but it doesn't need locking. Results are simply applied when the calendar
-catches up.
+- **Day-to-day dependency.** A team's match on day D depends on fatigue and injuries from its match on day D-n. Pre-simulation therefore runs as a pipeline per team rather than all at once.
 
-### 8.2 GDScript vs C#, C++ or Rust
+- **Within a day,** independent matches are parallel by nature, so use `WorkerThreadPool.add_group_task`. GDScript threading works, but each GDScript thread is still interpreted. A native core (8.2) multiplies the gain.
 
-| | Speed vs GDScript (tight numeric loops) | Pros | Cons |
-|---|---|---|---|
+This matches the GDD's idea of doing the work "in the background while the player isn't spamming the simulate button", but it doesn't need locking. Results are simply applied when the calendar catches up.
+
+### 8.2 GDScript vs C\#, C++ or Rust
+
+|  | Speed vs GDScript (tight numeric loops) | Pros | Cons |
+| - | - | - | - |
 | **GDScript** (now) | 1× | Fastest iteration, no build step, all agents and docs know it | Interpreted, slow numeric loops; threads help but each is still slow |
-| **C#** | Often around 5–20× | Mature tooling, unit tests outside the engine, easy threading, value-type structs | Separate .NET build of Godot; web export support historically lagging; GC pauses; mixing GDScript and C# adds friction. You've ruled it out, and I agree it's the weakest of the three for this project. |
+| **C\#** | Often around 5–20× | Mature tooling, unit tests outside the engine, easy threading, value-type structs | Separate .NET build of Godot; web export support historically lagging; GC pauses; mixing GDScript and C\# adds friction. You've ruled it out, and I agree it's the weakest of the three for this project. |
 | **C++ (godot-cpp GDExtension)** | Often 10–100× | Maximum speed, first-party bindings, same API as the engine | Manual memory safety, a crash takes down the editor, slower builds and iteration, build per export platform |
 | **Rust (godot-rust `gdext`)** | Similar to C++ | Memory safety, `cargo test` without Godot, easy data parallelism (`rayon`), strong fit for a pure deterministic core | Bindings not yet 1.0 (API changes), learning curve, the borrow checker resists object-graph models, build per export platform |
 
-The speed figures are rough orders of magnitude for numeric code. Measure your own loop with
-the M10 harness before deciding.
 
-**Recommendation:** stay in GDScript, but write the simulation so a port is mechanical when you
-decide:
-- Use plain data with integer IDs instead of object references (this is also what P1 save/load
-  needs).
+The speed figures are rough orders of magnitude for numeric code. Measure your own loop with the M10 harness before deciding.
+
+**Recommendation:** stay in GDScript, but write the simulation so a port is mechanical when you decide:
+
+- Use plain data with integer IDs instead of object references (this is also what P1 save/load needs).
+
 - Keep the boundary narrow: `simulate_match(inputs, seed) -> (result, timeline)`.
+
 - Avoid engine types inside the core other than `Vector3` and the RNG.
 
-If you go native, I'd pick **Rust** for a standalone `volley_sim` crate with a thin `gdext`
-binding. The simulation is exactly the kind of pure, testable, parallel core where Rust's safety
-and `cargo test` pay off, and the GDScript version becomes the reference implementation. Port
-only the hot loop (the rally engine, possibly athlete generation), not the management layer.
-Godot's `RandomNumberGenerator` is based on PCG32. If the Rust side reimplements the same
-generator and float conversion, the two versions should give identical results for the same
-seed, which makes validating the port exact rather than statistical. Verify that early.
+If you go native, I'd pick **Rust** for a standalone `volley_sim` crate with a thin `gdext` binding. The simulation is exactly the kind of pure, testable, parallel core where Rust's safety and `cargo test` pay off, and the GDScript version becomes the reference implementation. Port only the hot loop (the rally engine, possibly athlete generation), not the management layer. Godot's `RandomNumberGenerator` is based on PCG32. If the Rust side reimplements the same generator and float conversion, the two versions should give identical results for the same seed, which makes validating the port exact rather than statistical. Verify that early.
 
 ### 8.3 Removing the zips and saves
 
-I measured what they cost. In git history `save_test.tres` and the six zips take only **about
-0.3 MB** of the 290 MB `.git` folder (the 34 MB save compresses very well). Almost all of the
-repo size is `Models/` (the biggest are `Models/new…` at about 66 MB, `default` about 45 MB and
-`floor.material` about 45 MB). So:
+I measured what they cost. In git history `save_test.tres` and the six zips take only **about** **0.3 MB** of the 290 MB `.git` folder (the 34 MB save compresses very well). Almost all of the repo size is `Models/` (the biggest are `Models/new…` at about 66 MB, `default` about 45 MB and `floor.material` about 45 MB). So:
 
 1. **Stop tracking them (recommended, safe, no history rewrite).** This keeps the local files.
-   ```bash
-   git rm --cached save_test.tres Scenes.zip Scripts.zip _newhierarchy.zip _newhierarchy26.02.2026.zip _newhierarchy15.04.2026.zip _newhierarchy11.09.2026.zip
-   ```
-   `*.zip` is already in your working-copy `.gitignore`, and `save_test.tres` already was. Then
-   commit. Move the files themselves out of the project (e.g. `~/backups/FreeVolleyball/`) or
-   delete them. Git history already holds the code they snapshot. Point saves at `user://` so
-   new ones never land in the repo.
-2. **Purging them from history isn't worth it.** It would save about 0.3 MB, but it rewrites
-   every commit hash and needs a force-push to GitHub. If you ever want to shrink the repo,
-   the target is `Models/`, using `git filter-repo` (not installed here) or moving the models to
-   Git LFS. Treat that as a separate, deliberate step with a backup clone first.
+
+```
+git rm --cached save_test.tres Scenes.zip Scripts.zip _newhierarchy.zip _newhierarchy26.02.2026.zip _newhierarchy15.04.2026.zip _newhierarchy11.09.2026.zip
+```
+
+`*.zip` is already in your working-copy `.gitignore`, and `save_test.tres` already was. Then commit. Move the files themselves out of the project (e.g. `~/backups/FreeVolleyball/`) or delete them. Git history already holds the code they snapshot. Point saves at `user://` so new ones never land in the repo.
+
+2. **Purging them from history isn't worth it.** It would save about 0.3 MB, but it rewrites every commit hash and needs a force-push to GitHub. If you ever want to shrink the repo, the target is `Models/`, using `git filter-repo` (not installed here) or moving the models to Git LFS. Treat that as a separate, deliberate step with a backup clone first.
 
 ### 8.4 Timeouts: what the research says, and a model
 
 **The research**
-- **Lebedew & Raymond, Polish PlusLiga 2015/16** (143 of 181 matches). Sideout averaged
-  **0.50** over the four points before a timeout and **0.67** after it. But comparable runs
-  *without* a timeout recovered just as much. Timeouts and no timeouts were "equally effective"
-  in the short term, with only a slight, non-significant upward tendency. Lebedew stresses that
-  this is one league and one season, observational data (a coin-toss experiment would be needed
-  for cause and effect), and that "no significant effect" means weak or patchy, not proven zero.
-- **Lebedew, German men's league (2012):** a sideout was about **0.4 % more likely** after a
-  timeout than at any other time, which he reads as essentially no effect. Data came from
-  scoresheets, so how points were won isn't known.
-- **Raymond, A. Lebedew & Le, beach volleyball** (1,300 matches, more than 3,700 timeouts):
-  sideout after a timeout was no different from baseline overall. **Below World Tour level**
-  there was evidence of an increase, particularly after losing two points.
-- **Huynh et al. 2025, NCAA D-I women** (2,529 timeouts): sideout after timeouts was similar to
-  typical play. It was higher when the timeout came **early in a run** and with the score
-  **within 3 points**.
-- **Fernández-Echeverría et al. 2019, Spanish U-14/U-16** (232 timeouts): timeouts called
-  after **≤ 2 lost rallies** at a **2–3 point** margin "worked" most often (model-predicted
-  80.5 %). This compares timeouts only with each other, with no no-timeout baseline, so it says
-  *when* timeouts look best, not whether they help.
-- **Other analyses conflict.** Some NCAA blog analyses (Trinsey; evollve) found neutral or even
-  negative effects.
 
-**Reading it:** at elite level the true effect is near zero. Any effect that exists is small,
-depends on conditions (early in a run, close score) and is larger at lower levels. The
-apparent success of timeouts comes largely from **regression to the mean**: coaches call them
-after an unusual run, and sideout returns to normal anyway.
+- **Lebedew & Raymond, Polish PlusLiga 2015/16** (143 of 181 matches). Sideout averaged **0.50** over the four points before a timeout and **0.67** after it. But comparable runs *without* a timeout recovered just as much. Timeouts and no timeouts were "equally effective" in the short term, with only a slight, non-significant upward tendency. Lebedew stresses that this is one league and one season, observational data (a coin-toss experiment would be needed for cause and effect), and that "no significant effect" means weak or patchy, not proven zero.
+
+- **Lebedew, German men's league (2012):** a sideout was about **0.4 % more likely** after a timeout than at any other time, which he reads as essentially no effect. Data came from scoresheets, so how points were won isn't known.
+
+- **Raymond, A. Lebedew & Le, beach volleyball** (1,300 matches, more than 3,700 timeouts): sideout after a timeout was no different from baseline overall. **Below World Tour level** there was evidence of an increase, particularly after losing two points.
+
+- **Huynh et al. 2025, NCAA D-I women** (2,529 timeouts): sideout after timeouts was similar to typical play. It was higher when the timeout came **early in a run** and with the score **within 3 points**.
+
+- **Fernández-Echeverría et al. 2019, Spanish U-14/U-16** (232 timeouts): timeouts called after **≤ 2 lost rallies** at a **2–3 point** margin "worked" most often (model-predicted 80.5 %). This compares timeouts only with each other, with no no-timeout baseline, so it says *when* timeouts look best, not whether they help.
+
+- **Other analyses conflict.** Some NCAA blog analyses (Trinsey; evollve) found neutral or even negative effects.
+
+**Reading it:** at elite level the true effect is near zero. Any effect that exists is small, depends on conditions (early in a run, close score) and is larger at lower levels. The apparent success of timeouts comes largely from **regression to the mean**: coaches call them after an unusual run, and sideout returns to normal anyway.
 
 **A model for the game (M7c).** The numbers below are design choices, not research results.
-1. **The sim reproduces the illusion for free.** A team that just lost three points will usually
-   side out next time anyway, so coaches and players will feel timeouts work even when the drawn
-   effect is zero. That's the behaviour the research describes.
-2. **Draw a hidden `timeout_effect` at new game**, e.g. from a normal distribution with mean
-   about +0.5 percentage points of sideout and sd about 1.5 pp, clamped to −3…+5 pp. It is
-   sometimes slightly negative and usually negligible. Store it in the save. Never show it to
-   the player, though a stats-savvy assistant coach could hint at it.
-3. **Apply it only to the next rally, scaled by conditions.**
-   - Full strength when the run is ≤ 2–3 points and the margin is ≤ 3.
-   - Fading to about 0 for long runs or blowouts.
-   - Multiplied by a **level factor** (about 1× elite, rising to about 2–3× in amateur or youth
-     competitions).
-4. **Add small real side-effects that aren't psychological**, applied whatever the draw: a
-   little fatigue recovery, and the chance to submit tactic changes (M7). These are mechanisms
-   the research didn't measure.
-5. **Give managers beliefs.** Each AI manager has a "timeout faith" trait (E4) that drives *when*
-   they call timeouts, independent of the true effect. The calling patterns found in the
-   research make good defaults: mostly at −2 to −4, more often late in the set, rarely by the
-   serving team.
 
-Sources: [The Truth About Timeouts](https://marklebedew.com/2016/07/07/3496) ·
-[Timeout Studies – Loose Ends](https://marklebedew.com/2016/07/21/timeout-studies-loose-ends/) ·
-[Timing Timeouts](https://marklebedew.com/2013/12/01/timing-timeouts) ·
-[Timeouts In Beach Volleyball](https://marklebedew.com/2019/11/05/timeouts-in-beach-volleyball/) ·
-[Huynh et al. 2025](https://openresearch-repository.anu.edu.au/entities/publication/1d92088a-d838-46b8-9f5d-a34310604d66) ·
-[Fernández-Echeverría et al. 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6844263) ·
-[Gold Medal Squared on Trinsey](https://goldmedalsquared.com/post/when-do-volleyball-timeouts-work-best) ·
-[evollve (NCAA)](https://evollve.substack.com/p/dont-just-do-something-stand-there)
+1. **The sim reproduces the illusion for free.** A team that just lost three points will usually side out next time anyway, so coaches and players will feel timeouts work even when the drawn effect is zero. That's the behaviour the research describes.
+
+2. **Draw a hidden `timeout_effect` at new game**, e.g. from a normal distribution with mean about +0.5 percentage points of sideout and sd about 1.5 pp, clamped to −3…+5 pp. It is sometimes slightly negative and usually negligible. Store it in the save. Never show it to the player, though a stats-savvy assistant coach could hint at it.
+
+3. **Apply it only to the next rally, scaled by conditions.**
+
+   - Full strength when the run is ≤ 2–3 points and the margin is ≤ 3.
+
+   - Fading to about 0 for long runs or blowouts.
+
+   - Multiplied by a **level factor** (about 1× elite, rising to about 2–3× in amateur or youth competitions).
+
+4. **Add small real side-effects that aren't psychological**, applied whatever the draw: a little fatigue recovery, and the chance to submit tactic changes (M7). These are mechanisms the research didn't measure.
+
+5. **Give managers beliefs.** Each AI manager has a "timeout faith" trait (E4) that drives *when* they call timeouts, independent of the true effect. The calling patterns found in the research make good defaults: mostly at −2 to −4, more often late in the set, rarely by the serving team.
+
+Sources: [The Truth About Timeouts](https://marklebedew.com/2016/07/07/3496) · [Timeout Studies – Loose Ends](https://marklebedew.com/2016/07/21/timeout-studies-loose-ends/) · [Timing Timeouts](https://marklebedew.com/2013/12/01/timing-timeouts) · [Timeouts In Beach Volleyball](https://marklebedew.com/2019/11/05/timeouts-in-beach-volleyball/) · [Huynh et al. 2025](https://openresearch-repository.anu.edu.au/entities/publication/1d92088a-d838-46b8-9f5d-a34310604d66) · [Fernández-Echeverría et al. 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6844263) · [Gold Medal Squared on Trinsey](https://goldmedalsquared.com/post/when-do-volleyball-timeouts-work-best) · [evollve (NCAA)](https://evollve.substack.com/p/dont-just-do-something-stand-there)
+

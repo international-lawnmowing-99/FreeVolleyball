@@ -153,7 +153,7 @@ func _receive_difficulty_rating() -> float:
 
 func _perfect_pass_target() -> Vector3:
 	var side_with_ball: float = ctx.court_side_for(ctx.team_with_ball)
-	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
+	var setter: AthleteStats = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	var jump_set_height: float = 2.8
 	if setter != null:
 		jump_set_height = float(setter.jumpSetHeight)
@@ -164,7 +164,7 @@ func _perfect_pass_target() -> Vector3:
 	return Vector3(side_with_ball * 1.0, jump_set_height, 0.0)
 
 func _perfect_pass_max_height(reception_target: Vector3) -> float:
-	var setter: AthleteStats = ctx.team_with_ball.teamStrategy.choose_setter(ctx.team_with_ball_match_data, rng)
+	var setter: AthleteStats = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	var setter_speed: float = 6.5
 	if setter != null:
 		setter_speed = max(float(setter.speed), 0.5)

@@ -100,3 +100,14 @@ func court_side_for(team: TeamData) -> float:
 
 func build_replay_data() -> Dictionary:
 	return RallyReplayBuilderScript.build(self)
+
+## The strategy a team plays this rally with: the match's own copy from its
+## TeamMatchData (so in-match tactic changes stay match-local), or the team's
+## TeamStrategy when the rally has no match data (ad-hoc tools and tests).
+func strategy_for(team: TeamData) -> TeamStrategy:
+	if team == null:
+		return null
+	for match_data in [serving_team_match_data, receiving_team_match_data, team_with_ball_match_data, team_without_ball_match_data]:
+		if match_data != null and match_data.team == team and match_data.strategy != null:
+			return match_data.strategy
+	return team.teamStrategy

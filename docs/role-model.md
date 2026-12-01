@@ -271,7 +271,8 @@ per slot plus exceptions, and roles have in-system and out-of-system behaviour.
 - **`PlayerRoleDefinition`** has one field per behaviour in 2.2, each concept once:
   `receive_priority` (NONE = AvoidReception) and `receive_zone`; `receive_preparation`
   (ReleaseToSettingWindow / PrepareAttack); `set_priority` (PRIMARY, BACKUP, EMERGENCY) and
-  `can_dump`; `front_attack_lane` and `back_attack_lane`; `block_lane`, `block_mode`,
+  `can_dump`; `front_attack_lane`, `back_attack_lane` and `decoy_lane` (Decoy: an approach
+  that draws blockers without being an option, legal from the back row too); `block_lane`, `block_mode`,
   `block_can_shift_to` and `drop_off_net`; `defensive_slot`, `cover_slot` and `free_ball_slot`.
   A lane or slot of `NONE` means no such job.
 - **`CURRENT` means "play where you are":** the lane or slot of the court position the player
@@ -324,7 +325,21 @@ match fingerprint identical; behaviour changes only once the new model reproduce
    by the v1 code and validates and previews as before.
 2. **M5b. Built-in templates.** Create templates that reproduce today's hard-coded behaviour
    (standard 5-1 setter, outside, opposite, middle, libero), plus a default 5-1 system built
-   from them.
+   from them. *(Done.)* `RoleTemplates` builds the five templates and the default 5-1
+   (slots S, OH, MB, OPP, OH, MB), which new teams now get as `active_system`. Today's code
+   has two positional quirks, and both are system exceptions: an outside in position 2 holds
+   the right side, and a setter in position 3 attacks right. Nobody switches for block or
+   defence today, so those are `CURRENT`. `tests/system/role_templates_test.gd` checks every
+   player in every rotation against today's decisions. For M5d–M5g:
+   - *Mapping:* until M5h, an athlete's slot comes from their label, and
+     `TeamSystem.rotation_for(slot, position)` picks the rotation from their own court
+     position, so exceptions work whatever order the lineup is in.
+   - *Set preference:* the "middle" or "outside" kind used for `prefer_*_sets` follows the
+     role's unresolved front attack lane.
+   - *One known difference:* today a back-row middle attacks from the front-row middle spot,
+     which isn't legal. The template keeps them as an option from the back-row middle lane,
+     so M5f moves that contact behind the 3 m line (a fingerprint change). Managers can give a
+     back-row middle any back-row lane, or a `decoy_lane` to dummy a quick from the front.
 3. **M5c. RoleResolver and the rules filter.** Implement 2.4/2.5 with unit tests per layer, but
    don't use it yet.
 4. **M5d–M5g. Switch decision points one family at a time:** receive (d), second ball (e),

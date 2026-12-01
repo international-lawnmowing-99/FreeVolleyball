@@ -13,6 +13,7 @@ extends RefCounted
 ##     "serving_team": "a" | "b",
 ##     "point_winner": "a" | "b",
 ##     "rally_time": float,                                           # optional, seconds
+##     "set_number": int,                                             # optional
 ##     "events": [ {
 ##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block" | "fault" | "landing",
 ##         "actor_id": String, "actor_name": String, "team": "a" | "b",
@@ -36,6 +37,17 @@ var result: MatchResult = MatchResult.new()
 
 var _slot_by_athlete: Dictionary = {}
 var _name_by_athlete: Dictionary = {}
+
+## Timeout bookkeeping (M7c), all within the current set: each team's recent
+## receive results (true = sided out, newest last), the current scoring run,
+## and which teams called a timeout before the rally about to be recorded.
+const TIMEOUT_LOOKBACK := 4
+const COMPARABLE_RUN := 3
+var _set_number: int = 1
+var _receive_history: Dictionary = {"a": [], "b": []}
+var _run_slot: String = ""
+var _run_length: int = 0
+var _timeout_before_rally: Dictionary = {}
 
 func _init(team_a: TeamData = null, team_b: TeamData = null) -> void:
 	if team_a != null:
@@ -84,6 +96,7 @@ func record_from_rally_state(state: RallyState) -> Dictionary:
 		"serving_team": _slot_for_team(state, state.serving_team),
 		"point_winner": _slot_for_team(state, state.point_winner),
 		"rally_time": state.ball_time,
+		"set_number": state.set_number,
 		"events": events,
 	}
 
@@ -107,6 +120,7 @@ func record_rally(record: Dictionary) -> void:
 	else:
 		receiving_stats.side_outs += 1
 	result.team(winner).points_won += 1
+	_record_timeout_context(record, serving, winner)
 
 	for index in range(events.size()):
 		_count_attempt(events, index)
@@ -120,8 +134,45 @@ func record_command_event(event: Dictionary) -> void:
 	match str(event.get("type", "")):
 		"timeout":
 			stats.timeouts += 1
+			var slot := str(event.get("team", "a"))
+			var history: Array = _receive_history[slot]
+			stats.timeout_pre_receive_rallies += history.size()
+			stats.timeout_pre_side_outs += history.count(true)
+			_timeout_before_rally[slot] = true
 		"substitution":
 			stats.substitutions += event.get("players_in", []).size()
+
+## Side-out straight after a timeout, against the rallies before it and against
+## comparable runs with no timeout: the data that shows the "timeouts work"
+## illusion (ROADMAP 8.4).
+func _record_timeout_context(record: Dictionary, serving: String, winner: String) -> void:
+	var set_number := int(record.get("set_number", _set_number))
+	if set_number != _set_number:
+		_set_number = set_number
+		_receive_history = {"a": [], "b": []}
+		_run_slot = ""
+		_run_length = 0
+	var receiving := "b" if serving == "a" else "a"
+	var sided_out := winner == receiving
+	var stats := result.team(receiving)
+	var opponent_run := _run_length if _run_slot == serving else 0
+	if _timeout_before_rally.get(receiving, false):
+		stats.timeout_next_receive_rallies += 1
+		stats.timeout_next_side_outs += 1 if sided_out else 0
+	elif opponent_run >= COMPARABLE_RUN:
+		stats.run_no_timeout_receive_rallies += 1
+		stats.run_no_timeout_side_outs += 1 if sided_out else 0
+	_timeout_before_rally.clear()
+
+	var history: Array = _receive_history[receiving]
+	history.append(sided_out)
+	if history.size() > TIMEOUT_LOOKBACK:
+		history.pop_front()
+	if winner == _run_slot:
+		_run_length += 1
+	else:
+		_run_slot = winner
+		_run_length = 1
 
 ## Fills in the final score. score_data is Score.serialise().
 func finish(score_data: Dictionary) -> MatchResult:

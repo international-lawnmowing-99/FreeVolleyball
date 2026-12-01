@@ -2,6 +2,9 @@ class_name TeamMatchData
 extends RefCounted
 
 var team: TeamData
+## This match's own copy of the team's strategy. In-match tactic changes (M7)
+## go here, never onto the club's TeamStrategy (AGENTS.md sim rule 6).
+var strategy: TeamStrategy
 var team_slot: String
 var court_players: Array[AthleteStats]
 var bench_players: Array[AthleteStats]
@@ -20,9 +23,29 @@ func _init(_team: TeamData):
 	if team.courtPlayers.is_empty():
 		team.select_starting_lineup()
 
-	court_players = team.courtPlayers.duplicate()
-	bench_players = team.benchPlayers.duplicate()
+	# The match plays with its own copies of the athletes, so everything it
+	# writes on them (rotation spots, the role a substitute takes on) stays
+	# match-local. Copies keep their athlete_id, which stats and commands use.
+	court_players = _copy_athletes(team.courtPlayers)
+	bench_players = _copy_athletes(team.benchPlayers)
+	strategy = copy_strategy(team.teamStrategy, team)
 	_sync_rotation_positions()
+
+static func _copy_athletes(athletes: Array[AthleteStats]) -> Array[AthleteStats]:
+	var copies: Array[AthleteStats] = []
+	for athlete in athletes:
+		copies.append(athlete.duplicate() as AthleteStats)
+	return copies
+
+## A per-match copy of a TeamStrategy. Exported settings are copied; the
+## back-reference and the role system (not exported) are carried over.
+static func copy_strategy(source: TeamStrategy, owner: TeamData) -> TeamStrategy:
+	if source == null:
+		return null
+	var copy := source.duplicate() as TeamStrategy
+	copy.teamData = owner
+	copy.active_system = source.active_system
+	return copy
 
 func rotate_on_sideout() -> void:
 	if court_players.size() < 2:
@@ -196,8 +219,8 @@ func _sync_rotation_positions() -> void:
 
 func _phase_court_position(athlete: AthleteStats, phase: String, team_side: float, highlighted_player: AthleteStats, has_ball_control: bool) -> Vector3:
 	var local: Vector3 = ROTATION_BASE_POSITIONS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
-	if team != null and team.teamStrategy != null:
-		local = team.teamStrategy.phase_local_target(
+	if strategy != null:
+		local = strategy.phase_local_target(
 			athlete,
 			self,
 			phase,

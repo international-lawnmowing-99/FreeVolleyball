@@ -24,7 +24,7 @@ extends RefCounted
 ## run_calibration.gd, which prints the report.
 
 const DEFAULT_GAPS: Array[float] = [0.0, 5.0, 10.0, 20.0, 30.0]
-const DEFAULT_MATCHES_PER_GAP := 8
+const DEFAULT_MATCHES_PER_GAP := 6
 const LARGE_MATCHES_PER_GAP := 60
 const DEFAULT_BASE_SEED := 10_000
 
@@ -38,17 +38,24 @@ const TEAM_FIELDS: Array[StringName] = [
 	&"points_won", &"serve_rallies", &"break_points", &"receive_rallies", &"side_outs",
 	&"points_from_kills", &"points_from_aces", &"points_from_blocks",
 	&"points_from_opponent_errors", &"points_unattributed", &"timeouts", &"substitutions",
+	&"timeout_pre_receive_rallies", &"timeout_pre_side_outs",
+	&"timeout_next_receive_rallies", &"timeout_next_side_outs",
+	&"run_no_timeout_receive_rallies", &"run_no_timeout_side_outs",
 ]
 const PLAYER_FIELDS: Array[StringName] = [
 	&"serve_attempts", &"aces", &"service_errors",
 	&"reception_attempts", &"reception_perfect", &"reception_good", &"reception_poor", &"reception_errors",
 	&"attack_attempts", &"kills", &"attack_errors", &"attacks_blocked",
-	&"block_solos", &"block_assists", &"digs", &"setting_errors",
+	&"set_assists", &"setting_errors",
+	&"block_solos", &"block_assists", &"blocking_errors", &"digs",
 ]
 
 var gaps: Array[float] = DEFAULT_GAPS.duplicate()
 var matches_per_gap: int = DEFAULT_MATCHES_PER_GAP
 var base_seed: int = DEFAULT_BASE_SEED
+## Hidden timeout effect for every match, in pp (M7c). 0 by default, so the
+## report shows the "timeouts work" illusion with no real effect behind it.
+var timeout_effect_pp: float = 0.0
 
 ## One GapTotals per entry of `gaps`, filled by run().
 var totals: Array[GapTotals] = []
@@ -108,6 +115,7 @@ class GapTotals:
 ##   --matches=N             N matches per gap
 ##   --gaps=0,5,10           strength gaps to play
 ##   --seed=N                base seed (match i uses base + i)
+##   --timeout-effect=PP     hidden timeout effect in percentage points (default 0)
 ## Returns an error message, or "" when every argument was understood.
 func configure(args: PackedStringArray) -> String:
 	for arg in args:
@@ -117,6 +125,8 @@ func configure(args: PackedStringArray) -> String:
 			matches_per_gap = maxi(1, arg.get_slice("=", 1).to_int())
 		elif arg.begins_with("--seed="):
 			base_seed = arg.get_slice("=", 1).to_int()
+		elif arg.begins_with("--timeout-effect="):
+			timeout_effect_pp = arg.get_slice("=", 1).to_float()
 		elif arg.begins_with("--gaps="):
 			gaps.clear()
 			for part in arg.get_slice("=", 1).split(",", false):
@@ -158,6 +168,7 @@ func play_match(gap: float, match_index: int, strong_slot: String) -> MatchResul
 	var weak := team_b if strong_slot == "a" else team_a
 	set_strength_gap(strong, weak, gap)
 	var sim := MatchSimulation.new(team_a, team_b, match_seed * 2 + 1)
+	sim.timeout_effect = TimeoutEffectModel.with_effect(timeout_effect_pp)
 	sim.play_match()
 	return sim.build_match_result()
 
@@ -205,8 +216,8 @@ func format_report() -> String:
 		total_rallies += gap_totals.rallies
 	var lines: Array[String] = []
 	lines.append("FreeVolleyball calibration report (M10, report only: no targets yet)")
-	lines.append("Matches: %d (%d per gap), rallies: %d, base seed %d, %.1f s" % [
-		total_matches, matches_per_gap, total_rallies, base_seed, elapsed_msec / 1000.0
+	lines.append("Matches: %d (%d per gap), rallies: %d, base seed %d, timeout effect %+.1f pp, %.1f s" % [
+		total_matches, matches_per_gap, total_rallies, base_seed, timeout_effect_pp, elapsed_msec / 1000.0
 	])
 	lines.append("Gap = strength of the stronger team minus the weaker (mean skill rating of the starting six).")
 	lines.append("S = stronger team, W = weaker team. Rates per serve, per attack or per reception.")
@@ -262,6 +273,13 @@ func format_report() -> String:
 		return "%.2f" % ratio(t.both(&"digs"), t.rallies)))
 
 	lines.append("")
+	lines.append(_header("Other errors (per set, both teams)"))
+	lines.append(_row("Blocking errors", func(t: GapTotals) -> String:
+		return "%.2f" % ratio(t.both(&"blocking_errors"), t.sets)))
+	lines.append(_row("Setting errors", func(t: GapTotals) -> String:
+		return "%.2f" % ratio(t.both(&"setting_errors"), t.sets)))
+
+	lines.append("")
 	lines.append(_header("Rally length"))
 	lines.append(_row("Rallies per match", func(t: GapTotals) -> String: return "%.1f" % ratio(t.rallies, t.matches)))
 	lines.append(_row("Contacts per rally", func(t: GapTotals) -> String: return "%.2f" % ratio(t.contacts, t.rallies)))
@@ -273,6 +291,19 @@ func format_report() -> String:
 		return "%.2f / %.2f" % [ratio(t.strong[&"timeouts"], t.sets), ratio(t.weak[&"timeouts"], t.sets)]))
 	lines.append(_row("Substitutions S / W", func(t: GapTotals) -> String:
 		return "%.2f / %.2f" % [ratio(t.strong[&"substitutions"], t.sets), ratio(t.weak[&"substitutions"], t.sets)]))
+
+	lines.append("")
+	lines.append(_header("Timeouts (side-out of the calling team)"))
+	lines.append(_row("Last 4 receives before", func(t: GapTotals) -> String:
+		return _pct(ratio(t.both(&"timeout_pre_side_outs"), t.both(&"timeout_pre_receive_rallies")))))
+	lines.append(_row("Next receive after", func(t: GapTotals) -> String:
+		return _pct(ratio(t.both(&"timeout_next_side_outs"), t.both(&"timeout_next_receive_rallies")))))
+	lines.append(_row("  (rallies)", func(t: GapTotals) -> String:
+		return str(t.both(&"timeout_next_receive_rallies"))))
+	lines.append(_row("Run of 3+, no timeout", func(t: GapTotals) -> String:
+		return _pct(ratio(t.both(&"run_no_timeout_side_outs"), t.both(&"run_no_timeout_receive_rallies")))))
+	lines.append(_row("All receives", func(t: GapTotals) -> String:
+		return _pct(ratio(t.both(&"side_outs"), t.both(&"receive_rallies")))))
 
 	lines.append("")
 	lines.append(_header("Point sources (% of points)"))
