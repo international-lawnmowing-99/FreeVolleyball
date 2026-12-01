@@ -1,0 +1,66 @@
+extends "res://_newhierarchy/tests/framework/TestCase.gd"
+
+## M4: TeamSettingStrategy decides who sets and how much each attacker is fed.
+
+const F = preload("res://_newhierarchy/tests/strategy/strategy_fixtures.gd")
+
+func test_five_one_setter_sets_in_every_rotation() -> void:
+	var team_data := F.team()
+	var tmd := F.match_data(team_data)
+	var setter := team_data.courtPlayers[0]
+	for _rotation in range(6):
+		check_eq(team_data.teamStrategy.setting_strategy.choose_setter(tmd), setter)
+		tmd.rotate_on_sideout()
+
+func test_six_two_uses_the_back_row_setter() -> void:
+	# Setters in 1 and 4, opposite each other.
+	var team_data := F.team([F.S, F.OH, F.MB, F.S, F.OH, F.MB])
+	var tmd := F.match_data(team_data)
+	for _rotation in range(6):
+		var setter := team_data.teamStrategy.setting_strategy.choose_setter(tmd)
+		check_eq(setter.role, F.S)
+		check(not CourtCoordinateSystem.is_front_court(setter.rotationPosition),
+			"setter in position %d" % setter.rotationPosition)
+		tmd.rotate_on_sideout()
+
+func test_fixed_position_uses_whoever_is_in_the_slot() -> void:
+	var team_data := F.team()
+	team_data.teamStrategy.preferred_setter_system = TeamStrategy.SetterSystem.FIXED_POSITION_SETTER
+	team_data.teamStrategy.fixed_setter_position = 3
+	var tmd := F.match_data(team_data)
+	check_eq(team_data.teamStrategy.setting_strategy.choose_setter(tmd), F.at(tmd, 3))
+
+func test_without_a_setter_the_best_setter_by_attributes_sets() -> void:
+	var team_data := F.team([F.OH, F.OH, F.MB, F.OPP, F.OH, F.MB], {4: {"set": 95.0}})
+	var tmd := F.match_data(team_data)
+	check_eq(team_data.teamStrategy.setting_strategy.choose_setter(tmd), team_data.courtPlayers[4])
+
+func test_setting_window_is_shaded_to_the_side_the_setter_comes_from() -> void:
+	var team_data := F.team()
+	var tmd := F.match_data(team_data)
+	var setting := team_data.teamStrategy.setting_strategy
+	var setter := team_data.courtPlayers[0]
+	check(setting.setter_window_local(tmd, setter).z < 0.0, "setter in 1: right side")
+	for _i in range(2):
+		tmd.rotate_on_sideout()
+	# The setter is now in 5.
+	check(setting.setter_window_local(tmd, setter).z > 0.0, "setter in 5: left side")
+	check_eq(setting.setter_window_local(tmd, setter).x, team_data.teamStrategy.reception_target_local.x)
+
+func test_preference_weights_follow_the_manager_settings() -> void:
+	var team_data := F.team()
+	var strategy := team_data.teamStrategy
+	strategy.prefer_front_court_sets = 1.0
+	strategy.prefer_back_court_sets = 0.5
+	strategy.prefer_middle_sets = 2.0
+	strategy.prefer_outside_sets = 1.5
+	var setting := strategy.setting_strategy
+	check_eq(setting.setting_preference_weight_for_attacker(F.athlete("M", F.MB, 3)), 2.0)
+	check_eq(setting.setting_preference_weight_for_attacker(F.athlete("O", F.OH, 4)), 1.5)
+	check_eq(setting.setting_preference_weight_for_attacker(F.athlete("B", F.OH, 6)), 0.75)
+	check_eq(setting.setting_preference_weight_for_attacker(null), 1.0)
+
+func test_preference_weight_never_drops_to_zero() -> void:
+	var team_data := F.team()
+	team_data.teamStrategy.prefer_back_court_sets = 0.0
+	check_eq(team_data.teamStrategy.setting_strategy.setting_preference_weight_for_attacker(F.athlete("B", F.OH, 6)), 0.05)
