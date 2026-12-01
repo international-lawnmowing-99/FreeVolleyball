@@ -12,6 +12,7 @@ extends RefCounted
 ##   {
 ##     "serving_team": "a" | "b",
 ##     "point_winner": "a" | "b",
+##     "rally_time": float,                                           # optional, seconds
 ##     "events": [ {
 ##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block",
 ##         "actor_id": String, "actor_name": String, "team": "a" | "b",
@@ -77,6 +78,7 @@ func record_from_rally_state(state: RallyState) -> Dictionary:
 	return {
 		"serving_team": _slot_for_team(state, state.serving_team),
 		"point_winner": _slot_for_team(state, state.point_winner),
+		"rally_time": state.ball_time,
 		"events": events,
 	}
 
@@ -91,6 +93,8 @@ func record_rally(record: Dictionary) -> void:
 	var receiving_stats := result.opponent(serving)
 
 	result.total_rallies += 1
+	result.total_contacts += events.size()
+	result.total_rally_time += float(record.get("rally_time", 0.0))
 	serving_stats.serve_rallies += 1
 	receiving_stats.receive_rallies += 1
 	if winner == serving:

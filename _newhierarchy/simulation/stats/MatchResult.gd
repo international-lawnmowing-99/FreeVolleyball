@@ -15,6 +15,10 @@ extends Resource
 ## "a", "b", or "" while the match is unfinished.
 @export var winner_slot: String = ""
 @export var total_rallies: int = 0
+## Ball contacts summed over every rally (serve included), for rally length (M10).
+@export var total_contacts: int = 0
+## Ball flight time summed over every rally, in seconds.
+@export var total_rally_time: float = 0.0
 
 func _init() -> void:
 	team_a = TeamMatchStats.new()

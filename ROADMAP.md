@@ -282,7 +282,15 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   rates will move a lot as M2–M8 fill in the gameplay (see M10b).* Track per-player kills,
   errors, attack %, aces, reception grades, blocks and digs, and per-team side-out % and
   break-point %. Store a `MatchResult` resource.
-- **M10. Calibration harness (report only).** Simulate N thousand matches between
+- **M10. Calibration harness (report only).** *(Done.)* *`_newhierarchy/tools/calibration/`; run
+  `godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd` (`-- --large` for
+  60 matches per gap). Gaps 0/5/10/20/30 rating points, set exactly by shifting each squad's
+  ratings about their common mean; match i uses the same squads and seed at every gap. First report
+  (40 matches, base seed 10000): upset rate 62.5 / 25 / 12.5 / 12.5 / 0 %; weaker team's point
+  share 51.8 / 47.1 / 43.0 / 38.2 / 30.0 %; side-out about 29–32 % at every gap; kill % about 30,
+  attack error % about 60, blocked about 8; aces and service errors 0 % (the serve never fails or
+  scores); reception error 2.5–12.5 % rising with gap; 4.4 contacts and 3.6 s ball time per rally;
+  digs 0 (no `DigAttempt` until M2); about 150 rallies a match at gap 0.* Simulate N thousand matches between
   known-strength teams and report side-out %, ace/error rates, kill %, rally length and the
   upset curve against strength gap, all broken down by strength gap. No targets and no failing
   test yet: the point is to see how each later chunk moves the numbers. *Done:* one headless
