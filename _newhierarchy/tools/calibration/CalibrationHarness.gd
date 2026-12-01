@@ -43,7 +43,8 @@ const PLAYER_FIELDS: Array[StringName] = [
 	&"serve_attempts", &"aces", &"service_errors",
 	&"reception_attempts", &"reception_perfect", &"reception_good", &"reception_poor", &"reception_errors",
 	&"attack_attempts", &"kills", &"attack_errors", &"attacks_blocked",
-	&"block_solos", &"block_assists", &"digs", &"setting_errors",
+	&"set_assists", &"setting_errors",
+	&"block_solos", &"block_assists", &"blocking_errors", &"digs",
 ]
 
 var gaps: Array[float] = DEFAULT_GAPS.duplicate()
@@ -260,6 +261,13 @@ func format_report() -> String:
 		return "%.2f" % ratio(t.both(&"attack_attempts"), t.rallies)))
 	lines.append(_row("Digs per rally", func(t: GapTotals) -> String:
 		return "%.2f" % ratio(t.both(&"digs"), t.rallies)))
+
+	lines.append("")
+	lines.append(_header("Other errors (per set, both teams)"))
+	lines.append(_row("Blocking errors", func(t: GapTotals) -> String:
+		return "%.2f" % ratio(t.both(&"blocking_errors"), t.sets)))
+	lines.append(_row("Setting errors", func(t: GapTotals) -> String:
+		return "%.2f" % ratio(t.both(&"setting_errors"), t.sets)))
 
 	lines.append("")
 	lines.append(_header("Rally length"))
