@@ -146,14 +146,21 @@ func select_starting_lineup(players: Array[AthleteStats]) -> Array[AthleteStats]
 	for key in requirements.keys():
 		role_keys.append(key)
 
-	var pools: Dictionary = _build_role_pools(players, requirements)
+	# The same strong players often top every position's pool, leaving no way to fill
+	# all positions from the pools. Widen them one player at a time until there is.
 	var assignments: Array = []
-	_generate_assignments(role_keys, 0, requirements, pools, {}, {}, assignments)
+	var extra := 0
+	while assignments.is_empty():
+		var pools: Dictionary = _build_role_pools(players, requirements, extra)
+		_generate_assignments(role_keys, 0, requirements, pools, {}, {}, assignments)
+		if _pools_hold_everyone(pools, players.size()):
+			break
+		extra += 1
 
 	if assignments.is_empty():
 		var fallback: Array[AthleteStats] = players.slice(0, 6)
 		_assign_roles_from_system(fallback)
-		return fallback
+		return _apply_system_position_rules(fallback)
 
 	var best_assignment = assignments[0]
 	var best_score: float = -INF
@@ -247,7 +254,8 @@ static func _system_role_requirements(system: TeamStrategy.SetterSystem) -> Dict
 		return TWO_SETTER_REQUIREMENTS
 	return ONE_SETTER_REQUIREMENTS
 
-func _build_role_pools(players: Array[AthleteStats], requirements: Dictionary) -> Dictionary:
+## The best candidates for each position, `ROLE_POOL_LIMITS` plus `extra` of them.
+func _build_role_pools(players: Array[AthleteStats], requirements: Dictionary, extra: int = 0) -> Dictionary:
 	var pools: Dictionary = {}
 
 	for role_key in requirements.keys():
@@ -257,7 +265,7 @@ func _build_role_pools(players: Array[AthleteStats], requirements: Dictionary) -
 
 		scored.sort_custom(func(a, b): return a["score"] > b["score"])
 
-		var limit: int = int(ROLE_POOL_LIMITS.get(role_key, int(requirements[role_key]) + 1))
+		var limit: int = int(ROLE_POOL_LIMITS.get(role_key, int(requirements[role_key]) + 1)) + extra
 		limit = min(limit, scored.size())
 
 		var pool: Array[AthleteStats] = []
@@ -266,6 +274,12 @@ func _build_role_pools(players: Array[AthleteStats], requirements: Dictionary) -
 		pools[role_key] = pool
 
 	return pools
+
+static func _pools_hold_everyone(pools: Dictionary, player_count: int) -> bool:
+	for pool in pools.values():
+		if pool.size() < player_count:
+			return false
+	return true
 
 func _generate_assignments(
 	role_keys: Array[String],

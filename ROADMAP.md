@@ -251,7 +251,11 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   each. Add behaviour tests per module. *(Done.)* `TeamStrategy` keeps the manager's settings
   and a thin facade; each module owns its logic and constants and reaches siblings through
   `team_strategy`. Tests are in `tests/strategy/`, and `tests/framework/fingerprint_probe.gd`
-  prints a seeded full-match fingerprint for checking that refactors (M5a–M5g) change nothing.
+  prints a seeded full-match fingerprint for checking that refactors (M5a–M5g) change nothing. The
+  new tests found two bugs, fixed in a separate commit: the receive formation was looked up
+  by `setter position − 1` although `defaultReceiveRotations` runs setter in 1, 6, 5, 4, 3, 2;
+  and lineup selection fell back to "the first six in the squad" for about 70% of generated
+  squads, because the capped position pools left no valid assignment (they now widen).
 - **M5. Drive rallies from roles.** *(Expanded into M5a–M5i in [docs/role-model.md](docs/role-model.md): roles as bundles of independent behaviours.)* Make `PlayerRoleDefinition.instructions_for()` decide
   receivers, setter, attack lanes, blockers and defensive slots during a rally, instead of the
   hard-coded `_attack_role_bucket`-style logic. *Done:* 5-1, 6-2 and 4-2 systems from the

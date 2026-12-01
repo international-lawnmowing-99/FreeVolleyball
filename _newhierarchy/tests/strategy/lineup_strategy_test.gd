@@ -65,3 +65,19 @@ func test_role_weights_follow_the_setter_system() -> void:
 	var one_setter: float = lineup.weights_for_role("setter")["set"]
 	team_data.teamStrategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER
 	check(lineup.weights_for_role("setter")["set"] > one_setter, "6-2 weighs setting more")
+
+func test_fixed_position_setter_goes_into_the_chosen_slot() -> void:
+	var team_data := _squad(5)
+	team_data.teamStrategy.preferred_setter_system = TeamStrategy.SetterSystem.FIXED_POSITION_SETTER
+	team_data.teamStrategy.fixed_setter_position = 4
+	var lineup := team_data.teamStrategy.lineup_strategy.select_starting_lineup(team_data.matchPlayers)
+	check_eq(lineup[3].role, F.S, "slot 4 holds the setter")
+
+func test_the_best_setter_by_attributes_is_chosen() -> void:
+	var team_data := _squad(5)
+	var star: AthleteStats = team_data.matchPlayers[7]
+	var untyped: Variant = star
+	untyped["set"] = 200.0
+	var lineup := team_data.teamStrategy.lineup_strategy.select_starting_lineup(team_data.matchPlayers)
+	check(lineup.has(star), "the outstanding setter starts")
+	check_eq(star.role, F.S)

@@ -45,13 +45,18 @@ func reception_target_for_side(team_side: float) -> Vector3:
 func receive_layout_local(team_match_data: TeamMatchData, athlete: AthleteStats) -> Vector3:
 	var layouts: Array = team_strategy.defaultReceiveRotations
 	var setter_rotation: int = team_strategy.setting_strategy.setter_rotation_position(team_match_data)
-	var rotation_index: int = int(clamp(setter_rotation - 1, 0, layouts.size() - 1))
+	var rotation_index: int = int(clamp(formation_index_for_setter(setter_rotation), 0, layouts.size() - 1))
 	var layout: Array = layouts[rotation_index]
 	var athlete_index: int = int(clamp(athlete.rotationPosition - 1, 0, layout.size() - 1))
 	if athlete_index < layout.size():
 		# The receive layouts are already in real metres.
 		return layout[athlete_index]
 	return CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+
+## The formations follow the order the team rotates through: setter in 1, then 6, 5,
+## 4, 3 and 2.
+static func formation_index_for_setter(setter_rotation_position: int) -> int:
+	return (7 - setter_rotation_position) % 6
 
 ## Where a player moves once the pass is made: the setter to the setting window, the
 ## libero to the back court (shaded towards the pass), and attackers to their attack

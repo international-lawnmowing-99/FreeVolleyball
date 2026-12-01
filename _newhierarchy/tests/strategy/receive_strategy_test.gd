@@ -62,3 +62,11 @@ func test_attacker_goes_straight_to_the_runup_when_the_set_comes_quickly() -> vo
 	check_eq(slow, transition, "slow set: wait at the attack spot")
 	var quick := receive.receive_transition_local(tmd, outside, 1.0, Vector3.ZERO, {"contact_position": contact_world, "set_time": 0.1})
 	check_eq(quick, team_data.teamStrategy.attack_strategy.attack_runup_start_local(Vector3(1.0, 0.0, 4.0), outside))
+
+func test_receive_formation_depends_on_the_setter_rotation() -> void:
+	var outside := F.at(tmd, 2)
+	var before := receive.receive_layout_local(tmd, outside)
+	check_eq(before, team_data.teamStrategy.defaultReceiveRotations[0][1], "setter in 1 uses the first formation")
+	tmd.rotate_on_sideout()
+	# The setter is now in 6; the same player is now in position 1.
+	check_eq(receive.receive_layout_local(tmd, outside), team_data.teamStrategy.defaultReceiveRotations[1][0])
