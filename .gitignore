@@ -21,3 +21,6 @@ save_test.res
 
 # LibreOffice lock files
 .~lock.*#
+
+# Local archive of retired files (git history is the backup). See AGENTS.md.
+_archive/

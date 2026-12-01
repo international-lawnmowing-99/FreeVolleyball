@@ -15,6 +15,7 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 | `_newhierarchy/tests/` | Headless tests and the runner. |
 | `Scripts/`, `Scenes/` | **Legacy** code: the 3D match scene with its own state machines, old world model, management UI. Reuse assets from it; don't add sim logic to it. |
 | `Data/` | Name lists and `nationsAndPop.txt` (nations, population, codes). |
+| `_archive/` | Local only (gitignored, ignored by Godot): retired legacy files, kept at their old paths. |
 
 ## Simulation rules
 
@@ -131,5 +132,9 @@ godot --headless --editor --quit
 - Run the full test suite before committing.
 - Saves go to `user://`, never `res://`. Zip snapshots and saves are gitignored; git history is
   the backup.
+- **Don't delete legacy files: archive them.** Move a retired file to the same path under
+  `_archive/` (for example `_archive/Scenes/Lads.tscn`) and `git rm --cached` it. `_archive/` is
+  gitignored and has a `.gdignore`, so Godot skips it. First check that no scene or script still
+  references the file by path or `uid://`. ROADMAP section 9 marks these files **Archive**.
 - The user's design documents (GDD and process flow) are `.odt` files outside the repo. ROADMAP
   section 7 maps their contents onto chunks.

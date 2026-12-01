@@ -26,6 +26,19 @@ func test_three_point_fit_passes_through_net_point_and_target() -> void:
 		check(absf(crossing["position"].y - over_net.y) < EPSILON, "passes the net point (g x%.1f): %s" % [gravity_scale, str(crossing["position"])])
 		_check_reaches(start, velocity, gravity_scale, target, "three-point fit")
 
+func test_legacy_over_net_solver_matches_the_three_point_fit() -> void:
+	# Kept by decision: the legacy solver must give the same flight as velocity_through().
+	var start := Vector3(-9.5, 2.3, 1.0)
+	var target := Vector3(6.0, 0.0, -1.0)
+	var over_net := Vector3(0.0, 2.9, lerpf(start.z, target.z, (0.0 - start.x) / (target.x - start.x)))
+	for gravity_scale in [1.0, 2.5]:
+		var legacy := BallFlight.legacy_velocity_over_net(start, target, over_net.y, gravity_scale)
+		var fit := BallFlight.velocity_through(start, over_net, target, gravity_scale)
+		check(legacy != Vector3.ZERO, "legacy solver finds a flight (g x%.1f)" % gravity_scale)
+		check(legacy.distance_to(fit) < EPSILON, "legacy %s equals fit %s" % [str(legacy), str(fit)])
+		_check_reaches(start, legacy, gravity_scale, target, "legacy solver")
+	check_eq(BallFlight.legacy_velocity_over_net(Vector3(-9.0, 3.0, 0.0), Vector3(6.0, 0.0, 0.0), 1.0), Vector3.ZERO, "no fit under the line")
+
 func test_three_point_fit_rejects_a_middle_point_under_the_line() -> void:
 	var velocity := BallFlight.velocity_through(Vector3(-9.0, 3.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(6.0, 0.0, 0.0))
 	check_eq(velocity, Vector3.ZERO, "no downward-curving parabola fits")

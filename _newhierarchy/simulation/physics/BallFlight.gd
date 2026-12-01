@@ -196,3 +196,36 @@ static func judge(origin: Vector3, velocity: Vector3, gravity_scale: float, net_
 		result["end"] = position_at(origin, velocity, contact_time, gravity_scale)
 		result["end_time"] = contact_time
 	return result
+
+## The legacy serve solver (`Maths.CalculateBallOverNetVelocity`), kept as a function by
+## decision (ROADMAP section 5) although `velocity_through()` supersedes it. It finds the
+## parabola through the start, a point over the net at `height_over_net` and the target
+## (on the ground), working backwards from the target: `theta` is the angle the ball
+## arrives at, from fitting y = A·s + B·s² through the target (s = 0), the net point and
+## the start. The net point is placed where the straight start-target line crosses x = 0,
+## so start and target must be on opposite sides. Returns Vector3.ZERO when no
+## downward-curving parabola fits (legacy printed a message instead). Two changes from
+## legacy, neither affecting the result: the horizontal direction is the normalised
+## start-target vector rather than a signed angle, and there is no autoload or print.
+static func legacy_velocity_over_net(start: Vector3, target: Vector3, height_over_net: float, gravity_scale: float = 1.0) -> Vector3:
+	var g: float = GRAVITY * gravity_scale
+	var across: float = absf(start.x) + absf(target.x)
+	if across < 1e-4:
+		return Vector3.ZERO
+	var distance_factor: float = absf(start.x) / across
+	var net_pass: Vector3 = start + (target - start) * distance_factor
+	net_pass.y = height_over_net
+	var to_target: float = Vector2(start.x - target.x, start.z - target.z).length()
+	var to_net: float = Vector2(target.x - net_pass.x, target.z - net_pass.z).length()
+	if to_target < 1e-4 or to_net < 1e-4 or to_net >= to_target:
+		return Vector3.ZERO
+	var theta: float = atan((net_pass.y * to_target * to_target - start.y * to_net * to_net) / (to_net * to_target * to_target - to_target * to_net * to_net))
+	var discriminant: float = g * to_net * to_target * (to_target - to_net) * (1.0 + tan(theta) * tan(theta)) / (2.0 * (to_target * net_pass.y - to_net * start.y))
+	if discriminant < 0.0:
+		return Vector3.ZERO
+	var speed: float = sqrt(discriminant)
+	var horizontal_speed: float = cos(theta) * speed
+	var time: float = to_target / horizontal_speed
+	var vertical_speed: float = -(sin(theta) * speed - g * time)
+	var direction := Vector2(target.x - start.x, target.z - start.z).normalized()
+	return Vector3(direction.x * horizontal_speed, vertical_speed, direction.y * horizontal_speed)

@@ -1,6 +1,11 @@
 extends RefCounted
 class_name Score
 
+## The match score: points in the current set, sets won and the finished sets. Sets 1–4
+## go to 25 and the fifth to 15, each won by 2; the first to 3 sets wins the match.
+## Moved here from the legacy `Scenes/Score.gd` (decision 2026-12-01), unchanged in
+## behaviour. Side switches live in `RallyState`, not here.
+
 var previous_set_scores := []
 
 var team_a: TeamData
@@ -20,10 +25,12 @@ func _init(a: TeamData, b: TeamData) -> void:
 	sets_won[team_b] = 0
 
 
-func award_point(team: TeamData):
+## Gives `team` a point. Returns {"type": "point"}, or "set_over" / "match_over" with
+## the "winner".
+func award_point(team: TeamData) -> Dictionary:
 	if not points.has(team):
 		push_error("Score received unknown team")
-		return
+		return {}
 
 	var other = team_b if team == team_a else team_a
 
