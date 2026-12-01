@@ -17,7 +17,6 @@ func resolve() -> SetOutcome:
 	var set_execution: float = rng.randf_range(0.0, 100.0)
 	var projected_velocity: Vector3 = desired_velocity
 	var actual_target: Vector3 = desired_target
-	var set_result: String = "attackable_ball"
 	var set_quality: String = "perfect"
 
 	outcome.actor = actor
@@ -36,9 +35,8 @@ func resolve() -> SetOutcome:
 		outcome.success = false
 		outcome.terminal = true
 		outcome.point_winner = ctx.team_without_ball
-		set_result = "setting_error"
 		set_quality = "error"
-		#outcome.metadata["result"] = set_result
+		outcome.metadata["result"] = AttemptResults.SET_FAULT
 		outcome.metadata["set_quality"] = set_quality
 		return outcome
 
@@ -48,9 +46,8 @@ func resolve() -> SetOutcome:
 			outcome.success = false
 			outcome.terminal = true
 			outcome.point_winner = ctx.team_without_ball
-			set_result = "setting_error"
 			set_quality = "error"
-			#outcome.metadata["result"] = set_result
+			outcome.metadata["result"] = AttemptResults.SET_FAULT
 			outcome.metadata["set_quality"] = set_quality
 			return outcome
 		actual_target = desired_target
@@ -62,21 +59,19 @@ func resolve() -> SetOutcome:
 			outcome.success = false
 			outcome.terminal = true
 			outcome.point_winner = ctx.team_without_ball
-			set_result = "setting_error"
 			set_quality = "error"
-			#outcome.metadata["result"] = set_result
+			outcome.metadata["result"] = AttemptResults.SET_FAULT
 			outcome.metadata["set_quality"] = set_quality
 			return outcome
 		actual_target = adjusted_target
 		set_quality = "imperfect"
-		set_result = "attackable_ball"
 
 	outcome.metadata["projected_velocity"] = _serialise_vector3(projected_velocity)
 	outcome.metadata["projected_topspin"] = SET_TOPSPIN
 	outcome.metadata["projected_target_position"] = _serialise_vector3(actual_target)
 	outcome.metadata["projected_flight_time"] = _time_till_ball_at_position(set_origin, projected_velocity, actual_target)
 	outcome.metadata["set_quality"] = set_quality
-	#outcome.metadata["result"] = set_result
+	outcome.metadata["result"] = _result_for(set_quality, actual_target)
 
 	# Carry the old project behaviour forward by letting an imperfect set move the attack contact.
 	ctx.chosen_set_option["contact_position"] = actual_target
@@ -96,6 +91,16 @@ func resolve() -> SetOutcome:
 		outcome.point_winner = ctx.team_without_ball
 
 	return outcome
+
+## Set result for a ball that left the setter's hands cleanly. An imperfect set that comes
+## down on the far side of the net is a free ball for the other team.
+func _result_for(set_quality: String, actual_target: Vector3) -> String:
+	if set_quality == "perfect":
+		return AttemptResults.SET_PERFECT
+	var local_target: Vector3 = CourtGeometry.to_team_relative(actual_target, ctx.court_side_for(ctx.team_with_ball))
+	if local_target.x < 0.0:
+		return AttemptResults.SET_IMPERFECT_OVER_NET
+	return AttemptResults.SET_IMPERFECT_OWN_SIDE
 
 func _perfect_set_velocity(set_origin: Vector3, desired_target: Vector3, desired_velocity: Vector3) -> Vector3:
 	if desired_velocity != Vector3.ZERO and desired_velocity.length() <= MAX_SET_SPEED:

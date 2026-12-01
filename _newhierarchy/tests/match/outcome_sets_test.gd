@@ -1,0 +1,173 @@
+extends "res://_newhierarchy/tests/framework/TestCase.gd"
+
+## M2b: every attempt returns exactly one result from the process flow's outcome set
+## (`AttemptResults`), and the rally is routed on it.
+
+const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
+const RALLIES := 200
+const SEED := 21
+
+var _played: Dictionary = {}
+
+# --- seeded rallies ---
+
+func test_every_event_has_an_allowed_result() -> void:
+	var played := _seeded_rallies()
+	check(played.events > 0, "expected some events")
+	check_eq(played.disallowed, [], "results outside the outcome sets")
+
+func test_only_the_last_event_of_a_rally_is_terminal() -> void:
+	var played := _seeded_rallies()
+	check_eq(played.bad_terminal, 0, "a rally must end on its one terminal event")
+
+func test_main_outcomes_all_occur() -> void:
+	var seen: Dictionary = _seeded_rallies().seen
+	for key in [
+		"serve/in_play", "serve/fault",
+		"receive/perfect", "receive/playable",
+		"set/perfect", "set/imperfect_own_side",
+		"spike/in_play", "spike/error",
+		"block/no_touch", "block/deflection", "block/reflection", "block/kill_block",
+		"dig/playable", "dig/not_reached",
+	]:
+		check(seen.has(key), "never saw %s in %d rallies: %s" % [key, RALLIES, str(seen.keys())])
+
+func test_ball_over_the_net_is_played_by_the_other_team() -> void:
+	var played := _seeded_rallies()
+	check(played.over_net_checked > 0, "expected at least one overpass in play")
+	check_eq(played.over_net_wrong, 0, "after an overpass the other team must play the ball next, with a dig")
+
+# --- pass classification ---
+
+func test_pass_classification() -> void:
+	check_eq(PassAttempt.classify(Vector3(1.0, 2.5, 0.0), 0.1, false), "perfect", "within 0.25 m")
+	check_eq(PassAttempt.classify(Vector3(2.5, 2.5, 1.0), 1.8, false), "playable", "off target, own side")
+	check_eq(PassAttempt.classify(Vector3(4.0, 2.5, 0.0), 6.0, false), "shank", "too far off to chase")
+	check_eq(PassAttempt.classify(Vector3(9.0 + 3.0, 2.5, 0.0), 4.0, false), "shank", "past the free zone")
+	check_eq(PassAttempt.classify(Vector3(1.0, 2.5, 0.0), 0.1, true), "fault", "a fault wins over placement")
+	check_eq(PassAttempt.classify(Vector3(-1.0, 2.5, 0.0), 2.0, false), "attackable_overpass", "just over the net")
+	check_eq(PassAttempt.classify(Vector3(-5.0, 2.5, 0.0), 6.0, false), "free_ball_overpass", "deep on the far side")
+	check_eq(PassAttempt.classify(Vector3(-10.0, 2.5, 0.0), 9.0, false), "overpass_out", "over and out")
+	check_eq(PassAttempt.classify(Vector3(-3.0, 2.5, 5.0), 6.0, false), "overpass_out", "over and wide")
+
+func test_pass_classification_is_in_team_space() -> void:
+	# The same team-relative landing spot gives the same result on either end, and +z (the
+	# team's left) is treated the same as -z.
+	check_eq(PassAttempt.classify(Vector3(-1.0, 2.5, 3.0), 2.0, false), PassAttempt.classify(Vector3(-1.0, 2.5, -3.0), 2.0, false), "left and right")
+
+func test_reception_grades() -> void:
+	check_eq(PassAttempt.reception_grade_for("perfect", 0.1), "perfect", "perfect")
+	check_eq(PassAttempt.reception_grade_for("playable", 1.0), "good", "close playable")
+	check_eq(PassAttempt.reception_grade_for("playable", 3.0), "poor", "far playable")
+	check_eq(PassAttempt.reception_grade_for("free_ball_overpass", 4.0), "poor", "overpass in play")
+	for result in ["shank", "fault", "overpass_out"]:
+		check_eq(PassAttempt.reception_grade_for(result, 6.0), "error", result)
+
+func test_miss_distance_grows_as_the_margin_falls() -> void:
+	check_eq(PassAttempt.miss_distance_for(PassAttempt.PERFECT_MARGIN + 5.0), 0.0, "good margin hits the target")
+	check(PassAttempt.miss_distance_for(-50.0) > PassAttempt.miss_distance_for(0.0), "worse margin misses further")
+
+# --- other attempts ---
+
+func test_attack_error_chance_is_never_certain() -> void:
+	for skill in [0.0, 50.0, 100.0]:
+		for difficulty in [0.0, 0.5, 1.0]:
+			var chance := AttackAttempt.error_chance_for(skill, difficulty)
+			check(chance > 0.0 and chance < 1.0, "error chance %.2f for skill %.0f" % [chance, skill])
+	check(AttackAttempt.error_chance_for(90.0, 0.3) < AttackAttempt.error_chance_for(40.0, 0.3), "better hitters err less")
+	check(AttackAttempt.error_chance_for(70.0, 0.9) > AttackAttempt.error_chance_for(70.0, 0.1), "harder sets cause more errors")
+
+func test_allowed_results_lookup() -> void:
+	check(AttemptResults.is_allowed("serve", "fault"), "serve fault")
+	check(AttemptResults.is_allowed("dig", "not_reached"), "dig not reached")
+	check_false(AttemptResults.is_allowed("receive", "not_reached"), "a reception always touches the ball")
+	check_false(AttemptResults.is_allowed("spike", "kill"), "a kill isn't a spike result")
+	check_false(AttemptResults.is_allowed("unknown", "in_play"), "unknown action")
+
+# --- box score ---
+
+func test_blocking_error_is_an_error_not_a_kill() -> void:
+	var recorder := MatchStatsRecorder.new()
+	recorder.record_rally({"serving_team": "a", "point_winner": "b", "events": [
+		_ev("serve", "a1", "a", {"result": "in_play"}),
+		_ev("receive", "b1", "b", {"result": "playable", "reception_grade": "good"}),
+		_ev("set", "b2", "b", {"result": "perfect"}),
+		_ev("spike", "b3", "b", {"result": "in_play"}),
+		_ev("block", "a4", "a", {"result": "blocking_error", "success": false, "terminal": true}),
+	]})
+	var result := recorder.result
+	check_eq(result.team_a.player_for("a4").blocking_errors, 1, "blocking error")
+	check_eq(result.team_b.player_for("b3").kills, 0, "no kill for the attacker")
+	check_eq(result.team_b.points_from_opponent_errors, 1, "point from an opponent error")
+
+func test_overpass_out_on_reception_is_an_ace() -> void:
+	var recorder := MatchStatsRecorder.new()
+	recorder.record_rally({"serving_team": "a", "point_winner": "a", "events": [
+		_ev("serve", "a1", "a", {"result": "in_play"}),
+		_ev("receive", "b1", "b", {"result": "overpass_out", "reception_grade": "error", "success": false, "terminal": true}),
+	]})
+	check_eq(recorder.result.team_a.player_for("a1").aces, 1, "ace")
+	check_eq(recorder.result.team_b.player_for("b1").reception_errors, 1, "reception error")
+
+# --- helpers ---
+
+func _seeded_rallies() -> Dictionary:
+	if _played.is_empty():
+		_played = _play(SEED, RALLIES)
+	return _played
+
+func _play(seed_value: int, rally_count: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var team_a := TeamData.new()
+	team_a.teamName = "A"
+	team_a.populate_squad(rng, NAMES, NAMES)
+	var team_b := TeamData.new()
+	team_b.teamName = "B"
+	team_b.populate_squad(rng, NAMES, NAMES)
+	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
+	var seen := {}
+	var disallowed: Array[String] = []
+	var events_total := 0
+	var bad_terminal := 0
+	var over_net_checked := 0
+	var over_net_wrong := 0
+	for _i in range(rally_count):
+		if sim.match_over:
+			break
+		var point: Dictionary = sim.play_point()
+		var events: Array = point["replay"].get("events", [])
+		var touches: Array = point["replay"].get("ball_touches", [])
+		for index in range(events.size()):
+			var event: Dictionary = events[index]
+			var action := str(event.get("action", ""))
+			var result := str(event.get("result", ""))
+			events_total += 1
+			seen["%s/%s" % [action, result]] = true
+			if not AttemptResults.is_allowed(action, result):
+				disallowed.append("%s/%s" % [action, result])
+			var is_last := index == events.size() - 1
+			if bool(event.get("terminal", false)) != is_last:
+				bad_terminal += 1
+			var crossed: bool = (action in ["receive", "dig"] and result in AttemptResults.OVERPASS_IN_PLAY) \
+				or (action == "set" and result == AttemptResults.SET_IMPERFECT_OVER_NET)
+			if crossed and index + 1 < events.size() and index + 1 < touches.size():
+				over_net_checked += 1
+				var next: Dictionary = events[index + 1]
+				var same_team: bool = str(touches[index + 1].get("team_name", "")) == str(touches[index].get("team_name", ""))
+				if str(next.get("action", "")) != "dig" or same_team:
+					over_net_wrong += 1
+	return {
+		"seen": seen,
+		"disallowed": disallowed,
+		"events": events_total,
+		"bad_terminal": bad_terminal,
+		"over_net_checked": over_net_checked,
+		"over_net_wrong": over_net_wrong,
+	}
+
+func _ev(action: String, actor_id: String, team: String, extra: Dictionary = {}) -> Dictionary:
+	var event := {"action": action, "actor_id": actor_id, "actor_name": actor_id, "team": team,
+		"success": true, "terminal": false}
+	event.merge(extra, true)
+	return event

@@ -13,7 +13,11 @@ enum ServeAggression {
 	AGGRESSIVE
 }
 
-const BASE_SERVE_ERROR_PROBABILITY: float = 0.0
+## Fault chance for a moderate serve by an average server. Aggression scales it and serve
+## skill shrinks it. M2c replaces this roll with faults that come out of the ball flight.
+const BASE_SERVE_ERROR_PROBABILITY: float = 0.08
+## How a fault goes wrong, for the record and the replay. Weights, net / long / wide.
+const FAULT_KIND_WEIGHTS := {"net": 0.45, "long": 0.4, "wide": 0.15}
 
 func resolve() -> ServeOutcome:
 	var outcome: ServeOutcome = ServeOutcome.new()
@@ -54,11 +58,12 @@ func resolve() -> ServeOutcome:
 		outcome.service_error = true
 		outcome.terminal = true
 		outcome.point_winner = ctx.team_with_ball
-		#outcome.metadata["result"] = "service_error"
+		outcome.metadata["result"] = AttemptResults.SERVE_FAULT
+		outcome.metadata["fault_kind"] = _fault_kind()
 	else:
 		outcome.success = true
 		outcome.terminal = false
-		#outcome.metadata["result"] = "in_play"
+		outcome.metadata["result"] = AttemptResults.SERVE_IN_PLAY
 
 	return outcome
 
@@ -95,7 +100,16 @@ func _serve_error_probability(serve_aggression: int) -> float:
 		ServeAggression.SAFETY:
 			error_probability /= 2.0
 
-	return error_probability
+	var skill_factor: float = clampf(1.6 - float(actor.serve) / 100.0, 0.5, 1.4) if actor != null else 1.0
+	return error_probability * skill_factor
+
+func _fault_kind() -> String:
+	var roll: float = rng.randf()
+	for kind in FAULT_KIND_WEIGHTS:
+		roll -= float(FAULT_KIND_WEIGHTS[kind])
+		if roll < 0.0:
+			return kind
+	return "net"
 
 func _receive_difficulty_rating(serve_aggression: int) -> float:
 	match serve_aggression:
