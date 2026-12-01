@@ -214,6 +214,7 @@ func _load_default_systems() -> void:
 	blank.guide_text = "A neutral starting point with no player responsibilities selected."
 	blank.initialise_default_roles()
 	default_systems.append(blank)
+	default_systems.append(RoleTemplates.five_one_system())
 	default_system_list.clear()
 	for system in default_systems:
 		default_system_list.add_item(system.display_name)

@@ -63,6 +63,12 @@ static func slot_name(slot: int) -> String:
 static func physical_position(slot: int, rotation: int) -> int:
 	return ((slot + rotation - 1) % 6) + 1
 
+## The rotation in which `slot` stands in court position `physical_position` (the
+## inverse of `physical_position()`). Lets a player's own court position pick the
+## rotation, whatever order the lineup is in.
+static func rotation_for(slot: int, physical_position: int) -> int:
+	return posmod(physical_position - 1 - slot, 6) + 1
+
 func role_for_slot(slot: int) -> PlayerRoleDefinition:
 	initialise_default_roles()
 	return slot_roles[clampi(slot, 0, 5)]

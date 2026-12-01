@@ -48,13 +48,13 @@ enum BlockMode { READ, COMMIT, SWING }
 const BEHAVIOUR_FIELDS: Array[String] = [
 	"receive_priority", "receive_zone", "receive_preparation",
 	"set_priority", "can_dump",
-	"front_attack_lane", "back_attack_lane",
+	"front_attack_lane", "back_attack_lane", "decoy_lane",
 	"block_lane", "block_mode", "block_can_shift_to", "drop_off_net",
 	"defensive_slot", "cover_slot", "free_ball_slot",
 ]
 ## Fields that place a player in a lane or slot, and so take part in switching.
 const POSITIONAL_FIELDS: Array[String] = [
-	"front_attack_lane", "back_attack_lane", "block_lane",
+	"front_attack_lane", "back_attack_lane", "decoy_lane", "block_lane",
 	"defensive_slot", "cover_slot", "free_ball_slot",
 ]
 
@@ -74,8 +74,13 @@ const POSITIONAL_FIELDS: Array[String] = [
 @export_group("Attack")
 ## The lane this player attacks from in the front row (`NONE`: not an attack option).
 @export var front_attack_lane: Lane = Lane.NONE
-## The lane this player attacks from in the back row, behind the 3 m line.
+## The lane this player attacks from in the back row, behind the 3 m line. Any lane is
+## legal there; the rules filter only stops a back-row player attacking in front of it.
 @export var back_attack_lane: Lane = Lane.NONE
+## A decoy approach in this lane, to draw blockers: the player runs in as if to attack but
+## isn't an attack option. Legal from the back row too (a back-row middle dummying a
+## quick at the net), as long as they don't play the ball there.
+@export var decoy_lane: Lane = Lane.NONE
 
 @export_group("Block")
 ## The lane this player blocks in the front row (`NONE`: doesn't block).

@@ -173,7 +173,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **M4. Finish the TeamStrategy split.** Move logic out of the 1,242-line `TeamStrategy` into the existing `TeamServe/Receive/Setting/Attack/Block/LineupStrategy` files, with a clear interface each. Add behaviour tests per module. *(Done.)* `TeamStrategy` keeps the manager's settings and a thin facade; each module owns its logic and constants and reaches siblings through `team_strategy`. Tests are in `tests/strategy/`, and `tests/framework/fingerprint_probe.gd` prints a seeded full-match fingerprint for checking that refactors (M5a–M5g) change nothing. The new tests found two bugs, fixed in a separate commit: the receive formation was looked up by `setter position − 1` although `defaultReceiveRotations` runs setter in 1, 6, 5, 4, 3, 2; and lineup selection fell back to "the first six in the squad" for about 70% of generated squads, because the capped position pools left no valid assignment (they now widen).
 
-- **M5. Drive rallies from roles.** *(Expanded into M5a–M5i in [docs/role-model.md](file:///home/alexander/godot/FreeVolleyball/docs/role-model.md): roles as bundles of independent behaviours.)* Make `PlayerRoleDefinition.instructions_for()` decide receivers, setter, attack lanes, blockers and defensive slots during a rally, instead of the hard-coded `_attack_role_bucket`-style logic. *Done:* 5-1, 6-2 and 4-2 systems from the editor produce different, valid rotations.
+- **M5. Drive rallies from roles.** *(Expanded into M5a–M5i in [docs/role-model.md](docs/role-model.md): roles as bundles of independent behaviours.)* Make `PlayerRoleDefinition.instructions_for()` decide receivers, setter, attack lanes, blockers and defensive slots during a rally, instead of the hard-coded `_attack_role_bucket`-style logic. *Done:* 5-1, 6-2 and 4-2 systems from the editor produce different, valid rotations.
 
 - **M6. Libero & rotation legality.** Add libero replacements, the restrictions on liberos setting with overhand fingers in front of the 3 m line, and back-row attack rules. Add overlap and rotation validity checks against `RoleLineupValidator`.
 
@@ -258,6 +258,18 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 - **A2. Training.** Implement `TrainingStage` for time split per player by skill focus, physical training (jump, speed, acceleration, arm swing; needed from about 28 to slow decline), load, and the connection (chemistry) bonus. Setter–hitter connection allows riskier quick sets off bad passes. Clubs only; national teams don't train long-term.
 
 - **A2b. Play designer & familiarity.** Teams design plays (dummy runs plus attack options meant to overload blockers), and players' familiarity with each play grows through training and raises its success in matches.
+
+- **A2c. Novel tactics and how the world adapts to them (idea, not yet scheduled).** A new tactic works best before opponents have seen it. Examples: a back-row middle dummying a quick from the front (a legal `decoy_lane`, see docs/role-model.md); a hitter who approaches the second ball as if to spike it and releases a set at the last moment. Model each tactic's surprise value as something opponents erode:
+
+  - *Direct encounters:* each time a team defends against the tactic, its blockers and defenders read it better next time (feeds M3b perception: less chance of biting on the decoy or the fake).
+
+  - *Scouting:* a club's scouts (E3) and video of matches it didn't play in (G3's fog of war) let it learn the tactic without facing it, more slowly and less completely.
+
+  - *Diffusion:* as the tactic spreads, more teams know the counter by default, so the edge shrinks league- or world-wide. Copying is an AI manager choice (E4, E5): innovative managers adopt early, conservative ones late.
+
+  - *Data:* per team (or manager), per tactic, a counter-familiarity value that rises with exposure and decays slowly when unused. It is stored in the save and updated only between matches, so in-match simulation stays a pure snapshot (section 8.1).
+
+  It builds on M3b (perception), A2b (plays and familiarity) and E4/E5 (manager preferences).
 
 - **A3. Form & injuries.** Implement `PlayerConditionStage`. Form comes from stacked sine waves plus a separate training/match-performance term. Injuries are either *acute* (out for a set time) or *ongoing niggles* (reduced physicals and higher acute risk while the player pushes through). Risk depends on load and age. A physio shortens recovery (E3).
 
