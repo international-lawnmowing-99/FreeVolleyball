@@ -390,9 +390,9 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 The 2026-12-01 questions about legacy code are answered in section 5 (decisions 17–24). Two follow-ups remain.
 
-1. **Legacy serve inaccuracy is a margin, not scatter.** In `AthleteHumanServeState`, `(100 − serve) / 25` metres is drawn as a circle around the target and keeps randomly chosen targets that far inside the lines. The legacy serve has no scatter at all. M2c landed with angular scatter: at serve 50, moderate float, about 0.4 m sideways over 16 m. Options: (a) use the legacy number as the line margin when `TeamServeStrategy` picks a target, and leave M2c's scatter as it is; (b) widen M2c's scatter to about 2 m at serve 50, which would make serve faults much more common; (c) neither. [a]
+1. **Legacy serve inaccuracy is a margin, not scatter.** *(Deferred 2026-12-02: revisit later. The user's lean is to express serve error as an angle.)* In `AthleteHumanServeState`, `(100 − serve) / 25` metres is drawn as a circle around the target and keeps randomly chosen targets that far inside the lines. The legacy serve has no scatter at all. M2c landed with angular scatter: at serve 50, moderate float, about 0.4 m sideways over 16 m. Options were: (a) use the legacy number as the line margin when `TeamServeStrategy` picks a target, and leave M2c's scatter as it is; (b) widen M2c's scatter to about 2 m at serve 50, which would make serve faults much more common; (c) neither. Nothing changes for now; revisit with M10b calibration.
 
-2. **Which `TeamSet.gd` rules come into M3?** Section 9.3 lists them, (a) to (g). [Bring over (a) to (e) and the reworked dump (g); (f) is already in M3b.]
+2. **Which `TeamSet.gd` rules come into M3?** Section 9.3 lists them, (a) to (g). [Bring over (a) to (e) and the reworked dump (g); (f) is already in M3b.] *(2026-12-02: the user will mark the chosen rules in section 9.3; M3 waits for that.)*
 
 ## 7. Where the design documents landed
 
