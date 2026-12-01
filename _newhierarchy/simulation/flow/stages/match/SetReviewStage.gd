@@ -34,7 +34,7 @@ func decide_set_commands(sim: MatchSimulation, slot: String, previous_six: Array
 func decide_lineup(sim: MatchSimulation, slot: String, previous_six: Array[AthleteStats]) -> MatchCommand:
 	if previous_six.size() != 6:
 		return null
-	var strategy: TeamStrategy = sim.match_data_for_slot(slot).team.teamStrategy
+	var strategy: TeamStrategy = sim.match_data_for_slot(slot).strategy
 	var offset := 0
 	if strategy != null and strategy.preferred_setter_system != TeamStrategy.SetterSystem.FIXED_POSITION_SETTER:
 		offset = strategy.lineup_strategy.choose_rotation_for(previous_six)
@@ -54,7 +54,7 @@ func decide_tactic_change(sim: MatchSimulation, slot: String) -> MatchCommand:
 	var other_team: TeamData = sim.match_data_for_slot(MatchSimulation.other_slot(slot)).team
 	if int(last[other_team]) - int(last[own_team]) < HEAVY_SET_LOSS:
 		return null
-	var strategy: TeamStrategy = own_team.teamStrategy
+	var strategy: TeamStrategy = sim.match_data_for_slot(slot).strategy
 	var allowed: Vector2 = MatchCommand.TACTIC_RANGES["block_commit_tendency"]
 	var value := minf(strategy.block_commit_tendency + BLOCK_COMMIT_STEP, allowed.y)
 	if is_equal_approx(value, strategy.block_commit_tendency):

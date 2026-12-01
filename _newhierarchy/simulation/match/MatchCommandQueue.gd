@@ -2,8 +2,9 @@ class_name MatchCommandQueue
 extends RefCounted
 
 ## Between-rally commands for one match (M7): the queue of submitted commands,
-## each team's TeamSetLedger, the record of what was applied, and the tactic
-## and role values to put back when the match ends.
+## each team's TeamSetLedger, and the record of what was applied.
+## Commands only change match-local state (TeamMatchData, its athlete copies and
+## its strategy copy), never the club's TeamData (AGENTS.md sim rule 6).
 ##
 ## Commands are validated when submitted (so a UI can say why straight away) and
 ## again when applied at the decision point, since the situation may have
@@ -20,10 +21,8 @@ var events: Array[Dictionary] = []
 ## True while the match is between sets; SET_LINEUP is only legal then.
 var at_set_break: bool = true
 
-## "a"/"b" -> {tactic key: value before the first change}.
-var _tactic_originals: Dictionary = {"a": {}, "b": {}}
-## AthleteStats -> role before the match. Substitutions write roles onto
-## athletes (the rally reads them), so the originals are put back at the end.
+## Athlete key -> role at the start of the match, so a starter coming back
+## (e.g. at the end of a double sub) can take up their own role again.
 var _role_originals: Dictionary = {}
 
 func _init(team_a_data: TeamMatchData = null, team_b_data: TeamMatchData = null) -> void:
@@ -31,7 +30,7 @@ func _init(team_a_data: TeamMatchData = null, team_b_data: TeamMatchData = null)
 		if match_data == null:
 			continue
 		for athlete in match_data.court_players + match_data.bench_players:
-			_role_originals[athlete] = int(athlete.role)
+			_role_originals[MatchStatsRecorder.athlete_key(athlete)] = int(athlete.role)
 
 func ledger(slot: String) -> TeamSetLedger:
 	return ledgers.get(slot)
@@ -42,7 +41,7 @@ func start_set(set_number: int, team_a_data: TeamMatchData, team_b_data: TeamMat
 
 ## The role an athlete had before the match (for a starter returning to their spot).
 func original_role(athlete: AthleteStats) -> int:
-	return int(_role_originals.get(athlete, int(athlete.role)))
+	return int(_role_originals.get(MatchStatsRecorder.athlete_key(athlete), int(athlete.role)))
 
 ## Queues a command for the next decision point. Returns "" when accepted, else why not.
 func submit(sim: MatchSimulation, command: MatchCommand) -> String:
@@ -126,11 +125,7 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 				ledger(command.team_slot).record_substitution(outgoing, incoming)
 				match_data.substitute(outgoing, incoming, command.roles_in[i])
 		MatchCommand.Type.TACTIC_CHANGE:
-			var strategy: TeamStrategy = match_data.team.teamStrategy
-			var originals: Dictionary = _tactic_originals[command.team_slot]
-			if not originals.has(command.tactic_key):
-				originals[command.tactic_key] = strategy.get(command.tactic_key)
-			strategy.set(command.tactic_key, command.tactic_value)
+			match_data.strategy.set(command.tactic_key, command.tactic_value)
 		MatchCommand.Type.LIBERO_CHANGE:
 			match_data.acting_libero = match_data.find_athlete(command.libero)
 		MatchCommand.Type.SET_LINEUP:
@@ -140,18 +135,6 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 			match_data.set_lineup(six)
 	events.append(event)
 	return event
-
-## Puts back the tactics and athlete roles the match changed, so in-match
-## decisions don't leak into the club's saved setup.
-func restore_team_settings(sim: MatchSimulation) -> void:
-	for slot in ["a", "b"]:
-		var strategy: TeamStrategy = sim.match_data_for_slot(slot).team.teamStrategy
-		var originals: Dictionary = _tactic_originals[slot]
-		for key in originals.keys():
-			strategy.set(key, originals[key])
-		originals.clear()
-	for athlete in _role_originals.keys():
-		TeamLineupStrategy.assign_role(athlete, int(_role_originals[athlete]) as SimEnums.Role)
 
 ## Applied commands of one type for a team, from the event record.
 func count_applied(slot: String, type_name: String) -> int:

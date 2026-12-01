@@ -68,7 +68,7 @@ func decide_timeout(sim: MatchSimulation, slot: String) -> MatchCommand:
 ## setter reaches position 4, both starters come back.
 func decide_double_substitution(sim: MatchSimulation, slot: String) -> MatchCommand:
 	var match_data := sim.match_data_for_slot(slot)
-	var strategy: TeamStrategy = match_data.team.teamStrategy
+	var strategy: TeamStrategy = match_data.strategy
 	if strategy == null or not strategy.plan_setter_opposite_double_sub:
 		return null
 	if strategy.preferred_setter_system != TeamStrategy.SetterSystem.ONE_SETTER:

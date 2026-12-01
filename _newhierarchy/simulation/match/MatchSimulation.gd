@@ -285,8 +285,6 @@ func _handle_score_event(score_attempt):
 		# From now until the next set's first rally, managers may give a new lineup.
 		_set_break_pending = true
 		command_queue.at_set_break = true
-	if score_attempt["type"] == "match_over":
-		command_queue.restore_team_settings(self)
 	if score_attempt["type"] == "set_over":
 		_echo("[Match] Set won by %s. Sets: %d-%d" % [score_attempt["winner"].teamName, score.sets_won[team_a], score.sets_won[team_b]])
 	if score_attempt["type"] == "match_over":
