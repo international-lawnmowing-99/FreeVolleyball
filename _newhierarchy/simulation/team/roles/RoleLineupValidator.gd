@@ -1,22 +1,28 @@
 extends RefCounted
 class_name RoleLineupValidator
 
-const Preview = preload("res://_newhierarchy/simulation/team/roles/RolePreviewResolver.gd")
+## Checks that every rotation of a system resolves: exactly one primary setter, at most
+## one backup, at least one receiver, and no two players on the same receive or defence
+## spot. Unusual but legal systems pass.
 
-static func validate(roles: Array[PlayerRoleDefinition], tactical_system: RoleTacticalSystem = null) -> Array[Dictionary]:
+const Preview = preload("res://_newhierarchy/simulation/team/roles/RolePreviewResolver.gd")
+const Role = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd")
+
+static func validate(system: TeamSystem) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
-	if roles.size() != 6 or roles.has(null):
+	if system == null:
 		findings.append(_finding("Error", "Lineup", 0, "All six player slots need a role before the lineup can be resolved."))
 		return findings
+	system.initialise_default_roles()
 	for rotation in range(1, 7):
-		var receive := Preview.build_phase(rotation, "receive", roles, tactical_system)
-		var setting := Preview.build_phase(rotation, "set", roles, tactical_system)
+		var receive := Preview.build_phase(rotation, "receive", system)
+		var setting := Preview.build_phase(rotation, "set", system)
 		_check_setters(rotation, setting, findings)
 		_check_receivers(rotation, receive, findings)
 		# Attack and block lanes may deliberately contain more than one player.
 		# Only simultaneous receive/defence home positions are hard conflicts.
 		for phase in ["receive", "defence"]:
-			_check_position_collisions(rotation, phase, Preview.build_phase(rotation, phase, roles, tactical_system), findings)
+			_check_position_collisions(rotation, phase, Preview.build_phase(rotation, phase, system), findings)
 	if findings.is_empty():
 		findings.append(_finding("Informational", "Lineup", 0, "All rotations resolve with the supplied responsibilities. Unusual but legal systems are allowed."))
 	return findings
@@ -25,9 +31,8 @@ static func _check_setters(rotation: int, players: Array[Dictionary], findings: 
 	var primary: Array[String] = []
 	var backups: Array[String] = []
 	for player in players:
-		var i: Dictionary = player.instructions
-		if bool(i.get("designated_setter_good_pass", false)): primary.append(player.role_name)
-		if bool(i.get("backup_setter_if_primary_receives", false)): backups.append(player.role_name)
+		if Role.has_responsibility(player.instructions, "set"): primary.append(player.role_name)
+		if Role.has_responsibility(player.instructions, "backup_setter"): backups.append(player.role_name)
 	if primary.size() != 1:
 		findings.append(_finding("Error", "Setting", rotation, "Expected one designated setter for a good pass; found %d (%s)." % [primary.size(), ", ".join(primary)]))
 	if backups.size() > 1:
@@ -38,7 +43,7 @@ static func _check_setters(rotation: int, players: Array[Dictionary], findings: 
 static func _check_receivers(rotation: int, players: Array[Dictionary], findings: Array[Dictionary]) -> void:
 	var names: Array[String] = []
 	for player in players:
-		if bool(player.instructions.get("designated_receiver", false)): names.append(player.role_name)
+		if Role.has_responsibility(player.instructions, "receive"): names.append(player.role_name)
 	if names.is_empty():
 		findings.append(_finding("Error", "Serve reception", rotation, "No designated receiver is available."))
 	elif names.size() == 1:

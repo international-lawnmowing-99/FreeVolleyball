@@ -263,6 +263,53 @@ Keep the existing validators but split findings into three levels:
 
 ---
 
+### 2.9 Schema version 2 (M5a, as built)
+
+The 2026-12-01 decisions (section 4) shape this: roles are Level 0 only, a system is one role
+per slot plus exceptions, and roles have in-system and out-of-system behaviour.
+
+- **`PlayerRoleDefinition`** has one field per behaviour in 2.2, each concept once:
+  `receive_priority` (NONE = AvoidReception) and `receive_zone`; `receive_preparation`
+  (ReleaseToSettingWindow / PrepareAttack); `set_priority` (PRIMARY, BACKUP, EMERGENCY) and
+  `can_dump`; `front_attack_lane` and `back_attack_lane`; `block_lane`, `block_mode`,
+  `block_can_shift_to` and `drop_off_net`; `defensive_slot`, `cover_slot` and `free_ball_slot`.
+  A lane or slot of `NONE` means no such job.
+- **`CURRENT` means "play where you are":** the lane or slot of the court position the player
+  is standing in (front row 4/3/2 and back row 5/6/1 are left/middle/right). It is how
+  not switching is expressed everywhere. Cover and free-ball positions default to it.
+- **`out_of_system`** (a `RoleBehaviourPatch` on the role) applies when the team is out of
+  system. It can change named fields (who sets, who becomes the hitting option) and set
+  `hold_position`, which turns every positional behaviour the player has into `CURRENT`.
+- **`TeamSystem`** holds `slot_roles` (6) and `exceptions` (`PlayerRoleException`: a patch
+  plus `slot`, `rotations` and `phases`, where phases are RECEIVE, TRANSITION and DEFENCE).
+  `instructions_for(slot, rotation, phase, in_system)` resolves role → out-of-system patch →
+  exceptions in order → `CURRENT` into a lane. The rules filter and the reach fallback are
+  M5c's `RoleResolver`, on top of this.
+- **The section 4 cases:**
+  - *Outside hitter stays right in one receive rotation:* an exception with `hold_position`
+    for that slot, rotation and RECEIVE (and one for the opposite, who then takes the left).
+  - *Server late into defence:* emergent, from the reach fallback (M5c).
+  - *Setter takes the first ball:* emergent. `set_priority` BACKUP is the designated backup;
+    M5c/M5e choose them when the primary played the first ball. M2's
+    `RallyEngine._stand_in_setter` is the interim version.
+  - *Middle stays on the pin:* emergent (reach); a manager can also set a TRANSITION
+    exception.
+  - *Out-of-system rallies freeze switches:* `out_of_system.hold_position`.
+  - *Back-row hitter who passed deep:* emergent (reach); they drop out of the options.
+  - *Front-row setter on a poor pass:* `out_of_system.hold_position` keeps their front-row
+    block and attack lanes where they are.
+- **The fallback rule** ("switch only if you can reach the spot before your next contact
+  there") is not data: the resolver replaces a lane with `CURRENT` when the player can't make
+  it, and reports that in the instructions.
+- **Coarse responsibilities** (receive, set, attack, block, defend, backup setter) are derived
+  with `PlayerRoleDefinition.has_responsibility()`. The v1 system editor still edits per
+  rotation; each change becomes an exception for that slot and rotation until M5i.
+- **Migration from v1:** coarse and detailed flags for the same concept are merged (either
+  switches the behaviour on); a coarse flag without a lane becomes `CURRENT`. Each slot's six
+  rotation copies become the most common set of behaviours plus one exception per group of
+  rotations that differ the same way, and position overrides fold into those exceptions. The
+  v1 fields remain as storage-only properties so old saves load.
+
 ## 3. Implementation plan (replaces ROADMAP M5)
 
 Each step is roughly one session. The first steps are pure refactors that must keep the seeded
@@ -272,6 +319,9 @@ match fingerprint identical; behaviour changes only once the new model reproduce
    (2.2), with `schema_version` 2 and a migration from version 1 (the 36 copies become one
    template per slot plus exceptions). Update the validators and preview to read only the new
    fields. *Done:* existing system tests pass, and a v1 resource loads and validates identically.
+   *(Done.)* The schema is described in section 2.9. Version 1 systems migrate on first use
+   (`TeamSystem.initialise_default_roles()`); the test fixture `tests/system/fixtures/` was saved
+   by the v1 code and validates and previews as before.
 2. **M5b. Built-in templates.** Create templates that reproduce today's hard-coded behaviour
    (standard 5-1 setter, outside, opposite, middle, libero), plus a default 5-1 system built
    from them.

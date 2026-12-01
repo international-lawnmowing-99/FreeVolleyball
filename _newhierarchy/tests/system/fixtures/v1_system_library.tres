@@ -1,0 +1,687 @@
+[gd_resource type="Resource" script_class="SystemLibrary" format=3]
+
+[ext_resource type="Script" path="res://_newhierarchy/simulation/system/SystemLibrary.gd" id="1_svbvh"]
+[ext_resource type="Script" path="res://_newhierarchy/simulation/system/TeamSystem.gd" id="2_ws0jb"]
+[ext_resource type="Script" path="res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd" id="3_as0bc"]
+[ext_resource type="Script" path="res://_newhierarchy/simulation/team/roles/PlayerRolePositionOverride.gd" id="4_ffjcv"]
+[ext_resource type="Script" path="res://_newhierarchy/simulation/team/roles/RoleTacticalSystem.gd" id="5_qfieu"]
+
+[sub_resource type="Resource" id="Resource_n3tv7"]
+script = ExtResource("3_as0bc")
+display_name = "Player A"
+set_role = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_6rvbh"]
+script = ExtResource("3_as0bc")
+display_name = "Player B"
+receive = true
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_hsh2d"]
+script = ExtResource("3_as0bc")
+display_name = "Player C"
+attack = true
+block = true
+non_receive_preparation = 1
+
+[sub_resource type="Resource" id="Resource_x56mv"]
+script = ExtResource("3_as0bc")
+display_name = "Player D"
+attack = true
+block = true
+backup_setter = true
+
+[sub_resource type="Resource" id="Resource_xjthv"]
+script = ExtResource("3_as0bc")
+display_name = "Player E"
+receive = true
+attack = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_d1rng"]
+script = ExtResource("3_as0bc")
+display_name = "Player F"
+attack = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_5qo31"]
+script = ExtResource("3_as0bc")
+display_name = "Player A"
+set_role = true
+block = true
+
+[sub_resource type="Resource" id="Resource_k1e8w"]
+script = ExtResource("3_as0bc")
+display_name = "Player B"
+receive = true
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_n6ooo"]
+script = ExtResource("3_as0bc")
+display_name = "Player C"
+attack = true
+block = true
+non_receive_preparation = 1
+
+[sub_resource type="Resource" id="Resource_kaibh"]
+script = ExtResource("3_as0bc")
+display_name = "Player D"
+receive = true
+attack = true
+defend = true
+backup_setter = true
+
+[sub_resource type="Resource" id="Resource_yvwf1"]
+script = ExtResource("3_as0bc")
+display_name = "Player E"
+receive = true
+attack = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_j5474"]
+script = ExtResource("3_as0bc")
+display_name = "Player F"
+attack = true
+
+[sub_resource type="Resource" id="Resource_807jd"]
+script = ExtResource("3_as0bc")
+display_name = "Player A"
+set_role = true
+
+[sub_resource type="Resource" id="Resource_uhavd"]
+script = ExtResource("3_as0bc")
+display_name = "Player B"
+receive = true
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_877lp"]
+script = ExtResource("3_as0bc")
+display_name = "Player C"
+attack = true
+defend = true
+non_receive_preparation = 1
+
+[sub_resource type="Resource" id="Resource_4mvcr"]
+script = ExtResource("3_as0bc")
+display_name = "Player D"
+receive = true
+attack = true
+defend = true
+backup_setter = true
+
+[sub_resource type="Resource" id="Resource_yoy5o"]
+script = ExtResource("3_as0bc")
+display_name = "Player E"
+receive = true
+attack = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_kymkc"]
+script = ExtResource("3_as0bc")
+display_name = "Player F"
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_vk2wl"]
+script = ExtResource("3_as0bc")
+display_name = "Player A"
+set_role = true
+block = true
+
+[sub_resource type="Resource" id="Resource_2wfoc"]
+script = ExtResource("3_as0bc")
+display_name = "Player B"
+receive = true
+attack = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_4fp4x"]
+script = ExtResource("3_as0bc")
+display_name = "Player C"
+attack = true
+defend = true
+non_receive_preparation = 1
+
+[sub_resource type="Resource" id="Resource_bpwdd"]
+script = ExtResource("3_as0bc")
+display_name = "Player D"
+receive = true
+attack = true
+defend = true
+backup_setter = true
+
+[sub_resource type="Resource" id="Resource_xmdcb"]
+script = ExtResource("3_as0bc")
+display_name = "Player E"
+receive = true
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_j4nfr"]
+script = ExtResource("3_as0bc")
+display_name = "Player F"
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_ei1qx"]
+script = ExtResource("3_as0bc")
+display_name = "Player A"
+set_role = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_0xuqv"]
+script = ExtResource("3_as0bc")
+display_name = "Player B"
+receive = true
+attack = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_mla0g"]
+script = ExtResource("3_as0bc")
+display_name = "Player C"
+attack = true
+defend = true
+non_receive_preparation = 1
+
+[sub_resource type="Resource" id="Resource_ehsw6"]
+script = ExtResource("3_as0bc")
+display_name = "Player D"
+attack = true
+block = true
+backup_setter = true
+
+[sub_resource type="Resource" id="Resource_vn0c4"]
+script = ExtResource("3_as0bc")
+display_name = "Player E"
+receive = true
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_yd0jd"]
+script = ExtResource("3_as0bc")
+display_name = "Player F"
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_ag1df"]
+script = ExtResource("3_as0bc")
+display_name = "Player A"
+set_role = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_otqs4"]
+script = ExtResource("3_as0bc")
+display_name = "Player B"
+attack = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_1el0f"]
+script = ExtResource("3_as0bc")
+display_name = "Player C"
+attack = true
+block = true
+non_receive_preparation = 1
+
+[sub_resource type="Resource" id="Resource_dm4bc"]
+script = ExtResource("3_as0bc")
+display_name = "Player D"
+attack = true
+block = true
+backup_setter = true
+
+[sub_resource type="Resource" id="Resource_uvpo2"]
+script = ExtResource("3_as0bc")
+display_name = "Player E"
+attack = true
+block = true
+
+[sub_resource type="Resource" id="Resource_wh4qk"]
+script = ExtResource("3_as0bc")
+display_name = "Player F"
+attack = true
+defend = true
+
+[sub_resource type="Resource" id="Resource_qqbqe"]
+script = ExtResource("5_qfieu")
+
+[sub_resource type="Resource" id="Resource_dimm2"]
+script = ExtResource("2_ws0jb")
+id = "v1-editor-five-one"
+display_name = "Editor 5-1"
+guide_text = "Saved by the v1 editor."
+player_roles = Array[ExtResource("3_as0bc")]([SubResource("Resource_n3tv7"), SubResource("Resource_6rvbh"), SubResource("Resource_hsh2d"), SubResource("Resource_x56mv"), SubResource("Resource_xjthv"), SubResource("Resource_d1rng")])
+rotation_roles = Array[ExtResource("3_as0bc")]([SubResource("Resource_n3tv7"), SubResource("Resource_6rvbh"), SubResource("Resource_hsh2d"), SubResource("Resource_x56mv"), SubResource("Resource_xjthv"), SubResource("Resource_d1rng"), SubResource("Resource_5qo31"), SubResource("Resource_k1e8w"), SubResource("Resource_n6ooo"), SubResource("Resource_kaibh"), SubResource("Resource_yvwf1"), SubResource("Resource_j5474"), SubResource("Resource_807jd"), SubResource("Resource_uhavd"), SubResource("Resource_877lp"), SubResource("Resource_4mvcr"), SubResource("Resource_yoy5o"), SubResource("Resource_kymkc"), SubResource("Resource_vk2wl"), SubResource("Resource_2wfoc"), SubResource("Resource_4fp4x"), SubResource("Resource_bpwdd"), SubResource("Resource_xmdcb"), SubResource("Resource_j4nfr"), SubResource("Resource_ei1qx"), SubResource("Resource_0xuqv"), SubResource("Resource_mla0g"), SubResource("Resource_ehsw6"), SubResource("Resource_vn0c4"), SubResource("Resource_yd0jd"), SubResource("Resource_ag1df"), SubResource("Resource_otqs4"), SubResource("Resource_1el0f"), SubResource("Resource_dm4bc"), SubResource("Resource_uvpo2"), SubResource("Resource_wh4qk")])
+tactical_positions = SubResource("Resource_qqbqe")
+
+[sub_resource type="Resource" id="Resource_87enn"]
+script = ExtResource("3_as0bc")
+display_name = "Setter"
+non_receiver_preparation = 1
+designated_setter_good_pass = true
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 3
+
+[sub_resource type="Resource" id="Resource_bicxw"]
+script = ExtResource("4_ffjcv")
+physical_position = 3
+rotations = Array[int]([2])
+instructions = {
+"front_attack_lane": 3
+}
+
+[sub_resource type="Resource" id="Resource_1wqpp"]
+script = ExtResource("3_as0bc")
+display_name = "Outside A"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+position_overrides = Array[ExtResource("4_ffjcv")]([SubResource("Resource_bicxw")])
+
+[sub_resource type="Resource" id="Resource_l8i07"]
+script = ExtResource("3_as0bc")
+display_name = "Middle A"
+non_receiver_preparation = 2
+emergency_setter = true
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_kklbb"]
+script = ExtResource("3_as0bc")
+display_name = "Opposite"
+backup_setter_if_primary_receives = true
+front_attack_lane = 3
+back_attack_lane = 3
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 1
+
+[sub_resource type="Resource" id="Resource_knr8h"]
+script = ExtResource("3_as0bc")
+display_name = "Outside B"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+
+[sub_resource type="Resource" id="Resource_igow0"]
+script = ExtResource("3_as0bc")
+display_name = "Middle B"
+non_receiver_preparation = 2
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_hb6ej"]
+script = ExtResource("3_as0bc")
+display_name = "Setter"
+non_receiver_preparation = 1
+designated_setter_good_pass = true
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 3
+
+[sub_resource type="Resource" id="Resource_3pbs4"]
+script = ExtResource("4_ffjcv")
+physical_position = 3
+rotations = Array[int]([2])
+instructions = {
+"front_attack_lane": 3
+}
+
+[sub_resource type="Resource" id="Resource_gf3dc"]
+script = ExtResource("3_as0bc")
+display_name = "Outside A"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+position_overrides = Array[ExtResource("4_ffjcv")]([SubResource("Resource_3pbs4")])
+
+[sub_resource type="Resource" id="Resource_tee7k"]
+script = ExtResource("3_as0bc")
+display_name = "Middle A"
+non_receiver_preparation = 2
+emergency_setter = true
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_mluu8"]
+script = ExtResource("3_as0bc")
+display_name = "Opposite"
+backup_setter_if_primary_receives = true
+front_attack_lane = 3
+back_attack_lane = 3
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 1
+
+[sub_resource type="Resource" id="Resource_2t0xa"]
+script = ExtResource("3_as0bc")
+display_name = "Outside B"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+
+[sub_resource type="Resource" id="Resource_oe320"]
+script = ExtResource("3_as0bc")
+display_name = "Middle B"
+non_receiver_preparation = 2
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_fd4s8"]
+script = ExtResource("3_as0bc")
+display_name = "Setter"
+non_receiver_preparation = 1
+designated_setter_good_pass = true
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 3
+
+[sub_resource type="Resource" id="Resource_1kpg7"]
+script = ExtResource("4_ffjcv")
+physical_position = 3
+rotations = Array[int]([2])
+instructions = {
+"front_attack_lane": 3
+}
+
+[sub_resource type="Resource" id="Resource_g65n5"]
+script = ExtResource("3_as0bc")
+display_name = "Outside A"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+position_overrides = Array[ExtResource("4_ffjcv")]([SubResource("Resource_1kpg7")])
+
+[sub_resource type="Resource" id="Resource_wardn"]
+script = ExtResource("3_as0bc")
+display_name = "Middle A"
+non_receiver_preparation = 2
+emergency_setter = true
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_g8sdi"]
+script = ExtResource("3_as0bc")
+display_name = "Opposite"
+backup_setter_if_primary_receives = true
+front_attack_lane = 3
+back_attack_lane = 3
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 1
+
+[sub_resource type="Resource" id="Resource_4q58c"]
+script = ExtResource("3_as0bc")
+display_name = "Outside B"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+
+[sub_resource type="Resource" id="Resource_invbj"]
+script = ExtResource("3_as0bc")
+display_name = "Middle B"
+non_receiver_preparation = 2
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_ecqfh"]
+script = ExtResource("3_as0bc")
+display_name = "Setter"
+non_receiver_preparation = 1
+designated_setter_good_pass = true
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 3
+
+[sub_resource type="Resource" id="Resource_e6y2g"]
+script = ExtResource("4_ffjcv")
+physical_position = 3
+rotations = Array[int]([2])
+instructions = {
+"front_attack_lane": 3
+}
+
+[sub_resource type="Resource" id="Resource_dovlu"]
+script = ExtResource("3_as0bc")
+display_name = "Outside A"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+position_overrides = Array[ExtResource("4_ffjcv")]([SubResource("Resource_e6y2g")])
+
+[sub_resource type="Resource" id="Resource_24vx2"]
+script = ExtResource("3_as0bc")
+display_name = "Middle A"
+non_receiver_preparation = 2
+emergency_setter = true
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_j6rs7"]
+script = ExtResource("3_as0bc")
+display_name = "Opposite"
+backup_setter_if_primary_receives = true
+front_attack_lane = 3
+back_attack_lane = 3
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 1
+
+[sub_resource type="Resource" id="Resource_j43pq"]
+script = ExtResource("3_as0bc")
+display_name = "Outside B"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+
+[sub_resource type="Resource" id="Resource_ktg1n"]
+script = ExtResource("3_as0bc")
+display_name = "Middle B"
+non_receiver_preparation = 2
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_bsd1s"]
+script = ExtResource("3_as0bc")
+display_name = "Setter"
+non_receiver_preparation = 1
+designated_setter_good_pass = true
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 3
+
+[sub_resource type="Resource" id="Resource_880vt"]
+script = ExtResource("4_ffjcv")
+physical_position = 3
+rotations = Array[int]([2])
+instructions = {
+"front_attack_lane": 3
+}
+
+[sub_resource type="Resource" id="Resource_webpo"]
+script = ExtResource("3_as0bc")
+display_name = "Outside A"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+position_overrides = Array[ExtResource("4_ffjcv")]([SubResource("Resource_880vt")])
+
+[sub_resource type="Resource" id="Resource_d14ye"]
+script = ExtResource("3_as0bc")
+display_name = "Middle A"
+non_receiver_preparation = 2
+emergency_setter = true
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_34qy7"]
+script = ExtResource("3_as0bc")
+display_name = "Opposite"
+backup_setter_if_primary_receives = true
+front_attack_lane = 3
+back_attack_lane = 3
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 1
+
+[sub_resource type="Resource" id="Resource_svjnf"]
+script = ExtResource("3_as0bc")
+display_name = "Outside B"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+
+[sub_resource type="Resource" id="Resource_bxt2p"]
+script = ExtResource("3_as0bc")
+display_name = "Middle B"
+non_receiver_preparation = 2
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_nldl5"]
+script = ExtResource("3_as0bc")
+display_name = "Setter"
+non_receiver_preparation = 1
+designated_setter_good_pass = true
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 3
+
+[sub_resource type="Resource" id="Resource_i21am"]
+script = ExtResource("4_ffjcv")
+physical_position = 3
+rotations = Array[int]([2])
+instructions = {
+"front_attack_lane": 3
+}
+
+[sub_resource type="Resource" id="Resource_d8bl5"]
+script = ExtResource("3_as0bc")
+display_name = "Outside A"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+position_overrides = Array[ExtResource("4_ffjcv")]([SubResource("Resource_i21am")])
+
+[sub_resource type="Resource" id="Resource_5n85i"]
+script = ExtResource("3_as0bc")
+display_name = "Middle A"
+non_receiver_preparation = 2
+emergency_setter = true
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_p5loy"]
+script = ExtResource("3_as0bc")
+display_name = "Opposite"
+backup_setter_if_primary_receives = true
+front_attack_lane = 3
+back_attack_lane = 3
+designated_front_blocker = true
+block_lane = 3
+defend_in_back_court = true
+defensive_slot = 1
+
+[sub_resource type="Resource" id="Resource_s2lcm"]
+script = ExtResource("3_as0bc")
+display_name = "Outside B"
+designated_receiver = true
+front_attack_lane = 1
+back_attack_lane = 2
+designated_front_blocker = true
+block_lane = 1
+defend_in_back_court = true
+defensive_slot = 2
+
+[sub_resource type="Resource" id="Resource_gjgw6"]
+script = ExtResource("3_as0bc")
+display_name = "Middle B"
+non_receiver_preparation = 2
+front_attack_lane = 2
+designated_front_blocker = true
+block_lane = 2
+
+[sub_resource type="Resource" id="Resource_kqj6t"]
+script = ExtResource("5_qfieu")
+
+[sub_resource type="Resource" id="Resource_4b85x"]
+script = ExtResource("2_ws0jb")
+id = "v1-detailed"
+display_name = "Detailed"
+player_roles = Array[ExtResource("3_as0bc")]([SubResource("Resource_87enn"), SubResource("Resource_1wqpp"), SubResource("Resource_l8i07"), SubResource("Resource_kklbb"), SubResource("Resource_knr8h"), SubResource("Resource_igow0")])
+rotation_roles = Array[ExtResource("3_as0bc")]([SubResource("Resource_87enn"), SubResource("Resource_1wqpp"), SubResource("Resource_l8i07"), SubResource("Resource_kklbb"), SubResource("Resource_knr8h"), SubResource("Resource_igow0"), SubResource("Resource_hb6ej"), SubResource("Resource_gf3dc"), SubResource("Resource_tee7k"), SubResource("Resource_mluu8"), SubResource("Resource_2t0xa"), SubResource("Resource_oe320"), SubResource("Resource_fd4s8"), SubResource("Resource_g65n5"), SubResource("Resource_wardn"), SubResource("Resource_g8sdi"), SubResource("Resource_4q58c"), SubResource("Resource_invbj"), SubResource("Resource_ecqfh"), SubResource("Resource_dovlu"), SubResource("Resource_24vx2"), SubResource("Resource_j6rs7"), SubResource("Resource_j43pq"), SubResource("Resource_ktg1n"), SubResource("Resource_bsd1s"), SubResource("Resource_webpo"), SubResource("Resource_d14ye"), SubResource("Resource_34qy7"), SubResource("Resource_svjnf"), SubResource("Resource_bxt2p"), SubResource("Resource_nldl5"), SubResource("Resource_d8bl5"), SubResource("Resource_5n85i"), SubResource("Resource_p5loy"), SubResource("Resource_s2lcm"), SubResource("Resource_gjgw6")])
+tactical_positions = SubResource("Resource_kqj6t")
+
+[resource]
+script = ExtResource("1_svbvh")
+systems = Array[ExtResource("2_ws0jb")]([SubResource("Resource_dimm2"), SubResource("Resource_4b85x")])

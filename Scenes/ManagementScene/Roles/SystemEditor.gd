@@ -5,6 +5,8 @@ const SystemDefinition = preload("res://_newhierarchy/simulation/system/TeamSyst
 const SystemCatalogue = preload("res://_newhierarchy/simulation/system/SystemLibrary.gd")
 const Validator = preload("res://_newhierarchy/simulation/system/SystemValidator.gd")
 const RoleDefinition = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd")
+const RoleException = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleException.gd")
+const Phase = RoleException.Phase
 
 const SYSTEM_LIBRARY_PATH := "user://systems.tres"
 const ROTATION_POSITIONS := [
@@ -294,10 +296,11 @@ func _refresh_controls_from_system(system: TeamSystem) -> void:
 	second_touch.select(system.second_touch)
 	third_touch.select(system.third_touch)
 	for index in range(6):
-		var role: PlayerRoleDefinition = system.role_for(selected_rotation, index)
 		for key in ROLE_KEYS + ["backup_setter"]:
-			role_controls[index][key].button_pressed = _get_role_value(role, key)
-		role_controls[index]["preparation"].select(role.non_receive_preparation if role != null else 0)
+			role_controls[index][key].button_pressed = _get_role_value(system, index, key)
+		var receive := system.instructions_for(index, selected_rotation, Phase.RECEIVE)
+		var prepares := int(receive.receive_preparation) != RoleDefinition.Preparation.NONE
+		role_controls[index]["preparation"].select(0 if prepares else 1)
 	for control in controls:
 		control.set_block_signals(false)
 	_refresh_constraints()
@@ -311,11 +314,12 @@ func _write_controls_to_draft() -> void:
 	draft.first_touch = first_touch.selected
 	draft.second_touch = second_touch.selected
 	draft.third_touch = third_touch.selected
+	# This editor still works one rotation at a time: each change becomes an exception
+	# for that slot and rotation (M5i adds editing the slot's role itself).
 	for index in range(6):
-		var role: PlayerRoleDefinition = draft.role_for(selected_rotation, index)
 		for key in ROLE_KEYS + ["backup_setter"]:
-			_set_role_value(role, key, role_controls[index][key].button_pressed)
-		role.non_receive_preparation = role_controls[index]["preparation"].selected
+			_set_role_value(draft, index, key, role_controls[index][key].button_pressed)
+		_set_preparation(draft, index, role_controls[index]["preparation"].selected == 0)
 
 func _on_touch_goal_changed(_index: int) -> void:
 	if draft == null:
@@ -361,7 +365,6 @@ func _on_role_toggle(pressed: bool, index: int, key: String) -> void:
 		role_controls[index][key].button_pressed = false
 		_reject(role_controls[index][key], _lock_message(index, key))
 		return
-	var role: PlayerRoleDefinition = draft.player_roles[index]
 	if key == "set" and _has_other_role_value(index, "set"):
 		role_controls[index][key].button_pressed = false
 		_reject(role_controls[index][key], "Only one setter may be selected in a System.")
@@ -387,26 +390,31 @@ func _has_other_role_value(index: int, key: String) -> bool:
 			return true
 	return false
 
-func _set_role_value(role: PlayerRoleDefinition, key: String, value: bool) -> void:
-	match key:
-		"receive": role.receive = value
-		"set": role.set_role = value
-		"attack": role.attack = value
-		"block": role.block = value
-		"defend": role.defend = value
-		"backup_setter": role.backup_setter = value
+## Which phase the editor reads a responsibility in: blocking and back-court defence
+## happen while the other team attacks; the rest belong to our own side-out.
+func _phase_for(key: String) -> int:
+	return Phase.DEFENCE if key in ["block", "defend"] else Phase.RECEIVE
 
-func _get_role_value(role: PlayerRoleDefinition, key: String) -> bool:
-	if role == null:
+func _set_role_value(system: TeamSystem, index: int, key: String, value: bool) -> void:
+	var current := system.instructions_for(index, selected_rotation, _phase_for(key))
+	var changes := RoleDefinition.responsibility_changes(current, key, value)
+	if not changes.is_empty():
+		system.set_rotation_changes(index, selected_rotation, changes)
+
+func _get_role_value(system: TeamSystem, index: int, key: String) -> bool:
+	if system == null:
 		return false
-	match key:
-		"receive": return role.receive
-		"set": return role.set_role
-		"attack": return role.attack
-		"block": return role.block
-		"defend": return role.defend
-		"backup_setter": return role.backup_setter
-	return false
+	return RoleDefinition.has_responsibility(system.instructions_for(index, selected_rotation, _phase_for(key)), key)
+
+## "Prepare for next role" sends a non-receiver to the setting window if they set,
+## otherwise to their attack approach; "Chill" leaves them where they are.
+func _set_preparation(system: TeamSystem, index: int, prepare: bool) -> void:
+	var current := system.instructions_for(index, selected_rotation, Phase.RECEIVE)
+	var preparation := RoleDefinition.Preparation.NONE
+	if prepare:
+		preparation = RoleDefinition.Preparation.SET_SECOND_BALL if RoleDefinition.has_responsibility(current, "set") else RoleDefinition.Preparation.ATTACK
+	if int(current.receive_preparation) != preparation and (not prepare or int(current.receive_preparation) == RoleDefinition.Preparation.NONE):
+		system.set_rotation_changes(index, selected_rotation, {"receive_preparation": preparation})
 
 func _is_locked(index: int, key: String) -> bool:
 	var controls: Dictionary = role_controls[index]

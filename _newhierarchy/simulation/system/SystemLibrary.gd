@@ -1,7 +1,9 @@
 extends Resource
 class_name SystemLibrary
 
-@export var schema_version: int = 1
+## Version 2 (M5a): systems hold one role per slot plus exceptions. Version 1 systems
+## migrate themselves on first use (`TeamSystem.initialise_default_roles()`).
+@export var schema_version: int = 2
 @export var systems: Array[TeamSystem] = []
 
 func find_system(system_id: String) -> TeamSystem:

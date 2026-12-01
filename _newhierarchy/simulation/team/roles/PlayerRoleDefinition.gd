@@ -1,46 +1,104 @@
 extends Resource
 class_name PlayerRoleDefinition
 
-## Reusable player responsibilities.  This deliberately contains no movement,
-## transition, or coverage behaviour; a team system resolves those separately.
+## A role: a named bundle of independent volleyball behaviours (docs/role-model.md 2.2).
+##
+## Each behaviour is one field. A behaviour that is off (`NONE`) means the player has no
+## job of that kind; having one *is* the responsibility. Roles carry no conditions
+## (Level 0 only, decided 2026-12-01). What varies is:
+## - **in system / out of system:** `out_of_system` patches the role when the team's
+##   first contact was poor or the rally is a scramble;
+## - **rotation and phase exceptions:** these belong to the system, per lineup slot
+##   (`TeamSystem.exceptions`), because the same role can sit in different systems.
+##
+## Lanes and slots are named from the team's own point of view: `LEFT` is the team's
+## left facing the net (position 4 at the front, 5 at the back). `CURRENT` means "play
+## where you are": the lane or slot of the court position the player is standing in.
+## It is how a role (or an exception, or the reach-in-time fallback) turns a switch off.
+##
+## Schema version 2 (M5a). Version 1 stored 36 per-rotation copies with duplicate
+## coarse and detailed flags; `migrated_from_v1()` converts one of those copies. The v1
+## fields stay at the bottom as storage only, so old saves still load.
 
-enum Preparation { NONE, SET_SECOND_BALL, ATTACK }
-enum Lane { NONE, LEFT, MIDDLE, RIGHT }
-enum DefensiveSlot { NONE, LEFT, MIDDLE, RIGHT }
+const SCHEMA_VERSION := 2
 
-@export var schema_version: int = 1
+## What a player who doesn't receive does while the serve comes over.
+enum Preparation {
+	NONE,
+	## ReleaseToSettingWindow: go to where the second ball will be set.
+	SET_SECOND_BALL,
+	## PrepareAttack: go to the attack approach.
+	ATTACK,
+}
+## Attack and block lanes. Values 0–3 match version 1.
+enum Lane { NONE, LEFT, MIDDLE, RIGHT, CURRENT }
+## Defence, cover and free-ball slots. Values 0–3 match version 1.
+enum DefensiveSlot { NONE, LEFT, MIDDLE, RIGHT, CURRENT }
+## ReceiveServe priority. `NONE` keeps the player out of the reception (AvoidReception).
+enum ReceivePriority { NONE, SECONDARY, PRIMARY }
+## Which part of the court a receiver covers. `ANY` lets the formation decide.
+enum ReceiveZone { ANY, LEFT, MIDDLE, RIGHT }
+## SetSecondBall priority. `BACKUP` sets when the primary setter can't (they played the
+## first ball, or can't reach it); `EMERGENCY` only when neither can.
+enum SetPriority { NONE, EMERGENCY, BACKUP, PRIMARY }
+enum BlockMode { READ, COMMIT, SWING }
+
+## Every behaviour field, in catalogue order. Exceptions and the out-of-system patch may
+## change only these.
+const BEHAVIOUR_FIELDS: Array[String] = [
+	"receive_priority", "receive_zone", "receive_preparation",
+	"set_priority", "can_dump",
+	"front_attack_lane", "back_attack_lane",
+	"block_lane", "block_mode", "block_can_shift_to", "drop_off_net",
+	"defensive_slot", "cover_slot", "free_ball_slot",
+]
+## Fields that place a player in a lane or slot, and so take part in switching.
+const POSITIONAL_FIELDS: Array[String] = [
+	"front_attack_lane", "back_attack_lane", "block_lane",
+	"defensive_slot", "cover_slot", "free_ball_slot",
+]
+
+@export var schema_version: int = SCHEMA_VERSION
 @export var id: String = ""
 @export var display_name: String = "New role"
 
-@export_group("System responsibilities")
-@export var receive: bool = false
-@export var set_role: bool = false
-@export var attack: bool = false
-@export var block: bool = false
-@export var defend: bool = false
-@export var backup_setter: bool = false
-@export_enum("Prepare for next role", "Chill") var non_receive_preparation: int = 0
+@export_group("Serve receive")
+@export var receive_priority: ReceivePriority = ReceivePriority.NONE
+@export var receive_zone: ReceiveZone = ReceiveZone.ANY
+@export var receive_preparation: Preparation = Preparation.NONE
 
-@export_group("Receive")
-@export var designated_receiver: bool = false
-@export var non_receiver_preparation: Preparation = Preparation.NONE
-@export_group("Set")
-@export var designated_setter_good_pass: bool = false
-@export var backup_setter_if_primary_receives: bool = false
-@export var emergency_setter: bool = false
+@export_group("Second ball")
+@export var set_priority: SetPriority = SetPriority.NONE
+@export var can_dump: bool = false
+
 @export_group("Attack")
+## The lane this player attacks from in the front row (`NONE`: not an attack option).
 @export var front_attack_lane: Lane = Lane.NONE
+## The lane this player attacks from in the back row, behind the 3 m line.
 @export var back_attack_lane: Lane = Lane.NONE
-@export_group("Block")
-@export var designated_front_blocker: bool = false
-@export var block_lane: Lane = Lane.NONE
-@export_group("Defence")
-@export var defend_in_back_court: bool = false
-@export var defensive_slot: DefensiveSlot = DefensiveSlot.NONE
 
-## Physical-position exceptions apply when this role holder occupies a court
-## position, not when they started in a particular rotation slot.
-@export var position_overrides: Array[PlayerRolePositionOverride] = []
+@export_group("Block")
+## The lane this player blocks in the front row (`NONE`: doesn't block).
+@export var block_lane: Lane = Lane.NONE
+@export var block_mode: BlockMode = BlockMode.READ
+## Other lanes this blocker moves to help in (the middle's "pull").
+@export var block_can_shift_to: Array[int] = []
+## A front-row player who doesn't block drops off the net to dig.
+@export var drop_off_net: bool = false
+
+@export_group("Defence")
+## The back-court slot this player digs from (`NONE`: no back-court defence job).
+@export var defensive_slot: DefensiveSlot = DefensiveSlot.NONE
+## Where this player covers their own hitter.
+@export var cover_slot: DefensiveSlot = DefensiveSlot.CURRENT
+## Where this player waits for a free ball.
+@export var free_ball_slot: DefensiveSlot = DefensiveSlot.CURRENT
+
+@export_group("Out of system")
+## Applied when the team is out of system: a poor first contact or a scramble. Use
+## `hold_position` for "players defend and hit from where they are until the next dead
+## ball", and `changes` for who sets or becomes the hitting option instead.
+@export var out_of_system: RoleBehaviourPatch
 
 func ensure_id() -> void:
 	if id.is_empty():
@@ -53,15 +111,99 @@ func duplicate_role() -> PlayerRoleDefinition:
 	copy.ensure_id()
 	return copy
 
-func instructions_for(physical_position: int, rotation: int) -> Dictionary:
-	var result := _base_instructions()
-	for override in position_overrides:
-		if override != null and override.matches(physical_position, rotation):
-			result = override.apply_to(result)
+## The role's own behaviour values, before out-of-system changes and exceptions.
+## `CURRENT` is left unresolved; `TeamSystem.instructions_for()` resolves it.
+func behaviours() -> Dictionary:
+	var result := {}
+	for field in BEHAVIOUR_FIELDS:
+		var value: Variant = get(field)
+		result[field] = value.duplicate() if value is Array else value
 	return result
 
-func _base_instructions() -> Dictionary:
-	return {
+## The lane (or slot) of a court position, from the team's own point of view: front
+## row 4/3/2 and back row 5/6/1 are left/middle/right.
+static func lane_for_position(physical_position: int) -> int:
+	match physical_position:
+		4, 5:
+			return Lane.LEFT
+		3, 6:
+			return Lane.MIDDLE
+		2, 1:
+			return Lane.RIGHT
+	return Lane.NONE
+
+# Coarse responsibilities: "does this player receive / set / attack / block / defend?"
+# The v1 editor and the system validator work at this level. Each maps onto behaviour
+# fields; switching one on picks the "play where you are" default.
+
+const RESPONSIBILITIES: Array[String] = ["receive", "set", "attack", "block", "defend", "backup_setter"]
+
+## Whether resolved instructions (or `behaviours()`) include a responsibility.
+static func has_responsibility(instructions: Dictionary, key: String) -> bool:
+	match key:
+		"receive":
+			return int(instructions.get("receive_priority", ReceivePriority.NONE)) != ReceivePriority.NONE
+		"set":
+			return int(instructions.get("set_priority", SetPriority.NONE)) == SetPriority.PRIMARY
+		"backup_setter":
+			return int(instructions.get("set_priority", SetPriority.NONE)) == SetPriority.BACKUP
+		"attack":
+			return int(instructions.get("front_attack_lane", Lane.NONE)) != Lane.NONE \
+				or int(instructions.get("back_attack_lane", Lane.NONE)) != Lane.NONE
+		"block":
+			return int(instructions.get("block_lane", Lane.NONE)) != Lane.NONE
+		"defend":
+			return int(instructions.get("defensive_slot", DefensiveSlot.NONE)) != DefensiveSlot.NONE
+	return false
+
+## The behaviour changes that switch a responsibility on or off, given the current
+## values (so switching on keeps a lane or priority that is already set).
+static func responsibility_changes(current: Dictionary, key: String, enabled: bool) -> Dictionary:
+	if has_responsibility(current, key) == enabled:
+		return {}
+	match key:
+		"receive":
+			return {"receive_priority": ReceivePriority.PRIMARY if enabled else ReceivePriority.NONE}
+		"set":
+			return {"set_priority": SetPriority.PRIMARY if enabled else SetPriority.NONE}
+		"backup_setter":
+			return {"set_priority": SetPriority.BACKUP if enabled else SetPriority.NONE}
+		"attack":
+			var lane := Lane.CURRENT if enabled else Lane.NONE
+			return {"front_attack_lane": lane, "back_attack_lane": lane}
+		"block":
+			return {"block_lane": Lane.CURRENT if enabled else Lane.NONE}
+		"defend":
+			return {"defensive_slot": DefensiveSlot.CURRENT if enabled else DefensiveSlot.NONE}
+	return {}
+
+# Version 1 storage. These load old saves and feed `migrated_from_v1()`; nothing else
+# reads them, and a migrated role leaves them at their defaults so they aren't saved.
+
+@export_storage var receive: bool = false
+@export_storage var set_role: bool = false
+@export_storage var attack: bool = false
+@export_storage var block: bool = false
+@export_storage var defend: bool = false
+@export_storage var backup_setter: bool = false
+## v1 editor dropdown: 0 = "Prepare for next role", 1 = "Chill".
+@export_storage var non_receive_preparation: int = 0
+@export_storage var designated_receiver: bool = false
+@export_storage var non_receiver_preparation: int = 0
+@export_storage var designated_setter_good_pass: bool = false
+@export_storage var backup_setter_if_primary_receives: bool = false
+@export_storage var emergency_setter: bool = false
+@export_storage var designated_front_blocker: bool = false
+@export_storage var defend_in_back_court: bool = false
+@export_storage var position_overrides: Array[PlayerRolePositionOverride] = []
+
+## A version 2 role with the behaviours a version 1 copy described. Coarse and detailed
+## v1 flags for the same concept are merged (either one switches the behaviour on). A
+## responsibility switched on without a lane or slot becomes `CURRENT`, which is what the
+## v1 coarse flags meant. `overrides` are v1 instruction keys to apply first (from a
+## `PlayerRolePositionOverride`).
+func migrated_from_v1(overrides: Dictionary = {}) -> PlayerRoleDefinition:
+	var v1 := {
 		"designated_receiver": designated_receiver,
 		"non_receiver_preparation": non_receiver_preparation,
 		"designated_setter_good_pass": designated_setter_good_pass,
@@ -72,5 +214,40 @@ func _base_instructions() -> Dictionary:
 		"designated_front_blocker": designated_front_blocker,
 		"block_lane": block_lane,
 		"defend_in_back_court": defend_in_back_court,
-		"defensive_slot": defensive_slot
+		"defensive_slot": defensive_slot,
 	}
+	for key in overrides:
+		v1[key] = overrides[key]
+
+	var role := PlayerRoleDefinition.new()
+	role.id = id
+	role.display_name = display_name
+	role.receive_priority = ReceivePriority.PRIMARY if receive or bool(v1.designated_receiver) else ReceivePriority.NONE
+
+	role.receive_preparation = int(v1.non_receiver_preparation) as Preparation
+	if role.receive_preparation == Preparation.NONE and non_receive_preparation == 0:
+		# The v1 editor's "Prepare for next role": a setter releases, an attacker approaches.
+		if set_role:
+			role.receive_preparation = Preparation.SET_SECOND_BALL
+		elif attack:
+			role.receive_preparation = Preparation.ATTACK
+
+	if set_role or bool(v1.designated_setter_good_pass):
+		role.set_priority = SetPriority.PRIMARY
+	elif backup_setter or bool(v1.backup_setter_if_primary_receives):
+		role.set_priority = SetPriority.BACKUP
+	elif bool(v1.emergency_setter):
+		role.set_priority = SetPriority.EMERGENCY
+
+	role.front_attack_lane = int(v1.front_attack_lane) as Lane
+	role.back_attack_lane = int(v1.back_attack_lane) as Lane
+	if attack and role.front_attack_lane == Lane.NONE and role.back_attack_lane == Lane.NONE:
+		role.front_attack_lane = Lane.CURRENT
+		role.back_attack_lane = Lane.CURRENT
+
+	if block or bool(v1.designated_front_blocker):
+		role.block_lane = int(v1.block_lane) as Lane if int(v1.block_lane) != Lane.NONE else Lane.CURRENT
+
+	if defend or bool(v1.defend_in_back_court):
+		role.defensive_slot = int(v1.defensive_slot) as DefensiveSlot if int(v1.defensive_slot) != DefensiveSlot.NONE else DefensiveSlot.CURRENT
+	return role

@@ -10,19 +10,18 @@ func test_five_one_and_four_two_are_valid() -> void:
 
 func test_unusual_but_legal_system_is_valid() -> void:
 	var bizarre := _complete_system(1)
-	bizarre.role_for(1, 0).receive = false
-	bizarre.role_for(1, 0).attack = true
-	bizarre.role_for(1, 1).set_role = true
-	bizarre.role_for(1, 1).receive = false
-	bizarre.role_for(1, 1).attack = true
+	bizarre.set_rotation_changes(0, 1, {"receive_priority": PlayerRoleDefinition.ReceivePriority.NONE, "set_priority": PlayerRoleDefinition.SetPriority.NONE})
+	bizarre.set_rotation_changes(1, 1, {"set_priority": PlayerRoleDefinition.SetPriority.PRIMARY, "receive_priority": PlayerRoleDefinition.ReceivePriority.NONE})
 	check_eq(Validator.validate(bizarre).size(), 0, "findings")
 
-func test_roles_are_independent_per_rotation() -> void:
+func test_rotation_changes_apply_only_to_that_rotation() -> void:
+	# v1 kept 36 independent copies; v2 keeps one role per slot and records a
+	# per-rotation edit as an exception.
 	var system := _complete_system(1)
-	system.role_for(1, 0).receive = false
-	system.role_for(2, 0).receive = true
-	check(system.role_for(1, 0).receive != system.role_for(2, 0).receive,
-		"rotation 1 and rotation 2 roles should be separate objects")
+	system.set_rotation_changes(0, 1, {"receive_priority": PlayerRoleDefinition.ReceivePriority.NONE})
+	check(not PlayerRoleDefinition.has_responsibility(system.instructions_for(0, 1), "receive"), "rotation 1 changed")
+	check(PlayerRoleDefinition.has_responsibility(system.instructions_for(0, 2), "receive"), "rotation 2 unchanged")
+	check(PlayerRoleDefinition.has_responsibility(system.role_for_slot(0).behaviours(), "receive"), "role unchanged")
 
 func test_blank_system_warns_in_every_area() -> void:
 	var blank := SystemDefinition.new()
@@ -36,7 +35,7 @@ func test_catalogue_replace_and_save_as_copy() -> void:
 
 	var edited := original.duplicate(true)
 	edited.guide_text = "Edited copy"
-	edited.role_for(1, 0).receive = false
+	edited.set_rotation_changes(0, 1, {"receive_priority": PlayerRoleDefinition.ReceivePriority.NONE})
 	catalogue.add_or_replace(edited)
 	check_eq(catalogue.find_system(original.id).guide_text, "Edited copy", "replaced guide text")
 	check(original.guide_text != "Edited copy", "original should be untouched")
@@ -47,18 +46,21 @@ func test_catalogue_replace_and_save_as_copy() -> void:
 	check(saved_copy.id != edited.id, "copy should get a new id")
 	check_eq(catalogue.find_system(edited.id).guide_text, "Edited copy", "edited system kept")
 	check_eq(catalogue.find_system(saved_copy.id).guide_text, "Saved as copy", "copy stored")
-	check(saved_copy.role_for(1, 0) != edited.role_for(1, 0), "copy should not share role objects")
+	check(saved_copy.role_for_slot(0) != edited.role_for_slot(0), "copy should not share role objects")
+	check(saved_copy.exceptions[0] != edited.exceptions[0], "copy should not share exceptions")
 
+## Everyone receives, attacks, blocks and defends where they stand; the first
+## `setter_count` slots also set.
 func _complete_system(setter_count: int) -> TeamSystem:
 	var system := SystemDefinition.new()
 	system.initialise_default_roles()
-	for rotation in range(1, 7):
-		for index in range(6):
-			var role := system.role_for(rotation, index)
-			role.receive = true
-			role.attack = true
-			role.block = true
-			role.defend = true
-		for index in range(setter_count):
-			system.role_for(rotation, index).set_role = true
+	for index in range(6):
+		var role := system.role_for_slot(index)
+		role.receive_priority = PlayerRoleDefinition.ReceivePriority.PRIMARY
+		role.front_attack_lane = PlayerRoleDefinition.Lane.CURRENT
+		role.back_attack_lane = PlayerRoleDefinition.Lane.CURRENT
+		role.block_lane = PlayerRoleDefinition.Lane.CURRENT
+		role.defensive_slot = PlayerRoleDefinition.DefensiveSlot.CURRENT
+		if index < setter_count:
+			role.set_priority = PlayerRoleDefinition.SetPriority.PRIMARY
 	return system
