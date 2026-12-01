@@ -109,6 +109,8 @@ godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd
 # bigger run (60 matches per gap, ~10 min), or pick matches/gaps/seed
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- --large
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- --matches=20 --gaps=0,10,20 --seed=1
+# with a hidden timeout effect (M7c) of +3 percentage points instead of the default 0
+godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- --timeout-effect=3
 
 # refresh the global class cache after adding or renaming a class_name, then check for import errors
 godot --headless --editor --quit

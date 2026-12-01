@@ -293,7 +293,21 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   first chance to call a timeout. Add planned double-subs for the setter/opposite swap, libero
   changes, and a choice of new rotation at the end of each set. Wire up `PointBreakStage` and
   `SetReviewStage` for AI teams.
-- **M7c. Timeout effect model.** Implement the hidden, per-save timeout effect described in
+- **M7c. Timeout effect model.** *(Done.)* *`TimeoutEffectModel` (a Resource) is drawn once at
+  new game (`SimulationWorldState.ensure_hidden_traits`, via `WorldBootstrapStage` when given the
+  new game's RNG): normal, mean +0.5 pp, sd 1.5 pp, clamped −3…+5. It is stored in the new
+  `WorldSaveData` (save as binary `.res`; text rounds floats) and in `MatchSaveData`, and never
+  redrawn. Matches take it as `MatchSimulation.timeout_effect` (default: no effect). It applies only
+  to the rally after the timeout, at full strength for runs ≤ 3 and margins ≤ 3, fading to zero by a
+  run of 7 or a margin of 8, times `level_factor`. It is applied by rejection: with probability
+  effect / (1 − q) the rally is re-simulated until the favoured team wins it (q = that team's phase
+  win rate so far), so every rally shown is a real one and a zero effect draws no extra random
+  numbers. The box score records side-out before and after timeouts and after runs of 3+ with no
+  timeout; the harness reports them (`--timeout-effect=PP`). First report with a zero effect
+  (40 matches, after M2b): the calling team sided out about 30 % in its last 4 receives before a
+  timeout and 49–57 % straight after (35 % at gap 30), much like after runs with no timeout
+  (38–58 %) and its overall side-out (48–55 %). Fatigue recovery at a timeout waits for M8. The
+  harness default is now 6 matches per gap (about 110 s) since M2b made rallies longer.* Implement the hidden, per-save timeout effect described in
   section 8.4. *Done:* the M10 harness reproduces the "sideout looks better after a timeout"
   pattern even when the drawn effect is zero, and a test checks the drawn value is stored in the
   save and reused.

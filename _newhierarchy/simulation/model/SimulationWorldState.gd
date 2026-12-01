@@ -11,10 +11,28 @@ var firstNames:Array[String] = []
 var lastNames:Array[String] = []
 var nationsText:Array[String] = []
 
+## The hidden per-save timeout effect (M7c). Drawn once at new game; matches
+## take it from here. Null until drawn or loaded.
+var timeout_effect: TimeoutEffectModel
+
 
 
 func _init() -> void:
 	LoadText()
+
+## Draws the hidden per-save values if this world doesn't have them yet. A
+## loaded save keeps its own; nothing is ever redrawn.
+func ensure_hidden_traits(rng: RandomNumberGenerator) -> void:
+	if timeout_effect == null:
+		timeout_effect = TimeoutEffectModel.draw(rng)
+
+func create_save_data() -> WorldSaveData:
+	var save := WorldSaveData.new()
+	save.timeout_effect = timeout_effect
+	return save
+
+func apply_save_data(save: WorldSaveData) -> void:
+	timeout_effect = save.timeout_effect
 
 func LoadText():
 	var f = FileAccess.open("res://Data/firstNames.txt", FileAccess.READ)
