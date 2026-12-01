@@ -21,6 +21,12 @@ const MAX_LEAD_FOR_TIMEOUT := 1
 const MAX_LATE_DEFICIT := 4
 ## A planned double sub only goes ahead if the reverse swap will still be legal.
 const DOUBLE_SUB_COST := 4
+## M8 fatigue substitutions: a starter whose jump capacity has dropped below
+## TIRED_CAPACITY is replaced if a bench player scores at least SUB_SCORE_MARGIN
+## better for the position; the starter comes back once rested to FRESH_CAPACITY.
+const TIRED_CAPACITY := 0.93
+const FRESH_CAPACITY := 0.98
+const SUB_SCORE_MARGIN := 0.03
 
 var event_log: SimulationEventLog
 
@@ -36,7 +42,68 @@ func decide_commands(sim: MatchSimulation, slot: String) -> Array[MatchCommand]:
 	var double_sub := decide_double_substitution(sim, slot)
 	if double_sub != null:
 		commands.append(double_sub)
+	else:
+		var fatigue_sub := decide_fatigue_substitution(sim, slot)
+		if fatigue_sub != null:
+			commands.append(fatigue_sub)
 	return commands
+
+## One substitution for fatigue (M8), the one that gains most: a tired starter
+## off for the best fresher bench player at the position, or a rested starter
+## back for the substitute who replaced them. Ratings at the decision point are
+## fatigue-only (MatchConditionTracker.apply_fatigue_only), so the comparison is
+## like for like. Keeps enough substitutions for a planned double sub.
+func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCommand:
+	var match_data := sim.match_data_for_slot(slot)
+	var ledger := sim.command_queue.ledger(slot)
+	var strategy: TeamStrategy = match_data.strategy
+	if ledger == null or strategy == null:
+		return null
+	var reserve := DOUBLE_SUB_COST if strategy.plan_setter_opposite_double_sub else 0
+	if ledger.substitutions_left() <= reserve:
+		return null
+	var tracker := sim.condition_tracker
+	var lineup := strategy.lineup_strategy
+	var best_gain := SUB_SCORE_MARGIN
+	var best_out: AthleteStats = null
+	var best_in: AthleteStats = null
+	for athlete in match_data.court_players:
+		var role_key := TeamLineupStrategy.role_key_for_enum(int(athlete.role))
+		if role_key.is_empty() or match_data.is_libero(athlete):
+			continue
+		var key := MatchStatsRecorder.athlete_key(athlete)
+		var candidates: Array[AthleteStats] = []
+		if ledger.is_starter(key):
+			if tracker.jump_capacity(athlete) >= TIRED_CAPACITY:
+				continue
+			candidates = _eligible_bench(match_data, ledger)
+		else:
+			var starter := match_data.find_athlete(str(ledger.partner.get(key, "")))
+			if starter == null or tracker.jump_capacity(starter) < FRESH_CAPACITY:
+				continue
+			candidates = [starter]
+		var legal: Array[AthleteStats] = []
+		for candidate in candidates:
+			if ledger.validate_substitution(match_data.court_players, match_data.bench_players,
+					match_data.liberos, athlete, candidate).is_empty():
+				legal.append(candidate)
+		var incoming := lineup.best_player_for_role(legal, role_key)
+		if incoming == null:
+			continue
+		var current_score := lineup.score_player_for_role(athlete, role_key)
+		if current_score <= 0.0:
+			continue
+		var gain := lineup.score_player_for_role(incoming, role_key) / current_score - 1.0
+		if gain > best_gain:
+			best_gain = gain
+			best_out = athlete
+			best_in = incoming
+	if best_out == null:
+		return null
+	var why := "fatigue" if ledger.is_starter(MatchStatsRecorder.athlete_key(best_out)) else "rested starter back"
+	_log("AI substitution: %s." % why, match_data.team)
+	return MatchCommand.substitution(slot, MatchStatsRecorder.athlete_key(best_out),
+		MatchStatsRecorder.athlete_key(best_in), MatchCommand.KEEP_OUTGOING_ROLE, why)
 
 ## A timeout when the opponent is on a run. Following the calling patterns in
 ## ROADMAP 8.4: mostly when trailing slightly, more readily late in the set, and
