@@ -41,6 +41,8 @@ extends Resource
 @export_group("Block")
 @export var block_solos: int = 0
 @export var block_assists: int = 0
+## Net touches and centre-line faults while blocking (M2b).
+@export var blocking_errors: int = 0
 
 @export_group("Defence")
 @export var digs: int = 0
@@ -86,8 +88,9 @@ func add(other: PlayerMatchStats) -> void:
 	block_solos += other.block_solos
 	block_assists += other.block_assists
 	digs += other.digs
+	blocking_errors += other.blocking_errors
 
 ## Errors by this player that handed the opponent a point. A blocked attack is
 ## not one: that point is credited to the blockers instead.
 func errors_conceding_points() -> int:
-	return service_errors + attack_errors + setting_errors
+	return service_errors + attack_errors + setting_errors + blocking_errors

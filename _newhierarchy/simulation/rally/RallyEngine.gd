@@ -120,12 +120,33 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
-	ctx.last_pass_target = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
-	_assess_set_phase(ctx)
-	_record_ball_touch(ctx, outcome, "receive", ctx.team_with_ball, ctx.team_without_ball)
-	_log_action(ctx, "RECEIVE", outcome, ctx.team_with_ball)
+	_after_first_contact(ctx, outcome, "receive", "RECEIVE")
 
 	return ctx
+
+## Routes the rally on a reception or dig result. A pass the team can play goes to the
+## setter; an overpass still in play is a free ball for the other side; anything else
+## has already ended the rally.
+func _after_first_contact(ctx: RallyState, outcome: AttemptOutcome, phase: String, label: String) -> void:
+	var result: String = str(outcome.metadata.get("result", ""))
+	var playable: bool = result in [AttemptResults.PASS_PERFECT, AttemptResults.PASS_PLAYABLE]
+	if playable:
+		ctx.last_pass_target = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
+		_assess_set_phase(ctx)
+	_record_ball_touch(ctx, outcome, phase, ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, label, outcome, ctx.team_with_ball)
+	if result in AttemptResults.OVERPASS_IN_PLAY:
+		_send_over_as_free_ball(ctx)
+
+## The ball crossed the net without being attacked (an overpass, or a set over the net):
+## the other team plays it as its first contact. M3 adds attacking an overpass.
+func _send_over_as_free_ball(ctx: RallyState) -> void:
+	_ball_crossed_net(ctx)
+	_swap_team_with_ball(ctx)
+	_reset_sideout_assessment(ctx)
+	ctx.incoming_attack = {"block_result": DigAttempt.FREE_BALL}
+	ctx.dig_is_cover = false
+	ctx.next_phase = SimEnums.Phase.Dig
 
 func _resolve_set(ctx:RallyState) -> RallyState:
 
@@ -151,6 +172,8 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "set", ctx.team_with_ball, ctx.team_without_ball)
 	_log_action(ctx, "SET", outcome, ctx.team_with_ball)
+	if str(outcome.metadata.get("result", "")) == AttemptResults.SET_IMPERFECT_OVER_NET:
+		_send_over_as_free_ball(ctx)
 
 	return ctx
 
@@ -197,14 +220,15 @@ func _resolve_block(ctx:RallyState) -> RallyState:
 ## else is dug by the blocking team, which now has the ball.
 func _resolve_defence_phase(ctx:RallyState) -> RallyState:
 	var block_outcome: AttemptOutcome = ctx.event_log.events.back()
-	var block_result: String = str(block_outcome.metadata.get("block_result", "no_block"))
+	var block_result: String = str(block_outcome.metadata.get("result", AttemptResults.BLOCK_NO_TOUCH))
 	ctx.incoming_attack = {
+		"unblocked": str(block_outcome.metadata.get("reason", "")) == "no_reachable_blocker",
 		"attacker": ctx.chosen_set_option.get("attacker", null),
 		"spike_skill": float(ctx.chosen_set_option.get("spike_skill", DigAttempt.DEFAULT_SPIKE_SKILL)),
 		"set_difficulty": float(ctx.chosen_set_option.get("set_difficulty", 0.45)),
 		"block_result": block_result,
 	}
-	ctx.dig_is_cover = block_result == "reflection"
+	ctx.dig_is_cover = block_result == AttemptResults.BLOCK_REFLECTION
 	if not ctx.dig_is_cover:
 		_swap_team_with_ball(ctx)
 	ctx.team_touches = 0
@@ -236,12 +260,9 @@ func _resolve_dig(ctx: RallyState) -> RallyState:
 	var outcome := attempt.resolve()
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
-	if not outcome.terminal:
-		ctx.last_pass_target = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
-		_assess_set_phase(ctx)
-	_record_ball_touch(ctx, outcome, "dig", ctx.team_with_ball, ctx.team_without_ball)
-	_log_action(ctx, "COVER" if ctx.dig_is_cover else "DIG", outcome, ctx.team_with_ball)
+	var was_cover: bool = ctx.dig_is_cover
 	ctx.dig_is_cover = false
+	_after_first_contact(ctx, outcome, "dig", "COVER" if was_cover else "DIG")
 	return ctx
 
 ## The court player nearest the ball where it comes down, from where each player actually
@@ -548,7 +569,7 @@ func _block_flight(ctx: RallyState, outcome: AttemptOutcome, blocking_side: floa
 	var origin: Vector3 = CourtGeometry.to_world(Vector3(0.3, NET_HEIGHT + CONTACT_HEIGHT_MARGIN, block_z), blocking_side)
 	var target: Vector3
 	var attacking_z: float = CourtGeometry.to_team_relative(origin, attacking_side).z
-	match str(outcome.metadata.get("block_result", "")):
+	match str(outcome.metadata.get("result", "")):
 		"kill_block":
 			target = CourtGeometry.to_world(Vector3(rng.randf_range(0.5, 2.5), 0.0, attacking_z), attacking_side)
 		"reflection":

@@ -5,6 +5,9 @@ class_name BlockAttempt
 ## Between the deflection gradient (0.25) and this, the block sends the ball back and the
 ## attackers can cover it (M2). M2b turns these bands into the design's outcome set.
 const KILL_BLOCK_GRADIENT: float = 0.6
+## Chance the block touches the net or crosses the centre line. Worse when the blockers
+## are out of position (low alignment). Placeholder until M10b calibration.
+const BLOCKING_ERROR_CHANCE: float = 0.02
 
 func resolve() -> BlockOutcome:
 	var outcome := BlockOutcome.new()
@@ -42,7 +45,7 @@ func resolve() -> BlockOutcome:
 	if actor == null or available_blockers.is_empty():
 		outcome.success = false
 		outcome.terminal = false
-		outcome.metadata["block_result"] = "no_block"
+		outcome.metadata["result"] = AttemptResults.BLOCK_NO_TOUCH
 		outcome.metadata["reason"] = "no_reachable_blocker"
 		return outcome
 
@@ -62,26 +65,35 @@ func resolve() -> BlockOutcome:
 	outcome.metadata["lane_delta"] = lane_delta
 	outcome.metadata["primary_blocker_name"] = "%s %s" % [actor.firstName, actor.lastName]
 
-	if attack_roll > block_roll * (1.0 + deflect_gradient):
+	var error_chance: float = BLOCKING_ERROR_CHANCE * (2.2 - block_alignment)
+	var error_roll: float = rng.randf()
+	outcome.metadata["blocking_error_chance"] = error_chance
+	if error_roll < error_chance:
+		outcome.success = false
+		outcome.terminal = true
+		outcome.point_winner = ctx.team_with_ball
+		outcome.metadata["result"] = AttemptResults.BLOCK_ERROR
+		outcome.metadata["error_kind"] = "net_touch" if rng.randf() < 0.8 else "centre_line"
+	elif attack_roll > block_roll * (1.0 + deflect_gradient):
 		# The attack beats the block cleanly and carries on to its landing point.
 		outcome.success = false
 		outcome.terminal = false
-		outcome.metadata["block_result"] = "through"
+		outcome.metadata["result"] = AttemptResults.BLOCK_NO_TOUCH
 	elif block_roll > attack_roll * (1.0 + KILL_BLOCK_GRADIENT):
 		outcome.success = true
 		outcome.terminal = true
 		# A stuff block scores for the blocking team (the one without the ball).
 		outcome.point_winner = ctx.team_without_ball
-		outcome.metadata["block_result"] = "kill_block"
+		outcome.metadata["result"] = AttemptResults.BLOCK_KILL
 	elif block_roll > attack_roll * (1.0 + deflect_gradient):
 		# Blocked back, but not straight down: the attacking team can cover it.
 		outcome.success = true
 		outcome.terminal = false
-		outcome.metadata["block_result"] = "reflection"
+		outcome.metadata["result"] = AttemptResults.BLOCK_REFLECTION
 	else:
 		# A soft touch that slows the ball down for the blockers' own defence.
 		outcome.success = true
 		outcome.terminal = false
-		outcome.metadata["block_result"] = "deflection"
+		outcome.metadata["result"] = AttemptResults.BLOCK_DEFLECTION
 
 	return outcome

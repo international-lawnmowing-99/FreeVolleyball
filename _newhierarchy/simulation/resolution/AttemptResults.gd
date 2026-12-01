@@ -1,0 +1,66 @@
+class_name AttemptResults
+extends RefCounted
+
+## The outcome set of every rally attempt (M2b), as listed in the process flow. Each
+## attempt writes exactly one of these into `metadata["result"]`, and the rally engine
+## routes the rally on it. Tests check that no other value ever appears.
+
+# Serve
+const SERVE_IN_PLAY := "in_play"
+const SERVE_FAULT := "fault"
+
+# Pass (serve reception and dig)
+const PASS_PERFECT := "perfect"
+const PASS_PLAYABLE := "playable"
+const PASS_SHANK := "shank"
+const PASS_FAULT := "fault"
+const PASS_ATTACKABLE_OVERPASS := "attackable_overpass"
+const PASS_FREE_BALL_OVERPASS := "free_ball_overpass"
+const PASS_OVERPASS_OUT := "overpass_out"
+## A dig the defender never reached: the attack scores. Not a pass outcome, since there
+## was no contact, but it is the dig attempt's record.
+const DIG_NOT_REACHED := "not_reached"
+
+# Set
+const SET_PERFECT := "perfect"
+const SET_IMPERFECT_OWN_SIDE := "imperfect_own_side"
+const SET_IMPERFECT_OVER_NET := "imperfect_over_net"
+const SET_FAULT := "fault"
+
+# Spike
+const SPIKE_ERROR := "error"
+const SPIKE_IN_PLAY := "in_play"
+
+# Block
+const BLOCK_NO_TOUCH := "no_touch"
+const BLOCK_DEFLECTION := "deflection"
+const BLOCK_REFLECTION := "reflection"
+const BLOCK_KILL := "kill_block"
+const BLOCK_ERROR := "blocking_error"
+
+# Touch-rule faults recorded by the engine (M2)
+const FAULT_FOUR_TOUCHES := "four_touches"
+const FAULT_DOUBLE_CONTACT := "double_contact"
+
+const PASS_RESULTS: Array[String] = [
+	PASS_PERFECT, PASS_PLAYABLE, PASS_SHANK, PASS_FAULT,
+	PASS_ATTACKABLE_OVERPASS, PASS_FREE_BALL_OVERPASS, PASS_OVERPASS_OUT,
+]
+
+## Allowed results per `metadata["action"]`.
+const BY_ACTION := {
+	"serve": [SERVE_IN_PLAY, SERVE_FAULT],
+	"receive": PASS_RESULTS,
+	"dig": [PASS_PERFECT, PASS_PLAYABLE, PASS_SHANK, PASS_FAULT,
+		PASS_ATTACKABLE_OVERPASS, PASS_FREE_BALL_OVERPASS, PASS_OVERPASS_OUT, DIG_NOT_REACHED],
+	"set": [SET_PERFECT, SET_IMPERFECT_OWN_SIDE, SET_IMPERFECT_OVER_NET, SET_FAULT],
+	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY],
+	"block": [BLOCK_NO_TOUCH, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
+	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT],
+}
+
+## Pass results that send the ball over the net for the other team to play.
+const OVERPASS_IN_PLAY: Array[String] = [PASS_ATTACKABLE_OVERPASS, PASS_FREE_BALL_OVERPASS]
+
+static func is_allowed(action: String, result: String) -> bool:
+	return BY_ACTION.has(action) and (BY_ACTION[action] as Array).has(result)

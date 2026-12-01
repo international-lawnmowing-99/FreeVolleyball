@@ -183,7 +183,13 @@ checkable headless wherever possible. IDs are for reference in commits and issue
   dig → set → attack → block → (dig | cover) as many times as needed. Add a touch counter,
   four-touch and double faults, and a rally-length cap as a safety net. *Done:* the engine
   produces multi-attack rallies, and the rally-length histogram looks plausible.
-- **M2b. Outcome sets from the process flow.** Make every attempt return exactly the outcomes
+- **M2b. Outcome sets from the process flow.** *(Done. `AttemptResults` lists each action's outcome
+  set; every attempt writes one into `metadata["result"]` and `RallyEngine` routes on it. Passes and
+  digs now miss their target by a distance from the skill margin and are classified by where the
+  ball ends up; overpasses in play and sets over the net become a free ball for the other team (M3
+  adds attacking them). Serve faults, spike errors and blocking errors are placeholder rolls until
+  M2c; the spike error roll replaced one that put half of all attacks out.)*
+  Make every attempt return exactly the outcomes
   the design lists:
   - Serve: in play or fault.
   - Pass: perfect (< 0.25 m from target), playable, shank or fault, attackable overpass,

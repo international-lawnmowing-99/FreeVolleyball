@@ -12,13 +12,18 @@ extends PassAttempt
 ##
 ## Dig skill is `reception` for now: AthleteStats has no separate dig rating (F4).
 
-## How much each block result changes the attack the digger faces.
+## How much each block result changes the attack the digger faces. "no_touch" is scaled
+## up again when nobody was up to block at all.
 const BLOCK_RESULT_THREAT := {
-	"no_block": 1.1,
-	"through": 1.0,
+	"no_touch": 1.0,
 	"deflection": 0.55,
 	"reflection": 0.9,
 }
+const UNBLOCKED_THREAT_SCALE: float = 1.1
+## Incoming balls that weren't attacked: an overpass or a set that went over the net.
+## Easy to dig whoever sent them.
+const FREE_BALL := "free_ball"
+const FREE_BALL_THREAT: float = 0.2
 const DEFAULT_SPIKE_SKILL: float = 60.0
 ## Distance a digger covers without penalty, and the cost per metre beyond it.
 const FREE_REACH: float = 1.5
@@ -56,7 +61,7 @@ func resolve() -> AttemptOutcome:
 
 	outcome.metadata["action"] = "dig"
 	outcome.metadata["cover"] = ctx.dig_is_cover
-	outcome.metadata["block_result"] = str(ctx.incoming_attack.get("block_result", "no_block"))
+	outcome.metadata["block_result"] = str(ctx.incoming_attack.get("block_result", AttemptResults.BLOCK_NO_TOUCH))
 	outcome.metadata["attack_threat"] = threat
 	outcome.metadata["reach_distance"] = reach_distance
 	outcome.metadata["touch_chance"] = touch_chance
@@ -65,17 +70,23 @@ func resolve() -> AttemptOutcome:
 	if forced_miss:
 		outcome.metadata["rally_cap"] = true
 	if not touched:
-		outcome.metadata["result"] = "cover_missed" if ctx.dig_is_cover else "dig_missed"
+		outcome.metadata["result"] = AttemptResults.DIG_NOT_REACHED
 	return outcome
 
 ## How dangerous the incoming ball is, around 0.2 (a soft deflection) to 1.2 (a clean
 ## hit from a strong attacker with no block).
 func attack_threat() -> float:
 	var attack: Dictionary = ctx.incoming_attack
+	var block_result: String = str(attack.get("block_result", AttemptResults.BLOCK_NO_TOUCH))
+	if block_result == FREE_BALL:
+		return FREE_BALL_THREAT
 	var spike_skill: float = float(attack.get("spike_skill", DEFAULT_SPIKE_SKILL))
 	var set_difficulty: float = float(attack.get("set_difficulty", 0.45))
 	var base: float = clampf(spike_skill / 100.0 - set_difficulty * 0.2, 0.2, 1.1)
-	return base * float(BLOCK_RESULT_THREAT.get(str(attack.get("block_result", "no_block")), 1.0))
+	var threat: float = base * float(BLOCK_RESULT_THREAT.get(block_result, 1.0))
+	if block_result == AttemptResults.BLOCK_NO_TOUCH and bool(attack.get("unblocked", false)):
+		threat *= UNBLOCKED_THREAT_SCALE
+	return threat
 
 static func touch_chance_for(skill: float, threat: float, reach_penalty: float) -> float:
 	return clampf(0.55 + (skill - threat) * 0.8 - reach_penalty, MIN_TOUCH_CHANCE, MAX_TOUCH_CHANCE)

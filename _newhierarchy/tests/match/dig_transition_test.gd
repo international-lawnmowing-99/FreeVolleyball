@@ -92,9 +92,9 @@ func test_touch_chance_is_never_certain() -> void:
 func test_deflection_is_easier_to_dig_than_a_clean_hit() -> void:
 	var ctx := _dig_context()
 	var digger := AthleteStats.new()
-	ctx.incoming_attack = {"spike_skill": 80.0, "set_difficulty": 0.3, "block_result": "through"}
+	ctx.incoming_attack = {"spike_skill": 80.0, "set_difficulty": 0.3, "block_result": AttemptResults.BLOCK_NO_TOUCH}
 	var clean := DigAttempt.new(digger, ctx, _rng(1)).attack_threat()
-	ctx.incoming_attack["block_result"] = "deflection"
+	ctx.incoming_attack["block_result"] = AttemptResults.BLOCK_DEFLECTION
 	var deflected := DigAttempt.new(digger, ctx, _rng(1)).attack_threat()
 	check(deflected < clean, "a block touch slows the ball (%.2f vs %.2f)" % [deflected, clean])
 

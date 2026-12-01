@@ -17,6 +17,7 @@ extends RefCounted
 ##         "action": "serve" | "receive" | "dig" | "set" | "spike" | "block" | "fault",
 ##         "actor_id": String, "actor_name": String, "team": "a" | "b",
 ##         "success": bool, "terminal": bool,
+##         "result": String,              # AttemptResults value (M2b); optional
 ##         "reception_grade": "perfect" | "good" | "poor" | "error",  # receive only
 ##         "blocker_ids": Array[String],                              # block only
 ##     }, ... ]
@@ -29,7 +30,7 @@ extends RefCounted
 
 ## A touch-rule fault (four touches, double contact) is a ball-handling error, so it
 ## counts with setting errors.
-const CONCEDED_BY_ERROR := {"serve": &"service_errors", "spike": &"attack_errors", "set": &"setting_errors", "fault": &"setting_errors"}
+const CONCEDED_BY_ERROR := {"serve": &"service_errors", "spike": &"attack_errors", "set": &"setting_errors", "fault": &"setting_errors", "blocking_error": &"blocking_errors"}
 
 var result: MatchResult = MatchResult.new()
 
@@ -72,6 +73,8 @@ func record_from_rally_state(state: RallyState) -> Dictionary:
 			"success": outcome.success,
 			"terminal": outcome.terminal,
 		}
+		if outcome.metadata.has("result"):
+			event["result"] = str(outcome.metadata["result"])
 		if outcome.metadata.has("reception_grade"):
 			event["reception_grade"] = str(outcome.metadata["reception_grade"])
 		if outcome.metadata.has("blocker_ids"):
@@ -163,6 +166,8 @@ func _credit_point(events: Array, winner: String) -> void:
 
 	# The losing team made the last contact.
 	var action := str(last.get("action", ""))
+	if action == "block" and str(last.get("result", "")) == AttemptResults.BLOCK_ERROR:
+		action = "blocking_error"
 	if CONCEDED_BY_ERROR.has(action):
 		var line := _line_for(last)
 		if line != null:
