@@ -608,12 +608,12 @@ static func _setter_window_target(team_match_data: TeamMatchData, athlete: Athle
 static func _defensive_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float) -> Vector3:
 	if team_match_data == null or team_match_data.team == null or team_match_data.strategy == null:
 		return team_match_data.get_phase_position_for_player(athlete, "block", team_side)
-	var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, {})
+	var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, {}, team_match_data)
 	return _local_to_world(local_target, team_side)
 
 static func _block_plan_target(ctx: RallyState, athlete: AthleteStats, team_match_data: TeamMatchData, team_side: float) -> Vector3:
 	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
-		var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, ctx.defensive_positioning_plan)
+		var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, ctx.defensive_positioning_plan, team_match_data)
 		return _local_to_world(local_target, team_side)
 	for blocker_plan in ctx.defensive_positioning_plan.get("blockers", []):
 		if blocker_plan.get("athlete") == athlete:

@@ -22,7 +22,7 @@ class_name RoleTemplates
 ## - Block and defence (`SetPlayAnalysis.build_defensive_positioning_plan`,
 ##   `TeamBlockStrategy`): every front-row player blocks where they stand, the middle
 ##   pulls harder (`block_can_shift_to`); the back row digs by court position.
-## - Cover: by court position.
+## - Cover: by court position. (Block, defence and cover read from roles since M5g.)
 ##
 ## Until M5f a back-row middle waited for the set at the front-row middle spot, which
 ## the rules don't allow for an attack. The Middle template attacks from the back-row

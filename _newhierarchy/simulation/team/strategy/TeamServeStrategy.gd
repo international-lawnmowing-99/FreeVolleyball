@@ -89,8 +89,16 @@ func choose_serve_plan(server: AthleteStats, _team_match_data: TeamMatchData = n
 	}
 
 ## Where a player on the serving team waits while the serve is in the air.
-func serve_defence_setup_local(athlete: AthleteStats) -> Vector3:
-	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+## The table is keyed by court position; a front-row player takes the spot of their
+## resolved block lane and a back-row player that of their defensive slot (their own
+## position if they have none), M5g.
+func serve_defence_setup_local(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
+	var defence := RoleResolver.behaviours_for(team_match_data, athlete, PlayerRoleException.Phase.DEFENCE)
+	var lane := int(defence.block_lane if defence.is_front_row else defence.defensive_slot)
+	var position := PlayerRoleDefinition.position_for_lane(defence.is_front_row, lane)
+	if position == 0:
+		position = int(clamp(athlete.rotationPosition, 1, 6))
+	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(position, Vector3(6.0, 0.0, 0.0))
 
 ## Where the server stands: behind the end line, in line with their rotation spot.
 func server_local(athlete: AthleteStats) -> Vector3:

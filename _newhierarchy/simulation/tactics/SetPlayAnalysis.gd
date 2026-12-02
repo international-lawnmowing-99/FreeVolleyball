@@ -104,9 +104,10 @@ static func build_defensive_positioning_plan(
 
 	for athlete in defending_match_data.court_players:
 		var base_position: Vector3 = defending_match_data.get_phase_position_for_player(athlete, "block", team_side, athlete, false)
-		var is_front_row: bool = athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4
-		if is_front_row:
-			var role_pull: float = 1.0 if athlete.role == SimEnums.Role.Middle else 0.72
+		# Blockers are the players whose role (after the rules) gives them a block lane;
+		# a blocker who moves to help in other lanes pulls harder (M5g).
+		if TeamBlockStrategy.blocks(athlete, defending_match_data):
+			var role_pull: float = 1.0 if TeamBlockStrategy.shifts(athlete, defending_match_data) else 0.72
 			var assignment: Dictionary = {
 				"athlete": athlete,
 				"athlete_name": _athlete_name(athlete),

@@ -175,7 +175,7 @@ func phase_local_target(
 		"serve":
 			if is_highlighted:
 				return serve_strategy.server_local(athlete)
-			return serve_strategy.serve_defence_setup_local(athlete)
+			return serve_strategy.serve_defence_setup_local(athlete, team_match_data)
 		"receive":
 			return receive_strategy.receive_layout_local(team_match_data, athlete)
 		"set":
@@ -187,7 +187,7 @@ func phase_local_target(
 				return attack_strategy.attack_contact_local(athlete, team_match_data)
 			return attack_strategy.attack_cover_base_local(athlete, team_match_data)
 		"block":
-			return block_strategy.block_phase_local(athlete)
+			return block_strategy.block_phase_local(athlete, team_match_data)
 	return CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
 
 ## Whether the player's role makes them a primary setter, who heads for the setting
@@ -244,5 +244,5 @@ func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: 
 func choose_blocker(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteStats:
 	return block_strategy.choose_blocker(team_match_data, rng)
 
-func defensive_plan_local_target(athlete: AthleteStats, team_side: float, positioning_plan: Dictionary) -> Vector3:
-	return block_strategy.defensive_plan_local_target(athlete, team_side, positioning_plan)
+func defensive_plan_local_target(athlete: AthleteStats, team_side: float, positioning_plan: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
+	return block_strategy.defensive_plan_local_target(athlete, team_side, positioning_plan, team_match_data)

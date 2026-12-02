@@ -129,8 +129,8 @@ func attack_approach_time(from_local: Vector3, runup_start_local: Vector3, athle
 	return from_local.distance_to(runup_start_local) / speed + jump_buffer
 
 ## Where a non-hitter covers once the attack is chosen: an offset from the contact
-## point by the coverer's rotation slot. Front-row coverers stay at least 2.7 m off the
-## net.
+## point by the coverer's resolved `cover_slot` and row (M5g). A player with no cover job
+## stays at their base spot. Front-row coverers stay at least 2.7 m off the net.
 func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
@@ -141,7 +141,10 @@ func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: 
 	if contact_local == Vector3.ZERO:
 		return attack_cover_base_local(athlete, team_match_data)
 
-	var offset: Vector3 = ATTACK_COVER_OFFSETS.get(_cover_role_bucket(athlete), ATTACK_COVER_OFFSETS["back_middle"])
+	var cover_key := _cover_role_bucket(athlete, team_match_data)
+	if cover_key.is_empty():
+		return attack_cover_base_local(athlete, team_match_data)
+	var offset: Vector3 = ATTACK_COVER_OFFSETS.get(cover_key, ATTACK_COVER_OFFSETS["back_middle"])
 	var cover_target := Vector3(
 		min(contact_local.x + offset.x, 8.2),
 		0.0,
@@ -151,19 +154,18 @@ func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: 
 		cover_target.x = max(cover_target.x, 2.7)
 	return cover_target
 
-func _cover_role_bucket(athlete: AthleteStats) -> String:
+## The cover offset for the player's resolved cover slot in their row, or "" for no
+## cover job.
+func _cover_role_bucket(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> String:
 	if athlete == null:
 		return "back_middle"
-	match int(clamp(athlete.rotationPosition, 1, 6)):
-		4:
-			return "front_left"
-		3:
-			return "front_middle"
-		2:
-			return "front_right"
-		5:
-			return "back_left"
-		1:
-			return "back_right"
-		_:
-			return "back_middle"
+	var instructions := RoleResolver.behaviours_for(team_match_data, athlete)
+	var row := "front_" if instructions.is_front_row else "back_"
+	var slot := int(instructions.cover_slot)
+	if slot == PlayerRoleDefinition.DefensiveSlot.LEFT:
+		return row + "left"
+	if slot == PlayerRoleDefinition.DefensiveSlot.MIDDLE:
+		return row + "middle"
+	if slot == PlayerRoleDefinition.DefensiveSlot.RIGHT:
+		return row + "right"
+	return ""

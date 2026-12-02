@@ -137,6 +137,19 @@ static func lane_for_position(physical_position: int) -> int:
 			return Lane.RIGHT
 	return Lane.NONE
 
+## The court position that plays `lane` in a row: front left/middle/right are 4/3/2,
+## back left/middle/right are 5/6/1 (0 for no lane). Position-keyed spot tables are read
+## through this, so a player in a switched lane uses that lane's spot.
+static func position_for_lane(front_row: bool, lane: int) -> int:
+	match lane:
+		Lane.LEFT:
+			return 4 if front_row else 5
+		Lane.MIDDLE:
+			return 3 if front_row else 6
+		Lane.RIGHT:
+			return 2 if front_row else 1
+	return 0
+
 # Coarse responsibilities: "does this player receive / set / attack / block / defend?"
 # The v1 editor and the system validator work at this level. Each maps onto behaviour
 # fields; switching one on picks the "play where you are" default.

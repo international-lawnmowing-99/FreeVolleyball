@@ -402,6 +402,22 @@ match fingerprint identical; behaviour changes only once the new model reproduce
        the 3 m line instead of at the front-row middle spot, and a front-row setter in
        position 3 uses the common right-side spot. Only player positions changed; rally
        counts and set scores in the probe matches are identical.
+   - *M5g (Done.)* Block, defence and cover read roles (defence phase):
+     - A player blocks when their resolved `block_lane` isn't NONE (`TeamBlockStrategy.blocks`).
+       That drives the defensive plan's blockers, the fallback blocker and the block start.
+     - A blocker with `block_can_shift_to` is the fallback blocker and pulls harder in the
+       plan; this replaces the Middle label.
+     - A front-row non-blocker stays at the net, or drops off to dig with `drop_off_net`.
+     - The back row digs from `defensive_slot`, and the serving team's setup uses the block
+       lane and defensive slot.
+     - Cover offsets come from `cover_slot`; NONE means no cover job.
+     - `get_libero_on_court` uses the libero designation.
+     - The position-keyed spot tables are read through
+       `PlayerRoleDefinition.position_for_lane`.
+     - The fingerprint is unchanged. M2d's dig chooser still picks the nearest player, so it
+       reads these positions.
+     - Left for M5h: labels in lineup selection and M7's setter/opposite double-sub.
+       `free_ball_slot` and `block_mode` have no consumer until M3/M3b.
 5. **M5h. Slot assignment and role fit.** Roles move to lineup slots, `AthleteStats.role` and
    `Enums.Role` are removed, behaviours declare their attribute demands, and fit-based lineup
    selection replaces the setter/middle/outside requirement counts. Squad and scouting screens

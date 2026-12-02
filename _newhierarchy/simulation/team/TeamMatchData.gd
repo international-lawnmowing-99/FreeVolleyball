@@ -125,9 +125,11 @@ func get_phase_position_for_player(athlete: AthleteStats, phase: String, team_si
 		return Vector3.ZERO
 	return _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
 
+## The libero on court, for serves aimed at them: a designated libero, or (until M6
+## designates them) whoever carries the libero label.
 func get_libero_on_court() -> AthleteStats:
 	for athlete in court_players:
-		if athlete.role == SimEnums.Role.Libero:
+		if RoleResolver.is_libero(self, athlete):
 			return athlete
 	return null
 
