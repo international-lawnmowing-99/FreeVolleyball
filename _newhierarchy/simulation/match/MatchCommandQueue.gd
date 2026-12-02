@@ -143,7 +143,9 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 		MatchCommand.Type.TACTIC_CHANGE:
 			match_data.strategy.set(command.tactic_key, command.tactic_value)
 		MatchCommand.Type.LIBERO_CHANGE:
-			LiberoReplacement.change_acting(match_data, match_data.find_athlete(command.libero))
+			var exchange := LiberoReplacement.change_acting(match_data, match_data.find_athlete(command.libero), sim.rally_number + 1)
+			if not exchange.is_empty():
+				event["exchange"] = exchange
 		MatchCommand.Type.FORCED_REMOVAL:
 			event.merge(ForcedRemoval.apply(sim, command.team_slot, match_data.find_athlete(command.players_out[0]), command.removal))
 		MatchCommand.Type.SET_LINEUP:

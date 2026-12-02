@@ -75,6 +75,9 @@ func describe(event: TimelineEvent) -> String:
 			return head + "SUBSTITUTION %s: %s%s" % [_team(event.team), "; ".join(swaps),
 				"" if event.cause.is_empty() else " (%s)" % event.cause]
 		"libero_replacement":
+			if str(event.details.get("direction", "")) == "exchange":
+				return head + "LIBERO %s exchange: %s on for %s at P%d" % [_team(event.team),
+					_name(event.details.get("libero", "")), _name(event.details.get("libero_out", "")), int(event.details.get("position", 0))]
 			return head + "LIBERO %s %s: %s for %s at P%d" % [_team(event.team), str(event.details.get("direction", "")),
 				_name(event.details.get("libero", "")), _name(event.details.get("player", "")), int(event.details.get("position", 0))]
 		"forced_removal":

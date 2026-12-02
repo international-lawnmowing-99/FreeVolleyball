@@ -128,9 +128,12 @@ var block_strategy: TeamBlockStrategy
 # Blocking options
 @export var maxCommitDistanceFromNet = 2
 
-## The role whose back-row player the libero replaces (M6, a role id from the team's
-## system; empty: the libero never comes on).
-@export var libero_replaces_role_id: String = RoleTemplates.MIDDLE_ID
+## How the team uses its liberos (M6): which libero plays when receiving and when
+## serving, and whom they replace. Null: the AI picks one for the liberos it names.
+@export var libero_plan: LiberoPlan
+## Liberos the team names when the rules leave it a choice (1 or 2; FIVB makes two
+## mandatory for squads over twelve).
+@export var libero_count_preference: int = 1
 @export var playerToLiberoServe = []
 @export var playerToLiberoReceive = []
 

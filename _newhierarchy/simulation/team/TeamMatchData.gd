@@ -26,6 +26,10 @@ var last_libero_replacement_rally: int = -1000
 ## The role the libero plays on court. The built-in libero role until the role editor
 ## lets a team define its own (docs/role-model.md 2.7).
 var libero_role: PlayerRoleDefinition = RoleTemplates.libero()
+## How this team uses its liberos in this match (LiberoReplacement.designate sets it from
+## the strategy, or the AI's choice), and whether this competition lets a libero serve.
+var libero_plan: LiberoPlan
+var libero_may_serve: bool = false
 ## Players who may not play (M7d), by athlete key -> why: for the rest of the match
 ## (disqualified, exceptionally replaced, or injured and replaced) and for the rest of
 ## this set (expelled; cleared at the set break).
@@ -132,10 +136,6 @@ func limit_squad(max_squad_size: int) -> void:
 	while bench_players.size() > bench_room:
 		var dropped: AthleteStats = bench_players.pop_back()
 		liberos.erase(dropped)
-
-## The id of the role whose back-row player the libero replaces (TeamStrategy).
-func libero_replaces_role_id() -> String:
-	return strategy.libero_replaces_role_id if strategy != null else RoleTemplates.MIDDLE_ID
 
 ## Whether the athlete may take part now (not removed for the match or this set).
 func is_available(athlete: AthleteStats) -> bool:

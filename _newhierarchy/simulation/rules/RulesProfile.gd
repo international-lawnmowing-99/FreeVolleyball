@@ -41,6 +41,8 @@ const UNLIMITED := -1
 @export var max_liberos: int = 2
 ## At or above this squad size two liberos are mandatory (rule 19.1.1); 0 means never.
 @export var two_liberos_required_from_squad: int = 13
+## Whether a libero may serve. FIVB says no; some leagues and school competitions allow it.
+@export var libero_may_serve: bool = false
 
 @export_group("Interruptions")
 ## Regular substitutions per set (rule 15.6.1); UNLIMITED for leagues that allow it.

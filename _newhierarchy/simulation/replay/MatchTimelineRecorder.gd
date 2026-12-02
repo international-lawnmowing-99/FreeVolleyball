@@ -56,6 +56,7 @@ func record_set_start(sim: MatchSimulation) -> void:
 			"positions": six,
 			"liberos": liberos,
 			"acting_libero": MatchStatsRecorder.athlete_key(match_data.acting_libero),
+			"libero_plan": match_data.libero_plan.to_dict() if match_data.libero_plan != null else {},
 			"serving": slot == serving,
 			"names": names,
 		}
