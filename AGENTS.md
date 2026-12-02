@@ -102,6 +102,10 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 
 ## Running things
 
+In a fresh cloud session, `bash tools/cloud_setup.sh` installs the project's Godot version (from the
+godot-builds GitHub releases) if it's missing, imports the project and runs the tests
+(`--no-tests` to skip them).
+
 ```bash
 # all tests (exit code 0 = pass, 1 = fail)
 godot --headless -s res://_newhierarchy/tests/run_all.gd
