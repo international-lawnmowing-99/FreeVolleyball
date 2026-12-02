@@ -24,6 +24,11 @@ var rally_replays: Array[Dictionary] = []
 ## position: {"set", "before_rally", "command"} (N0; multiplayer seam 4, ROADMAP 10.3).
 ## AI commands aren't journaled: they come from the seed. Seed + journal rebuild the match.
 var command_journal: Array[Dictionary] = []
+## The match as a timeline of events (R1), written as the match plays.
+var timeline_recorder: MatchTimelineRecorder
+var timeline: MatchTimeline:
+	get:
+		return timeline_recorder.timeline
 var workflow_log: SimulationEventLog
 var pending_rally_steps: Array[String] = []
 var pending_rally_result: Dictionary = {}
@@ -106,6 +111,7 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 	condition_tracker = MatchConditionTracker.new(team_a_match_data, team_b_match_data)
 	point_break_stage = PointBreakStage.new(workflow_log)
 	set_review_stage = SetReviewStage.new(workflow_log)
+	timeline_recorder = MatchTimelineRecorder.new(self)
 
 	team_a_initial_side = -1.0 if rng.randf() < 0.5 else 1.0
 	serving_team = team_a if rng.randf() < 0.5 else team_b
@@ -417,7 +423,9 @@ func _commit_pending_rally() -> Dictionary:
 
 	stats_recorder.record_rally_state(rally_result)
 	condition_tracker.record_rally(rally_result, team_a_match_data, team_b_match_data)
+	var score_before := [rally_result.team_a_points, rally_result.team_b_points]
 	var score_event: Dictionary = score.award_point(rally_result.point_winner)
+	timeline_recorder.record_rally(self, rally_result, score_before, score_event)
 	if workflow_log != null:
 		workflow_log.log("rally", "Rally completed.", rally_result.point_winner)
 	_echo("[Match] Rally %d winner: %s" % [rally_result.rally_number, rally_result.point_winner.teamName])
@@ -460,6 +468,7 @@ func _run_decision_point() -> void:
 				command_queue.pending.append_array(point_break_stage.decide_commands(self, slot))
 			_apply_pending(slot)
 	_run_libero_replacements()
+	timeline_recorder.record_decisions(self, last_decision_events)
 
 ## A team is incomplete (M7d, rules 6.4.3 and 7.3.1): it loses the set, or the match
 ## when it can't field six eligible players for the next set either. A team that can't
@@ -474,7 +483,8 @@ func declare_incomplete(slot: String, for_match: bool) -> void:
 		"score": [int(score.points[team_a]), int(score.points[team_b])], "applied": true}
 	var score_event := score.concede_match(team) if for_match else score.concede_set(team)
 	command_queue.events.append(event)
-	last_decision_events.append(event)
+	timeline_recorder.record_decisions(self, [event])
+	timeline_recorder.record_concession(self, score_event)
 	_handle_score_event(score_event)
 
 ## Before a set: a starter who may not play (removed for the match, M7d) is replaced by
@@ -610,6 +620,8 @@ func _run_set_break() -> void:
 	else:
 		first_server_of_set = team_b if first_server_of_set == team_a else team_a
 	serving_team = first_server_of_set
+	if not match_over:
+		timeline_recorder.record_set_start(self)
 
 func _build_pending_court_snapshots(rally_result: RallyState) -> Array[Dictionary]:
 	var snapshots: Array[Dictionary] = []

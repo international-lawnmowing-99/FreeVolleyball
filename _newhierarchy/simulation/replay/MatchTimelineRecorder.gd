@@ -1,0 +1,261 @@
+class_name MatchTimelineRecorder
+extends RefCounted
+
+## Writes a MatchSimulation's MatchTimeline as the match plays (R1): coin tosses, lineups
+## and side switches at each set, the decisions taken between rallies, and every rally's
+## line-up, touches and point. It reads what the sim already records (the rally's event
+## log and per-touch snapshots, the decision events) and never changes the match.
+##
+## The match clock is the rallies' own ball time plus fixed dead-ball gaps; it only
+## orders and spaces events for playback and isn't used by the sim.
+
+## Seconds from one rally's end to the next serve.
+const BETWEEN_RALLIES: float = 15.0
+## Seconds a substitution or a removal takes.
+const SUBSTITUTION_SECONDS: float = 10.0
+
+var timeline := MatchTimeline.new()
+var clock: float = 0.0
+var _last_team_a_side: float = 0.0
+
+func _init(sim: MatchSimulation = null) -> void:
+	if sim != null:
+		timeline.team_names = {"a": sim.team_a.teamName, "b": sim.team_b.teamName}
+
+## The start of a set: the coin toss (first set and deciding set), the change of ends
+## otherwise, and both lineups. Called at the end of the set break.
+func record_set_start(sim: MatchSimulation) -> void:
+	var set_number := sim.current_set_number()
+	if set_number > 1:
+		clock += sim.rules.set_interval_seconds
+	var side_a := _team_a_side(sim)
+	var serving := sim.slot_for_team(sim.serving_team)
+	if set_number == 1 or sim.rules.is_deciding_set(set_number):
+		var toss := _event(sim, "coin_toss", "match_start" if set_number == 1 else "deciding_set")
+		toss.details = {"first_server": serving, "team_a_side": side_a}
+		timeline.append(toss)
+	elif side_a != _last_team_a_side:
+		var switch := _event(sim, "side_switch", "set_start")
+		switch.details = {"team_a_side": side_a}
+		timeline.append(switch)
+	_last_team_a_side = side_a
+	for slot in ["a", "b"]:
+		var match_data := sim.match_data_for_slot(slot)
+		var lineup := _event(sim, "lineup", "set_start")
+		lineup.team = slot
+		var six: Array = []
+		var names := {}
+		for athlete in match_data.court_players + match_data.bench_players:
+			names[MatchStatsRecorder.athlete_key(athlete)] = "%s %s" % [athlete.firstName, athlete.lastName]
+		for athlete in match_data.court_players:
+			six.append(MatchStatsRecorder.athlete_key(athlete))
+		var liberos: Array = []
+		for libero in match_data.liberos:
+			liberos.append(MatchStatsRecorder.athlete_key(libero))
+		lineup.details = {
+			"positions": six,
+			"liberos": liberos,
+			"acting_libero": MatchStatsRecorder.athlete_key(match_data.acting_libero),
+			"serving": slot == serving,
+			"names": names,
+		}
+		timeline.append(lineup)
+
+## Commands, libero replacements and incomplete-team calls from a decision point.
+func record_decisions(sim: MatchSimulation, decision_events: Array) -> void:
+	for decision in decision_events:
+		var type := str(decision.get("type", ""))
+		if not MatchTimeline.EVENT_TYPES.has(type):
+			continue
+		var event := _event(sim, type, str(decision.get("reason", decision.get("rejected_because", ""))))
+		event.team = str(decision.get("team", ""))
+		event.rally = int(decision.get("before_rally", sim.rally_number + 1))
+		event.details = decision.duplicate(true)
+		if not bool(decision.get("applied", true)):
+			event.cause = "rejected: " + str(decision.get("rejected_because", ""))
+		timeline.append(event)
+		if bool(decision.get("applied", true)):
+			match type:
+				"timeout":
+					clock += sim.rules.timeout_seconds
+				"substitution", "forced_removal":
+					clock += SUBSTITUTION_SECONDS
+
+## A rally that has just been committed: the line-up for the serve, every touch with the
+## ball's trajectory and where everyone was, then the point (and the set or match end).
+func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, score_event: Dictionary) -> void:
+	var side_a := rally.court_side_for(rally.team_a)
+	if _last_team_a_side != 0.0 and side_a != _last_team_a_side:
+		var switch := _rally_event(rally, "side_switch", "deciding_set", score_before)
+		switch.details = {"team_a_side": side_a, "at": rally.rules.deciding_set_switch_at}
+		timeline.append(switch)
+	_last_team_a_side = side_a
+
+	var start := _rally_event(rally, "rally_start", "", score_before)
+	start.team = sim.slot_for_team(rally.serving_team)
+	start.actor = MatchStatsRecorder.athlete_key(rally.server)
+	start.players = _players_from_tracking(rally.initial_player_tracking_states)
+	timeline.append(start)
+
+	var outcomes: Array = rally.event_log.events
+	var touches: Array = rally.event_log.ball_touches
+	var contexts: Array = rally.event_log.context_snapshots
+	var origin: Vector3 = Vector3.ZERO
+	for i in range(outcomes.size()):
+		var outcome: AttemptOutcome = outcomes[i]
+		var action := str(outcome.metadata.get("action", ""))
+		var touch: Dictionary = touches[i] if i < touches.size() else {}
+		var context: Dictionary = contexts[i] if i < contexts.size() else {}
+		var flight_time := maxf(float(outcome.metadata.get("projected_flight_time", 0.0)), 0.0)
+		var event := _rally_event(rally, action if MatchTimeline.EVENT_TYPES.has(action) else "fault",
+			str(outcome.metadata.get("result", "")), score_before)
+		event.time = clock + maxf(float(context.get("timestamp", 0.0)) - flight_time, 0.0)
+		event.actor = MatchStatsRecorder.athlete_key(outcome.actor)
+		event.team = _slot_of_name(sim, str(touch.get("team_name", "")))
+		var end := _vector(touch.get("position", {}))
+		# Each touch starts where the last one sent the ball; the serve from the hand.
+		if outcome.metadata.has("flight_origin"):
+			origin = _vector(outcome.metadata["flight_origin"])
+		if flight_time > 0.0 and outcome.metadata.has("projected_velocity"):
+			event.ball = {"origin": origin, "velocity": _vector(touch.get("velocity", {})),
+				"gravity_scale": float(touch.get("topspin", 1.0)), "duration": flight_time}
+		event.players = _players_from_context(context, end)
+		event.details = _touch_details(outcome)
+		timeline.append(event)
+		origin = end
+
+	clock += rally.ball_time
+	var point := _rally_event(rally, "point", str(score_event.get("type", "point")), score_before)
+	point.team = sim.slot_for_team(rally.point_winner)
+	point.details = {"score_after": [int(sim.score.points[sim.team_a]), int(sim.score.points[sim.team_b])]}
+	timeline.append(point)
+	_record_score_event(sim, score_event)
+	clock += BETWEEN_RALLIES
+
+## Set and match ends from a score event (also used when a team is incomplete).
+func _record_score_event(sim: MatchSimulation, score_event: Dictionary) -> void:
+	var kind := str(score_event.get("type", ""))
+	if kind != "set_over" and kind != "match_over":
+		return
+	var finished: Dictionary = sim.score.previous_set_scores.back()
+	var set_end := _event(sim, "set_end", "")
+	set_end.set_number = sim.score.previous_set_scores.size()
+	set_end.team = sim.slot_for_team(score_event.get("winner"))
+	set_end.score = [int(finished[sim.team_a]), int(finished[sim.team_b])]
+	set_end.details = {"sets_won": [int(sim.score.sets_won[sim.team_a]), int(sim.score.sets_won[sim.team_b])]}
+	timeline.append(set_end)
+	if kind == "match_over":
+		var match_end := _event(sim, "match_end", "")
+		match_end.set_number = set_end.set_number
+		match_end.team = set_end.team
+		match_end.score = set_end.score.duplicate()
+		match_end.details = set_end.details.duplicate(true)
+		timeline.append(match_end)
+
+## The set and match ends a team's incompleteness or a default caused (M7d).
+func record_concession(sim: MatchSimulation, score_event: Dictionary) -> void:
+	var sets_before := timeline.of_type("set_end").size()
+	var target := sim.score.previous_set_scores.size()
+	# concede_match can finish several sets at once: record each.
+	for index in range(sets_before, target):
+		var finished: Dictionary = sim.score.previous_set_scores[index]
+		var set_end := _event(sim, "set_end", "conceded")
+		set_end.set_number = index + 1
+		set_end.score = [int(finished[sim.team_a]), int(finished[sim.team_b])]
+		set_end.team = "a" if set_end.score[0] > set_end.score[1] else "b"
+		timeline.append(set_end)
+	if str(score_event.get("type", "")) == "match_over":
+		var match_end := _event(sim, "match_end", "conceded")
+		match_end.team = sim.slot_for_team(score_event.get("winner"))
+		match_end.details = {"sets_won": [int(sim.score.sets_won[sim.team_a]), int(sim.score.sets_won[sim.team_b])]}
+		timeline.append(match_end)
+
+func _event(sim: MatchSimulation, type: String, cause: String) -> TimelineEvent:
+	var event := TimelineEvent.new()
+	event.time = clock
+	event.type = type
+	event.cause = cause
+	event.set_number = sim.current_set_number()
+	event.rally = sim.rally_number
+	event.score = [int(sim.score.points[sim.team_a]), int(sim.score.points[sim.team_b])]
+	return event
+
+func _rally_event(rally: RallyState, type: String, cause: String, score_before: Array) -> TimelineEvent:
+	var event := TimelineEvent.new()
+	event.time = clock
+	event.type = type
+	event.cause = cause
+	event.set_number = rally.set_number
+	event.rally = rally.rally_number
+	event.score = score_before.duplicate()
+	return event
+
+static func _team_a_side(sim: MatchSimulation) -> float:
+	var state := RallyState.new()
+	state.rules = sim.rules
+	state.team_a = sim.team_a
+	state.team_b = sim.team_b
+	state.set_number = sim.current_set_number()
+	state.team_a_initial_side = sim.team_a_initial_side
+	state.team_a_fifth_set_side = sim.team_a_fifth_set_side
+	return state.court_side_for(sim.team_a)
+
+static func _players_from_tracking(states: Dictionary) -> Array:
+	var players: Array = []
+	var keys := states.keys()
+	keys.sort()
+	for key in keys:
+		var state: Dictionary = states[key]
+		players.append({
+			"team": str(state.get("team_slot", "")),
+			"athlete": str(state.get("athlete_key", "")),
+			"name": str(state.get("player_name", "")),
+			"position": state.get("position", Vector3.ZERO),
+			"facing": 0.0,
+			"action": str(state.get("movement_state", state.get("phase", ""))),
+			"intent": str(state.get("movement_intent", "")),
+		})
+	return players
+
+static func _players_from_context(context: Dictionary, ball_target: Vector3) -> Array:
+	var players: Array = []
+	for team_context in context.get("teams", []):
+		if not team_context is Dictionary or team_context.is_empty():
+			continue
+		var slot := str(team_context.get("team_slot", ""))
+		for player in team_context.get("players", []):
+			var position := _vector(player.get("position", {}))
+			var movement: Dictionary = player.get("internal_state", {}).get("movement", {})
+			var to_ball := ball_target - position
+			players.append({
+				"team": slot,
+				"athlete": str(player.get("athlete_key", "")),
+				"name": str(player.get("player_name", "")),
+				"position": position,
+				"facing": atan2(to_ball.z, to_ball.x),
+				"action": str(movement.get("state", player.get("internal_state", {}).get("phase_focus", ""))),
+				"intent": str(movement.get("intent", "")),
+			})
+	return players
+
+static func _touch_details(outcome: AttemptOutcome) -> Dictionary:
+	var details := {"success": outcome.success, "terminal": outcome.terminal}
+	for key in ["serve_type", "serve_aggression", "set_quality", "set_lane", "technique", "fault", "rule",
+			"fault_kind", "reception_grade", "block_result", "lands_in", "out_kind", "serve_speed_kmh"]:
+		if outcome.metadata.has(key):
+			details[key] = outcome.metadata[key]
+	return details
+
+static func _slot_of_name(sim: MatchSimulation, team_name: String) -> String:
+	if team_name == sim.team_a.teamName:
+		return "a"
+	if team_name == sim.team_b.teamName:
+		return "b"
+	return ""
+
+static func _vector(value: Variant) -> Vector3:
+	if value is Vector3:
+		return value
+	if value is Dictionary:
+		return Vector3(float(value.get("x", 0.0)), float(value.get("y", 0.0)), float(value.get("z", 0.0)))
+	return Vector3.ZERO

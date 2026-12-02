@@ -10,7 +10,7 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 |---|---|
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
 | `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim (to move to `presentation/` in R3). |
-| `_newhierarchy/presentation/` | Future home of anything that draws a replay (empty for now). |
+| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline` (R1b's text printer so far). |
 | `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness). Not sim code. |
 | `_newhierarchy/tests/` | Headless tests and the runner. |
 | `Scripts/`, `Scenes/` | **Legacy** code: the 3D match scene with its own state machines, old world model, management UI. Reuse assets from it; don't add sim logic to it. |
@@ -116,6 +116,10 @@ godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- 
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- --matches=20 --gaps=0,10,20 --seed=1
 # with a hidden timeout effect (M7c) of +3 percentage points instead of the default 0
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- --timeout-effect=3
+
+# print a seeded match as a text timeline (R1b): every touch, point, set and decision
+godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --rallies=20
+godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --no-players
 
 # refresh the global class cache after adding or renaming a class_name, then check for import errors
 godot --headless --editor --quit

@@ -1,0 +1,64 @@
+class_name MatchTimeline
+extends RefCounted
+
+## A match as an ordered list of TimelineEvents (R1). The sim appends to it as the match
+## plays (MatchTimelineRecorder), so a viewer can follow a growing timeline (multiplayer
+## seam 6); presentation code reads it and never decides anything (AGENTS.md rule 4).
+##
+## Versioned: SCHEMA_VERSION goes up whenever an event's fields change meaning, and
+## from_dict() refuses a newer version than it knows.
+
+const SCHEMA_VERSION := 1
+
+## Every event type the sim writes.
+const EVENT_TYPES: Array[String] = [
+	# Match and set structure.
+	"coin_toss", "lineup", "side_switch", "set_end", "match_end",
+	# Between rallies.
+	"timeout", "substitution", "tactic_change", "libero_change", "libero_replacement", "set_lineup",
+	"forced_removal", "incomplete_set", "incomplete_match", "default",
+	# A rally: the teams line up, the touches, the end.
+	"rally_start", "serve", "receive", "dig", "set", "spike", "block", "fault", "landing", "net_cord", "point",
+]
+
+var schema_version: int = SCHEMA_VERSION
+var team_names: Dictionary = {"a": "", "b": ""}
+var events: Array[TimelineEvent] = []
+
+func append(event: TimelineEvent) -> void:
+	events.append(event)
+
+func size() -> int:
+	return events.size()
+
+func of_type(type: String) -> Array[TimelineEvent]:
+	var found: Array[TimelineEvent] = []
+	for event in events:
+		if event.type == type:
+			found.append(event)
+	return found
+
+func to_dict() -> Dictionary:
+	var plain: Array = []
+	for event in events:
+		plain.append(event.to_dict())
+	return {"schema_version": schema_version, "team_names": team_names.duplicate(), "events": plain}
+
+## The timeline from to_dict(), or null for an unknown (newer) schema.
+static func from_dict(data: Dictionary) -> MatchTimeline:
+	var version := int(data.get("schema_version", 0))
+	if version < 1 or version > SCHEMA_VERSION:
+		return null
+	var timeline := MatchTimeline.new()
+	timeline.schema_version = version
+	timeline.team_names = (data.get("team_names", {}) as Dictionary).duplicate()
+	for event_data in data.get("events", []):
+		timeline.events.append(TimelineEvent.from_dict(event_data))
+	return timeline
+
+## A SHA-256 of the whole timeline, for determinism and replay tests.
+func content_hash() -> String:
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(var_to_bytes(to_dict()))
+	return hashing.finish().hex_encode()

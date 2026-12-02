@@ -372,6 +372,7 @@ func _serialise_player_context(
 
 	return {
 		"player_key": player_key_for_athlete(athlete),
+		"athlete_key": MatchStatsRecorder.athlete_key(athlete),
 		"player_name": "%s %s" % [athlete.firstName, athlete.lastName],
 		"position": {
 			"x": court_position.x,
