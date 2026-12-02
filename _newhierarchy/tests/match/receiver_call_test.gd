@@ -112,12 +112,12 @@ func _seam_counts(game_read: float, communication: float, familiarity: float) ->
 		counts[call["call"]] += 1
 	return counts
 
-func _receiver(game_read: float) -> AthleteStats:
-	var athlete := AthleteStats.new()
+func _receiver(game_read: float) -> AthleteData:
+	var athlete := AthleteData.new()
 	athlete.gameRead = game_read
 	return athlete
 
-func _c(athlete: AthleteStats, distance: float) -> Dictionary:
+func _c(athlete: AthleteData, distance: float) -> Dictionary:
 	return {"athlete": athlete, "distance": distance}
 
 func _rng(seed_value: int) -> RandomNumberGenerator:

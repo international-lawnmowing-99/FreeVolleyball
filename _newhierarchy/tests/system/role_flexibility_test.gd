@@ -14,7 +14,7 @@ const RoleException = preload("res://_newhierarchy/simulation/team/roles/PlayerR
 var team_data: TeamData
 var tmd: TeamMatchData
 var block: TeamBlockStrategy
-var setter: AthleteStats
+var setter: AthleteData
 
 func before_each() -> void:
 	team_data = F.team(F.FIVE_ONE, {0: {"block": 90.0, "blockHeight": 3.3}})

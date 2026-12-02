@@ -133,8 +133,8 @@ func test_seeded_rallies_block_far_more_often_and_track_the_setter() -> void:
 
 # --- helpers ---
 
-func _athlete(game_read: float, block_height: float = 3.1) -> AthleteStats:
-	var athlete := AthleteStats.new()
+func _athlete(game_read: float, block_height: float = 3.1) -> AthleteData:
+	var athlete := AthleteData.new()
 	athlete.gameRead = game_read
 	athlete.blockHeight = block_height
 	athlete.height = 1.9
@@ -169,7 +169,7 @@ func _plan(side: float, blockers: Array) -> Dictionary:
 		lanes = {"left": [plans[2], plans[1]], "middle": [plans[1], plans[2], plans[0]], "right": [plans[0], plans[1]]}
 	return {"blockers": plans, "backcourt": [], "lane_assignments": lanes}
 
-func _plan_for(plan: Dictionary, athlete: AthleteStats) -> Dictionary:
+func _plan_for(plan: Dictionary, athlete: AthleteData) -> Dictionary:
 	for entry in plan["blockers"]:
 		if entry.get("athlete") == athlete:
 			return entry

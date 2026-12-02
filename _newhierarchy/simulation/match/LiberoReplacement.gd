@@ -46,13 +46,13 @@ static func designate(match_data: TeamMatchData, rules: RulesProfile) -> void:
 	if match_data.liberos.is_empty():
 		var preferred := match_data.strategy.libero_count_preference if match_data.strategy != null else 1
 		var count := libero_count(match_data.squad_size(), rules, preferred)
-		var candidates: Array[AthleteStats] = match_data.bench_players.duplicate()
+		var candidates: Array[AthleteData] = match_data.bench_players.duplicate()
 		var role := match_data.libero_role
-		candidates.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool:
+		candidates.sort_custom(func(x: AthleteData, y: AthleteData) -> bool:
 			return RoleFit.fit(x, role) > RoleFit.fit(y, role))
-		var chosen: Array[AthleteStats] = candidates.slice(0, mini(count, candidates.size()))
+		var chosen: Array[AthleteData] = candidates.slice(0, mini(count, candidates.size()))
 		# The better passer first: the plan's receiving libero.
-		chosen.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool: return float(x.reception) > float(y.reception))
+		chosen.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return float(x.reception) > float(y.reception))
 		match_data.liberos.assign(chosen)
 	var plan: LiberoPlan = match_data.strategy.libero_plan if match_data.strategy != null else null
 	if plan == null:
@@ -102,7 +102,7 @@ static func withdraw(match_data: TeamMatchData, next_rally: int) -> Dictionary:
 ## LIBERO_CHANGE: the team plays with `new_libero` in every situation from now on. If the
 ## other libero is on court they swap now (a libero exchange) when the pacing rule allows,
 ## else at the next decision point that does. `next_rally` is the rally about to start.
-static func change_acting(match_data: TeamMatchData, new_libero: AthleteStats, next_rally: int = -1) -> Dictionary:
+static func change_acting(match_data: TeamMatchData, new_libero: AthleteData, next_rally: int = -1) -> Dictionary:
 	var index := match_data.liberos.find(new_libero)
 	if index < 0:
 		return {}
@@ -124,7 +124,7 @@ static func change_acting(match_data: TeamMatchData, new_libero: AthleteStats, n
 
 ## The libero the plan uses in `situation` (LiberoPlan.RECEIVING or SERVING), or null:
 ## the plan's libero if available, else another available libero.
-static func libero_for(match_data: TeamMatchData, situation: String) -> AthleteStats:
+static func libero_for(match_data: TeamMatchData, situation: String) -> AthleteData:
 	var plan := match_data.libero_plan if match_data.libero_plan != null else LiberoPlan.standard()
 	var index := plan.libero_index(situation)
 	if index < 0:
@@ -138,9 +138,9 @@ static func libero_for(match_data: TeamMatchData, situation: String) -> AthleteS
 
 ## The back-row player the libero should be replacing for the next rally, by the plan's
 ## priorities, or null. The libero's own spot counts as the replaced player's.
-static func replacement_target(match_data: TeamMatchData, serving: bool) -> AthleteStats:
+static func replacement_target(match_data: TeamMatchData, serving: bool) -> AthleteData:
 	var plan := match_data.libero_plan if match_data.libero_plan != null else LiberoPlan.standard()
-	var candidates: Array[AthleteStats] = []
+	var candidates: Array[AthleteData] = []
 	for index in range(match_data.court_players.size()):
 		if _must_leave(match_data, index + 1, serving):
 			continue
@@ -156,9 +156,9 @@ static func replacement_target(match_data: TeamMatchData, serving: bool) -> Athl
 			return found
 	return null
 
-static func _match(match_data: TeamMatchData, candidates: Array[AthleteStats], wanted: String) -> AthleteStats:
+static func _match(match_data: TeamMatchData, candidates: Array[AthleteData], wanted: String) -> AthleteData:
 	if wanted == LiberoPlan.WEAKEST_PASSER:
-		var weakest: AthleteStats = null
+		var weakest: AthleteData = null
 		for athlete in candidates:
 			if _is_setter(match_data, athlete):
 				continue
@@ -176,15 +176,15 @@ static func _match(match_data: TeamMatchData, candidates: Array[AthleteStats], w
 			return athlete
 	return null
 
-static func _is_setter(match_data: TeamMatchData, athlete: AthleteStats) -> bool:
+static func _is_setter(match_data: TeamMatchData, athlete: AthleteData) -> bool:
 	return _role_of(match_data, athlete).set_priority == PlayerRoleDefinition.SetPriority.PRIMARY
 
-static func _slot_of(match_data: TeamMatchData, athlete: AthleteStats) -> int:
+static func _slot_of(match_data: TeamMatchData, athlete: AthleteData) -> int:
 	if athlete == match_data.libero_replaced:
 		return match_data.libero_replaced_slot
 	return RoleResolver.slot_for(match_data, athlete)
 
-static func _role_of(match_data: TeamMatchData, athlete: AthleteStats) -> PlayerRoleDefinition:
+static func _role_of(match_data: TeamMatchData, athlete: AthleteData) -> PlayerRoleDefinition:
 	if athlete == match_data.libero_replaced and match_data.libero_replaced_slot >= 0:
 		return RoleResolver.system_for(match_data).role_for_slot(match_data.libero_replaced_slot)
 	return RoleResolver.role_of(match_data, athlete)
@@ -194,7 +194,7 @@ static func _role_of(match_data: TeamMatchData, athlete: AthleteStats) -> Player
 static func _must_leave(match_data: TeamMatchData, position: int, serving: bool) -> bool:
 	return CourtCoordinateSystem.is_front_court(position) or (position == 1 and serving and not match_data.libero_may_serve)
 
-static func _swap_in(match_data: TeamMatchData, libero: AthleteStats, target: AthleteStats, next_rally: int) -> Dictionary:
+static func _swap_in(match_data: TeamMatchData, libero: AthleteData, target: AthleteData, next_rally: int) -> Dictionary:
 	var index := match_data.court_players.find(target)
 	match_data.libero_replaced_slot = RoleResolver.slot_for(match_data, target)
 	match_data.court_players[index] = libero
@@ -227,7 +227,7 @@ static func _swap_out(match_data: TeamMatchData, next_rally: int) -> Dictionary:
 	return _event(match_data, "out", libero, returning, index + 1, next_rally)
 
 ## One libero for the other in the same spot (19.3.2.2); the replaced player stays the same.
-static func _exchange(match_data: TeamMatchData, incoming: AthleteStats, next_rally: int) -> Dictionary:
+static func _exchange(match_data: TeamMatchData, incoming: AthleteData, next_rally: int) -> Dictionary:
 	var outgoing := match_data.libero_on_court
 	var index := match_data.court_players.find(outgoing)
 	match_data.court_players[index] = incoming
@@ -243,7 +243,7 @@ static func _exchange(match_data: TeamMatchData, incoming: AthleteStats, next_ra
 	event["libero_out"] = MatchStatsRecorder.athlete_key(outgoing)
 	return event
 
-static func _event(match_data: TeamMatchData, direction: String, libero: AthleteStats, player: AthleteStats,
+static func _event(match_data: TeamMatchData, direction: String, libero: AthleteData, player: AthleteData,
 		position: int, next_rally: int) -> Dictionary:
 	return {
 		"type": EVENT_TYPE,

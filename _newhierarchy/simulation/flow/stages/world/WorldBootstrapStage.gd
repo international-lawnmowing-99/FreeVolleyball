@@ -24,7 +24,7 @@ func create_initial_world(world: SimulationWorldState, rng: RandomNumberGenerato
 	generate_professional_teams(world)
 	for team in world.professional_teams:
 		assign_team_strategic_preferences(team)
-		negotiate_contracts(team, world.free_agents)
+		negotiate_contracts(team, world.free_agent_players)
 		#apply_international_player_limits(team)
 		#finalise_roster(team)
 		allocate_team_budget(team)
@@ -33,7 +33,7 @@ func create_initial_world(world: SimulationWorldState, rng: RandomNumberGenerato
 func generate_professional_athletes(_world: SimulationWorldState) -> void:
 	event_log.log("world", "Generating professional athletes distributed around the world.")
 	# TODO: Create athletes with nationality, age, current ability, potential, and location.
-	# TODO: Add athletes to world.athletes and world.free_agents.
+	# TODO: Add athletes to world.players and world.free_agent_players.
 
 func generate_professional_teams(_world: SimulationWorldState) -> void:
 	event_log.log("world", "Generating professional teams.")

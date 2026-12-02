@@ -16,8 +16,8 @@ const L := RoleTemplates.LIBERO_ID
 ## across from them in 4, outsides in 2 and 5, middles in 3 and 6.
 const FIVE_ONE: Array[String] = [S, OH, MB, OPP, OH, MB]
 
-static func athlete(name: String, rotation_position: int = 1, overrides: Dictionary = {}) -> AthleteStats:
-	var stats := AthleteStats.new()
+static func athlete(name: String, rotation_position: int = 1, overrides: Dictionary = {}) -> AthleteData:
+	var stats := AthleteData.new()
 	stats.firstName = name
 	stats.lastName = "Test"
 	stats.serve = 50.0
@@ -33,7 +33,7 @@ static func athlete(name: String, rotation_position: int = 1, overrides: Diction
 	stats.gameRead = 0.6
 	stats.stamina = 0.5
 	stats.rotationPosition = rotation_position
-	# `AthleteStats.set` is a rating that hides `Object.set()`, so write through an
+	# `AthleteData.set` is a rating that hides `Object.set()`, so write through an
 	# untyped reference by key.
 	var untyped: Variant = stats
 	untyped["set"] = 50.0
@@ -51,7 +51,7 @@ static func team(kinds: Array = FIVE_ONE, overrides: Dictionary = {}) -> TeamDat
 	team_data.teamName = "T"
 	team_data.active_system = RoleTemplates.system_from(ids, "test-system", "Test")
 	team_data.teamStrategy.configure_system(team_data.active_system)
-	var players: Array[AthleteStats] = []
+	var players: Array[AthleteData] = []
 	for i in range(kinds.size()):
 		players.append(athlete("P%d" % (i + 1), i + 1, overrides.get(i, {})))
 	team_data.courtPlayers = players
@@ -67,11 +67,11 @@ static func match_data(team_data: TeamData) -> TeamMatchData:
 	return tmd
 
 ## The built-in template id of the athlete's role in this match ("" for none).
-static func kind(tmd: TeamMatchData, player: AthleteStats) -> String:
+static func kind(tmd: TeamMatchData, player: AthleteData) -> String:
 	return RoleResolver.role_of(tmd, player).id if RoleResolver.slot_for(tmd, player) >= 0 else ""
 
 ## The court player at a rotation position.
-static func at(tmd: TeamMatchData, rotation_position: int) -> AthleteStats:
+static func at(tmd: TeamMatchData, rotation_position: int) -> AthleteData:
 	for player in tmd.court_players:
 		if player.rotationPosition == rotation_position:
 			return player

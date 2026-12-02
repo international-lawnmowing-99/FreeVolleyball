@@ -7,7 +7,7 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 func test_chances_follow_the_action() -> void:
-	var hitter := AthleteStats.new()
+	var hitter := AthleteData.new()
 	hitter.height = 1.95
 	hitter.verticalJump = 0.85
 	var ideal := SpikeJump.ideal_contact_distance(hitter, false)
@@ -22,7 +22,7 @@ func test_chances_follow_the_action() -> void:
 func test_a_hitter_net_touch_gives_the_blockers_the_point() -> void:
 	var sim := _sim(81)
 	var ctx := sim._create_rally_context()
-	var attacker: AthleteStats = ctx.team_with_ball_match_data.court_players[3]
+	var attacker: AthleteData = ctx.team_with_ball_match_data.court_players[3]
 	ctx.chosen_set_option = {"contact_position": CourtGeometry.to_world(Vector3(0.6, 3.2, 1.0), ctx.court_side_for(ctx.team_with_ball))}
 	sim.rally_engine.net_fault_scale = 1000.0
 	check(sim.rally_engine._hitter_net_fault(ctx, attacker), "forced")
@@ -34,7 +34,7 @@ func test_a_hitter_net_touch_gives_the_blockers_the_point() -> void:
 func test_a_blocker_net_fault_gives_the_attackers_the_point() -> void:
 	var sim := _sim(82)
 	var ctx := sim._create_rally_context()
-	var blocker: AthleteStats = ctx.team_without_ball_match_data.court_players[2]  # position 3, front row
+	var blocker: AthleteData = ctx.team_without_ball_match_data.court_players[2]  # position 3, front row
 	ctx.chosen_set_option = {"contact_position": CourtGeometry.to_world(Vector3(1.0, 3.2, 3.0), ctx.court_side_for(ctx.team_with_ball))}
 	var outcome := BlockOutcome.new()
 	outcome.metadata["result"] = AttemptResults.BLOCK_DEFLECTION
@@ -47,7 +47,7 @@ func test_a_blocker_net_fault_gives_the_attackers_the_point() -> void:
 func test_a_back_row_block_is_a_fault() -> void:
 	var sim := _sim(83)
 	var ctx := sim._create_rally_context()
-	var back_row: AthleteStats = ctx.team_without_ball_match_data.court_players[0]  # position 1
+	var back_row: AthleteData = ctx.team_without_ball_match_data.court_players[0]  # position 1
 	var outcome := BlockOutcome.new()
 	outcome.metadata["result"] = AttemptResults.BLOCK_KILL
 	check(sim.rally_engine._block_rule_fault(ctx, back_row, outcome), "a back-row player completed a block")

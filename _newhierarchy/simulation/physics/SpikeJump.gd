@@ -56,29 +56,29 @@ static func share_for_drift(vertical_jump: float, drift: float) -> float:
 	var d: float = maxf(drift, 0.0)
 	return d * d / (d * d + two_jump * two_jump)
 
-static func hand_forward(athlete: AthleteStats) -> float:
+static func hand_forward(athlete: AthleteData) -> float:
 	return _height(athlete) * HAND_FORWARD_PER_HEIGHT
 
-static func landing_body_front(athlete: AthleteStats) -> float:
+static func landing_body_front(athlete: AthleteData) -> float:
 	return _height(athlete) * LANDING_BODY_FRONT_PER_HEIGHT
 
 ## Closest front-row contact (hand) to the net for a given horizontal share: the body
 ## drifts `drift` further after contact and must still land clear of the net.
-static func front_row_contact_distance(athlete: AthleteStats, share: float) -> float:
+static func front_row_contact_distance(athlete: AthleteData, share: float) -> float:
 	return drift_to_apex(_jump(athlete), share) + landing_body_front(athlete) + NET_MARGIN - hand_forward(athlete)
 
 ## Contact for a back-row attack that takes off just behind the attack line.
-static func back_row_contact_distance(athlete: AthleteStats, share: float) -> float:
+static func back_row_contact_distance(athlete: AthleteData, share: float) -> float:
 	return CourtGeometry.ATTACK_LINE + BACK_ROW_TAKEOFF_MARGIN - drift_to_apex(_jump(athlete), share) - hand_forward(athlete)
 
 ## Where the hitter took off, metres from the net, for a contact at `contact_distance`
 ## with `share` of the take-off energy horizontal: the centre of mass drifts forward to
 ## the apex and the hand is ahead of it (inverse of back_row_contact_distance).
-static func takeoff_distance(athlete: AthleteStats, contact_distance: float, share: float) -> float:
+static func takeoff_distance(athlete: AthleteData, contact_distance: float, share: float) -> float:
 	return contact_distance + drift_to_apex(_jump(athlete), share) + hand_forward(athlete)
 
 ## Where the hitter wants to meet a good set, metres from the net.
-static func ideal_contact_distance(athlete: AthleteStats, back_row: bool) -> float:
+static func ideal_contact_distance(athlete: AthleteData, back_row: bool) -> float:
 	if back_row:
 		return back_row_contact_distance(athlete, BACK_HORIZONTAL_SHARE)
 	return front_row_contact_distance(athlete, FRONT_HORIZONTAL_SHARE)
@@ -86,25 +86,25 @@ static func ideal_contact_distance(athlete: AthleteStats, back_row: bool) -> flo
 ## The closest legal, safe contact. A front-row hitter can jump straight up (no drift) for
 ## a tight set; a back-row hitter must take off behind the line and can broad-jump forward
 ## at most MAX_HORIZONTAL_SHARE.
-static func min_contact_distance(athlete: AthleteStats, back_row: bool) -> float:
+static func min_contact_distance(athlete: AthleteData, back_row: bool) -> float:
 	if back_row:
 		return CourtGeometry.ATTACK_LINE - drift_to_apex(_jump(athlete), MAX_HORIZONTAL_SHARE) - hand_forward(athlete)
 	return front_row_contact_distance(athlete, 0.0)
 
 ## The horizontal share a hitter can use when contacting at `distance` from the net
 ## (front row: as much drift as the gap allows, up to the maximum).
-static func usable_share(athlete: AthleteStats, distance: float, back_row: bool) -> float:
+static func usable_share(athlete: AthleteData, distance: float, back_row: bool) -> float:
 	if back_row:
 		return BACK_HORIZONTAL_SHARE
 	var drift: float = distance + hand_forward(athlete) - landing_body_front(athlete) - NET_MARGIN
 	return minf(share_for_drift(_jump(athlete), drift), MAX_HORIZONTAL_SHARE)
 
 ## Extra ball speed from the hitter's forward momentum.
-static func momentum_speed_bonus(athlete: AthleteStats, share: float) -> float:
+static func momentum_speed_bonus(athlete: AthleteData, share: float) -> float:
 	return MOMENTUM_TRANSFER * horizontal_takeoff_speed(_jump(athlete), share)
 
-static func _height(athlete: AthleteStats) -> float:
+static func _height(athlete: AthleteData) -> float:
 	return float(athlete.height) if athlete != null and athlete.height > 0.0 else DEFAULT_HEIGHT
 
-static func _jump(athlete: AthleteStats) -> float:
+static func _jump(athlete: AthleteData) -> float:
 	return float(athlete.verticalJump) if athlete != null and athlete.verticalJump > 0.0 else DEFAULT_JUMP

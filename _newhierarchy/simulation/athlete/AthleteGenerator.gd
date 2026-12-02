@@ -8,7 +8,7 @@ class_name AthleteGenerator
 ## placeholders until W2 (talent pool model) replaces them.
 
 const DEFAULT_SQUAD_SIZE := 12
-## Reference year for date-of-birth generation (matches the old Populate code).
+## Ages are drawn as of this year; birth dates count back from it (the old Populate code's).
 const REFERENCE_YEAR := 2023
 const MIN_AGE := 17
 const AGE_SPREAD := 28
@@ -16,23 +16,31 @@ const AGE_SPREAD := 28
 const PYRAMID_PEAK_AGE := 25.0
 const PYRAMID_SPREAD := 4.5
 const PYRAMID_MAX_AGE := 38
+## Potential (F4 placeholder until A1): athletes keep improving until this age, gaining
+## between these many overall points per year left.
+const DEVELOPMENT_END_AGE := 27
+const HEADROOM_PER_YEAR_MIN := 0.5
+const HEADROOM_PER_YEAR_MAX := 2.0
 ## Arm-length factor of the current placeholder model ("new new woman").
 const ARM_FACTOR_SPIKE := 1.25
 const ARM_FACTOR_BLOCK := 1.2
 
+## `make_athlete` builds the empty athlete to fill (it must return an AthleteData). The
+## legacy scenes pass their own subclass's constructor; the sim leaves it empty.
 static func generate_squad(rng: RandomNumberGenerator, first_names: Array[String], last_names: Array[String],
-		count: int = DEFAULT_SQUAD_SIZE) -> Array[AthleteStats]:
-	var squad: Array[AthleteStats] = []
+		count: int = DEFAULT_SQUAD_SIZE, make_athlete: Callable = Callable()) -> Array[AthleteData]:
+	var squad: Array[AthleteData] = []
 	for _i in range(count):
-		squad.append(generate_athlete(rng, first_names, last_names))
+		var into: AthleteData = make_athlete.call() if make_athlete.is_valid() else null
+		squad.append(generate_athlete(rng, first_names, last_names, -1.0, -1, into))
 	return squad
 
 ## Athletes for one nation (W2): their base skill drawn from the nation's talent pool
 ## (normal around `mean_skill`, on the same scale as the default draw, whose mean is 25),
 ## ages from a pyramid peaking in the mid-twenties, and their nationality.
 static func generate_for_nation(rng: RandomNumberGenerator, nation_id: String, count: int, mean_skill: float,
-		skill_spread: float, first_names: Array[String], last_names: Array[String]) -> Array[AthleteStats]:
-	var athletes: Array[AthleteStats] = []
+		skill_spread: float, first_names: Array[String], last_names: Array[String]) -> Array[AthleteData]:
+	var athletes: Array[AthleteData] = []
 	for _i in range(count):
 		var skill := clampf(rng.randfn(mean_skill, skill_spread), 0.0, 60.0)
 		var age := clampi(roundi(rng.randfn(PYRAMID_PEAK_AGE, PYRAMID_SPREAD)), MIN_AGE, PYRAMID_MAX_AGE)
@@ -42,8 +50,8 @@ static func generate_for_nation(rng: RandomNumberGenerator, nation_id: String, c
 	return athletes
 
 static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[String], last_names: Array[String],
-		base_skill: float = -1.0, fixed_age: int = -1) -> AthleteStats:
-	var stats := AthleteStats.new()
+		base_skill: float = -1.0, fixed_age: int = -1, into: AthleteData = null) -> AthleteData:
+	var stats := into if into != null else AthleteData.new()
 	var skill := _sum_of(rng, 5, 0.0, 10.0) if base_skill < 0.0 else base_skill
 
 	stats.firstName = _pick_name(rng, first_names, "Player")
@@ -68,9 +76,23 @@ static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[Stri
 
 	var age := MIN_AGE + rng.randi() % AGE_SPREAD if fixed_age < 0 else fixed_age
 	stats.stamina = rng.randf()
-	stats.dob["year"] = REFERENCE_YEAR - age
 	stats.gameRead = skill / 50.0 + rng.randf() / 2.0 * age / float(MIN_AGE + AGE_SPREAD)
+	_add_f4_traits(stats, age)
 	return stats
+
+## Birth date, potential and hidden traits (F4). They come from an RNG seeded by the
+## athlete's ID rather than the shared one, so adding them left every existing seeded
+## world, squad and match exactly as it was.
+static func _add_f4_traits(athlete: AthleteData, age: int) -> void:
+	var traits := RandomNumberGenerator.new()
+	traits.seed = athlete.athlete_id.hash()
+	var born_year := REFERENCE_YEAR - age
+	var day_of_year := traits.randi_range(0, 364 if not GameDate.is_leap_year(born_year) else 365)
+	athlete.birth_date = GameDate.from_ymd(born_year, 1, 1) + day_of_year
+	var years_left := maxi(DEVELOPMENT_END_AGE - age, 0)
+	athlete.potential = athlete.overall() \
+			+ years_left * traits.randf_range(HEADROOM_PER_YEAR_MIN, HEADROOM_PER_YEAR_MAX)
+	athlete.temperament = clampf(traits.randfn(0.5, 0.15), 0.0, 1.0)
 
 static func _sum_of(rng: RandomNumberGenerator, rolls: int, low: float, high: float) -> float:
 	var total := 0.0

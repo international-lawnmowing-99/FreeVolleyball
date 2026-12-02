@@ -1,3 +1,84 @@
 extends Resource
-
 class_name AthleteData
+
+## An athlete as the world knows them (F4): identity, physicals, skills, development and
+## hidden traits. Everything exported here is what a save keeps.
+##
+## Fields copied from the legacy athlete class (`Scripts/World/`) keep their names
+## (`firstName`, `verticalJump`, …) so the legacy match scene, whose athlete class now
+## extends this one, keeps working; fields added in F4 use snake_case.
+##
+## A match never writes to the world's athlete: `TeamMatchData` plays with its own copies,
+## and the per-match runtime state (rotation spot, fatigue, statistics) lives on those
+## copies, in `MatchConditionTracker` and in `MatchStatsRecorder` (AGENTS.md sim rule 6).
+
+# --- Identity ---------------------------------------------------------------
+
+## Stable ID that stats, commands and saves use. Generated from the world's RNG.
+@export var athlete_id: String = ""
+@export var firstName: String
+@export var lastName: String
+## Nation id (NationData.id) the athlete plays for (W2). Empty for athletes made outside a world.
+@export var nationality_id: String = ""
+## Date of birth as a `GameDate` day number (days since 1 January 2000; negative before).
+@export var birth_date: int = 0
+
+# --- Physicals (metres, metres per second) ----------------------------------
+
+@export var height: float
+@export var verticalJump: float
+## Top running speed.
+@export var speed: float
+## 0–1: how slowly jump capacity drains during a match (JumpDecayModel).
+@export var stamina: float
+## Reach heights, derived from height, arm length and jump at generation.
+@export var spikeHeight: float
+@export var blockHeight: float
+@export var digHeight: float
+@export var standingSetHeight: float
+@export var jumpSetHeight: float
+
+# --- Skills (roughly 0–100) -------------------------------------------------
+
+@export var serve: float
+@export var reception: float
+@warning_ignore("shadowed_variable_base_class")
+@export var set: float
+@export var dump: float
+@export var spike: float
+@export var block: float
+## How well the athlete reads play (roughly 0–1.5; perception, composure).
+@export var gameRead: float
+
+# --- Development (A1) -------------------------------------------------------
+
+## The `WorldGenerator.overall()` rating this athlete could reach at their best. A
+## placeholder until A1 models development curves per attribute.
+@export var potential: float = 0.0
+
+# --- Hidden traits ----------------------------------------------------------
+
+## 0–1, 0.5 average. How hot-headed the athlete is: drives misconduct and sanctions (P6).
+## Never shown to managers directly (G3 fog of war).
+@export var temperament: float = 0.5
+
+# --- Per-match runtime (not saved) ------------------------------------------
+
+## Position 1–6 in the rotation (1 is the server). Set on the starting six by
+## `TeamData.select_starting_lineup()`, and in a match on `TeamMatchData`'s copies only.
+var rotationPosition: int
+
+## One number for how good an athlete is now: the mean of the five skills, a little more
+## for reach. Ranks players for rosters and measures potential; not a sim rating.
+func overall() -> float:
+	return (serve + reception + set + spike + block) / 5.0 + 10.0 * (spikeHeight - 3.0)
+
+## Whole years old on the given `GameDate` day.
+func age_on(day_number: int) -> int:
+	var born := GameDate.to_ymd(birth_date)
+	var today := GameDate.to_ymd(day_number)
+	var age: int = int(today["year"]) - int(born["year"])
+	if int(today["month"]) < int(born["month"]) \
+			or (int(today["month"]) == int(born["month"]) and int(today["day"]) < int(born["day"])):
+		age -= 1
+	return age

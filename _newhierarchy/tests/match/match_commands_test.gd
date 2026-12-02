@@ -14,7 +14,7 @@ func test_substitution_and_reentry_rules() -> void:
 	var starter := data.court_players[2]
 	var sub := data.bench_players[0]
 	var other_sub := data.bench_players[1]
-	var liberos: Array[AthleteStats] = []
+	var liberos: Array[AthleteData] = []
 
 	check_eq(_try(ledger, data, liberos, starter, sub), "", "starter off, substitute on")
 	check(_try(ledger, data, liberos, sub, other_sub) != "", "a substitute can only be replaced by their starter")
@@ -29,7 +29,7 @@ func test_substitution_and_reentry_rules() -> void:
 func test_six_substitutions_per_set() -> void:
 	var data := _match_data(4)
 	var ledger := TeamSetLedger.new(1, data.court_players)
-	var liberos: Array[AthleteStats] = []
+	var liberos: Array[AthleteData] = []
 	for i in range(3):
 		check_eq(_try(ledger, data, liberos, data.court_players[i], data.bench_players[0]), "", "sub %d" % (i + 1))
 	# Three swaps so far; bringing the three starters back makes six.
@@ -44,7 +44,7 @@ func test_six_substitutions_per_set() -> void:
 func test_liberos_are_not_substituted() -> void:
 	var data := _match_data(5)
 	var ledger := TeamSetLedger.new(1, data.court_players)
-	var liberos: Array[AthleteStats] = [data.bench_players[0]]
+	var liberos: Array[AthleteData] = [data.bench_players[0]]
 	check(ledger.validate_substitution(data.court_players, data.bench_players, liberos,
 		data.court_players[0], data.bench_players[0]).contains("libero"), "libero refused")
 
@@ -162,7 +162,7 @@ func test_human_lineup_at_set_break() -> void:
 		sim.play_point()
 	# Between sets: the human picks a new six from the squad, in a new order.
 	var data := sim.match_data_for_slot("b")
-	var squad: Array[AthleteStats] = data.court_players + data.bench_players
+	var squad: Array[AthleteData] = data.court_players + data.bench_players
 	var six: Array[String] = []
 	for i in range(6):
 		six.append(MatchStatsRecorder.athlete_key(squad[squad.size() - 1 - i]))
@@ -199,16 +199,15 @@ func test_ai_timeout_on_a_run() -> void:
 
 # --- helpers ---
 
-## Legacy role labels and rotation spots of the club's own athletes, which a match must
-## not write.
+## Rotation spots of the club's own athletes, which a match must not write.
 func _world_state(team: TeamData) -> Array:
 	var state: Array = []
 	for athlete in team.matchPlayers:
-		state.append([int(athlete.role), athlete.rotationPosition])
+		state.append(athlete.rotationPosition)
 	return state
 
-func _try(ledger: TeamSetLedger, data: TeamMatchData, liberos: Array[AthleteStats],
-		outgoing: AthleteStats, incoming: AthleteStats) -> String:
+func _try(ledger: TeamSetLedger, data: TeamMatchData, liberos: Array[AthleteData],
+		outgoing: AthleteData, incoming: AthleteData) -> String:
 	var problem := ledger.validate_substitution(data.court_players, data.bench_players, liberos, outgoing, incoming)
 	if problem.is_empty():
 		ledger.record_substitution(outgoing, incoming)

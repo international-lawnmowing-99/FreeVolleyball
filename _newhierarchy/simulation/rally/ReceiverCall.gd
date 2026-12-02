@@ -38,8 +38,8 @@ const NEUTRAL: float = 0.5
 ## How much harder the pass is for the player who wins a collision.
 const COLLISION_DIFFICULTY: float = 0.35
 
-## `candidates`: [{"athlete": AthleteStats, "distance": float}, ...] in any order.
-## Returns {"taker": AthleteStats or null, "call": CLEAN | CALLED | SORTED | COLLISION |
+## `candidates`: [{"athlete": AthleteData, "distance": float}, ...] in any order.
+## Returns {"taker": AthleteData or null, "call": CLEAN | CALLED | SORTED | COLLISION |
 ## BOTH_LEAVE, "contested": [the two receivers in the seam], "extra_difficulty": float}.
 static func resolve(candidates: Array, rng: RandomNumberGenerator, communication: float = NEUTRAL, familiarity: float = NEUTRAL) -> Dictionary:
 	var sorted: Array = candidates.duplicate()
@@ -55,14 +55,14 @@ static func resolve(candidates: Array, rng: RandomNumberGenerator, communication
 	var nearest_says_mine: bool = _says_mine(nearest, other, rng)
 	var other_says_mine: bool = _says_mine(other, nearest, rng)
 	if nearest_says_mine != other_says_mine:
-		var caller: AthleteStats = nearest["athlete"] if nearest_says_mine else other["athlete"]
+		var caller: AthleteData = nearest["athlete"] if nearest_says_mine else other["athlete"]
 		return {"taker": caller, "call": CALLED, "contested": contested, "extra_difficulty": 0.0}
 	if rng.randf() < sort_chance(communication, familiarity):
 		return {"taker": nearest["athlete"], "call": SORTED, "contested": contested, "extra_difficulty": 0.0}
 	if nearest_says_mine:
 		# Both go for it: whoever gets there first plays it, nearer more often.
 		var near_share: float = float(other["distance"]) / maxf(float(nearest["distance"]) + float(other["distance"]), 0.01)
-		var taker: AthleteStats = nearest["athlete"] if rng.randf() < near_share else other["athlete"]
+		var taker: AthleteData = nearest["athlete"] if rng.randf() < near_share else other["athlete"]
 		return {"taker": taker, "call": COLLISION, "contested": contested, "extra_difficulty": COLLISION_DIFFICULTY}
 	return {"taker": null, "call": BOTH_LEAVE, "contested": contested, "extra_difficulty": 0.0}
 
@@ -73,7 +73,7 @@ static func sort_chance(communication: float, familiarity: float) -> float:
 
 ## A receiver's own call: their read of the two distances, each off by their misjudgement.
 static func _says_mine(me: Dictionary, teammate: Dictionary, rng: RandomNumberGenerator) -> bool:
-	var athlete: AthleteStats = me["athlete"]
+	var athlete: AthleteData = me["athlete"]
 	var read: float = clampf(float(athlete.gameRead) / 2.0, 0.0, 1.0) if athlete != null else 0.5
 	var misread: float = MISREAD_BEST + MISREAD_SPREAD * (1.0 - read)
 	var mine: float = float(me["distance"]) + rng.randfn(0.0, misread)

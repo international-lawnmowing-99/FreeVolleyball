@@ -44,7 +44,7 @@ func run_training_phase(team: TeamData, plan: TeamSeasonPlan) -> void:
 func prepare_match(team: TeamData, plan: TeamSeasonPlan, opponent: TeamData) -> void:
 	match_preparation.prepare_for_match(team, plan, opponent)
 
-func apply_rally_load(player: AthleteStats, ctx: RallyState) -> void:
+func apply_rally_load(player: AthleteData, ctx: RallyState) -> void:
 	load_tracking.apply_rally_load(player, ctx)
 
 func run_point_break(team: TeamData) -> void:

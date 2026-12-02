@@ -119,13 +119,13 @@ func _started(seed_value: int) -> MatchSimulation:
 
 ## Applies a removal of `athlete` straight away (as the decision point would) and returns
 ## its event.
-func _remove(sim: MatchSimulation, athlete: AthleteStats, why: String) -> Dictionary:
+func _remove(sim: MatchSimulation, athlete: AthleteData, why: String) -> Dictionary:
 	var command := MatchCommand.forced_removal("a", MatchStatsRecorder.athlete_key(athlete), why)
 	var problem := sim.command_queue.validate(sim, command)
 	check_eq(problem, "", "removal accepted")
 	return sim.command_queue.apply(sim, command)
 
-func _court_non_libero(data: TeamMatchData) -> AthleteStats:
+func _court_non_libero(data: TeamMatchData) -> AthleteData:
 	for athlete in data.court_players:
 		if not data.is_libero(athlete):
 			return athlete

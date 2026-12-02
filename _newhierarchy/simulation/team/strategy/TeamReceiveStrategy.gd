@@ -20,12 +20,12 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 ## The receiver is whoever in the reception formation covers the spot the serve lands
 ## on: the nearest of `receiver_candidates_for_ball`. When two of them are about equally
 ## near, the rally engine lets them call it between them (ReceiverCall, M3c).
-func choose_passer_for_ball(team_match_data: TeamMatchData, ball_position: Vector3, team_side: float) -> AthleteStats:
+func choose_passer_for_ball(team_match_data: TeamMatchData, ball_position: Vector3, team_side: float) -> AthleteData:
 	var candidates: Array = receiver_candidates_for_ball(team_match_data, ball_position, team_side)
 	if candidates.is_empty():
 		var players := team_strategy.players_for(team_match_data)
 		return players[0] if not players.is_empty() else null
-	var passer: AthleteStats = candidates[0]["athlete"]
+	var passer: AthleteData = candidates[0]["athlete"]
 	var shortest: float = INF
 	for candidate in candidates:
 		if float(candidate["distance"]) < shortest:
@@ -43,7 +43,7 @@ func receiver_candidates_for_ball(team_match_data: TeamMatchData, ball_position:
 	if players.is_empty() or team_match_data == null or ball_position == Vector3.ZERO:
 		return []
 	var landing_local := CourtGeometry.to_team_relative(ball_position, team_side)
-	var receivers: Array[AthleteStats] = _covering_zone(team_match_data, team_match_data.get_serve_receive_candidates(), landing_local)
+	var receivers: Array[AthleteData] = _covering_zone(team_match_data, team_match_data.get_serve_receive_candidates(), landing_local)
 	if receivers.is_empty():
 		receivers = players
 	var candidates: Array = []
@@ -60,9 +60,9 @@ func receiver_candidates_for_ball(team_match_data: TeamMatchData, ball_position:
 
 ## The receivers whose zone covers the landing spot (`ANY` covers everything), or all
 ## of them if none does.
-static func _covering_zone(team_match_data: TeamMatchData, receivers: Array[AthleteStats], landing_local: Vector3) -> Array[AthleteStats]:
+static func _covering_zone(team_match_data: TeamMatchData, receivers: Array[AthleteData], landing_local: Vector3) -> Array[AthleteData]:
 	var zone := zone_for(landing_local)
-	var covering: Array[AthleteStats] = []
+	var covering: Array[AthleteData] = []
 	for receiver in receivers:
 		var receiver_zone := int(RoleResolver.behaviours_for(team_match_data, receiver, PlayerRoleException.Phase.RECEIVE).receive_zone)
 		if receiver_zone == PlayerRoleDefinition.ReceiveZone.ANY or receiver_zone == zone:
@@ -82,7 +82,7 @@ func reception_target_for_side(team_side: float) -> Vector3:
 	return CourtGeometry.to_world(team_strategy.reception_target_local, team_side)
 
 ## A player's spot in the receive formation, chosen by where the setter is.
-func receive_layout_local(team_match_data: TeamMatchData, athlete: AthleteStats) -> Vector3:
+func receive_layout_local(team_match_data: TeamMatchData, athlete: AthleteData) -> Vector3:
 	var layouts: Array = team_strategy.defaultReceiveRotations
 	var setter_rotation: int = team_strategy.setting_strategy.setter_rotation_position(team_match_data)
 	var rotation_index: int = int(clamp(formation_index_for_setter(setter_rotation), 0, layouts.size() - 1))
@@ -105,7 +105,7 @@ static func formation_index_for_setter(setter_rotation_position: int) -> int:
 ## players the same way; `phase` picks which exceptions apply.
 func receive_transition_local(
 	team_match_data: TeamMatchData,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	team_side: float,
 	pass_target_world: Vector3 = Vector3.ZERO,
 	chosen_option: Dictionary = {},

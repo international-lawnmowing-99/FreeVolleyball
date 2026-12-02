@@ -12,7 +12,7 @@ static func evaluate_attacking_options(
 	set_origin: Vector3,
 	team_side: float,
 	team_match_data: TeamMatchData,
-	setter: AthleteStats,
+	setter: AthleteData,
 	team_strategy: TeamStrategy
 ) -> Array[Dictionary]:
 	var candidates := _eligible_attackers(team_match_data, setter)
@@ -150,16 +150,16 @@ static func build_defensive_positioning_plan(
 		"lane_assignments": lane_assignments
 	}
 
-static func choose_reacting_blocker(positioning_plan: Dictionary, actual_option: Dictionary) -> AthleteStats:
+static func choose_reacting_blocker(positioning_plan: Dictionary, actual_option: Dictionary) -> AthleteData:
 	var reachable_blockers: Array[Dictionary] = identify_reachable_blockers(positioning_plan, actual_option)
 	if reachable_blockers.is_empty():
 		return null
 
 	var target_position: Vector3 = actual_option.get("contact_position", Vector3.ZERO)
-	var best: AthleteStats = null
+	var best: AthleteData = null
 	var best_score: float = -INF
 	for blocker_plan in reachable_blockers:
-		var athlete: AthleteStats = blocker_plan.get("athlete")
+		var athlete: AthleteData = blocker_plan.get("athlete")
 		if athlete == null:
 			continue
 		var start_position: Vector3 = blocker_plan.get("start_position", Vector3.ZERO)
@@ -185,7 +185,7 @@ static func identify_reachable_blockers(positioning_plan: Dictionary, actual_opt
 	var contact_position: Vector3 = actual_option.get("contact_position", Vector3.ZERO)
 	var target_z: float = float(ball_z) if ball_z != null else contact_position.z
 	var set_time: float = float(actual_option.get("set_time", 1.0))
-	var attacker: AthleteStats = actual_option.get("attacker", null)
+	var attacker: AthleteData = actual_option.get("attacker", null)
 	var attack_lane: String = str(actual_option.get("attack_lane", "middle"))
 	var lane_assignments: Dictionary = positioning_plan.get("lane_assignments", {})
 	var prioritised_blockers: Array = lane_assignments.get(attack_lane, [])
@@ -194,7 +194,7 @@ static func identify_reachable_blockers(positioning_plan: Dictionary, actual_opt
 
 	for blocker_plan_variant in prioritised_blockers:
 		var blocker_plan: Dictionary = blocker_plan_variant
-		var athlete: AthleteStats = blocker_plan.get("athlete")
+		var athlete: AthleteData = blocker_plan.get("athlete")
 		if athlete == null:
 			continue
 		var start_position: Vector3 = blocker_plan.get("start_position", blocker_plan.get("base_position", Vector3.ZERO))
@@ -216,8 +216,8 @@ static func identify_reachable_blockers(positioning_plan: Dictionary, actual_opt
 
 	return reachable
 
-static func _eligible_attackers(team_match_data: TeamMatchData, setter: AthleteStats) -> Array[AthleteStats]:
-	var attackers: Array[AthleteStats] = []
+static func _eligible_attackers(team_match_data: TeamMatchData, setter: AthleteData) -> Array[AthleteData]:
+	var attackers: Array[AthleteData] = []
 	if team_match_data == null:
 		return attackers
 
@@ -236,7 +236,7 @@ static func _eligible_attackers(team_match_data: TeamMatchData, setter: AthleteS
 
 ## The planned contact: the role's spot along the net, at the hitter's maximum reach, at
 ## the distance from the net the spike jump puts the hand (SpikeJump, docs/spike-contact.md).
-static func _attack_contact_position(team_match_data: TeamMatchData, attacker: AthleteStats, team_side: float) -> Vector3:
+static func _attack_contact_position(team_match_data: TeamMatchData, attacker: AthleteData, team_side: float) -> Vector3:
 	var role_spot: Vector3 = CourtGeometry.to_team_relative(
 		team_match_data.get_phase_position_for_player(attacker, "attack", team_side, attacker, true),
 		team_side
@@ -253,7 +253,7 @@ static func _set_difficulty(
 	set_origin: Vector3,
 	contact_position: Vector3,
 	flight_time: float,
-	attacker: AthleteStats,
+	attacker: AthleteData,
 	team_side: float,
 	setter_reference_height: float
 ) -> float:
@@ -406,7 +406,7 @@ static func _compact_blocker_group(candidates: Array) -> Array[Dictionary]:
 	var compacted: Array[Dictionary] = []
 	for candidate_variant in candidates:
 		var candidate: Dictionary = candidate_variant
-		var athlete: AthleteStats = candidate.get("athlete")
+		var athlete: AthleteData = candidate.get("athlete")
 		if athlete == null:
 			continue
 		var athlete_name := _athlete_name(athlete)
@@ -416,14 +416,14 @@ static func _compact_blocker_group(candidates: Array) -> Array[Dictionary]:
 		compacted.append(candidate)
 	return compacted
 
-static func _court_bucket(attacker: AthleteStats) -> String:
+static func _court_bucket(attacker: AthleteData) -> String:
 	if attacker.rotationPosition >= 2 and attacker.rotationPosition <= 4:
 		return "front"
 	return "back"
 
 ## Lane from the attacking team's point of view ("left" = its position-4 side). A
 ## middle attacker (by role) is always "middle"; everyone else by where they contact.
-static func _attack_lane(team_match_data: TeamMatchData, attacker: AthleteStats, contact_position: Vector3, team_side: float) -> String:
+static func _attack_lane(team_match_data: TeamMatchData, attacker: AthleteData, contact_position: Vector3, team_side: float) -> String:
 	if RoleResolver.attack_kind(team_match_data, attacker) == "middle":
 		return "middle"
 	var across := CourtGeometry.to_team_relative(contact_position, team_side).z
@@ -433,7 +433,7 @@ static func _attack_lane(team_match_data: TeamMatchData, attacker: AthleteStats,
 		return "right"
 	return "middle"
 
-static func _athlete_name(athlete: AthleteStats) -> String:
+static func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return ""
 	return "%s %s" % [athlete.firstName, athlete.lastName]

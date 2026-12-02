@@ -43,7 +43,7 @@ var substitutes_entered: Dictionary = {}
 ## limit, but recorded in the set's total.
 var exceptional_substitutions: int = 0
 
-func _init(_set_number: int = 1, starting_six: Array[AthleteStats] = [], _rules: RulesProfile = null) -> void:
+func _init(_set_number: int = 1, starting_six: Array[AthleteData] = [], _rules: RulesProfile = null) -> void:
 	set_number = _set_number
 	rules = _rules if _rules != null else RulesProfile.new()
 	for athlete in starting_six:
@@ -64,8 +64,8 @@ func is_starter(key: String) -> bool:
 ## Why `incoming` may not replace `outgoing` right now, or "" if it may. Takes the
 ## rosters rather than TeamMatchData so a multi-player command can be checked
 ## against copies, one swap after another.
-func validate_substitution(court: Array[AthleteStats], bench: Array[AthleteStats], liberos: Array[AthleteStats],
-		outgoing: AthleteStats, incoming: AthleteStats) -> String:
+func validate_substitution(court: Array[AthleteData], bench: Array[AthleteData], liberos: Array[AthleteData],
+		outgoing: AthleteData, incoming: AthleteData) -> String:
 	if outgoing == null or incoming == null:
 		return "unknown player"
 	if substitutions_left() <= 0:
@@ -102,7 +102,7 @@ func validate_substitution(court: Array[AthleteStats], bench: Array[AthleteStats
 	return ""
 
 ## Records a substitution that validate_substitution() accepted.
-func record_substitution(outgoing: AthleteStats, incoming: AthleteStats) -> void:
+func record_substitution(outgoing: AthleteData, incoming: AthleteData) -> void:
 	var out_key := MatchStatsRecorder.athlete_key(outgoing)
 	var in_key := MatchStatsRecorder.athlete_key(incoming)
 	substitutions_used += 1
@@ -117,7 +117,7 @@ func record_substitution(outgoing: AthleteStats, incoming: AthleteStats) -> void
 ## Records an exceptional substitution (M7d). The player who left may not return in the
 ## match (the caller marks that); the one who came on can't be replaced by a regular
 ## substitution, since they have no starter to pair with.
-func record_exceptional(outgoing: AthleteStats, incoming: AthleteStats) -> void:
+func record_exceptional(outgoing: AthleteData, incoming: AthleteData) -> void:
 	exceptional_substitutions += 1
 	substitutes_entered[MatchStatsRecorder.athlete_key(incoming)] = true
 	starters_left[MatchStatsRecorder.athlete_key(outgoing)] = true
@@ -146,5 +146,5 @@ func copy() -> TeamSetLedger:
 	other.exceptional_substitutions = exceptional_substitutions
 	return other
 
-static func _name(athlete: AthleteStats) -> String:
+static func _name(athlete: AthleteData) -> String:
 	return "%s %s" % [athlete.firstName, athlete.lastName]

@@ -1,11 +1,9 @@
 class_name SimulationWorldState
 extends RefCounted
 
-var athletes: Array[AthleteData] = []
 var professional_teams: Array[TeamData] = []
 var national_teams: Array[TeamData] = []
 var leagues: Array = []
-var free_agents: Array[AthleteData] = []
 
 var firstNames:Array[String] = []
 var lastNames:Array[String] = []
@@ -13,12 +11,12 @@ var nationsText:Array[String] = []
 
 ## The world's nations (W1) and what generation made of them (W2–W5). Generation only runs
 ## when `generation_settings` is set (WorldBootstrapStage), so tools and tests that make a
-## bare world stay quick. Athletes are AthleteStats until F4 replaces them (`athletes`,
-## the AthleteData list above, stays empty until then).
+## bare world stay quick. `players` is every athlete in the world (F4: `AthleteData`), and
+## `free_agent_players` those without a club.
 var nations: NationCatalogue
 var generation_settings: WorldGenerationSettings
-var players: Array[AthleteStats] = []
-var free_agent_players: Array[AthleteStats] = []
+var players: Array[AthleteData] = []
+var free_agent_players: Array[AthleteData] = []
 var clubs: Array[ClubData] = []
 ## nation id -> Array[LeagueData], top tier first.
 var leagues_by_nation: Dictionary = {}

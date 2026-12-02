@@ -29,7 +29,7 @@ const BROAD_MOVE: float = 3.0
 
 ## {"net": chance, "centre_line": chance} for a hitter meeting the ball `contact_distance`
 ## metres from the net.
-static func hitter_chances(athlete: AthleteStats, contact_distance: float, imperfect_set: bool) -> Dictionary:
+static func hitter_chances(athlete: AthleteData, contact_distance: float, imperfect_set: bool) -> Dictionary:
 	var ideal := SpikeJump.ideal_contact_distance(athlete, false)
 	var tightness := clampf((ideal - contact_distance) / maxf(ideal, 0.1), 0.0, 1.0)
 	if imperfect_set:

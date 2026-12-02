@@ -112,7 +112,7 @@ func PopulateTeam(playerChoiceState:PlayerChoiceState, team:TeamData):
 			else:
 				var clubTeamChoiceState:PlayerChoiceState = playerChoiceState.duplicate(false)
 				clubTeamChoiceState.clubTeamIndices[clubTeamChoiceState.continentIndex][clubTeamChoiceState.nationIndices[clubTeamChoiceState.continentIndex]] = clubTeamIndex
-				clubTeam.Populate(clubTeamChoiceState, firstNames, lastNames)
+				clubTeam.Populate(clubTeamChoiceState, firstNames, lastNames, AthleteStats.new)
 
 			if clubTeam.matchPlayers[0] in team.nationalPlayers:
 				print("Stopping previously generated club players being inserted twice+ into national player list")
@@ -122,7 +122,7 @@ func PopulateTeam(playerChoiceState:PlayerChoiceState, team:TeamData):
 		if team.matchPlayers.size() > 0:
 			Console.AddNewLine("ERROR! Couldn't add more players to full team!")
 		else:
-			team.Populate(playerChoiceState, firstNames, lastNames)
+			team.Populate(playerChoiceState, firstNames, lastNames, AthleteStats.new)
 
 func SimulateDay():
 	# Find all the games that need to be simulated

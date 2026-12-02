@@ -25,7 +25,7 @@ const TIMEOUT_SECONDS := 30.0
 ## A rally plus the time between rallies, rested by players on the bench.
 const BENCH_SECONDS_PER_RALLY := 35.0
 
-## Athlete key -> {"athlete": AthleteStats copy, "slot": "a"/"b", "base": {field: value},
+## Athlete key -> {"athlete": AthleteData copy, "slot": "a"/"b", "base": {field: value},
 ## "load": float, "jumps": int}.
 var _athletes: Dictionary = {}
 
@@ -53,7 +53,7 @@ func load_of(key: String) -> float:
 	return float(_athletes[key]["load"]) if _athletes.has(key) else 0.0
 
 ## Fraction of fresh jump height left (1 = fresh).
-func jump_capacity(athlete: AthleteStats) -> float:
+func jump_capacity(athlete: AthleteData) -> float:
 	var key := MatchStatsRecorder.athlete_key(athlete)
 	return JumpDecayModel.jump_capacity(load_of(key), athlete.stamina)
 
@@ -76,7 +76,7 @@ func rest_everyone(seconds: float) -> void:
 	for entry in _athletes.values():
 		_rest(entry["athlete"], seconds)
 
-func _rest(athlete: AthleteStats, seconds: float) -> void:
+func _rest(athlete: AthleteData, seconds: float) -> void:
 	var entry: Dictionary = _athletes.get(MatchStatsRecorder.athlete_key(athlete), {})
 	if entry.is_empty():
 		return
@@ -104,7 +104,7 @@ func apply_fatigue_only() -> void:
 	for entry in _athletes.values():
 		_apply(entry["athlete"], 0.0, 1.0)
 
-func _apply(athlete: AthleteStats, pressure: float, momentum: float) -> void:
+func _apply(athlete: AthleteData, pressure: float, momentum: float) -> void:
 	var entry: Dictionary = _athletes.get(MatchStatsRecorder.athlete_key(athlete), {})
 	if entry.is_empty():
 		return
@@ -136,7 +136,7 @@ func write_to(result: MatchResult) -> void:
 		var team_stats := result.team(str(entry["slot"]))
 		if int(entry["jumps"]) == 0 and float(entry["load"]) == 0.0 and team_stats.player_for(key) == null:
 			continue
-		var athlete: AthleteStats = entry["athlete"]
+		var athlete: AthleteData = entry["athlete"]
 		var line := team_stats.ensure_player(key, "%s %s" % [athlete.firstName, athlete.lastName])
 		line.jumps = int(entry["jumps"])
 		line.end_load = float(entry["load"])

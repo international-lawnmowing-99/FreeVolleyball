@@ -33,7 +33,7 @@ func generate(world: SimulationWorldState, settings: WorldGenerationSettings, se
 			float(pool["mean_skill"]), float(pool["skill_spread"]), world.firstNames, world.lastNames)
 		for i in range(athletes.size()):
 			athletes[i].athlete_id = "%s-%05d" % [nation.id, i]
-		athletes.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool: return overall(x) > overall(y))
+		athletes.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return overall(x) > overall(y))
 		athletes_by_nation[nation.id] = athletes
 		world.players.append_array(athletes)
 		_build_clubs(world, nation, settings, athletes.size())
@@ -43,11 +43,9 @@ func generate(world: SimulationWorldState, settings: WorldGenerationSettings, se
 		world.national_teams.append(team)
 		world.national_team_by_nation[nation.id] = team
 
-## One number for how good an athlete is now: the mean of the five skills, a little more
-## for reach. Used to rank players for rosters; not a sim rating.
-static func overall(athlete: AthleteStats) -> float:
-	var skills := (float(athlete.serve) + float(athlete.reception) + float(athlete.set) + float(athlete.spike) + float(athlete.block)) / 5.0
-	return skills + 10.0 * (float(athlete.spikeHeight) - 3.0)
+## How good an athlete is now (`AthleteData.overall()`), for ranking.
+static func overall(athlete: AthleteData) -> float:
+	return athlete.overall()
 
 ## The best squad from `pool` by role: two setters, two liberos, two opposites, four
 ## middles and four outsides for fourteen (fewer for a smaller squad), each picked by role
@@ -55,7 +53,7 @@ static func overall(athlete: AthleteStats) -> float:
 static func select_national_team(nation: NationData, pool: Array, squad_size: int = 14) -> TeamData:
 	var team := TeamData.new()
 	team.teamName = nation.name
-	var chosen: Array[AthleteStats] = []
+	var chosen: Array[AthleteData] = []
 	var counts := NATIONAL_ROLE_COUNTS.duplicate()
 	var total := 0
 	for role_id in counts:
@@ -67,8 +65,8 @@ static func select_national_team(nation: NationData, pool: Array, squad_size: in
 		total -= 1
 	for role_id in counts:
 		var role := RoleTemplates.for_id(role_id)
-		var candidates: Array = pool.filter(func(athlete: AthleteStats) -> bool: return not chosen.has(athlete))
-		candidates.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool: return RoleFit.fit(x, role) > RoleFit.fit(y, role))
+		var candidates: Array = pool.filter(func(athlete: AthleteData) -> bool: return not chosen.has(athlete))
+		candidates.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return RoleFit.fit(x, role) > RoleFit.fit(y, role))
 		for i in range(mini(int(counts[role_id]), candidates.size())):
 			chosen.append(candidates[i])
 	team.matchPlayers.assign(chosen)
@@ -156,7 +154,7 @@ func _assign_rosters(world: SimulationWorldState, settings: WorldGenerationSetti
 		var spare := maxi(athletes.size() - own_clubs * settings.squad_size, 0)
 		var count := mini(floori(athletes.size() * settings.abroad_share), spare)
 		movers.append_array(athletes.slice(0, count))
-	movers.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool: return overall(x) > overall(y))
+	movers.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return overall(x) > overall(y))
 	var abroad := {}
 	for athlete in movers:
 		for club in destinations:
@@ -169,7 +167,7 @@ func _assign_rosters(world: SimulationWorldState, settings: WorldGenerationSetti
 			abroad[athlete] = true
 			break
 	for nation in nations:
-		var staying: Array = athletes_by_nation[nation.id].filter(func(athlete: AthleteStats) -> bool: return not abroad.has(athlete))
+		var staying: Array = athletes_by_nation[nation.id].filter(func(athlete: AthleteData) -> bool: return not abroad.has(athlete))
 		var clubs: Array = world.clubs.filter(func(club: ClubData) -> bool: return club.nation_id == nation.id)
 		var index := 0
 		for club in clubs:
@@ -182,7 +180,7 @@ func _assign_rosters(world: SimulationWorldState, settings: WorldGenerationSetti
 	for club in world.clubs:
 		club.team.matchPlayers.assign(rosters[club.id])
 		var top: Array = rosters[club.id].duplicate()
-		top.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool: return overall(x) > overall(y))
+		top.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return overall(x) > overall(y))
 		club.reputation = _mean_overall(top.slice(0, 7))
 		strongest = maxf(strongest, club.reputation)
 	for club in world.clubs:

@@ -83,13 +83,13 @@ static func stand_in_team(system: TeamSystem) -> TeamMatchData:
 	team.teamName = "Validator"
 	team.active_system = system
 	team.teamStrategy.configure_system(system)
-	var six: Array[AthleteStats] = []
+	var six: Array[AthleteData] = []
 	for slot in range(6):
-		var athlete := AthleteStats.new()
+		var athlete := AthleteData.new()
 		athlete.firstName = "Slot"
 		athlete.lastName = str(slot + 1)
 		athlete.athlete_id = "validator-slot-%d" % slot
-		# AthleteStats has a `set` rating, which hides Object.set(), so assign directly.
+		# AthleteData has a `set` rating, which hides Object.set(), so assign directly.
 		athlete.serve = 50.0
 		athlete.reception = 50.0
 		athlete.block = 50.0

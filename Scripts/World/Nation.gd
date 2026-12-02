@@ -28,7 +28,7 @@ func Populate(playerChoiceState:PlayerChoiceState, firstNames:Array[String], las
 #shirtNumbers = shirtNumbers.OrderBy(x => Guid.NewGuid()).ToList();
 #images = images.OrderBy(x => Guid.NewGuid()).ToList();
 		if generatematchPlayers:
-			team.Populate(playerChoiceState, firstNames, lastNames)
+			team.Populate(playerChoiceState, firstNames, lastNames, AthleteStats.new)
 			nationalTeam.nationalPlayers += team.matchPlayers
 
 		league.append(team)

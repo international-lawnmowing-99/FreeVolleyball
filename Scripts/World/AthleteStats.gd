@@ -1,59 +1,29 @@
-extends Resource
+extends AthleteData
 class_name AthleteStats
 
-@export var firstName:String
-@export var lastName:String
+## Legacy athlete (the 3D match scene and management UI). Since F4 it extends the
+## simulation's `AthleteData`, which owns every field the sim reads; this class keeps
+## only what the legacy code alone uses, plus the old position evaluations, which
+## decision 21 rebuilds rather than ports.
 
-@export var serve:float
-@export var reception:float
-@warning_ignore("shadowed_variable_base_class")
-@export var set:float
-@export var dump:float
-@export var spike:float
-@export var block:float
 @export var shirtNumber:int
 @export var imageID:int = 0
-
-
-@export var speed:float
-@export var height:float
-@export var digHeight:float
-@export var verticalJump:float
-
 @export var reactionTime:float
-@export var gameRead:float
-
 @export var power:float
-@export var spikeHeight:float
-@export var stamina:float
 @export var freshness:float = 100.0
-
-@export var standingSetHeight:float
-@export var jumpSetHeight:float
-@export var blockHeight:float
 
 ## Legacy Nation. Typed as Resource so the simulation doesn't pull in the legacy
 ## world/UI scripts (Nation -> PlayerChoiceState -> GameWorld -> Console). Unused for now.
 @export var nation: Resource
 @export var team:TeamData
 
-
 @export var dob:Dictionary
 @export var floatServe:float
 
 @export var role:Enums.Role
-## Roster role above remains an archetype. This ID selects a reusable tactical
-## PlayerRoleDefinition owned by the team, without coupling the player to a
-## particular TeamStrategy implementation.
-@export var athlete_id: String = ""
-## Nation id (NationData.id) the athlete plays for (W2). Empty for athletes made outside a world.
-@export var nationality_id: String = ""
 @export var role_definition_id: String = ""
-@export var rotationPosition:int
 @export var uiSelected:bool = false
 @export var salary:int
-#public int age(System.DateTime timeNow)
-#return (int)(timeNow - dob).TotalDays/365;
 
 var matchPassingStats:AthleteMatchPassingStats = AthleteMatchPassingStats.new()
 

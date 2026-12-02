@@ -26,7 +26,7 @@ class_name RoleResolver
 ##
 ## The `situation` dictionary (all keys optional):
 ## - `in_system` (bool, default true): false applies the out-of-system patches;
-## - `first_contact` (AthleteStats): who played the first ball, so can't set;
+## - `first_contact` (AthleteData): who played the first ball, so can't set;
 ## - `can_reach` (Callable(athlete, field: String, lane: int) -> bool): whether the
 ##   player can get to a switched lane before their next contact there;
 ## - `can_reach_ball` (Callable(athlete) -> bool): whether a setter can get to the second
@@ -53,7 +53,7 @@ static var _default_system: TeamSystem
 ##   front of the 3 m line can't be attacked above the net);
 ## - `holds_position` (a patch turned switching off), `switches_skipped` (fields the
 ##   reach fallback reset), `rules_applied` (the rules that removed something).
-static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteStats, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}) -> Dictionary:
+static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteData, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}) -> Dictionary:
 	# P2: during a rally nothing these depend on changes (slots, rotation, exceptions,
 	# liberos), so the engine turns on a per-rally cache. Callers get their own copy.
 	if team_match_data != null and team_match_data.behaviour_cache != null and athlete != null:
@@ -65,7 +65,7 @@ static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteStats
 		return (cached as Dictionary).duplicate()
 	return _resolve_behaviours(team_match_data, athlete, phase, situation)
 
-static func _resolve_behaviours(team_match_data: TeamMatchData, athlete: AthleteStats, phase: int, situation: Dictionary) -> Dictionary:
+static func _resolve_behaviours(team_match_data: TeamMatchData, athlete: AthleteData, phase: int, situation: Dictionary) -> Dictionary:
 	if athlete == null:
 		return {}
 	var in_system := bool(situation.get("in_system", true))
@@ -117,7 +117,7 @@ static func apply_rules(instructions: Dictionary, libero: bool) -> void:
 
 ## Layer 7. A switch is a positional behaviour whose lane isn't the player's own; if
 ## the situation says they can't get there in time, they play where they are.
-static func apply_situation(instructions: Dictionary, athlete: AthleteStats, situation: Dictionary) -> void:
+static func apply_situation(instructions: Dictionary, athlete: AthleteData, situation: Dictionary) -> void:
 	var skipped: Array[String] = []
 	var can_reach: Callable = situation.get("can_reach", Callable())
 	if can_reach.is_valid():
@@ -136,13 +136,13 @@ static func apply_situation(instructions: Dictionary, athlete: AthleteStats, sit
 ## Skips `situation.first_contact` and anyone `situation.can_reach_ball` rules out.
 ## `players` defaults to the match's court players (pass the team's own court list when
 ## there is no match data).
-static func setter_for(team_match_data: TeamMatchData, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}, players: Array = []) -> AthleteStats:
+static func setter_for(team_match_data: TeamMatchData, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}, players: Array = []) -> AthleteData:
 	if players.is_empty() and team_match_data != null:
 		players = team_match_data.court_players
-	var first_contact: AthleteStats = situation.get("first_contact", null)
+	var first_contact: AthleteData = situation.get("first_contact", null)
 	var can_reach_ball: Callable = situation.get("can_reach_ball", Callable())
 	var by_priority := {}
-	var available: Array[AthleteStats] = []
+	var available: Array[AthleteData] = []
 	for athlete in players:
 		if athlete == null or athlete == first_contact:
 			continue
@@ -184,7 +184,7 @@ static func _the_default_system() -> TeamSystem:
 ## The athlete's slot in the team's system for this match, or −1 if no slot fits.
 ## Assignments live in `team_match_data.role_slots` and survive rotations; they are
 ## redone for athletes who are new on court or whose slot another athlete now holds.
-static func slot_for(team_match_data: TeamMatchData, athlete: AthleteStats) -> int:
+static func slot_for(team_match_data: TeamMatchData, athlete: AthleteData) -> int:
 	if athlete == null or team_match_data == null:
 		return -1
 	if not _assignment_is_current(team_match_data, athlete):
@@ -192,17 +192,17 @@ static func slot_for(team_match_data: TeamMatchData, athlete: AthleteStats) -> i
 	return int(team_match_data.role_slots.get(athlete, -1))
 
 ## Whether the athlete is a designated libero in this match (M6 designates them).
-static func is_libero(team_match_data: TeamMatchData, athlete: AthleteStats) -> bool:
+static func is_libero(team_match_data: TeamMatchData, athlete: AthleteData) -> bool:
 	return team_match_data != null and team_match_data.liberos.has(athlete)
 
 ## The role of the athlete's slot, before exceptions (a blank role if they have none).
-static func role_of(team_match_data: TeamMatchData, athlete: AthleteStats) -> PlayerRoleDefinition:
+static func role_of(team_match_data: TeamMatchData, athlete: AthleteData) -> PlayerRoleDefinition:
 	if is_libero(team_match_data, athlete):
 		return team_match_data.libero_role
 	var slot := slot_for(team_match_data, athlete)
 	return system_for(team_match_data).role_for_slot(slot) if slot >= 0 else _blank_role()
 
-static func _assignment_is_current(team_match_data: TeamMatchData, athlete: AthleteStats) -> bool:
+static func _assignment_is_current(team_match_data: TeamMatchData, athlete: AthleteData) -> bool:
 	if not team_match_data.role_slots.has(athlete):
 		return false
 	var slot := int(team_match_data.role_slots[athlete])
@@ -237,7 +237,7 @@ static func _assign_slots(team_match_data: TeamMatchData) -> void:
 		kept[athlete] = found
 	team_match_data.role_slots = kept
 
-static func _best_free_slot(system: TeamSystem, athlete: AthleteStats, taken: Dictionary) -> int:
+static func _best_free_slot(system: TeamSystem, athlete: AthleteData, taken: Dictionary) -> int:
 	var best := -1
 	var best_fit := -INF
 	for slot in range(6):
@@ -253,7 +253,7 @@ static func _best_free_slot(system: TeamSystem, athlete: AthleteStats, taken: Di
 ## lane (before exceptions and "play where you are"): "middle" for the middle lane,
 ## "outside" for a pin, "other" otherwise. Set-distribution preferences
 ## (`prefer_middle_sets`, `prefer_outside_sets`) and stats group attackers by it.
-static func attack_kind(team_match_data: TeamMatchData, athlete: AthleteStats) -> String:
+static func attack_kind(team_match_data: TeamMatchData, athlete: AthleteData) -> String:
 	if athlete == null or is_libero(team_match_data, athlete):
 		return "other"
 	var lane := int(role_of(team_match_data, athlete).front_attack_lane)
@@ -268,8 +268,8 @@ static func _blank_role() -> PlayerRoleDefinition:
 		_blank = Role.new()
 	return _blank
 
-static func _best_setter(candidates: Array) -> AthleteStats:
-	var best: AthleteStats = null
+static func _best_setter(candidates: Array) -> AthleteData:
+	var best: AthleteData = null
 	for athlete in candidates:
 		if best == null or float(athlete.set) > float(best.set):
 			best = athlete

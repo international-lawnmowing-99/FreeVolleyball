@@ -110,7 +110,7 @@ static func _plan_team_phase(
 static func _plan_serve_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	state: Dictionary,
 	team_side: float,
 	_outcome: AttemptOutcome,
@@ -174,7 +174,7 @@ static func _plan_serve_phase(
 static func _plan_receive_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	state: Dictionary,
 	team_side: float,
 	outcome: AttemptOutcome,
@@ -211,7 +211,7 @@ static func _plan_receive_phase(
 static func _plan_set_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	state: Dictionary,
 	team_side: float,
 	_outcome: AttemptOutcome,
@@ -220,7 +220,7 @@ static func _plan_set_phase(
 	is_source_team: bool
 ) -> void:
 	if is_source_team:
-		var chosen_attacker: AthleteStats = ctx.chosen_set_option.get("attacker", null)
+		var chosen_attacker: AthleteData = ctx.chosen_set_option.get("attacker", null)
 		var contact_position: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
 		if athlete == chosen_attacker and contact_position != Vector3.ZERO:
 			var runup_start: Vector3 = _attack_runup_start(contact_position, team_side, athlete, team_match_data)
@@ -246,7 +246,7 @@ static func _plan_set_phase(
 static func _plan_attack_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	state: Dictionary,
 	team_side: float,
 	_outcome: AttemptOutcome,
@@ -287,7 +287,7 @@ static func _plan_attack_phase(
 static func _plan_block_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	state: Dictionary,
 	team_side: float,
 	_outcome: AttemptOutcome,
@@ -328,7 +328,7 @@ static func _plan_block_phase(
 	var emergency_target: Vector3 = team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
 	_apply_ground_plan(state, athlete, emergency_target, "block", "defence_after_block", "prepare_for_recycle", start_time, end_time)
 
-static func _apply_serve_setup_state(state: Dictionary, athlete: AthleteStats, team_side: float, ctx: RallyState) -> void:
+static func _apply_serve_setup_state(state: Dictionary, athlete: AthleteData, team_side: float, ctx: RallyState) -> void:
 	var serve_plan: Dictionary = _build_serve_motion_plan(ctx, athlete, team_side)
 	state["position"] = serve_plan["start_position"]
 	state["goal_position"] = serve_plan["takeoff_position"]
@@ -350,7 +350,7 @@ static func _apply_serve_setup_state(state: Dictionary, athlete: AthleteStats, t
 
 static func _apply_ground_plan(
 	state: Dictionary,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	target_position: Vector3,
 	phase: String,
 	movement_state: String,
@@ -395,7 +395,7 @@ static func _apply_ground_plan(
 
 static func _apply_jump_recovery_plan(
 	state: Dictionary,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	start_position: Vector3,
 	takeoff_position: Vector3,
 	contact_position: Vector3,
@@ -485,7 +485,7 @@ static func _apply_jump_recovery_plan(
 		}
 	]
 
-static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteStats, team_side: float) -> Dictionary:
+static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team_side: float) -> Dictionary:
 	var serve_target: Vector3 = ctx.serve_target if ctx.serve_target != Vector3.ZERO else Vector3(-team_side * (COURT_HALF_LENGTH - 3.2), 0.0, 0.0)
 	var serve_type: String = ctx.serve_type
 	var runup_length: float = 0.0
@@ -528,7 +528,7 @@ static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteStats, tea
 		"jump_height": max(float(athlete.verticalJump), 0.0)
 	}
 
-static func _build_attack_geometry(current_position: Vector3, contact_position: Vector3, team_side: float, athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Dictionary:
+static func _build_attack_geometry(current_position: Vector3, contact_position: Vector3, team_side: float, athlete: AthleteData, team_match_data: TeamMatchData = null) -> Dictionary:
 	var runup_start: Vector3 = _attack_runup_start(contact_position, team_side, athlete, team_match_data)
 	var direction: Vector3 = (contact_position - runup_start)
 	direction.y = 0.0
@@ -553,7 +553,7 @@ static func _build_attack_geometry(current_position: Vector3, contact_position: 
 		"jump_height": max(float(athlete.verticalJump), 0.2)
 	}
 
-static func _attack_runup_start(contact_position: Vector3, team_side: float, athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
+static func _attack_runup_start(contact_position: Vector3, team_side: float, athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
 	if contact_position == Vector3.ZERO:
 		return Vector3(team_side * 6.4, 0.0, 0.0)
 	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
@@ -566,10 +566,10 @@ static func _attack_runup_start(contact_position: Vector3, team_side: float, ath
 	)
 
 ## What a player does while the first ball is played, from their resolved role (M5d).
-static func _receive_preparation(team_match_data: TeamMatchData, athlete: AthleteStats) -> int:
+static func _receive_preparation(team_match_data: TeamMatchData, athlete: AthleteData) -> int:
 	return int(RoleResolver.behaviours_for(team_match_data, athlete, PlayerRoleException.Phase.RECEIVE).receive_preparation)
 
-static func _transition_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float, pass_target: Vector3) -> Vector3:
+static func _transition_target(team_match_data: TeamMatchData, athlete: AthleteData, team_side: float, pass_target: Vector3) -> Vector3:
 	var preparation := _receive_preparation(team_match_data, athlete)
 	if preparation == PlayerRoleDefinition.Preparation.SET_SECOND_BALL:
 		if pass_target != Vector3.ZERO:
@@ -583,7 +583,7 @@ static func _transition_target(team_match_data: TeamMatchData, athlete: AthleteS
 
 static func _receive_transition_target(
 	team_match_data: TeamMatchData,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	team_side: float,
 	pass_target: Vector3,
 	chosen_option: Dictionary
@@ -599,7 +599,7 @@ static func _receive_transition_target(
 	)
 	return _local_to_world(local_target, team_side)
 
-static func _attack_cover_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float, chosen_option: Dictionary) -> Vector3:
+static func _attack_cover_target(team_match_data: TeamMatchData, athlete: AthleteData, team_side: float, chosen_option: Dictionary) -> Vector3:
 	if team_match_data == null:
 		return Vector3(team_side * 6.0, 0.0, 0.0)
 	if team_match_data.team == null or team_match_data.strategy == null:
@@ -607,18 +607,18 @@ static func _attack_cover_target(team_match_data: TeamMatchData, athlete: Athlet
 	var local_target: Vector3 = team_match_data.strategy.attack_cover_local(athlete, team_side, chosen_option, team_match_data)
 	return _local_to_world(local_target, team_side)
 
-static func _setter_window_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float) -> Vector3:
+static func _setter_window_target(team_match_data: TeamMatchData, athlete: AthleteData, team_side: float) -> Vector3:
 	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
 		return team_match_data.strategy.reception_target_for_side(team_side)
 	return team_match_data.get_phase_position_for_player(athlete, "set", team_side, athlete, true)
 
-static func _defensive_target(team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float) -> Vector3:
+static func _defensive_target(team_match_data: TeamMatchData, athlete: AthleteData, team_side: float) -> Vector3:
 	if team_match_data == null or team_match_data.team == null or team_match_data.strategy == null:
 		return team_match_data.get_phase_position_for_player(athlete, "block", team_side)
 	var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, {}, team_match_data)
 	return _local_to_world(local_target, team_side)
 
-static func _block_plan_target(ctx: RallyState, athlete: AthleteStats, team_match_data: TeamMatchData, team_side: float) -> Vector3:
+static func _block_plan_target(ctx: RallyState, athlete: AthleteData, team_match_data: TeamMatchData, team_side: float) -> Vector3:
 	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
 		var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, ctx.defensive_positioning_plan, team_match_data)
 		return _local_to_world(local_target, team_side)
@@ -633,7 +633,7 @@ static func _block_plan_target(ctx: RallyState, athlete: AthleteStats, team_matc
 static func _local_to_world(local_position: Vector3, team_side: float) -> Vector3:
 	return CourtGeometry.to_world(local_position, team_side)
 
-static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchData, athlete: AthleteStats, team_side: float) -> Dictionary:
+static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchData, athlete: AthleteData, team_side: float) -> Dictionary:
 	var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
 	if not ctx.player_tracking_states.has(key):
 		ctx.player_tracking_states[key] = {

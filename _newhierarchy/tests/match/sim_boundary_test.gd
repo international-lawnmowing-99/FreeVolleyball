@@ -18,6 +18,8 @@ const FORBIDDEN := [
 	"Maths.",
 	# F5: the sim owns its enums in SimEnums; the legacy autoload and its script are off limits.
 	"Scripts/World/Enums.gd",
+	# F4: the sim's athlete is AthleteData; the legacy athlete class extends it, not the reverse.
+	"AthleteStats",
 ]
 ## Matches the bare `Enums` autoload (`Enums.Role`) but not `SimEnums.Role`.
 var _enums_autoload := RegEx.create_from_string("(^|[^A-Za-z0-9_])Enums\\.")

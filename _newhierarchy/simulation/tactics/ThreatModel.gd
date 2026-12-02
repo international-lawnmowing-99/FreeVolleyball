@@ -84,7 +84,7 @@ static func score_chance(option: Dictionary, lane_blockers: Array) -> float:
 			+ SCORE_PER_METRE_OVER * over - SCORE_PER_DIFFICULTY * float(option.get("set_difficulty", 0.45)),
 		0.05, 0.9)
 
-## The blocking team's blockers who would face each lane: {lane: [AthleteStats]}.
+## The blocking team's blockers who would face each lane: {lane: [AthleteData]}.
 static func blockers_by_lane(plan: Dictionary) -> Dictionary:
 	var lanes := {}
 	var assignments: Dictionary = plan.get("lane_assignments", {})
@@ -98,7 +98,7 @@ static func blockers_by_lane(plan: Dictionary) -> Dictionary:
 ## The setter's side: drops options that can't be set, holds back a hitter who is still
 ## recovering from the first contact, and scales each option's tendency by the setter's
 ## read of its chance to score against the block. Returns new option dictionaries.
-static func setter_view(options: Array[Dictionary], setter: AthleteStats, last_toucher: AthleteStats,
+static func setter_view(options: Array[Dictionary], setter: AthleteData, last_toucher: AthleteData,
 		lane_blockers: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var viewed: Array[Dictionary] = []
 	var setter_read: float = float(setter.gameRead) if setter != null else 1.0
@@ -192,7 +192,7 @@ static func apply_to_plan(plan: Dictionary, options: Array[Dictionary], option_t
 
 	var dropped: Array = []
 	for blocker_plan in plan.get("blockers", []):
-		var athlete: AthleteStats = blocker_plan.get("athlete")
+		var athlete: AthleteData = blocker_plan.get("athlete")
 		# A blocker answers first for the lanes they lead and helps in the others.
 		var own_threat: float = 0.0
 		var threat: float = 0.0
@@ -245,7 +245,7 @@ static func _drop_off(plan: Dictionary, blocker_plan: Dictionary) -> void:
 ## How far along the net (metres) a blocker can get their hands in time for this option:
 ## arm reach plus moving for the set's flight after reacting and before jumping. A
 ## blocker committed to another hitter reacts late.
-static func lateral_reach(athlete: AthleteStats, set_time: float, committed_elsewhere: bool) -> float:
+static func lateral_reach(athlete: AthleteData, set_time: float, committed_elsewhere: bool) -> float:
 	var height: float = float(athlete.height) if athlete.height > 0.0 else 1.9
 	var read: float = clampf(float(athlete.gameRead) / 2.0, 0.0, 1.0)
 	var reaction: float = BLOCK_REACTION_BASE + BLOCK_REACTION_POOR_READER * (1.0 - read) + (COMMIT_DELAY if committed_elsewhere else 0.0)

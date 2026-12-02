@@ -12,8 +12,8 @@ const TARGET := Vector3(6.0, 0.0, 0.0)
 ## Puts positions 2 and 6 of the serving team where the test says, as the serve is hit.
 class ScreenStrategy extends TeamStrategy:
 	var spots := {}
-	func phase_local_target(athlete: AthleteStats, team_match_data: TeamMatchData, phase: String,
-			highlighted_player: AthleteStats = null, _has_ball_control: bool = false) -> Vector3:
+	func phase_local_target(athlete: AthleteData, team_match_data: TeamMatchData, phase: String,
+			highlighted_player: AthleteData = null, _has_ball_control: bool = false) -> Vector3:
 		if phase == "serve_hit" and spots.has(int(athlete.rotationPosition)):
 			return spots[int(athlete.rotationPosition)]
 		return super(athlete, team_match_data, phase, highlighted_player, _has_ball_control)
@@ -58,7 +58,7 @@ func test_a_screened_serve_is_a_serve_fault() -> void:
 	var serving := ctx.serving_team_match_data
 	var serving_side := ctx.court_side_for(ctx.serving_team)
 	var receiving_side := ctx.court_side_for(ctx.receiving_team)
-	var receiver_athlete: AthleteStats = ctx.receiving_team_match_data.court_players[0]
+	var receiver_athlete: AthleteData = ctx.receiving_team_match_data.court_players[0]
 	var receiver := {"athlete": receiver_athlete,
 		"position": ctx.receiving_team_match_data.get_phase_position_for_player(receiver_athlete, "receive", receiving_side)}
 	var contact := CourtGeometry.to_world(Vector3(9.9, 1.0, 0.0), serving_side)
@@ -107,7 +107,7 @@ func _velocity() -> Vector3:
 	return BallFlight.velocity_for_speed(CONTACT, TARGET, 16.0, false)
 
 func _player(height: float, position: Vector3) -> Dictionary:
-	var athlete := AthleteStats.new()
+	var athlete := AthleteData.new()
 	athlete.height = height
 	athlete.athlete_id = "p-%s" % str(position)
 	return {"athlete": athlete, "position": position}

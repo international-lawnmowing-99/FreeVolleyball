@@ -16,7 +16,7 @@ func before_each() -> void:
 	tmd = F.match_data(team_data)
 	strategy = tmd.strategy
 
-func _change(rotation_position: int, changes: Dictionary) -> AthleteStats:
+func _change(rotation_position: int, changes: Dictionary) -> AthleteData:
 	var athlete := F.at(tmd, rotation_position)
 	var exception := PlayerRoleException.new()
 	exception.slot = RoleResolver.slot_for(tmd, athlete)
@@ -28,7 +28,7 @@ func _options() -> Array[Dictionary]:
 	var origin := CourtGeometry.to_world(Vector3(1.0, 2.6, 0.0), 1.0)
 	return SetPlayAnalysis.evaluate_attacking_options(origin, 1.0, tmd, strategy.choose_setter(tmd), strategy)
 
-func _option_for(athlete: AthleteStats) -> Dictionary:
+func _option_for(athlete: AthleteData) -> Dictionary:
 	for option in _options():
 		if option.attacker == athlete:
 			return option

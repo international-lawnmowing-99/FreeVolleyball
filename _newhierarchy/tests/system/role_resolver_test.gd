@@ -41,7 +41,7 @@ func test_slots_survive_rotation_and_substitutes_take_the_free_slot() -> void:
 	var before := tmd.court_players.map(func(athlete): return RoleResolver.slot_for(tmd, athlete))
 	tmd.rotate_on_sideout()
 	for index in range(6):
-		var athlete: AthleteStats = tmd.court_players[index]
+		var athlete: AthleteData = tmd.court_players[index]
 		check_eq(RoleResolver.slot_for(tmd, athlete), before[(index + 1) % 6], athlete.firstName)
 	var outgoing := F.at(tmd, 3)
 	var outgoing_slot := RoleResolver.slot_for(tmd, outgoing)
@@ -106,7 +106,7 @@ func test_match_exception_layer_stays_in_the_match() -> void:
 	tmd.role_exceptions.append(change)
 	for _i in range(3):
 		tmd.rotate_on_sideout()
-	var setter := tmd.court_players.filter(func(a): return F.kind(tmd, a) == F.S)[0] as AthleteStats
+	var setter := tmd.court_players.filter(func(a): return F.kind(tmd, a) == F.S)[0] as AthleteData
 	check_eq(setter.rotationPosition, 4)
 	check_eq(RoleResolver.behaviours_for(tmd, setter, Phase.DEFENCE).block_lane, Role.Lane.MIDDLE)
 	check_eq(RoleResolver.behaviours_for(tmd, setter, Phase.RECEIVE).block_lane, Role.Lane.LEFT, "only in defence")
@@ -224,6 +224,6 @@ func test_when_the_setter_played_the_first_ball() -> void:
 	var not_setter := func(athlete): return athlete != setter
 	check_eq(RoleResolver.setter_for(tmd, Phase.RECEIVE, {"can_reach_ball": not_setter}), F.at(tmd, 4))
 
-func _set_rating(athlete: AthleteStats, value: float) -> void:
+func _set_rating(athlete: AthleteData, value: float) -> void:
 	var untyped: Variant = athlete
 	untyped["set"] = value

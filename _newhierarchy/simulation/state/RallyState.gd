@@ -5,7 +5,7 @@ const RallyReplayBuilderScript = preload("res://_newhierarchy/simulation/replay/
 
 var event_log: RallyEventLog = RallyEventLog.new()
 
-var server:AthleteStats
+var server:AthleteData
 var team_a: TeamData
 var team_b: TeamData
 var set_number: int = 1
@@ -39,7 +39,7 @@ var touch_count: int = 0
 var team_touches: int = 0
 ## Who made the last team contact, for the double-contact rule. Cleared by a block touch,
 ## since a blocker may play the ball again straight after.
-var last_toucher: AthleteStats = null
+var last_toucher: AthleteData = null
 ## Attacks so far this rally (the rally-length measure the cap and tests use).
 var attack_count: int = 0
 ## The attack the next dig or cover has to play, kept after the set assessment is reset:
@@ -76,8 +76,8 @@ var last_pass_target: Vector3 = Vector3.ZERO
 var set_options: Array[Dictionary] = []
 var chosen_set_option: Dictionary = {}
 var defensive_positioning_plan: Dictionary = {}
-var chosen_blocker: AthleteStats = null
-var available_blockers: Array[AthleteStats] = []
+var chosen_blocker: AthleteData = null
+var available_blockers: Array[AthleteData] = []
 var available_blocker_plans: Array[Dictionary] = []
 var movement_time: float = 0.0
 var player_tracking_states: Dictionary = {}

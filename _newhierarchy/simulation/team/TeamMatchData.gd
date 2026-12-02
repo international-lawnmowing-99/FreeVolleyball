@@ -6,20 +6,20 @@ var team: TeamData
 ## go here, never onto the club's TeamStrategy (AGENTS.md sim rule 6).
 var strategy: TeamStrategy
 var team_slot: String
-var court_players: Array[AthleteStats]
-var bench_players: Array[AthleteStats]
+var court_players: Array[AthleteData]
+var bench_players: Array[AthleteData]
 var sideout_rotations: int = 0
 ## Where this team's setter has set so far this match, by attack lane ({lane: count}).
 ## Opponents read it to adapt their block (M3b, ThreatModel.threats). Match-local.
 var set_lane_history: Dictionary = {}
 ## Designated liberos and the one currently acting (M6 designates them through
 ## LiberoReplacement; a LIBERO_CHANGE swaps the acting one).
-var liberos: Array[AthleteStats] = []
-var acting_libero: AthleteStats = null
+var liberos: Array[AthleteData] = []
+var acting_libero: AthleteData = null
 ## The libero on court now (M6), the player they replaced (on the bench meanwhile) and
 ## that player's system slot, kept for their return. Null / -1 when the libero is off.
-var libero_on_court: AthleteStats = null
-var libero_replaced: AthleteStats = null
+var libero_on_court: AthleteData = null
+var libero_replaced: AthleteData = null
 var libero_replaced_slot: int = -1
 ## The rally before which the last libero replacement happened (19.3.2.1 pacing).
 var last_libero_replacement_rally: int = -1000
@@ -74,10 +74,10 @@ func _init(_team: TeamData):
 		role_slots[court_players[slot]] = slot
 	_sync_rotation_positions()
 
-static func _copy_athletes(athletes: Array[AthleteStats]) -> Array[AthleteStats]:
-	var copies: Array[AthleteStats] = []
+static func _copy_athletes(athletes: Array[AthleteData]) -> Array[AthleteData]:
+	var copies: Array[AthleteData] = []
 	for athlete in athletes:
-		copies.append(athlete.duplicate() as AthleteStats)
+		copies.append(athlete.duplicate() as AthleteData)
 	return copies
 
 ## A per-match copy of a TeamStrategy. Exported settings are copied; the
@@ -96,7 +96,7 @@ func rotate_on_sideout() -> void:
 
 	# Keep court_players in position order [1..6]. On side-out, team rotates:
 	# P2 -> P1 (new server), P3 -> P2 ... P1 -> P6.
-	var former_p1: AthleteStats = court_players[0]
+	var former_p1: AthleteData = court_players[0]
 	for i in range(court_players.size() - 1):
 		court_players[i] = court_players[i + 1]
 	court_players[court_players.size() - 1] = former_p1
@@ -106,7 +106,7 @@ func rotate_on_sideout() -> void:
 ## Swaps a bench player onto court in the outgoing player's spot (M7). The
 ## caller checks legality (TeamSetLedger). `slot` is the system slot whose role the
 ## incoming player plays, or MatchCommand.KEEP_OUTGOING_SLOT for the outgoing player's.
-func substitute(outgoing: AthleteStats, incoming: AthleteStats, slot: int = MatchCommand.KEEP_OUTGOING_SLOT) -> void:
+func substitute(outgoing: AthleteData, incoming: AthleteData, slot: int = MatchCommand.KEEP_OUTGOING_SLOT) -> void:
 	var index := court_players.find(outgoing)
 	if index == -1 or incoming == null:
 		return
@@ -121,8 +121,8 @@ func substitute(outgoing: AthleteStats, incoming: AthleteStats, slot: int = Matc
 
 ## Puts `six` on court in position order (index 0 is position 1) and everyone
 ## else from the squad on the bench. Used at the start of each set.
-func set_lineup(six: Array[AthleteStats]) -> void:
-	var squad: Array[AthleteStats] = court_players + bench_players
+func set_lineup(six: Array[AthleteData]) -> void:
+	var squad: Array[AthleteData] = court_players + bench_players
 	court_players = six.duplicate()
 	bench_players.clear()
 	for athlete in squad:
@@ -137,17 +137,17 @@ func set_lineup(six: Array[AthleteStats]) -> void:
 func limit_squad(max_squad_size: int) -> void:
 	var bench_room: int = maxi(max_squad_size - court_players.size(), 0)
 	while bench_players.size() > bench_room:
-		var dropped: AthleteStats = bench_players.pop_back()
+		var dropped: AthleteData = bench_players.pop_back()
 		liberos.erase(dropped)
 
 ## Whether the athlete may take part now (not removed for the match or this set).
-func is_available(athlete: AthleteStats) -> bool:
+func is_available(athlete: AthleteData) -> bool:
 	var key := MatchStatsRecorder.athlete_key(athlete)
 	return not out_for_match.has(key) and not out_for_set.has(key)
 
 ## Players who could stand in the six now: available and not a libero.
-func eligible_players(include_set_removals: bool = true) -> Array[AthleteStats]:
-	var eligible: Array[AthleteStats] = []
+func eligible_players(include_set_removals: bool = true) -> Array[AthleteData]:
+	var eligible: Array[AthleteData] = []
 	for athlete in court_players + bench_players:
 		if is_libero(athlete):
 			continue
@@ -160,11 +160,11 @@ func eligible_players(include_set_removals: bool = true) -> Array[AthleteStats]:
 func squad_size() -> int:
 	return court_players.size() + bench_players.size()
 
-func is_libero(athlete: AthleteStats) -> bool:
+func is_libero(athlete: AthleteData) -> bool:
 	return liberos.has(athlete)
 
 ## The squad member with this athlete key (MatchStatsRecorder.athlete_key), or null.
-func find_athlete(key: String) -> AthleteStats:
+func find_athlete(key: String) -> AthleteData:
 	for athlete in court_players + bench_players:
 		if MatchStatsRecorder.athlete_key(athlete) == key:
 			return athlete
@@ -172,31 +172,31 @@ func find_athlete(key: String) -> AthleteStats:
 
 ## court_players rotated so that `offset` players move back one spot each:
 ## the player at position offset+1 becomes the server.
-static func rotated(six: Array[AthleteStats], offset: int) -> Array[AthleteStats]:
-	var result: Array[AthleteStats] = []
+static func rotated(six: Array[AthleteData], offset: int) -> Array[AthleteData]:
+	var result: Array[AthleteData] = []
 	for i in range(six.size()):
 		result.append(six[(i + offset) % six.size()])
 	return result
 
-func get_server() -> AthleteStats:
+func get_server() -> AthleteData:
 	if court_players.is_empty():
 		push_error("No court players available for serving.")
 		return null
 	return court_players[0]
 
-func player_key_for_athlete(athlete: AthleteStats) -> String:
+func player_key_for_athlete(athlete: AthleteData) -> String:
 	if athlete == null:
 		return ""
 	return "%s %s#%d" % [athlete.firstName, athlete.lastName, int(athlete.rotationPosition)]
 
-func get_phase_position_for_player(athlete: AthleteStats, phase: String, team_side: float, highlighted_player: AthleteStats = null, has_ball_control: bool = false) -> Vector3:
+func get_phase_position_for_player(athlete: AthleteData, phase: String, team_side: float, highlighted_player: AthleteData = null, has_ball_control: bool = false) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
 	return _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
 
 ## The libero on court, for serves aimed at them: a designated libero, or (until M6
 ## designates them) whoever carries the libero label.
-func get_libero_on_court() -> AthleteStats:
+func get_libero_on_court() -> AthleteData:
 	for athlete in court_players:
 		if RoleResolver.is_libero(self, athlete):
 			return athlete
@@ -205,9 +205,9 @@ func get_libero_on_court() -> AthleteStats:
 ## Who takes the serve, from each player's resolved `receive_priority` (M5d): the
 ## primary receivers; if there are none, the secondary ones; if there are none of those
 ## either, everyone. In court order.
-func get_serve_receive_candidates() -> Array[AthleteStats]:
-	var primary: Array[AthleteStats] = []
-	var secondary: Array[AthleteStats] = []
+func get_serve_receive_candidates() -> Array[AthleteData]:
+	var primary: Array[AthleteData] = []
+	var secondary: Array[AthleteData] = []
 	for athlete in court_players:
 		var priority := int(RoleResolver.behaviours_for(self, athlete, PlayerRoleException.Phase.RECEIVE).receive_priority)
 		if priority == PlayerRoleDefinition.ReceivePriority.PRIMARY:
@@ -221,31 +221,31 @@ func get_serve_receive_candidates() -> Array[AthleteStats]:
 		return secondary
 	return court_players.duplicate()
 
-func get_best_receiver() -> AthleteStats:
-	var candidates: Array[AthleteStats] = get_serve_receive_candidates()
+func get_best_receiver() -> AthleteData:
+	var candidates: Array[AthleteData] = get_serve_receive_candidates()
 	if candidates.is_empty():
 		return null
 
-	var best: AthleteStats = candidates[0]
+	var best: AthleteData = candidates[0]
 	for athlete in candidates:
 		if athlete.reception > best.reception:
 			best = athlete
 	return best
 
-func get_worst_receiver() -> AthleteStats:
-	var candidates: Array[AthleteStats] = get_serve_receive_candidates()
+func get_worst_receiver() -> AthleteData:
+	var candidates: Array[AthleteData] = get_serve_receive_candidates()
 	if candidates.is_empty():
 		return null
 
-	var worst: AthleteStats = candidates[0]
+	var worst: AthleteData = candidates[0]
 	for athlete in candidates:
 		if athlete.reception < worst.reception:
 			worst = athlete
 	return worst
 
 ## The strongest middle attacker on court (by role, M5f), for serves aimed at them.
-func get_best_middle_attacker() -> AthleteStats:
-	var best: AthleteStats = null
+func get_best_middle_attacker() -> AthleteData:
+	var best: AthleteData = null
 	var best_score: float = -INF
 	for athlete in court_players:
 		if RoleResolver.attack_kind(self, athlete) != "middle":
@@ -263,7 +263,7 @@ var is_serving: bool = false
 func build_phase_context(
 	phase: String,
 	team_side: float,
-	highlighted_player: AthleteStats = null,
+	highlighted_player: AthleteData = null,
 	has_ball_control: bool = false,
 	movement_states: Dictionary = {},
 	current_time: float = 0.0
@@ -299,7 +299,7 @@ func _sync_rotation_positions() -> void:
 	for i in range(court_players.size()):
 		court_players[i].rotationPosition = i + 1
 
-func _phase_court_position(athlete: AthleteStats, phase: String, team_side: float, highlighted_player: AthleteStats, has_ball_control: bool) -> Vector3:
+func _phase_court_position(athlete: AthleteData, phase: String, team_side: float, highlighted_player: AthleteData, has_ball_control: bool) -> Vector3:
 	var local: Vector3 = ROTATION_BASE_POSITIONS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
 	if strategy != null:
 		local = strategy.phase_local_target(
@@ -312,10 +312,10 @@ func _phase_court_position(athlete: AthleteStats, phase: String, team_side: floa
 	return CourtGeometry.to_world(local, team_side)
 
 func _serialise_player_context(
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	court_position: Vector3,
 	phase: String,
-	highlighted_player: AthleteStats,
+	highlighted_player: AthleteData,
 	has_ball_control: bool,
 	movement_state: Dictionary = {},
 	current_time: float = 0.0
@@ -393,7 +393,7 @@ func _serialise_player_context(
 	}
 
 func _build_replay_animation_state(
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	phase: String,
 	is_highlighted: bool,
 	has_ball_control: bool,
@@ -484,7 +484,7 @@ func _phase_focus_label(phase: String, is_highlighted: bool, has_ball_control: b
 
 	return "base_defence" if is_front_row else "backcourt_balance"
 
-func _phase_readiness(athlete: AthleteStats, phase: String, is_front_row: bool) -> float:
+func _phase_readiness(athlete: AthleteData, phase: String, is_front_row: bool) -> float:
 	var primary_skill: float = 50.0
 	match phase:
 		"serve":
@@ -502,7 +502,7 @@ func _phase_readiness(athlete: AthleteStats, phase: String, is_front_row: bool) 
 
 ## The name the replay shows for a player's job: "libero" for a designated libero, else
 ## the display name of their slot's role ("unknown" without one). `role_id` is the slot.
-func _role_name(athlete: AthleteStats) -> String:
+func _role_name(athlete: AthleteData) -> String:
 	if RoleResolver.is_libero(self, athlete):
 		return "libero"
 	if RoleResolver.slot_for(self, athlete) < 0:

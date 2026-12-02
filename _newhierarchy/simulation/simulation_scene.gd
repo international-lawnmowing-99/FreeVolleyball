@@ -196,7 +196,7 @@ func _refresh_status_text(prefix: String) -> void:
 
 	if sim.serving_team != null:
 		serving_team_name = sim.serving_team.teamName
-		var server: AthleteStats = sim.get_current_server()
+		var server: AthleteData = sim.get_current_server()
 		if server != null:
 			server_name = "%s %s" % [server.firstName, server.lastName]
 
@@ -573,5 +573,5 @@ func _on_block_commit_selected(index: int) -> void:
 
 func _prefix_generated_player_names(team: TeamData) -> void:
 	for i in range(team.matchPlayers.size()):
-		var athlete: AthleteStats = team.matchPlayers[i]
+		var athlete: AthleteData = team.matchPlayers[i]
 		athlete.firstName = "[%d] %s" % [i + 1, athlete.firstName]

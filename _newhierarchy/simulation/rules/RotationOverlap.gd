@@ -49,7 +49,7 @@ static func serve_positions(team_match_data: TeamMatchData, team_side: float, se
 	var positions := {}
 	if team_match_data == null:
 		return positions
-	var server: AthleteStats = team_match_data.get_server() if serving else null
+	var server: AthleteData = team_match_data.get_server() if serving else null
 	for athlete in team_match_data.court_players:
 		var world: Vector3 = team_match_data.get_phase_position_for_player(
 			athlete, "serve_hit" if serving else "receive", team_side,

@@ -46,6 +46,6 @@ static func _add(loads: Dictionary, key: String, amount: float) -> void:
 	loads[key] = float(loads.get(key, 0.0)) + amount
 
 ## Kept for SimulationDirector's world-level flow; the match uses rally_load().
-func apply_rally_load(player: AthleteStats, _ctx: RallyState) -> void:
+func apply_rally_load(player: AthleteData, _ctx: RallyState) -> void:
 	if event_log != null:
 		event_log.log("load", "Applying movement and action load for rally event.", player.team, player)

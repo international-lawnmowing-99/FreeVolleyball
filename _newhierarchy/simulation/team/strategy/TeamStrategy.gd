@@ -182,7 +182,7 @@ func _builtin(name: String) -> TeamSystem:
 
 ## The six players on court: from the match data when there is one (it rotates), else
 ## the team's own court list.
-func players_for(team_match_data: TeamMatchData) -> Array[AthleteStats]:
+func players_for(team_match_data: TeamMatchData) -> Array[AthleteData]:
 	if team_match_data != null and not team_match_data.court_players.is_empty():
 		return team_match_data.court_players
 	return teamData.courtPlayers
@@ -191,10 +191,10 @@ func players_for(team_match_data: TeamMatchData) -> Array[AthleteStats]:
 ## module that owns it. `highlighted_player` is the one playing the ball in that phase
 ## (the server, the setter or the hitter).
 func phase_local_target(
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	team_match_data: TeamMatchData,
 	phase: String,
-	highlighted_player: AthleteStats = null,
+	highlighted_player: AthleteData = null,
 	_has_ball_control: bool = false
 ) -> Vector3:
 	if athlete == null:
@@ -226,7 +226,7 @@ func phase_local_target(
 
 ## Whether the player's role makes them a primary setter, who heads for the setting
 ## window while the ball is set (both setters in a 6-2, as before M5e).
-static func _is_primary_setter(team_match_data: TeamMatchData, athlete: AthleteStats) -> bool:
+static func _is_primary_setter(team_match_data: TeamMatchData, athlete: AthleteData) -> bool:
 	var set_priority := int(RoleResolver.behaviours_for(team_match_data, athlete, PlayerRoleException.Phase.RECEIVE).set_priority)
 	return set_priority == PlayerRoleDefinition.SetPriority.PRIMARY
 
@@ -235,13 +235,13 @@ static func _is_primary_setter(team_match_data: TeamMatchData, athlete: AthleteS
 func choose_starting_rotation() -> int:
 	return lineup_strategy.choose_starting_rotation()
 
-func select_starting_lineup(players: Array[AthleteStats]) -> Array[AthleteStats]:
+func select_starting_lineup(players: Array[AthleteData]) -> Array[AthleteData]:
 	return lineup_strategy.select_starting_lineup(players)
 
-func choose_serve_plan(server: AthleteStats, team_match_data: TeamMatchData = null, opponent_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> Dictionary:
+func choose_serve_plan(server: AthleteData, team_match_data: TeamMatchData = null, opponent_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> Dictionary:
 	return serve_strategy.choose_serve_plan(server, team_match_data, opponent_match_data, rng)
 
-func choose_passer_for_ball(team_match_data: TeamMatchData, ball_position: Vector3, team_side: float) -> AthleteStats:
+func choose_passer_for_ball(team_match_data: TeamMatchData, ball_position: Vector3, team_side: float) -> AthleteData:
 	return receive_strategy.choose_passer_for_ball(team_match_data, ball_position, team_side)
 
 func reception_target_for_side(team_side: float) -> Vector3:
@@ -249,7 +249,7 @@ func reception_target_for_side(team_side: float) -> Vector3:
 
 func receive_transition_local(
 	team_match_data: TeamMatchData,
-	athlete: AthleteStats,
+	athlete: AthleteData,
 	team_side: float,
 	pass_target_world: Vector3 = Vector3.ZERO,
 	chosen_option: Dictionary = {},
@@ -257,26 +257,26 @@ func receive_transition_local(
 ) -> Vector3:
 	return receive_strategy.receive_transition_local(team_match_data, athlete, team_side, pass_target_world, chosen_option, phase)
 
-func choose_setter(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null, first_contact: AthleteStats = null) -> AthleteStats:
+func choose_setter(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null, first_contact: AthleteData = null) -> AthleteData:
 	return setting_strategy.choose_setter(team_match_data, rng, first_contact)
 
-func setting_preference_weight_for_attacker(attacker: AthleteStats, team_match_data: TeamMatchData = null) -> float:
+func setting_preference_weight_for_attacker(attacker: AthleteData, team_match_data: TeamMatchData = null) -> float:
 	return setting_strategy.setting_preference_weight_for_attacker(attacker, team_match_data)
 
-func choose_attacker(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteStats:
+func choose_attacker(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteData:
 	return attack_strategy.choose_attacker(team_match_data, rng)
 
-func attack_runup_start_local(contact_local: Vector3, athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
+func attack_runup_start_local(contact_local: Vector3, athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
 	return attack_strategy.attack_runup_start_local(contact_local, athlete, team_match_data)
 
-func attack_approach_time(from_local: Vector3, runup_start_local: Vector3, athlete: AthleteStats) -> float:
+func attack_approach_time(from_local: Vector3, runup_start_local: Vector3, athlete: AthleteData) -> float:
 	return attack_strategy.attack_approach_time(from_local, runup_start_local, athlete)
 
-func attack_cover_local(athlete: AthleteStats, team_side: float, chosen_option: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
+func attack_cover_local(athlete: AthleteData, team_side: float, chosen_option: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
 	return attack_strategy.attack_cover_local(athlete, team_side, chosen_option, team_match_data)
 
-func choose_blocker(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteStats:
+func choose_blocker(team_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> AthleteData:
 	return block_strategy.choose_blocker(team_match_data, rng)
 
-func defensive_plan_local_target(athlete: AthleteStats, team_side: float, positioning_plan: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
+func defensive_plan_local_target(athlete: AthleteData, team_side: float, positioning_plan: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
 	return block_strategy.defensive_plan_local_target(athlete, team_side, positioning_plan, team_match_data)

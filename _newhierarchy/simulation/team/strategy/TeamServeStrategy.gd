@@ -58,7 +58,7 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 ## target_player_reception}`. `target` is in the receiving team's team-relative space
 ## (distance from the net into their half). The RNG is drawn in a fixed order: target
 ## strategy, target details, serve type, aggression.
-func choose_serve_plan(server: AthleteStats, _team_match_data: TeamMatchData = null, opponent_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> Dictionary:
+func choose_serve_plan(server: AthleteData, _team_match_data: TeamMatchData = null, opponent_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> Dictionary:
 	if server == null:
 		return {
 			"target": DEFAULT_TARGET,
@@ -92,7 +92,7 @@ func choose_serve_plan(server: AthleteStats, _team_match_data: TeamMatchData = n
 ## The table is keyed by court position; a front-row player takes the spot of their
 ## resolved block lane and a back-row player that of their defensive slot (their own
 ## position if they have none), M5g.
-func serve_defence_setup_local(athlete: AthleteStats, team_match_data: TeamMatchData = null) -> Vector3:
+func serve_defence_setup_local(athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
 	var defence := RoleResolver.behaviours_for(team_match_data, athlete, PlayerRoleException.Phase.DEFENCE)
 	var lane := int(defence.block_lane if defence.is_front_row else defence.defensive_slot)
 	var position := PlayerRoleDefinition.position_for_lane(defence.is_front_row, lane)
@@ -104,11 +104,11 @@ func serve_defence_setup_local(athlete: AthleteStats, team_match_data: TeamMatch
 ## spot, in rotation order (M6). A role that switches block lane or defensive slot waits
 ## at the switched spot only once the ball is in the air (serve_defence_setup_local);
 ## standing there at the hit would be a positional fault (rule 7.5).
-func serve_hit_local(athlete: AthleteStats) -> Vector3:
+func serve_hit_local(athlete: AthleteData) -> Vector3:
 	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
 
 ## Where the server stands: behind the end line, in line with their rotation spot.
-func server_local(athlete: AthleteStats) -> Vector3:
+func server_local(athlete: AthleteData) -> Vector3:
 	var base_local: Vector3 = CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
 	return Vector3(9.9, 0.0, clamp(base_local.z, -3.6, 3.6))
 
@@ -132,7 +132,7 @@ func serve_target_weights() -> Dictionary:
 
 	return weights
 
-func serve_type_weights_for_server(server: AthleteStats) -> Dictionary:
+func serve_type_weights_for_server(server: AthleteData) -> Dictionary:
 	var weights: Dictionary = DEFAULT_SERVE_TYPE_WEIGHTS.duplicate(true)
 	var serve_skill: float = float(server.serve)
 
@@ -154,7 +154,7 @@ func serve_type_weights_for_server(server: AthleteStats) -> Dictionary:
 
 	return weights
 
-func serve_aggression_weights_for_server(server: AthleteStats, serve_type: String) -> Dictionary:
+func serve_aggression_weights_for_server(server: AthleteData, serve_type: String) -> Dictionary:
 	var weights: Dictionary = DEFAULT_SERVE_AGGRESSION_WEIGHTS.duplicate(true)
 	var serve_skill: float = float(server.serve)
 
@@ -218,7 +218,7 @@ func _resolve_serve_target(strategy: String, opponent_match_data: TeamMatchData,
 	if opponent_match_data == null:
 		return {"target": DEFAULT_TARGET}
 
-	var target_player: AthleteStats = null
+	var target_player: AthleteData = null
 	var target: Vector3 = DEFAULT_TARGET
 	var receive_phase := "receive"
 	# Positions are read on the +1 side, where world space equals team-relative space.
@@ -233,7 +233,7 @@ func _resolve_serve_target(strategy: String, opponent_match_data: TeamMatchData,
 		"target_middle_attacker":
 			target_player = opponent_match_data.get_best_middle_attacker()
 		"target_seam":
-			var candidates: Array[AthleteStats] = opponent_match_data.get_serve_receive_candidates()
+			var candidates: Array[AthleteData] = opponent_match_data.get_serve_receive_candidates()
 			if candidates.size() >= 2:
 				candidates.sort_custom(func(a, b): return a.reception > b.reception)
 				var first_pos: Vector3 = opponent_match_data.get_phase_position_for_player(candidates[0], receive_phase, receive_side)
@@ -262,7 +262,7 @@ func _resolve_serve_target(strategy: String, opponent_match_data: TeamMatchData,
 		"target_player_reception": float(target_player.reception) if target_player != null else 0.0
 	}
 
-static func _athlete_name(player: AthleteStats) -> String:
+static func _athlete_name(player: AthleteData) -> String:
 	if player == null:
 		return ""
 	return "%s %s" % [player.firstName, player.lastName]

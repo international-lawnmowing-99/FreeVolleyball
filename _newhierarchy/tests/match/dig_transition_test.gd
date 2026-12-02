@@ -45,8 +45,8 @@ func test_turnover_after_a_dig_attacks_from_the_other_side() -> void:
 
 func test_touch_fault_rules() -> void:
 	var ctx := RallyState.new()
-	var first := AthleteStats.new()
-	var second := AthleteStats.new()
+	var first := AthleteData.new()
+	var second := AthleteData.new()
 	check_eq(RallyEngine.touch_fault_for(ctx, first), "", "first contact is legal")
 	ctx.team_touches = 1
 	ctx.last_toucher = first
@@ -59,7 +59,7 @@ func test_touch_fault_rules() -> void:
 func test_touch_fault_ends_the_rally_for_the_other_team() -> void:
 	var ctx := _dig_context()
 	var engine := RallyEngine.new(_rng(1))
-	var player := AthleteStats.new()
+	var player := AthleteData.new()
 	ctx.team_touches = 3
 	check(engine._touch_fault(ctx, player, "set"), "fourth contact should fault")
 	check(ctx.is_terminal, "a fault ends the rally")
@@ -73,7 +73,7 @@ func test_touch_fault_ends_the_rally_for_the_other_team() -> void:
 
 func test_rally_cap_forces_the_first_contact_to_miss() -> void:
 	var ctx := _dig_context()
-	var digger := AthleteStats.new()
+	var digger := AthleteData.new()
 	digger.reception = 100.0
 	var attempt := PassAttempt.new(digger, ctx, _rng(3))
 	attempt.forced_miss = true

@@ -19,7 +19,7 @@ func before_each() -> void:
 	strategy = tmd.strategy
 	block = strategy.block_strategy
 
-func _change(rotation_position: int, changes: Dictionary) -> AthleteStats:
+func _change(rotation_position: int, changes: Dictionary) -> AthleteData:
 	var athlete := F.at(tmd, rotation_position)
 	var exception := PlayerRoleException.new()
 	exception.slot = RoleResolver.slot_for(tmd, athlete)

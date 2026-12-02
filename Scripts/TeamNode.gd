@@ -569,19 +569,19 @@ func CachePlayers():
 
 func AutoSelectTeamLineup():
 	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortSet"))
-	var orderedSetterList:Array[AthleteStats] =  data.matchPlayers.duplicate(false)
+	var orderedSetterList:Array[AthleteData] = data.matchPlayers.duplicate(false)
 
 	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortOutside"))
-	var orderedOutsideList:Array[AthleteStats] = data.matchPlayers.duplicate(false)
+	var orderedOutsideList:Array[AthleteData] = data.matchPlayers.duplicate(false)
 
 	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortLibero"))
-	var orderedLiberoList:Array[AthleteStats] = data.matchPlayers.duplicate(false)
+	var orderedLiberoList:Array[AthleteData] = data.matchPlayers.duplicate(false)
 
 	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortOpposite"))
-	var orderedOppositeList:Array[AthleteStats] = data.matchPlayers.duplicate(false)
+	var orderedOppositeList:Array[AthleteData] = data.matchPlayers.duplicate(false)
 
 	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortMiddle"))
-	var orderedMiddleList:Array[AthleteStats] = data.matchPlayers.duplicate(false)
+	var orderedMiddleList:Array[AthleteData] = data.matchPlayers.duplicate(false)
 
 	var aptitudeLists:Array[Array] = [orderedSetterList,orderedLiberoList,orderedOutsideList,orderedOppositeList,orderedMiddleList]
 

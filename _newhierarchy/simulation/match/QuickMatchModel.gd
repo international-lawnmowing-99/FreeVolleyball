@@ -68,14 +68,14 @@ static func receive_strength(six: Array, rotation: int) -> float:
 	var back := _positions(six, rotation, [1, 5, 6])
 	var passers := back.duplicate()
 	passers.append_array(front)
-	passers.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool: return float(x.reception) > float(y.reception))
+	passers.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return float(x.reception) > float(y.reception))
 	var passing := _mean(passers.slice(0, 3), "reception")
 	var attacking := _mean_top(front, "spike", 2) + 10.0 * (_mean(front, "spikeHeight") - 3.0)
 	return RECEIVE_PASS_WEIGHT * passing + RECEIVE_ATTACK_WEIGHT * attacking
 
 ## Serving, blocking and defending strength of a team serving in a rotation.
 static func serve_strength(six: Array, rotation: int) -> float:
-	var server: AthleteStats = _positions(six, rotation, [1])[0]
+	var server: AthleteData = _positions(six, rotation, [1])[0]
 	var front := _positions(six, rotation, [2, 3, 4])
 	var back := _positions(six, rotation, [1, 5, 6])
 	var blocking := _mean(front, "block") + 10.0 * (_mean(front, "blockHeight") - 2.9)
@@ -105,5 +105,5 @@ static func _mean(athletes: Array, field: String) -> float:
 
 static func _mean_top(athletes: Array, field: String, count: int) -> float:
 	var sorted := athletes.duplicate()
-	sorted.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool: return float(x.get(field)) > float(y.get(field)))
+	sorted.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return float(x.get(field)) > float(y.get(field)))
 	return _mean(sorted.slice(0, count), field)

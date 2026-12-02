@@ -85,7 +85,7 @@ func test_unlimited_substitutions_without_re_entry_rules() -> void:
 	rules.re_entry_rules = false
 	var data := TeamMatchData.new(_team("Alpha", 5))
 	var ledger := TeamSetLedger.new(1, data.court_players, rules)
-	var liberos: Array[AthleteStats] = []
+	var liberos: Array[AthleteData] = []
 	for i in range(10):
 		var outgoing := data.court_players[i % 6]
 		var incoming := data.bench_players[0]

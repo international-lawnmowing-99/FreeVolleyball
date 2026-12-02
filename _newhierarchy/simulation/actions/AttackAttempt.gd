@@ -195,7 +195,7 @@ func _seen_blockers(defending_side: float, misread: float) -> Array:
 	var seen: Array = []
 	var assignments: Dictionary = ctx.defensive_positioning_plan.get("lane_assignments", {})
 	for blocker_plan in assignments.get(str(ctx.chosen_set_option.get("attack_lane", "middle")), []):
-		var athlete: AthleteStats = blocker_plan.get("athlete")
+		var athlete: AthleteData = blocker_plan.get("athlete")
 		if athlete == null:
 			continue
 		var start: Vector3 = blocker_plan.get("start_position", blocker_plan.get("base_position", Vector3.ZERO))

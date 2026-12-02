@@ -28,7 +28,7 @@ const RECOVERY_SECONDS: float = 180.0
 ## Applies the removal to the match. Returns what happened, merged into the command's
 ## event: {"outcome": "substitution" | "exceptional_substitution" | "recovery" |
 ## "incomplete_set" | "incomplete_match" | "bench", "player_in": key, ...}.
-static func apply(sim: MatchSimulation, slot: String, athlete: AthleteStats, reason: String) -> Dictionary:
+static func apply(sim: MatchSimulation, slot: String, athlete: AthleteData, reason: String) -> Dictionary:
 	var match_data := sim.match_data_for_slot(slot)
 	var ledger: TeamSetLedger = sim.command_queue.ledger(slot)
 	var key := MatchStatsRecorder.athlete_key(athlete)
@@ -84,11 +84,11 @@ static func apply(sim: MatchSimulation, slot: String, athlete: AthleteStats, rea
 	return result
 
 ## A bench player who may legally replace `outgoing` now, the best fit for their role.
-static func _legal_replacement(match_data: TeamMatchData, ledger: TeamSetLedger, outgoing: AthleteStats) -> AthleteStats:
+static func _legal_replacement(match_data: TeamMatchData, ledger: TeamSetLedger, outgoing: AthleteData) -> AthleteData:
 	if ledger == null:
 		return null
 	var role := RoleResolver.role_of(match_data, outgoing)
-	var best: AthleteStats = null
+	var best: AthleteData = null
 	var best_fit := -INF
 	for candidate in _candidates(match_data):
 		if not ledger.validate_substitution(match_data.court_players, match_data.bench_players,
@@ -102,9 +102,9 @@ static func _legal_replacement(match_data: TeamMatchData, ledger: TeamSetLedger,
 
 ## Any player not on court who may still play, apart from the liberos and the player the
 ## libero has replaced, the best fit for the role (15.7).
-static func _exceptional_replacement(match_data: TeamMatchData, outgoing: AthleteStats) -> AthleteStats:
+static func _exceptional_replacement(match_data: TeamMatchData, outgoing: AthleteData) -> AthleteData:
 	var role := RoleResolver.role_of(match_data, outgoing)
-	var best: AthleteStats = null
+	var best: AthleteData = null
 	var best_fit := -INF
 	for candidate in _candidates(match_data):
 		var fit := RoleFit.fit(candidate, role)
@@ -113,8 +113,8 @@ static func _exceptional_replacement(match_data: TeamMatchData, outgoing: Athlet
 			best_fit = fit
 	return best
 
-static func _candidates(match_data: TeamMatchData) -> Array[AthleteStats]:
-	var found: Array[AthleteStats] = []
+static func _candidates(match_data: TeamMatchData) -> Array[AthleteData]:
+	var found: Array[AthleteData] = []
 	for athlete in match_data.bench_players:
 		if match_data.is_libero(athlete) or athlete == match_data.libero_replaced:
 			continue
@@ -125,12 +125,12 @@ static func _candidates(match_data: TeamMatchData) -> Array[AthleteStats]:
 
 ## The other designated libero takes over, or a player not on court is re-designated as
 ## libero for the rest of the match (19.4). Returns the new acting libero's key, or "".
-static func _redesignate_libero(match_data: TeamMatchData, removed: AthleteStats) -> String:
+static func _redesignate_libero(match_data: TeamMatchData, removed: AthleteData) -> String:
 	for other in match_data.liberos:
 		if other != removed and match_data.is_available(other):
 			match_data.acting_libero = other
 			return MatchStatsRecorder.athlete_key(other)
-	var best: AthleteStats = null
+	var best: AthleteData = null
 	var best_fit := -INF
 	for candidate in _candidates(match_data):
 		var fit := RoleFit.fit(candidate, match_data.libero_role)

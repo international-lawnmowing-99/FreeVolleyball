@@ -13,7 +13,7 @@ var entries: Array[Dictionary] = []
 func configure(new_verbosity: int) -> void:
 	verbosity = new_verbosity
 
-func log(phase: String, message: String, team: TeamData = null, athlete: AthleteStats = null, required_verbosity: int = Verbosity.BASIC) -> void:
+func log(phase: String, message: String, team: TeamData = null, athlete: AthleteData = null, required_verbosity: int = Verbosity.BASIC) -> void:
 	var team_name := "N/A"
 	var athlete_name := "N/A"
 	if team != null:

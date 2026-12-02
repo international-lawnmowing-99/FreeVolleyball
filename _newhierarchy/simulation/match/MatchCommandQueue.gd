@@ -43,7 +43,7 @@ func start_set(set_number: int, team_a_data: TeamMatchData, team_b_data: TeamMat
 
 ## The slot a starter had at the start of the match (for a starter returning to their
 ## spot), or KEEP_OUTGOING_SLOT for anyone else.
-func original_slot(athlete: AthleteStats) -> int:
+func original_slot(athlete: AthleteData) -> int:
 	return int(_slot_originals.get(MatchStatsRecorder.athlete_key(athlete), MatchCommand.KEEP_OUTGOING_SLOT))
 
 ## Queues a command for the next decision point. Returns "" when accepted, else why not.
@@ -149,7 +149,7 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 		MatchCommand.Type.FORCED_REMOVAL:
 			event.merge(ForcedRemoval.apply(sim, command.team_slot, match_data.find_athlete(command.players_out[0]), command.removal))
 		MatchCommand.Type.SET_LINEUP:
-			var six: Array[AthleteStats] = []
+			var six: Array[AthleteData] = []
 			for key in command.lineup:
 				six.append(match_data.find_athlete(key))
 			match_data.set_lineup(six)
@@ -169,8 +169,8 @@ func _validate_substitution(match_data: TeamMatchData, team_ledger: TeamSetLedge
 			or command.slots_in.size() != command.players_out.size():
 		return "a substitution needs matching players out and in"
 	# Check each swap against the state the swaps before it leave behind.
-	var court: Array[AthleteStats] = match_data.court_players.duplicate()
-	var bench: Array[AthleteStats] = match_data.bench_players.duplicate()
+	var court: Array[AthleteData] = match_data.court_players.duplicate()
+	var bench: Array[AthleteData] = match_data.bench_players.duplicate()
 	var trial := team_ledger.copy()
 	for i in range(command.players_out.size()):
 		var outgoing := match_data.find_athlete(command.players_out[i])

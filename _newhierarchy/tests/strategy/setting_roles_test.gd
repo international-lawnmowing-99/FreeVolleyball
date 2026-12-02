@@ -15,7 +15,7 @@ func before_each() -> void:
 	tmd = F.match_data(team_data)
 	strategy = team_data.teamStrategy
 
-func _change(rotation_position: int, changes: Dictionary) -> AthleteStats:
+func _change(rotation_position: int, changes: Dictionary) -> AthleteData:
 	var athlete := F.at(tmd, rotation_position)
 	var exception := PlayerRoleException.new()
 	exception.slot = RoleResolver.slot_for(tmd, athlete)
@@ -23,7 +23,7 @@ func _change(rotation_position: int, changes: Dictionary) -> AthleteStats:
 	tmd.role_exceptions.append(exception)
 	return athlete
 
-func _set_rating(athlete: AthleteStats, value: float) -> void:
+func _set_rating(athlete: AthleteData, value: float) -> void:
 	var untyped: Variant = athlete
 	untyped["set"] = value
 

@@ -22,8 +22,9 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 1. **No scene tree, nodes or UI autoloads in `_newhierarchy/simulation/`** (outside its `ui/`
    debug folder). No `Console`, `GlobalVariables`, `PlayerChoiceState`, `Maths`, `get_tree()`,
    `get_node()`, and no `Enums` autoload: use `SimEnums` (`simulation/SimEnums.gd`), whose
-   values match the legacy `Enums` while `AthleteStats` remains. `tests/match/sim_boundary_test.gd`
-   enforces this.
+   values match the legacy `Enums` while the legacy scenes remain. No `AthleteStats` either: the
+   sim's athlete is `AthleteData` (F4), which the legacy `AthleteStats` extends.
+   `tests/match/sim_boundary_test.gd` enforces this.
 2. **Every random roll goes through an injected `RandomNumberGenerator`.** Never call the global
    `randf()`/`randi()`/`randomize()` in sim code, and never derive IDs from `Time`. The same seed
    and inputs must give the same result (F6 adds a test for this).
@@ -86,8 +87,10 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 - New code: `snake_case` for functions and variables, `PascalCase` for `class_name` and file
   names of classes, `UPPER_SNAKE` for constants. Use static typing wherever the type is known.
 - Legacy code and data classes use `PascalCase` methods and `camelCase` fields (`Populate`,
-  `AthleteStats.firstName`). Keep them as they are when touching legacy code. Don't rename for
-  style alone; F4 replaces `AthleteStats`.
+  `firstName`). Keep them as they are when touching legacy code. Don't rename for style alone.
+  `AthleteData` kept the camelCase names of the fields it copied from `AthleteStats` (the
+  legacy class extends it); its F4 fields (`birth_date`, `potential`, `temperament`) are
+  snake_case.
 - **Australian spelling everywhere we choose the words**: identifiers, comments, UI text, docs,
   commit messages. Prefer **-ise** (`initialise`, `serialise`, `prioritise`, `localise`) and
   British/Australian forms: `colour`, `centre`, `behaviour`, `defence`, `offence`,

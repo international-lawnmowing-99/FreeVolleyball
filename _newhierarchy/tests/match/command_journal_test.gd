@@ -87,7 +87,7 @@ func _submit_planned(sim: MatchSimulation) -> void:
 			var six: Array[String] = []
 			for athlete in TeamMatchData.rotated(data.court_players, 1):
 				# The libero leaves at the set break; their replaced player is in the six.
-				var starter: AthleteStats = data.libero_replaced if athlete == data.libero_on_court else athlete
+				var starter: AthleteData = data.libero_replaced if athlete == data.libero_on_court else athlete
 				six.append(MatchStatsRecorder.athlete_key(starter))
 			sim.submit_command(MatchCommand.set_lineup("a", six, "rotate one on"))
 

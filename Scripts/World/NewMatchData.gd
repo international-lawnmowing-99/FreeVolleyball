@@ -48,9 +48,9 @@ func ChooseRandom(gameWorld:GameWorld):
 
 	if clubOrInternational == Enums.ClubOrInternational.Club:
 		var now = Time.get_ticks_msec()
-		teamA.Populate(aChoiceState, gameWorld.firstNames, gameWorld.lastNames)
+		teamA.Populate(aChoiceState, gameWorld.firstNames, gameWorld.lastNames, AthleteStats.new)
 		if teamA != teamB:
-			teamB.Populate(bChoiceState, gameWorld.firstNames, gameWorld.lastNames)
+			teamB.Populate(bChoiceState, gameWorld.firstNames, gameWorld.lastNames, AthleteStats.new)
 		else:
 			print("Team A and Team B are the same, though chosen randomly!")
 		var later = Time.get_ticks_msec()
@@ -61,11 +61,11 @@ func ChooseRandom(gameWorld:GameWorld):
 		var nationA:Nation = gameWorld.GetNation(aChoiceState)
 		var nationB:Nation = gameWorld.GetNation(bChoiceState)
 		for team in nationA.league:
-			team.Populate(aChoiceState, gameWorld.firstNames, gameWorld.lastNames)
+			team.Populate(aChoiceState, gameWorld.firstNames, gameWorld.lastNames, AthleteStats.new)
 			nationA.nationalTeam.nationalPlayers += team.matchPlayers
 		if teamA != teamB:
 			for team in nationB.league:
-				team.Populate(bChoiceState, gameWorld.firstNames, gameWorld.lastNames)
+				team.Populate(bChoiceState, gameWorld.firstNames, gameWorld.lastNames, AthleteStats.new)
 				nationB.nationalTeam.nationalPlayers += team.matchPlayers
 		else:
 			print("Team A and Team B are the same national teams! Randomly chosen. ")

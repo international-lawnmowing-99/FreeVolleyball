@@ -19,7 +19,7 @@ func test_the_libero_can_replace_any_role() -> void:
 func test_targets_by_passing_slot_and_any() -> void:
 	var sim := _sim(92)
 	var data := sim.team_a_match_data
-	var back_row: Array[AthleteStats] = []
+	var back_row: Array[AthleteData] = []
 	for i in [0, 4, 5]:
 		back_row.append(data.court_players[i])
 	data.libero_plan = LiberoPlan.standard(LiberoPlan.WEAKEST_PASSER)
@@ -44,7 +44,7 @@ func test_two_liberos_split_reception_and_defence() -> void:
 	_each_rally(sim, 120, func(team: TeamMatchData, serving: bool) -> void:
 		if team.team_slot != "a" or team.libero_on_court == null:
 			return
-		var expected: AthleteStats = team.liberos[1] if serving else team.liberos[0]
+		var expected: AthleteData = team.liberos[1] if serving else team.liberos[0]
 		if team.libero_on_court == expected:
 			matched["serving" if serving else "receiving"] += 1
 		else:

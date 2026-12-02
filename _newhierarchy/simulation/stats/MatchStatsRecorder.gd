@@ -65,7 +65,7 @@ func register_team(slot: String, team_data: TeamData) -> void:
 			_slot_by_athlete[key] = slot
 			_name_by_athlete[key] = "%s %s" % [athlete.firstName, athlete.lastName]
 
-static func athlete_key(athlete: AthleteStats) -> String:
+static func athlete_key(athlete: AthleteData) -> String:
 	if athlete == null:
 		return ""
 	if not athlete.athlete_id.is_empty():

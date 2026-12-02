@@ -87,7 +87,7 @@ func test_flight_maths_mirrors_with_the_court() -> void:
 	check(turned_mirrored.is_equal_approx(CourtGeometry.direction_to_world(turned, -1.0)), "execution error mirrors")
 
 func test_serve_contact_height_and_speed_by_type() -> void:
-	var athlete := AthleteStats.new()
+	var athlete := AthleteData.new()
 	athlete.height = 1.9
 	athlete.verticalJump = 0.85
 	check(ServeAttempt.contact_height_for(athlete, "jump") > ServeAttempt.contact_height_for(athlete, "float"), "a jump serve is hit higher")

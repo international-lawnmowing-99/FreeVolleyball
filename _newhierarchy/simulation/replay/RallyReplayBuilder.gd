@@ -43,7 +43,7 @@ static func _build_keyframes(ctx: RallyState, replay: Dictionary) -> Array[Dicti
 	return keyframes
 
 static func _build_setup_keyframe(ctx: RallyState) -> Dictionary:
-	var highlighted_server: AthleteStats = ctx.server
+	var highlighted_server: AthleteData = ctx.server
 	if highlighted_server == null and ctx.serving_team_match_data != null:
 		highlighted_server = ctx.serving_team_match_data.get_server()
 	var serving_side: float = ctx.court_side_for(ctx.serving_team)
@@ -167,7 +167,7 @@ static func _select_animation(previous_animation: Dictionary, target_animation: 
 		return target_animation.duplicate(true)
 	return previous_animation.duplicate(true)
 
-static func _athlete_name(athlete: AthleteStats) -> String:
+static func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return "Unknown Athlete"
 	return "%s %s" % [athlete.firstName, athlete.lastName]

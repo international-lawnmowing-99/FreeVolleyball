@@ -32,9 +32,9 @@ func resolve() -> BlockOutcome:
 	if ctx.attack_flight.has("block_point"):
 		ball_z = (ctx.attack_flight["block_point"] as Vector3).z
 	var available_blocker_plans: Array[Dictionary] = SetPlayAnalysis.identify_reachable_blockers(positioning_plan, actual_option, ball_z)
-	var available_blockers: Array[AthleteStats] = []
+	var available_blockers: Array[AthleteData] = []
 	for blocker_plan in available_blocker_plans:
-		var blocker: AthleteStats = blocker_plan.get("athlete")
+		var blocker: AthleteData = blocker_plan.get("athlete")
 		if blocker != null:
 			available_blockers.append(blocker)
 	ctx.available_blocker_plans = available_blocker_plans
@@ -87,7 +87,7 @@ func resolve() -> BlockOutcome:
 
 	var support_factor: float = 1.0 + max(0.0, float(available_blockers.size() - 1)) * 0.18
 	var block_roll: float = rng.randf_range(1.0, max(actor.block * block_alignment * support_factor, 1.0))
-	var attacking_athlete: AthleteStats = actual_option.get("attacker", null)
+	var attacking_athlete: AthleteData = actual_option.get("attacker", null)
 	var attack_skill: float = float(ctx.chosen_set_option.get("spike_skill", attacking_athlete.spike if attacking_athlete != null else 1.0))
 	var attack_roll: float = rng.randf_range(1.0, max(attack_skill, 1.0))
 	var deflect_gradient: float = 0.25

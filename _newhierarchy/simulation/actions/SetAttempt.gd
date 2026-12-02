@@ -68,7 +68,7 @@ func resolve() -> SetOutcome:
 		outcome.metadata["set_quality"] = set_quality
 		return outcome
 
-	var attacker: AthleteStats = chosen_option.get("attacker", null)
+	var attacker: AthleteData = chosen_option.get("attacker", null)
 	var back_row: bool = str(chosen_option.get("court_bucket", "")) == "back"
 	var share: float = SpikeJump.BACK_HORIZONTAL_SHARE if back_row else SpikeJump.FRONT_HORIZONTAL_SHARE
 	var perfect_velocity: Vector3 = Vector3.ZERO
@@ -115,7 +115,7 @@ func resolve() -> SetOutcome:
 
 ## How `setter` plays this set: "overhand", or "forearm" for a libero whose set would
 ## start in front of the attack line (M6, rule 13.3.6).
-static func technique_for(ctx: RallyState, setter: AthleteStats, set_origin: Vector3) -> String:
+static func technique_for(ctx: RallyState, setter: AthleteData, set_origin: Vector3) -> String:
 	if setter == null or not RoleResolver.is_libero(ctx.team_with_ball_match_data, setter):
 		return "overhand"
 	var local := CourtGeometry.to_team_relative(set_origin, ctx.court_side_for(ctx.team_with_ball))
@@ -128,7 +128,7 @@ static func technique_for(ctx: RallyState, setter: AthleteStats, set_origin: Vec
 ## before they must jump. Returns {"position", "share", "adjustment"}; adjustment is
 ## "adjusted", "over_net" (no point on our side: it goes over) or "scramble" (nothing
 ## legal: the safest reachable point, for M3's off-system play).
-static func choose_contact(origin: Vector3, velocity: Vector3, attacker: AthleteStats, side: float, back_row: bool, planned: Vector3) -> Dictionary:
+static func choose_contact(origin: Vector3, velocity: Vector3, attacker: AthleteData, side: float, back_row: bool, planned: Vector3) -> Dictionary:
 	var reach: float = maxf(float(attacker.spikeHeight), 2.2) if attacker != null else 3.0
 	if back_row:
 		reach = maxf(reach - 0.08, 2.25)

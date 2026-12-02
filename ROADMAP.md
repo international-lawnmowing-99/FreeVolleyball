@@ -106,7 +106,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **F3. Cut the Console/UI dependency from sim data.** *(Done.)* Remove `Console` and `PlayerChoiceState` from `TeamData`. Move player generation into a sim-side `AthleteGenerator(rng)` and route logging through `SimulationEventLog`. *Done:* a headless script builds two teams and runs `MatchSimulation.play_match()` to completion with a fixed seed.
 
-- **F4. Own athlete model.** Fill in `AthleteData` (identity, nationality, DOB, physicals, skills, potential, hidden attributes such as `temperament` for P6) and give it a separate per-match runtime state (fatigue, on court, stats). Migrate `_newhierarchy` off `AthleteStats` (an adapter at first, then a full replacement). Copy `AthleteStats` fields into `AthleteData` as they are needed, but not its position evaluations (`SetterEvaluation` … `SkillTotal`): those get rebuilt more completely (decision 21). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
+- **F4. Own athlete model.** *(Done, 2026-12-03. `simulation/athlete/AthleteData.gd` is the sim's athlete: identity (`athlete_id`, names, `nationality_id`, `birth_date` as a `GameDate` day with `age_on()`), physicals, skills, `potential` (a placeholder ceiling on `overall()`, which moved here from `WorldGenerator`, until A1) and the hidden `temperament` (0–1, for P6). Copied fields keep their legacy names so the legacy `AthleteStats` could become a subclass of it, keeping only legacy-only fields (shirt number, freshness, salary, legacy `role`, …) and the old evaluations; the legacy scenes pass `AthleteStats.new` to `TeamData.Populate` so they still get those. Per-match runtime state: exported fields are what a save keeps; `rotationPosition` is a plain (unsaved) field; fatigue lives in `MatchConditionTracker`, stats in `MatchStatsRecorder`, and both only touch `TeamMatchData`'s copies (a test now checks a match leaves every saved field of the world's athletes unchanged). The new traits come from an RNG seeded by the athlete's ID, so every seeded world, squad and match is exactly as before (fingerprints unchanged). `SimulationWorldState`'s empty `athletes`/`free_agents` lists and `TeamData.squad` are gone: `players`/`free_agent_players` and `matchPlayers` hold the athletes. `sim_boundary_test` forbids `AthleteStats`. Tests: `tests/world/athlete_data_test.gd`.)* Fill in `AthleteData` (identity, nationality, DOB, physicals, skills, potential, hidden attributes such as `temperament` for P6) and give it a separate per-match runtime state (fatigue, on court, stats). Migrate `_newhierarchy` off `AthleteStats` (an adapter at first, then a full replacement). Copy `AthleteStats` fields into `AthleteData` as they are needed, but not its position evaluations (`SetterEvaluation` … `SkillTotal`): those get rebuilt more completely (decision 21). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
 
 - **F5. Move Enums into the sim.** *(Done: `SimEnums`; the boundary test forbids the legacy `Enums`.)* Copy the needed enums (`Phase`, `Role`, …) into `_newhierarchy/simulation/` and remove the `res://Scripts/World/Enums.gd` preloads.
 
@@ -491,11 +491,13 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 ## 6. Still open
 
-The 2026-12-01 questions about legacy code are answered in section 5 (decisions 17–24). Two follow-ups remain.
+The 2026-12-01 questions about legacy code are answered in section 5 (decisions 17–24). Two follow-ups remain, plus one from F4.
 
 1. **Legacy serve inaccuracy is a margin, not scatter.** *(Deferred 2026-12-02: revisit later. The user's lean is to express serve error as an angle.)* In `AthleteHumanServeState`, `(100 − serve) / 25` metres is drawn as a circle around the target and keeps randomly chosen targets that far inside the lines. The legacy serve has no scatter at all. M2c landed with angular scatter: at serve 50, moderate float, about 0.4 m sideways over 16 m. Options were: (a) use the legacy number as the line margin when `TeamServeStrategy` picks a target, and leave M2c's scatter as it is; (b) widen M2c's scatter to about 2 m at serve 50, which would make serve faults much more common; (c) neither. Nothing changes for now; revisit with M10b calibration.
 
 2. **Which `TeamSet.gd` rules come into M3?** Section 9.3 lists them, (a) to (g). [Bring over (a) to (e) and the reworked dump (g); (f) is already in M3b.] *(2026-12-02: the user will mark the chosen rules in section 9.3; M3 waits for that.)*
+
+3. **Rename `AthleteData`'s copied fields to snake_case?** *(Raised in F4, 2026-12-03.)* F4 kept `firstName`, `verticalJump`, `spikeHeight`, `gameRead`, … as they were, because the legacy `AthleteStats` now extends `AthleteData` and the legacy scenes read those names. Options: rename now (mechanical, about 400 sim references plus the legacy scenes), or wait until R7/P4 archive the legacy scenes. Until decided, new fields are snake_case and the old ones keep their names.
 
 ## 7. Where the design documents landed
 
@@ -685,7 +687,7 @@ Setting rules in `TeamSet.gd`, for decision 20 and section 6:
 
 | File | Lines | What it holds | Decision | Chunk |
 | - | - | - | - | - |
-| `Scripts/World/AthleteStats.gd` | 139 | The athlete resource used by about 30 `_newhierarchy` files; position evaluations and `SkillTotal` | Copy fields into `AthleteData` as needed; don't port the evaluations (decision 21) | F4 |
+| `Scripts/World/AthleteStats.gd` | 139 | The legacy athlete; since F4 a subclass of `AthleteData` holding legacy-only fields, position evaluations and `SkillTotal` | Done in F4 (decision 21: evaluations not ported); archive with the legacy scenes (R7/P4) | F4 |
 | `Scripts/World/PlayerChoiceState.gd` | 43 | UI selection of nation, club and team; random pick (continent, then nation) | Replace. The uniform continent-then-nation pick (lines 36–38) is the Antarctica bias | G0, G1 |
 | `Scripts/World/NewMatchData.gd` | 73 | Random match setup: gender, home side, serving side | Replace | G0 |
 | `Scripts/World/GameWorld.gd` | 276 | World container. `LoadText` and `split` parse `nationsAndPop.txt`; `SimulateDay` collects fixtures; `CreateYearlyTournaments` only prints; `UpdateWorldRankings` sorts | Port the text loader into W1; Replace the rest | W1, C1, C6 |

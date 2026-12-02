@@ -19,7 +19,7 @@ func _init(_log: SimulationEventLog = null) -> void:
 
 ## The AI's commands for the set about to start. `previous_six` is the six that
 ## started the last set (or the selected lineup before the first set).
-func decide_set_commands(sim: MatchSimulation, slot: String, previous_six: Array[AthleteStats]) -> Array[MatchCommand]:
+func decide_set_commands(sim: MatchSimulation, slot: String, previous_six: Array[AthleteData]) -> Array[MatchCommand]:
 	var commands: Array[MatchCommand] = []
 	var lineup := decide_lineup(sim, slot, previous_six)
 	if lineup != null:
@@ -31,7 +31,7 @@ func decide_set_commands(sim: MatchSimulation, slot: String, previous_six: Array
 
 ## The same six as last set, turned to the rotation the lineup strategy scores
 ## best (a fixed-position setter system turns the setter to their fixed spot).
-func decide_lineup(sim: MatchSimulation, slot: String, previous_six: Array[AthleteStats]) -> MatchCommand:
+func decide_lineup(sim: MatchSimulation, slot: String, previous_six: Array[AthleteData]) -> MatchCommand:
 	if previous_six.size() != 6:
 		return null
 	var strategy: TeamStrategy = sim.match_data_for_slot(slot).strategy

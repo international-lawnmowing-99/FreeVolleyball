@@ -64,15 +64,15 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 		return null
 	var tracker := sim.condition_tracker
 	var best_gain := SUB_SCORE_MARGIN
-	var best_out: AthleteStats = null
-	var best_in: AthleteStats = null
+	var best_out: AthleteData = null
+	var best_in: AthleteData = null
 	for athlete in match_data.court_players:
 		# Like for like: the replacement is judged on the role the tired player plays.
 		if RoleResolver.slot_for(match_data, athlete) < 0 or match_data.is_libero(athlete):
 			continue
 		var role := RoleResolver.role_of(match_data, athlete)
 		var key := MatchStatsRecorder.athlete_key(athlete)
-		var candidates: Array[AthleteStats] = []
+		var candidates: Array[AthleteData] = []
 		if ledger.is_starter(key):
 			if tracker.jump_capacity(athlete) >= TIRED_CAPACITY:
 				continue
@@ -82,7 +82,7 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 			if starter == null or tracker.jump_capacity(starter) < FRESH_CAPACITY:
 				continue
 			candidates = [starter]
-		var legal: Array[AthleteStats] = []
+		var legal: Array[AthleteData] = []
 		for candidate in candidates:
 			if ledger.validate_substitution(match_data.court_players, match_data.bench_players,
 					match_data.liberos, athlete, candidate).is_empty():
@@ -189,21 +189,21 @@ func decide_double_substitution(sim: MatchSimulation, slot: String) -> MatchComm
 func evaluate_post_point(team: TeamData) -> void:
 	_log("Evaluating end-of-point decisions.", team)
 
-static func _primary_setter_on_court(match_data: TeamMatchData) -> AthleteStats:
+static func _primary_setter_on_court(match_data: TeamMatchData) -> AthleteData:
 	for athlete in match_data.court_players:
 		if RoleResolver.role_of(match_data, athlete).set_priority == PlayerRoleDefinition.SetPriority.PRIMARY:
 			return athlete
 	return null
 
-static func _court_player_in_slot(match_data: TeamMatchData, slot: int) -> AthleteStats:
+static func _court_player_in_slot(match_data: TeamMatchData, slot: int) -> AthleteData:
 	for athlete in match_data.court_players:
 		if RoleResolver.slot_for(match_data, athlete) == slot:
 			return athlete
 	return null
 
 ## Bench players who could come on for a starter now: not liberos, not already used.
-static func _eligible_bench(match_data: TeamMatchData, ledger: TeamSetLedger) -> Array[AthleteStats]:
-	var eligible: Array[AthleteStats] = []
+static func _eligible_bench(match_data: TeamMatchData, ledger: TeamSetLedger) -> Array[AthleteData]:
+	var eligible: Array[AthleteData] = []
 	for athlete in match_data.bench_players:
 		var key := MatchStatsRecorder.athlete_key(athlete)
 		if match_data.is_libero(athlete) or ledger.is_starter(key) or ledger.substitutes_entered.has(key) \

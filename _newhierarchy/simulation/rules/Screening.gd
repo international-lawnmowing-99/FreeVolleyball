@@ -33,7 +33,7 @@ const FLIGHT_SAMPLES: int = 10
 const DEFAULT_HEIGHT: float = 1.9
 
 ## Whether this serve is screened. `screeners` and `receivers` are arrays of
-## {"athlete": AthleteStats, "position": Vector3 (world, on the floor)}; the server is
+## {"athlete": AthleteData, "position": Vector3 (world, on the floor)}; the server is
 ## not among the screeners. Returns {"screened": bool, "receivers": [athlete keys
 ## screened], "screeners": [athlete keys in the screen]}.
 static func check(contact: Vector3, velocity: Vector3, gravity_scale: float,
@@ -42,7 +42,7 @@ static func check(contact: Vector3, velocity: Vector3, gravity_scale: float,
 	var targets := sight_targets(contact, velocity, gravity_scale)
 	var screen_keys := {}
 	for receiver in receivers:
-		var athlete: AthleteStats = receiver["athlete"]
+		var athlete: AthleteData = receiver["athlete"]
 		var eye: Vector3 = receiver["position"]
 		eye.y = _height(athlete) * EYE_HEIGHT_FACTOR
 		var blockers := _screen_for(eye, targets, screeners)
@@ -147,7 +147,7 @@ static func _segment_distance(a: Vector2, b: Vector2, p: Vector2) -> float:
 static func _floor_distance(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 
-static func _height(athlete: AthleteStats) -> float:
+static func _height(athlete: AthleteData) -> float:
 	return float(athlete.height) if athlete != null and athlete.height > 0.0 else DEFAULT_HEIGHT
 
 ## The serving team's players (not the server) and the receivers, where they stand as

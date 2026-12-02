@@ -18,7 +18,7 @@ func before_each() -> void:
 	receive = team_data.teamStrategy.receive_strategy
 
 ## A match-only change to the role of whoever stands in `rotation_position`.
-func _change(rotation_position: int, changes: Dictionary) -> AthleteStats:
+func _change(rotation_position: int, changes: Dictionary) -> AthleteData:
 	var athlete := F.at(tmd, rotation_position)
 	var exception := PlayerRoleException.new()
 	exception.slot = RoleResolver.slot_for(tmd, athlete)
@@ -42,7 +42,7 @@ func test_secondary_receivers_only_when_no_primary() -> void:
 	for position in [2, 4, 5]:
 		_change(position, {"receive_priority": Role.ReceivePriority.NONE})
 	# Only the setter (SECONDARY in the template) is left.
-	check_eq(tmd.get_serve_receive_candidates(), [F.at(tmd, 1)] as Array[AthleteStats])
+	check_eq(tmd.get_serve_receive_candidates(), [F.at(tmd, 1)] as Array[AthleteData])
 	_change(1, {"receive_priority": Role.ReceivePriority.NONE})
 	check_eq(tmd.get_serve_receive_candidates().size(), 6, "nobody receives: everyone must")
 

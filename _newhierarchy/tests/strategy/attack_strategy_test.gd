@@ -50,7 +50,7 @@ func test_contact_spots_are_at_the_net_for_the_front_row_and_behind_the_attack_l
 
 func test_runup_starts_behind_the_contact_and_inside_the_court() -> void:
 	var placed := F.place(F.OH, 4)
-	var hitter: AthleteStats = placed.athlete
+	var hitter: AthleteData = placed.athlete
 	var contact := Vector3(1.1, 0.0, 6.0)
 	var start := attack.attack_runup_start_local(contact, hitter)
 	check(start.x > contact.x and start.x <= 8.3, "run-up depth %s" % start)

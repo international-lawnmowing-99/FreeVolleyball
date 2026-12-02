@@ -8,8 +8,8 @@ const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 ## Puts every receiver of the team at the same spot as position 6's anchor, so position
 ## 5 ends up right of 6 and in front of 4's column: an overlap at every serve.
 class OverlappingStrategy extends TeamStrategy:
-	func phase_local_target(athlete: AthleteStats, team_match_data: TeamMatchData, phase: String,
-			highlighted_player: AthleteStats = null, _has_ball_control: bool = false) -> Vector3:
+	func phase_local_target(athlete: AthleteData, team_match_data: TeamMatchData, phase: String,
+			highlighted_player: AthleteData = null, _has_ball_control: bool = false) -> Vector3:
 		var base := super(athlete, team_match_data, phase, highlighted_player, _has_ball_control)
 		if phase == "receive" and int(athlete.rotationPosition) == 5:
 			return Vector3(1.0, 0.0, -4.0)
@@ -42,7 +42,7 @@ func test_libero_replaces_the_back_row_middle_and_leaves_before_the_front_row() 
 		sim._prepare_pending_rally()
 		var ctx: RallyState = sim.pending_rally_result["rally_result"]
 		for data in [sim.team_a_match_data, sim.team_b_match_data]:
-			var libero: AthleteStats = data.libero_on_court
+			var libero: AthleteData = data.libero_on_court
 			if libero == null:
 				continue
 			seen_on += 1
@@ -84,7 +84,7 @@ func test_the_replaced_player_only_returns_for_the_libero() -> void:
 		LiberoReplacement.before_rally(data, false, sim.rally_number + 1)
 	check_not_null(data.libero_on_court, "the libero is on")
 	var replaced := data.libero_replaced
-	var outgoing: AthleteStats = null
+	var outgoing: AthleteData = null
 	for athlete in data.court_players:
 		if athlete != data.libero_on_court:
 			outgoing = athlete
@@ -102,7 +102,7 @@ func test_libero_change_swaps_the_libero_on_court() -> void:
 		target = LiberoReplacement.replacement_target(data, false)
 	LiberoReplacement.before_rally(data, false, 1)
 	var first := data.libero_on_court
-	var second: AthleteStats = data.liberos[1] if data.liberos[0] == first else data.liberos[0]
+	var second: AthleteData = data.liberos[1] if data.liberos[0] == first else data.liberos[0]
 	var index := data.court_players.find(first)
 	LiberoReplacement.change_acting(data, second)
 	check_eq(data.court_players[index], second, "the other libero takes the spot")
@@ -125,7 +125,7 @@ func test_set_break_takes_the_libero_off() -> void:
 func test_a_front_zone_libero_sets_with_the_forearms() -> void:
 	var sim := MatchSimulation.new(_team("Alpha", 10), _team("Bravo", 110), 10)
 	var ctx := sim._create_rally_context()
-	var libero: AthleteStats = ctx.team_with_ball_match_data.liberos[0]
+	var libero: AthleteData = ctx.team_with_ball_match_data.liberos[0]
 	var side := ctx.court_side_for(ctx.team_with_ball)
 	check_eq(SetAttempt.technique_for(ctx, libero, CourtGeometry.to_world(Vector3(2.0, 2.5, 0.0), side)), "forearm",
 		"in front of the attack line")
@@ -139,7 +139,7 @@ func test_attack_faults_from_the_front_zone() -> void:
 	var engine := sim.rally_engine
 	var ctx := sim._create_rally_context()
 	var side := ctx.court_side_for(ctx.team_with_ball)
-	var back_row: AthleteStats = ctx.team_with_ball_match_data.court_players[0]  # position 1
+	var back_row: AthleteData = ctx.team_with_ball_match_data.court_players[0]  # position 1
 	ctx.chosen_set_option = {
 		"contact_position": CourtGeometry.to_world(Vector3(1.0, 3.2, 0.0), side),
 		"horizontal_share": SpikeJump.BACK_HORIZONTAL_SHARE,

@@ -28,7 +28,7 @@ func score_rotation(rotation: int) -> float:
 ## uses it at the start of every set (M7, SetReviewStage), passing its match data so
 ## slots come from the match. A fixed-position setter system instead turns the primary
 ## setter to `fixed_setter_position`.
-func choose_rotation_for(six: Array[AthleteStats], team_match_data: TeamMatchData = null) -> int:
+func choose_rotation_for(six: Array[AthleteData], team_match_data: TeamMatchData = null) -> int:
 	if six.size() < 6:
 		return 0
 	var setters := _primary_setters(six, team_match_data)
@@ -48,13 +48,13 @@ func choose_rotation_for(six: Array[AthleteStats], team_match_data: TeamMatchDat
 			best_rotation = rotation
 	return best_rotation
 
-func score_rotation_for(six: Array[AthleteStats], rotation: int, team_match_data: TeamMatchData = null) -> float:
+func score_rotation_for(six: Array[AthleteData], rotation: int, team_match_data: TeamMatchData = null) -> float:
 	if six.size() < 6:
 		return -INF
 	return _score_rotation(six, _primary_setters(six, team_match_data), rotation)
 
-func _score_rotation(six: Array[AthleteStats], setters: Array[bool], rotation: int) -> float:
-	var rotated: Array[AthleteStats] = []
+func _score_rotation(six: Array[AthleteData], setters: Array[bool], rotation: int) -> float:
+	var rotated: Array[AthleteData] = []
 	var rotated_setters: Array[bool] = []
 	for i in range(6):
 		rotated.append(six[(i + rotation) % 6])
@@ -71,7 +71,7 @@ func _score_rotation(six: Array[AthleteStats], setters: Array[bool], rotation: i
 
 ## Which of the six play a primary-setter role: from the match's slots when there is
 ## match data, else from the team's system with the six in slot order.
-func _primary_setters(six: Array[AthleteStats], team_match_data: TeamMatchData) -> Array[bool]:
+func _primary_setters(six: Array[AthleteData], team_match_data: TeamMatchData) -> Array[bool]:
 	var system := team_strategy.playing_system()
 	var setters: Array[bool] = []
 	for index in range(six.size()):
@@ -80,20 +80,20 @@ func _primary_setters(six: Array[AthleteStats], team_match_data: TeamMatchData) 
 		setters.append(role.set_priority == PlayerRoleDefinition.SetPriority.PRIMARY)
 	return setters
 
-func _default_six() -> Array[AthleteStats]:
+func _default_six() -> Array[AthleteData]:
 	var team_data: TeamData = team_strategy.teamData
 	return team_data.courtPlayers if not team_data.courtPlayers.is_empty() else team_data.matchPlayers.slice(0, 6)
 
 ## The six from `players` who together fit the team's system best, in slot order.
 ## Fewer than six players are returned unchanged.
-func select_starting_lineup(players: Array[AthleteStats]) -> Array[AthleteStats]:
+func select_starting_lineup(players: Array[AthleteData]) -> Array[AthleteData]:
 	if players.size() < 6:
 		return players.duplicate()
 	return RoleFit.best_lineup(players, team_strategy.playing_system())
 
 ## The player in `players` who fits `role` best. Ties go to the earliest.
-static func best_player_for(players: Array[AthleteStats], role: PlayerRoleDefinition) -> AthleteStats:
-	var best: AthleteStats = null
+static func best_player_for(players: Array[AthleteData], role: PlayerRoleDefinition) -> AthleteData:
+	var best: AthleteData = null
 	var best_fit := -INF
 	for player in players:
 		var fit := RoleFit.fit(player, role)

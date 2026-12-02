@@ -19,12 +19,12 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 ## `first_contact` (whoever played the first ball) is the setter, the backup sets, else
 ## the best hands among the emergency setters. A fixed-position system uses whoever
 ## stands in that slot unless they played the first ball.
-func choose_setter(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null, first_contact: AthleteStats = null) -> AthleteStats:
-	var players: Array[AthleteStats] = team_strategy.players_for(team_match_data)
+func choose_setter(team_match_data: TeamMatchData = null, _rng: RandomNumberGenerator = null, first_contact: AthleteData = null) -> AthleteData:
+	var players: Array[AthleteData] = team_strategy.players_for(team_match_data)
 	if players.is_empty():
 		return null
 	if team_strategy.preferred_setter_system == TeamStrategy.SetterSystem.FIXED_POSITION_SETTER:
-		var fixed: AthleteStats = players[int(clamp(team_strategy.fixed_setter_position - 1, 0, players.size() - 1))]
+		var fixed: AthleteData = players[int(clamp(team_strategy.fixed_setter_position - 1, 0, players.size() - 1))]
 		if fixed != first_contact:
 			return fixed
 	return RoleResolver.setter_for(team_match_data, PlayerRoleException.Phase.RECEIVE, {"first_contact": first_contact}, players)
@@ -32,14 +32,14 @@ func choose_setter(team_match_data: TeamMatchData = null, _rng: RandomNumberGene
 ## The setter's rotation position (1 if there is no setter), which picks the receive
 ## formation and the side of the setting window.
 func setter_rotation_position(team_match_data: TeamMatchData) -> int:
-	var setter: AthleteStats = choose_setter(team_match_data)
+	var setter: AthleteData = choose_setter(team_match_data)
 	if setter != null:
 		return int(clamp(setter.rotationPosition, 1, 6))
 	return 1
 
 ## The spot the setter releases to. It sits at the reception target, shaded towards
 ## the side the setter comes from so they arrive facing the left-side attacker.
-func setter_window_local(team_match_data: TeamMatchData, athlete: AthleteStats) -> Vector3:
+func setter_window_local(team_match_data: TeamMatchData, athlete: AthleteData) -> Vector3:
 	var window: Vector3 = team_strategy.reception_target_local
 	var setter_rotation: int = setter_rotation_position(team_match_data)
 	var z_bias: float = 0.0
@@ -56,7 +56,7 @@ func setter_window_local(team_match_data: TeamMatchData, athlete: AthleteStats) 
 ## Multiplier on how often the setter picks this attacker, from the manager's
 ## front/back-court and middle/pin preferences. Never below 0.05, so nobody is
 ## completely ignored.
-func setting_preference_weight_for_attacker(attacker: AthleteStats, team_match_data: TeamMatchData = null) -> float:
+func setting_preference_weight_for_attacker(attacker: AthleteData, team_match_data: TeamMatchData = null) -> float:
 	if attacker == null:
 		return 1.0
 

@@ -40,13 +40,12 @@ func test_lineup_maximises_total_fit() -> void:
 
 func test_the_best_setter_by_attributes_takes_the_setter_slot() -> void:
 	var team_data := _squad(5)
-	var star: AthleteStats = team_data.matchPlayers[7]
+	var star: AthleteData = team_data.matchPlayers[7]
 	var untyped: Variant = star
 	untyped["set"] = 100.0
 	star.gameRead = 1.5
 	var lineup := team_data.teamStrategy.lineup_strategy.select_starting_lineup(team_data.matchPlayers)
 	check_eq(lineup.find(star), 0, "slot 0 is the 5-1's setter")
-	check_eq(int(star.role), 0, "nothing is written onto the athlete")
 
 func test_two_setter_choice_plays_the_six_two() -> void:
 	var team_data := _squad(3)
@@ -59,7 +58,7 @@ func test_two_setter_choice_plays_the_six_two() -> void:
 
 func test_fewer_than_six_players_are_returned_unchanged() -> void:
 	var team_data := _squad(1)
-	var few: Array[AthleteStats] = team_data.matchPlayers.slice(0, 4)
+	var few: Array[AthleteData] = team_data.matchPlayers.slice(0, 4)
 	var lineup := team_data.teamStrategy.lineup_strategy.select_starting_lineup(few)
 	check_eq(lineup, few)
 

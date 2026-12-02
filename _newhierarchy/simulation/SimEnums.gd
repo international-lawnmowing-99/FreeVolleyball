@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## Keep the integer values identical to the legacy enums where they mirror one. Only
 ## append new members; never reorder. (There is no position enum: roles are the team's
-## own, M5h. The legacy `AthleteStats.role` field is no longer read or written by the sim.)
+## own, M5h. The legacy athlete's `role` field is no longer read or written by the sim.)
 
 ## Rally phase the engine resolves next. Mirrors legacy `SimEnums.Phase`.
 enum Phase {

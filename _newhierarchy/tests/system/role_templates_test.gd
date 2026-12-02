@@ -22,7 +22,7 @@ var tmd: TeamMatchData
 var strategy: TeamStrategy
 ## The match's own athletes in starting order. The match plays with copies of the
 ## club's athletes (sim rule 6), so slots come from these, not `team_data.courtPlayers`.
-var starting_order: Array[AthleteStats]
+var starting_order: Array[AthleteData]
 
 func before_each() -> void:
 	system = RoleTemplates.five_one_system()
@@ -33,12 +33,12 @@ func before_each() -> void:
 
 ## The court starts in the 5-1's slot order, so a player's slot is their index in the
 ## starting lineup, and their own court position picks the system rotation.
-func _slot(athlete: AthleteStats) -> int:
+func _slot(athlete: AthleteData) -> int:
 	var slot := starting_order.find(athlete)
 	check(slot >= 0, "%s is not a match athlete" % athlete.firstName)
 	return slot
 
-func _instructions(athlete: AthleteStats, phase: int = RoleException.Phase.RECEIVE) -> Dictionary:
+func _instructions(athlete: AthleteData, phase: int = RoleException.Phase.RECEIVE) -> Dictionary:
 	var slot := _slot(athlete)
 	return system.instructions_for(slot, TeamSystem.rotation_for(slot, athlete.rotationPosition), phase)
 
@@ -48,7 +48,7 @@ func _each_rotation(check_player: Callable) -> void:
 			check_player.call(athlete)
 		tmd.rotate_on_sideout()
 
-func _where(athlete: AthleteStats) -> String:
+func _where(athlete: AthleteData) -> String:
 	return "%s (%s) in %d" % [athlete.firstName, F.kind(tmd, athlete), athlete.rotationPosition]
 
 func test_rotation_for_inverts_physical_position() -> void:
@@ -57,19 +57,19 @@ func test_rotation_for_inverts_physical_position() -> void:
 			check_eq(TeamSystem.physical_position(slot, TeamSystem.rotation_for(slot, position)), position)
 
 func test_receivers_match_today() -> void:
-	_each_rotation(func(athlete: AthleteStats) -> void:
+	_each_rotation(func(athlete: AthleteData) -> void:
 		var receives := int(_instructions(athlete).receive_priority) == Role.ReceivePriority.PRIMARY
 		check_eq(receives, tmd.get_serve_receive_candidates().has(athlete), "receives: %s" % _where(athlete)))
 
 func test_setter_receives_only_when_nobody_else_can() -> void:
 	check_eq(RoleTemplates.setter().receive_priority, Role.ReceivePriority.SECONDARY)
 	var no_receivers := F.match_data(F.team([F.S, F.MB, F.MB, F.MB, F.MB, F.MB]))
-	check_eq(no_receivers.get_serve_receive_candidates(), [no_receivers.court_players[0]] as Array[AthleteStats],
+	check_eq(no_receivers.get_serve_receive_candidates(), [no_receivers.court_players[0]] as Array[AthleteData],
 		"today the setter is the fallback receiver")
 	check_eq(RoleTemplates.middle().receive_priority, Role.ReceivePriority.NONE)
 
 func test_movement_after_the_pass_matches_today() -> void:
-	_each_rotation(func(athlete: AthleteStats) -> void:
+	_each_rotation(func(athlete: AthleteData) -> void:
 		var spot := strategy.receive_transition_local(tmd, athlete, 1.0)
 		var preparation := int(_instructions(athlete).receive_preparation)
 		if preparation == Role.Preparation.SET_SECOND_BALL:
@@ -80,7 +80,7 @@ func test_movement_after_the_pass_matches_today() -> void:
 			fail("no preparation: %s" % _where(athlete)))
 
 func test_second_ball_matches_today() -> void:
-	_each_rotation(func(athlete: AthleteStats) -> void:
+	_each_rotation(func(athlete: AthleteData) -> void:
 		var primary := int(_instructions(athlete).set_priority) == Role.SetPriority.PRIMARY
 		check_eq(primary, strategy.choose_setter(tmd) == athlete, "sets: %s" % _where(athlete))
 		if not primary:
@@ -88,7 +88,7 @@ func test_second_ball_matches_today() -> void:
 			check_eq(int(_instructions(athlete).set_priority), Role.SetPriority.EMERGENCY, _where(athlete)))
 
 func test_attack_lanes_match_the_attack_spots() -> void:
-	_each_rotation(func(athlete: AthleteStats) -> void:
+	_each_rotation(func(athlete: AthleteData) -> void:
 		var instructions := _instructions(athlete)
 		var front := CourtCoordinateSystem.is_front_court(athlete.rotationPosition)
 		var lane := int(instructions.front_attack_lane if front else instructions.back_attack_lane)
@@ -103,12 +103,12 @@ func test_attack_lanes_match_the_attack_spots() -> void:
 		check_eq(int(transition.front_attack_lane if front else transition.back_attack_lane), lane, "transition: %s" % _where(athlete)))
 
 func test_outside_in_position_two_holds_position() -> void:
-	_each_rotation(func(athlete: AthleteStats) -> void:
+	_each_rotation(func(athlete: AthleteData) -> void:
 		if F.kind(tmd, athlete) == F.OH:
 			check_eq(bool(_instructions(athlete).holds_position), athlete.rotationPosition == 2, _where(athlete)))
 
 func test_block_and_defence_match_today() -> void:
-	_each_rotation(func(athlete: AthleteStats) -> void:
+	_each_rotation(func(athlete: AthleteData) -> void:
 		var defence := _instructions(athlete, RoleException.Phase.DEFENCE)
 		var own_lane := Role.lane_for_position(athlete.rotationPosition)
 		if CourtCoordinateSystem.is_front_court(athlete.rotationPosition):

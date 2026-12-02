@@ -44,7 +44,7 @@ static func pressure(own_points: int, opponent_points: int, set_target: int, dec
 	return clampf(value, 0.0, 1.0)
 
 ## 0 (feels every bit of pressure) to 1 (unaffected).
-static func composure(athlete: AthleteStats) -> float:
+static func composure(athlete: AthleteData) -> float:
 	return clampf(float(athlete.gameRead) / FULL_COMPOSURE_GAME_READ, 0.0, 1.0)
 
 ## Multiplier for a rating under pressure. `extra` scales the loss (serves).

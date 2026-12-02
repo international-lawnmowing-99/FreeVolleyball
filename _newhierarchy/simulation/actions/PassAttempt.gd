@@ -245,7 +245,7 @@ static func difficulty_terms(ball: Dictionary) -> Dictionary:
 
 ## The athlete's skill against this ball: handling (reception) for pace and spin, reading
 ## (gameRead) for time and readability, weighted by how much of each the ball demands.
-static func effective_skill(athlete: AthleteStats, ball: Dictionary) -> float:
+static func effective_skill(athlete: AthleteData, ball: Dictionary) -> float:
 	var handling: float = float(athlete.reception) if athlete != null else 0.0
 	var reading: float = clampf(float(athlete.gameRead) * READING_PER_GAME_READ, 0.0, 100.0) if athlete != null else 0.0
 	var terms: Dictionary = difficulty_terms(ball)
@@ -257,7 +257,7 @@ static func effective_skill(athlete: AthleteStats, ball: Dictionary) -> float:
 
 ## Chance the player gets to the ball at all: after a reaction delay (longer for a poor
 ## reader or an unreadable ball) they can lunge LUNGE_REACH plus run part of their speed.
-static func touch_chance_for(athlete: AthleteStats, ball: Dictionary, distance: float) -> float:
+static func touch_chance_for(athlete: AthleteData, ball: Dictionary, distance: float) -> float:
 	var read: float = clampf(float(athlete.gameRead) / 2.0, 0.0, 1.0) if athlete != null else 0.5
 	var readability: float = clampf(float(ball.get("readability", 1.0)), 0.0, 1.0)
 	var delay: float = REACTION_BASE + REACTION_POOR_READER * (1.0 - read) + REACTION_UNREADABLE * (1.0 - readability)
@@ -319,7 +319,7 @@ static func reception_grade_for(result: String, miss_from_target: float, good_di
 
 func _perfect_pass_target() -> Vector3:
 	var side_with_ball: float = ctx.court_side_for(ctx.team_with_ball)
-	var setter: AthleteStats = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
+	var setter: AthleteData = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	var jump_set_height: float = 2.8
 	if setter != null:
 		jump_set_height = float(setter.jumpSetHeight)
@@ -330,7 +330,7 @@ func _perfect_pass_target() -> Vector3:
 	return Vector3(side_with_ball * 1.0, jump_set_height, 0.0)
 
 func _perfect_pass_max_height(reception_target: Vector3) -> float:
-	var setter: AthleteStats = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
+	var setter: AthleteData = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	var setter_speed: float = 6.5
 	if setter != null:
 		setter_speed = max(float(setter.speed), 0.5)

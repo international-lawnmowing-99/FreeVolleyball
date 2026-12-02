@@ -361,7 +361,7 @@ func _create_rally_context() -> RallyState:
 	state.server = serving_match_data.get_server()
 	return state
 
-func get_current_server() -> AthleteStats:
+func get_current_server() -> AthleteData:
 	var serving_match_data: TeamMatchData = _team_match_data_for(serving_team)
 	return serving_match_data.get_server()
 
@@ -565,7 +565,7 @@ func _replace_unavailable_starters(slot: String) -> void:
 			continue
 		var role_slot := RoleResolver.slot_for(match_data, athlete)
 		var role := system.role_for_slot(role_slot) if role_slot >= 0 else RoleResolver.role_of(match_data, athlete)
-		var best: AthleteStats = null
+		var best: AthleteData = null
 		var best_fit := -INF
 		for candidate in match_data.bench_players:
 			if match_data.is_libero(candidate) or not match_data.is_available(candidate):
@@ -665,7 +665,7 @@ func _run_set_break() -> void:
 	var set_types := [MatchCommand.Type.SET_LINEUP, MatchCommand.Type.TACTIC_CHANGE]
 	for slot in _decision_order():
 		var match_data := match_data_for_slot(slot)
-		var previous_six: Array[AthleteStats] = []
+		var previous_six: Array[AthleteData] = []
 		previous_six.assign(_set_start_six[slot])
 		if previous_six.is_empty():
 			previous_six = match_data.court_players.duplicate()

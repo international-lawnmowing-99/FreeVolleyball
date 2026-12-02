@@ -165,7 +165,7 @@ static func _net_cord_flight(cord_point: Vector3, incoming: Vector3) -> Dictiona
 
 ## Contact height for the serve type: underarm at the hip, a standing float at full
 ## reach, a jump serve at reach plus jump.
-static func contact_height_for(athlete: AthleteStats, serve_type: String) -> float:
+static func contact_height_for(athlete: AthleteData, serve_type: String) -> float:
 	var height: float = float(athlete.height) if athlete != null and athlete.height > 0.0 else 1.85
 	var jump: float = float(athlete.verticalJump) if athlete != null else 0.8
 	match serve_type:

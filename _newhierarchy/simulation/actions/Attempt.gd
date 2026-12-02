@@ -1,7 +1,7 @@
 class_name Attempt
 extends RefCounted
 
-var actor:AthleteStats
+var actor:AthleteData
 var ctx: RallyState
 var rng: RandomNumberGenerator
 

@@ -59,7 +59,7 @@ func _update_team_half(team: TeamData, team_colour: Color, team_label: Label, la
 	team_label.add_theme_color_override("font_color", team_colour)
 	var players_by_position := _players_by_position(team)
 	for position_index in range(1, 7):
-		var athlete: AthleteStats = players_by_position.get(position_index)
+		var athlete: AthleteData = players_by_position.get(position_index)
 		var label: Label = labels[position_index]
 		label.text = "Position %d\n%s" % [position_index, _athlete_name(athlete)]
 		label.modulate = Color.WHITE if athlete != null else Color(1, 1, 1, 0.45)
@@ -97,7 +97,7 @@ func _players_by_position(team: TeamData) -> Dictionary:
 			players_by_position[int(athlete.rotationPosition)] = athlete
 	return players_by_position
 
-func _athlete_name(athlete: AthleteStats) -> String:
+func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return "Empty"
 	return "%s %s" % [athlete.firstName, athlete.lastName]

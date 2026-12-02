@@ -68,7 +68,7 @@ func test_load_lowers_effective_ratings_on_the_match_copy_only() -> void:
 func test_pressure_reaches_court_players_late_in_a_close_set() -> void:
 	var sim := MatchSimulation.new(_team("A", 4), _team("B", 5), 6)
 	sim.play_point()
-	var nervous: AthleteStats = null
+	var nervous: AthleteData = null
 	for athlete in sim.match_data_for_slot("a").court_players:
 		if PressureModel.composure(athlete) < 0.9:
 			nervous = athlete

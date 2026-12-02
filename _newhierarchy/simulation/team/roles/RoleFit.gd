@@ -27,14 +27,14 @@ const ATTRIBUTE_RANGES := {
 }
 
 ## An attribute on the 0–100 scale (clamped).
-static func attribute_score(athlete: AthleteStats, key: String) -> float:
+static func attribute_score(athlete: AthleteData, key: String) -> float:
 	var span: Array = ATTRIBUTE_RANGES.get(key, [0.0, 100.0])
 	var value := float(athlete.get(key))
 	return clampf((value - float(span[0])) / (float(span[1]) - float(span[0])) * 100.0, 0.0, 100.0)
 
 ## The athlete's fit for the role, 0–100: the demand-weighted mean of their attribute
 ## scores. A role that demands nothing fits nobody (0).
-static func fit(athlete: AthleteStats, role: PlayerRoleDefinition) -> float:
+static func fit(athlete: AthleteData, role: PlayerRoleDefinition) -> float:
 	if athlete == null or role == null:
 		return 0.0
 	var demands := role.attribute_demands()
@@ -47,7 +47,7 @@ static func fit(athlete: AthleteStats, role: PlayerRoleDefinition) -> float:
 	return total / total_weight if total_weight > 0.0 else 0.0
 
 ## The athlete's fit for each slot of the system, slot 0 to 5.
-static func fits_for(athlete: AthleteStats, system: TeamSystem) -> Array[float]:
+static func fits_for(athlete: AthleteData, system: TeamSystem) -> Array[float]:
 	var fits: Array[float] = []
 	system.initialise_default_roles()
 	for slot in range(6):
@@ -57,8 +57,8 @@ static func fits_for(athlete: AthleteStats, system: TeamSystem) -> Array[float]:
 ## The best assignment of `athletes` to the system's six slots by total fit. Returns the
 ## chosen athlete per slot (slot order), or an empty array if there are fewer than six.
 ## Exact (Hungarian algorithm) and deterministic: ties go to the earlier athlete.
-static func best_lineup(athletes: Array[AthleteStats], system: TeamSystem) -> Array[AthleteStats]:
-	var lineup: Array[AthleteStats] = []
+static func best_lineup(athletes: Array[AthleteData], system: TeamSystem) -> Array[AthleteData]:
+	var lineup: Array[AthleteData] = []
 	if athletes.size() < 6:
 		return lineup
 	var cost: Array = []

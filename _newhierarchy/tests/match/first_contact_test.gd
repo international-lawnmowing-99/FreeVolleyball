@@ -41,10 +41,10 @@ func test_each_input_makes_the_ball_harder() -> void:
 		check(PassAttempt.difficulty_for(harder) > PassAttempt.difficulty_for(base), "harder: %s" % str(harder))
 
 func test_reading_and_handling_weigh_by_what_the_ball_asks() -> void:
-	var reader := AthleteStats.new()
+	var reader := AthleteData.new()
 	reader.reception = 40.0
 	reader.gameRead = 2.0
-	var handler := AthleteStats.new()
+	var handler := AthleteData.new()
 	handler.reception = 90.0
 	handler.gameRead = 0.6
 	# A fast clean ball is about handling; an unreadable one is about reading.
@@ -53,7 +53,7 @@ func test_reading_and_handling_weigh_by_what_the_ball_asks() -> void:
 	check(PassAttempt.effective_skill(reader, _net_cord()) > PassAttempt.effective_skill(handler, _net_cord()), "reading a net cord")
 
 func test_reach_depends_on_time_distance_and_readability() -> void:
-	var player := AthleteStats.new()
+	var player := AthleteData.new()
 	player.gameRead = 1.0
 	player.speed = 6.5
 	check(PassAttempt.touch_chance_for(player, _serve(), 1.0) > 0.9, "a serve one step away")
