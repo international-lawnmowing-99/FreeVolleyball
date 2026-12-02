@@ -134,6 +134,9 @@ var block_strategy: TeamBlockStrategy
 ## Liberos the team names when the rules leave it a choice (1 or 2; FIVB makes two
 ## mandatory for squads over twelve).
 @export var libero_count_preference: int = 1
+## The libero style the AI builds a plan from when `libero_plan` is null
+## (LiberoPlan.STYLES). A manager preference: E4 moves it onto the manager.
+@export var libero_style: String = LiberoPlan.STYLE_AUTO
 @export var playerToLiberoServe = []
 @export var playerToLiberoReceive = []
 

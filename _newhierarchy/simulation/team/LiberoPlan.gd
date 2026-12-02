@@ -45,6 +45,31 @@ static func for_weakest_passer() -> LiberoPlan:
 	plan.receiving_replaces = [WEAKEST_PASSER]
 	return plan
 
+## Libero styles a manager can prefer (E4 will store them on the manager).
+const STYLE_AUTO := "auto"
+const STYLE_MIDDLE := "middle"
+const STYLE_WEAKEST_PASSER := "weakest_passer"
+const STYLE_DUAL := "dual"
+const STYLE_SINGLE := "single"
+const STYLES: Array[String] = [STYLE_AUTO, STYLE_MIDDLE, STYLE_WEAKEST_PASSER, STYLE_DUAL, STYLE_SINGLE]
+
+## The plan for a preferred style and the number of liberos named:
+## auto (two liberos split reception and defence, else one for the middle), middle (one
+## libero for the back-row middle), weakest_passer (in for the weakest passer when
+## receiving, the middle when serving), dual (split, when there are two) and single (the
+## first libero only, even with two named).
+static func for_style(style: String, libero_count: int) -> LiberoPlan:
+	match style:
+		STYLE_MIDDLE, STYLE_SINGLE:
+			return standard()
+		STYLE_WEAKEST_PASSER:
+			var plan := for_weakest_passer()
+			if libero_count >= 2:
+				plan.serving_libero = 1
+			return plan
+		_:
+			return dual() if libero_count >= 2 else standard()
+
 func libero_index(situation: String) -> int:
 	return serving_libero if situation == SERVING else receiving_libero
 

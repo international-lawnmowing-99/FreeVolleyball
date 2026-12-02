@@ -56,7 +56,8 @@ static func designate(match_data: TeamMatchData, rules: RulesProfile) -> void:
 		match_data.liberos.assign(chosen)
 	var plan: LiberoPlan = match_data.strategy.libero_plan if match_data.strategy != null else null
 	if plan == null:
-		plan = LiberoPlan.dual() if match_data.liberos.size() >= 2 else LiberoPlan.standard()
+		var style := match_data.strategy.libero_style if match_data.strategy != null else LiberoPlan.STYLE_AUTO
+		plan = LiberoPlan.for_style(style, match_data.liberos.size())
 	match_data.libero_plan = plan
 	if match_data.acting_libero == null and not match_data.liberos.is_empty():
 		match_data.acting_libero = match_data.liberos[0]

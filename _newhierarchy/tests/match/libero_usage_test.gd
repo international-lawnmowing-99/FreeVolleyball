@@ -140,3 +140,13 @@ func _team(team_name: String, seed_value: int, count: int = 12) -> TeamData:
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES, count)
 	return team
+
+func test_libero_styles() -> void:
+	check_eq(LiberoPlan.for_style(LiberoPlan.STYLE_AUTO, 2).serving_libero, 1, "auto with two: split")
+	check_eq(LiberoPlan.for_style(LiberoPlan.STYLE_SINGLE, 2).serving_libero, 0, "single: the first only")
+	check_eq(LiberoPlan.for_style(LiberoPlan.STYLE_WEAKEST_PASSER, 1).receiving_replaces, [LiberoPlan.WEAKEST_PASSER] as Array[String], "weakest passer when receiving")
+	var team := _team("Alpha", 98)
+	team.teamStrategy.libero_style = LiberoPlan.STYLE_WEAKEST_PASSER
+	var sim := MatchSimulation.new(team, _team("Bravo", 198), 98)
+	check_eq(sim.team_a_match_data.libero_plan.receiving_replaces, [LiberoPlan.WEAKEST_PASSER] as Array[String], "the team's style picks the plan")
+	check_eq(sim.team_b_match_data.libero_plan.receiving_replaces, [RoleTemplates.MIDDLE_ID] as Array[String], "auto: the middle")
