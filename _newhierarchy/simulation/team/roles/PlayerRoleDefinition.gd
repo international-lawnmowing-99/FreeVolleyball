@@ -137,6 +137,50 @@ static func lane_for_position(physical_position: int) -> int:
 			return Lane.RIGHT
 	return Lane.NONE
 
+## What the role asks of an athlete: attribute → weight, summed over the role's own
+## behaviours (before exceptions). Role fit (`RoleFit`) scores athletes against this, so
+## a custom "setter who blocks middle" weighs blocking more than the standard setter
+## does (docs/role-model.md 2.6). Attribute keys are `RoleFit.ATTRIBUTE_RANGES` keys.
+func attribute_demands() -> Dictionary:
+	var demands := {}
+	# Everyone serves and plays a whole match.
+	_demand(demands, {"serve": 0.3, "stamina": 0.1})
+	match receive_priority:
+		ReceivePriority.PRIMARY:
+			_demand(demands, {"reception": 1.0, "gameRead": 0.3})
+		ReceivePriority.SECONDARY:
+			_demand(demands, {"reception": 0.4})
+	if receive_preparation == Preparation.SET_SECOND_BALL:
+		_demand(demands, {"speed": 0.2})
+	match set_priority:
+		SetPriority.PRIMARY:
+			_demand(demands, {"set": 2.0, "gameRead": 0.6, "speed": 0.2})
+		SetPriority.BACKUP:
+			_demand(demands, {"set": 0.6})
+		SetPriority.EMERGENCY:
+			_demand(demands, {"set": 0.1})
+	if can_dump:
+		_demand(demands, {"dump": 0.3})
+	# A primary setter attacks only when someone else sets.
+	var attack_share := 0.25 if set_priority == SetPriority.PRIMARY else 1.0
+	if front_attack_lane != Lane.NONE:
+		_demand(demands, {"spike": 1.0 * attack_share, "spikeHeight": 0.6 * attack_share})
+		if front_attack_lane == Lane.MIDDLE:
+			_demand(demands, {"speed": 0.2 * attack_share})
+	if back_attack_lane != Lane.NONE:
+		_demand(demands, {"spike": 0.3 * attack_share, "verticalJump": 0.2 * attack_share})
+	if block_lane != Lane.NONE:
+		_demand(demands, {"block": 0.8, "blockHeight": 0.8})
+		if not block_can_shift_to.is_empty():
+			_demand(demands, {"block": 0.6, "blockHeight": 0.3, "speed": 0.2})
+	if defensive_slot != DefensiveSlot.NONE:
+		_demand(demands, {"reception": 0.3, "gameRead": 0.3, "speed": 0.1})
+	return demands
+
+static func _demand(demands: Dictionary, extra: Dictionary) -> void:
+	for key in extra:
+		demands[key] = float(demands.get(key, 0.0)) + float(extra[key])
+
 ## The court position that plays `lane` in a row: front left/middle/right are 4/3/2,
 ## back left/middle/right are 5/6/1 (0 for no lane). Position-keyed spot tables are read
 ## through this, so a player in a switched lane uses that lane's spot.

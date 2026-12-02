@@ -1,33 +1,25 @@
 extends RefCounted
 class_name RoleTemplates
 
-## Built-in role templates and the default 5-1 system (M5b). They describe what the
-## simulation's hard-coded, label-driven logic does today, so that M5d–M5g can switch
-## each decision point over to roles without changing a seeded match. Templates are
-## ordinary editable roles with familiar names and no special status (2.6).
+## Built-in role templates and systems (5-1 and 6-2). They began (M5b) as a
+## description of the old label-driven logic, so that M5d–M5g could switch each decision
+## point over to roles without changing a seeded match. Since M5h there are no labels:
+## these are ordinary editable roles with familiar names and no special status (2.6),
+## and new teams start with the 5-1.
 ##
 ## Every call builds new resources, so callers can edit what they get.
 ##
-## Today's behaviour, by label, and where it lives:
-## - Serve receive: outsides, opposites and liberos receive; the setter only when none
-##   of those is on court; middles never. (Read from roles since M5d.)
-## - Movement after the pass: the setter releases to the setting window, the libero stays
-##   back, everyone else goes to attack. (Read from roles since M5d.)
-## - Second ball: the setter; anyone else by setting skill when the setter played the
-##   first ball. (Read from roles since M5e.)
-## - Attack spots: middles in the middle, opposites on the right, outsides on the left
-##   except from position 2 (they stay right), everyone else by court position, except a
-##   setter in position 3, who goes right. Back-row attacks are by court position.
-##   Liberos never attack. (Read from roles since M5f.)
-## - Block and defence (`SetPlayAnalysis.build_defensive_positioning_plan`,
-##   `TeamBlockStrategy`): every front-row player blocks where they stand, the middle
-##   pulls harder (`block_can_shift_to`); the back row digs by court position.
-## - Cover: by court position. (Block, defence and cover read from roles since M5g.)
-##
-## Until M5f a back-row middle waited for the set at the front-row middle spot, which
-## the rules don't allow for an attack. The Middle template attacks from the back-row
-## middle lane instead (managers can pick any back-row lane, or a front-row
-## `decoy_lane`), and M5f made the sim follow it.
+## What the templates ask for:
+## - Serve receive: outsides, opposites and liberos receive; the setter only when nobody
+##   else can; middles never. The setter releases to the setting window, the libero stays
+##   back, everyone else goes to attack.
+## - Second ball: the setter; anyone else (emergency) by setting skill.
+## - Attack: middles in the middle, opposites on the right, outsides on the left except
+##   from position 2 (an exception: they stay right), a setter attacking from where they
+##   stand except in position 3 (an exception: right). Back-row attacks by court
+##   position, middles from the back-row middle lane. Liberos never attack.
+## - Block, defence and cover: everyone where they stand; the middle helps in other lanes
+##   (`block_can_shift_to`).
 
 const Role = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd")
 const RoleException = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleException.gd")
@@ -38,13 +30,14 @@ const OPPOSITE_ID := "builtin-opposite"
 const MIDDLE_ID := "builtin-middle"
 const LIBERO_ID := "builtin-libero"
 const FIVE_ONE_ID := "builtin-five-one"
+const SIX_TWO_ID := "builtin-six-two"
 
 ## Slots of the default 5-1, in rotation order: the setter in 1 with the opposite across
 ## in 4, outsides in 2 and 5, middles in 3 and 6.
-const FIVE_ONE_SLOT_LABELS: Array[SimEnums.Role] = [
-	SimEnums.Role.Setter, SimEnums.Role.Outside, SimEnums.Role.Middle,
-	SimEnums.Role.Opposite, SimEnums.Role.Outside, SimEnums.Role.Middle,
-]
+const FIVE_ONE_SLOTS: Array[String] = [SETTER_ID, OUTSIDE_ID, MIDDLE_ID, OPPOSITE_ID, OUTSIDE_ID, MIDDLE_ID]
+## Slots of the built-in 6-2: two setters across from each other (the back-row one sets;
+## the front-row one attacks on the right), outsides and middles as in the 5-1.
+const SIX_TWO_SLOTS: Array[String] = [SETTER_ID, OUTSIDE_ID, MIDDLE_ID, SETTER_ID, OUTSIDE_ID, MIDDLE_ID]
 
 static func setter() -> PlayerRoleDefinition:
 	var role := _role(SETTER_ID, "Setter (5-1)")
@@ -91,62 +84,59 @@ static func libero() -> PlayerRoleDefinition:
 	role.block_lane = Role.Lane.NONE
 	return role
 
-## The template a position label stands for, until M5h removes the labels.
-static func for_label(label: SimEnums.Role) -> PlayerRoleDefinition:
-	match label:
-		SimEnums.Role.Setter:
-			return setter()
-		SimEnums.Role.Outside:
-			return outside()
-		SimEnums.Role.Opposite:
-			return opposite()
-		SimEnums.Role.Middle:
-			return middle()
-		SimEnums.Role.Libero:
-			return libero()
-	return null
-
-## The position label a built-in template stands for, or −1 for any other role.
-static func label_for_id(role_id: String) -> int:
+## A new copy of the built-in template with this id, or null.
+static func for_id(role_id: String) -> PlayerRoleDefinition:
 	match role_id:
 		SETTER_ID:
-			return SimEnums.Role.Setter
+			return setter()
 		OUTSIDE_ID:
-			return SimEnums.Role.Outside
+			return outside()
 		OPPOSITE_ID:
-			return SimEnums.Role.Opposite
+			return opposite()
 		MIDDLE_ID:
-			return SimEnums.Role.Middle
+			return middle()
 		LIBERO_ID:
-			return SimEnums.Role.Libero
-	return -1
+			return libero()
+	return null
 
 static func all() -> Array[PlayerRoleDefinition]:
 	return [setter(), outside(), opposite(), middle(), libero()]
 
-## The default 5-1 (see `FIVE_ONE_SLOT_LABELS`), with the two positional quirks of
-## today's attack logic as exceptions: an outside in position 2 stays on the right, and
-## a setter in position 3 attacks from the right when someone else sets.
+## The default 5-1 (see `FIVE_ONE_SLOTS`), with the two positional quirks the
+## hard-coded attack logic had, kept as exceptions: an outside in position 2 stays on the
+## right, and a setter in position 3 attacks from the right when someone else sets.
 static func five_one_system() -> TeamSystem:
+	return system_from(FIVE_ONE_SLOTS, FIVE_ONE_ID, "5-1",
+		"One setter, an opposite across from them, two outside hitters and two middles. Outsides receive with the opposite; the setter releases to the setting window.")
+
+## The built-in 6-2 (see `SIX_TWO_SLOTS`), with the same exceptions as the 5-1.
+static func six_two_system() -> TeamSystem:
+	return system_from(SIX_TWO_SLOTS, SIX_TWO_ID, "6-2",
+		"Two setters across from each other: the back-row one sets, the front-row one attacks, so three hitters are always at the net.")
+
+## A system from template ids in slot order. Outsides hold the right side from position
+## 2 and setters attack right from position 3 (see `five_one_system`).
+static func system_from(slot_ids: Array[String], system_id: String, display_name: String, guide: String = "") -> TeamSystem:
 	var system := TeamSystem.new()
-	system.id = FIVE_ONE_ID
-	system.display_name = "5-1"
-	system.guide_text = "One setter, an opposite across from them, two outside hitters and two middles. Outsides receive with the opposite; the setter releases to the setting window."
+	system.id = system_id
+	system.display_name = display_name
+	system.guide_text = guide
 	system.slot_roles.clear()
-	for label in FIVE_ONE_SLOT_LABELS:
-		system.slot_roles.append(for_label(label))
-	for slot in range(FIVE_ONE_SLOT_LABELS.size()):
-		if FIVE_ONE_SLOT_LABELS[slot] == SimEnums.Role.Outside:
+	for role_id in slot_ids:
+		system.slot_roles.append(for_id(role_id))
+	for slot in range(slot_ids.size()):
+		if slot_ids[slot] == OUTSIDE_ID:
 			var stays_right := RoleException.new()
 			stays_right.slot = slot
 			stays_right.rotations = [TeamSystem.rotation_for(slot, 2)]
 			stays_right.hold_position = true
 			system.exceptions.append(stays_right)
-	var setter_right := RoleException.new()
-	setter_right.slot = 0
-	setter_right.rotations = [TeamSystem.rotation_for(0, 3)]
-	setter_right.changes = {"front_attack_lane": Role.Lane.RIGHT}
-	system.exceptions.append(setter_right)
+		elif slot_ids[slot] == SETTER_ID:
+			var setter_right := RoleException.new()
+			setter_right.slot = slot
+			setter_right.rotations = [TeamSystem.rotation_for(slot, 3)]
+			setter_right.changes = {"front_attack_lane": Role.Lane.RIGHT}
+			system.exceptions.append(setter_right)
 	system.initialise_default_roles()
 	return system
 

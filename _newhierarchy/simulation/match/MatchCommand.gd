@@ -34,8 +34,9 @@ const TACTIC_RANGES := {
 	"prefer_outside_sets": Vector2(0.2, 2.5),
 }
 
-## Role value meaning "the incoming player takes the outgoing player's role".
-const KEEP_OUTGOING_ROLE := -1
+## Slot value meaning "the incoming player takes the outgoing player's slot" (their role
+## in the team's system).
+const KEEP_OUTGOING_SLOT := -1
 
 var type: Type = Type.TIMEOUT
 ## "a" or "b".
@@ -43,9 +44,9 @@ var team_slot: String = ""
 ## SUBSTITUTION: paired by index, out[i] leaves and in[i] takes their place.
 var players_out: Array[String] = []
 var players_in: Array[String] = []
-## SUBSTITUTION: the role (SimEnums.Role) each incoming player plays, or
-## KEEP_OUTGOING_ROLE. A setter/opposite double sub swaps the roles over.
-var roles_in: Array[int] = []
+## SUBSTITUTION: the system slot (0–5) whose role each incoming player plays, or
+## KEEP_OUTGOING_SLOT. A setter/opposite double sub swaps the slots over.
+var slots_in: Array[int] = []
 ## TACTIC_CHANGE.
 var tactic_key: String = ""
 var tactic_value: float = 0.0
@@ -63,11 +64,11 @@ static func timeout(slot: String, why: String = "") -> MatchCommand:
 	return command
 
 static func substitution(slot: String, out_key: String, in_key: String,
-		role_in: int = KEEP_OUTGOING_ROLE, why: String = "") -> MatchCommand:
+		slot_in: int = KEEP_OUTGOING_SLOT, why: String = "") -> MatchCommand:
 	var command := MatchCommand.new()
 	command.type = Type.SUBSTITUTION
 	command.team_slot = slot
-	command.add_pair(out_key, in_key, role_in)
+	command.add_pair(out_key, in_key, slot_in)
 	command.reason = why
 	return command
 
@@ -103,10 +104,10 @@ static func set_lineup(slot: String, six_keys: Array[String], why: String = "") 
 	command.reason = why
 	return command
 
-func add_pair(out_key: String, in_key: String, role_in: int = KEEP_OUTGOING_ROLE) -> MatchCommand:
+func add_pair(out_key: String, in_key: String, slot_in: int = KEEP_OUTGOING_SLOT) -> MatchCommand:
 	players_out.append(out_key)
 	players_in.append(in_key)
-	roles_in.append(role_in)
+	slots_in.append(slot_in)
 	return self
 
 func type_name() -> String:

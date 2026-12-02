@@ -102,7 +102,7 @@ func receive_transition_local(
 	if preparation == PlayerRoleDefinition.Preparation.SET_SECOND_BALL:
 		return team_strategy.setting_strategy.setter_window_local(team_match_data, athlete)
 	if preparation == PlayerRoleDefinition.Preparation.NONE:
-		var libero_base := team_strategy.block_strategy.backcourt_defence_local(athlete)
+		var libero_base := team_strategy.block_strategy.backcourt_defence_local(athlete, team_match_data)
 		return shade_toward_ball(libero_base, CourtGeometry.to_team_relative(pass_target_world, team_side), 0.18, 7.5)
 
 	var attack := team_strategy.attack_strategy

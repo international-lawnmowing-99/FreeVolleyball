@@ -49,7 +49,7 @@ func _each_rotation(check_player: Callable) -> void:
 		tmd.rotate_on_sideout()
 
 func _where(athlete: AthleteStats) -> String:
-	return "%s (%s) in %d" % [athlete.firstName, SimEnums.Role.keys()[athlete.role], athlete.rotationPosition]
+	return "%s (%s) in %d" % [athlete.firstName, F.kind(tmd, athlete), athlete.rotationPosition]
 
 func test_rotation_for_inverts_physical_position() -> void:
 	for slot in range(6):
@@ -75,7 +75,7 @@ func test_movement_after_the_pass_matches_today() -> void:
 		if preparation == Role.Preparation.SET_SECOND_BALL:
 			check_eq(spot, strategy.setting_strategy.setter_window_local(tmd, athlete), "to the window: %s" % _where(athlete))
 		elif preparation == Role.Preparation.ATTACK:
-			check_eq(spot, strategy.attack_strategy.attack_transition_local(athlete), "to attack: %s" % _where(athlete))
+			check_eq(spot, strategy.attack_strategy.attack_transition_local(athlete, tmd), "to attack: %s" % _where(athlete))
 		else:
 			fail("no preparation: %s" % _where(athlete)))
 
@@ -104,7 +104,7 @@ func test_attack_lanes_match_the_attack_spots() -> void:
 
 func test_outside_in_position_two_holds_position() -> void:
 	_each_rotation(func(athlete: AthleteStats) -> void:
-		if athlete.role == F.OH:
+		if F.kind(tmd, athlete) == F.OH:
 			check_eq(bool(_instructions(athlete).holds_position), athlete.rotationPosition == 2, _where(athlete)))
 
 func test_block_and_defence_match_today() -> void:
@@ -114,8 +114,8 @@ func test_block_and_defence_match_today() -> void:
 		if CourtCoordinateSystem.is_front_court(athlete.rotationPosition):
 			# Every front-row player blocks from their own spot; the middle pulls harder.
 			check_eq(int(defence.block_lane), own_lane, "block lane: %s" % _where(athlete))
-			check_eq(not (defence.block_can_shift_to as Array).is_empty(), athlete.role == F.MB, "shifts: %s" % _where(athlete))
-			var start := strategy.block_strategy.block_start_local(athlete)
+			check_eq(not (defence.block_can_shift_to as Array).is_empty(), F.kind(tmd, athlete) == F.MB, "shifts: %s" % _where(athlete))
+			var start := strategy.block_strategy.block_start_local(athlete, tmd)
 			check_eq(signf(start.z), {Role.Lane.LEFT: 1.0, Role.Lane.MIDDLE: 0.0, Role.Lane.RIGHT: -1.0}[own_lane], "block spot side: %s" % _where(athlete))
 		else:
 			check_eq(int(defence.defensive_slot), own_lane, "dig slot: %s" % _where(athlete))
@@ -135,11 +135,11 @@ func test_set_preference_kind_follows_the_front_attack_lane() -> void:
 	strategy.prefer_back_court_sets = 1.0
 	strategy.prefer_middle_sets = 2.0
 	strategy.prefer_outside_sets = 3.0
-	for label in [F.S, F.OH, F.OPP, F.MB]:
-		var lane := RoleTemplates.for_label(label).front_attack_lane
+	for kind in [F.S, F.OH, F.OPP, F.MB]:
+		var lane := RoleTemplates.for_id(kind).front_attack_lane
 		var expected := 2.0 if lane == Role.Lane.MIDDLE else (3.0 if lane in [Role.Lane.LEFT, Role.Lane.RIGHT] else 1.0)
-		check_eq(strategy.setting_strategy.setting_preference_weight_for_attacker(F.athlete("X", label, 4)), expected,
-			SimEnums.Role.keys()[label])
+		var placed := F.place(kind, 4)
+		check_eq(strategy.setting_strategy.setting_preference_weight_for_attacker(placed.athlete, placed.match_data), expected, kind)
 
 func test_libero_template_matches_today() -> void:
 	var libero_team := F.team([F.S, F.OH, F.MB, F.OPP, F.L, F.MB])
@@ -150,7 +150,7 @@ func test_libero_template_matches_today() -> void:
 	check_eq(role.receive_priority, Role.ReceivePriority.PRIMARY)
 	check_eq(role.receive_preparation, Role.Preparation.NONE, "stays back after the pass")
 	check_eq(libero_team.teamStrategy.receive_transition_local(libero_tmd, libero, 1.0),
-		libero_team.teamStrategy.block_strategy.backcourt_defence_local(libero))
+		libero_team.teamStrategy.block_strategy.backcourt_defence_local(libero, libero_tmd))
 	check_eq(role.front_attack_lane, Role.Lane.NONE)
 	check_eq(role.back_attack_lane, Role.Lane.NONE)
 	check_eq(role.block_lane, Role.Lane.NONE)

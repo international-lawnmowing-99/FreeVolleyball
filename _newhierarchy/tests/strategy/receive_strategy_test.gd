@@ -26,7 +26,7 @@ func test_setter_and_middles_do_not_receive() -> void:
 	for _i in range(100):
 		var landing := CourtGeometry.to_world(Vector3(rng.randf_range(1.0, 9.0), 0.0, rng.randf_range(-4.5, 4.5)), 1.0)
 		var passer := receive.choose_passer_for_ball(tmd, landing, 1.0)
-		check(passer.role != F.S and passer.role != F.MB, "%s received" % passer.firstName)
+		check(not F.kind(tmd, passer) in [F.S, F.MB], "%s received" % passer.firstName)
 
 func test_passer_choice_mirrors_between_sides() -> void:
 	var local := Vector3(6.0, 0.0, 2.5)
@@ -47,11 +47,12 @@ func test_setter_runs_to_the_setting_window_after_the_pass() -> void:
 	check_eq(spot, team_data.teamStrategy.setting_strategy.setter_window_local(tmd, setter))
 
 func test_libero_stays_back_and_shades_towards_the_pass() -> void:
-	var libero := F.athlete("L", F.L, 5)
-	var base := team_data.teamStrategy.block_strategy.backcourt_defence_local(libero)
-	check_eq(receive.receive_transition_local(tmd, libero, 1.0), base, "no pass: base spot")
+	var libero_tmd := F.match_data(F.team([F.S, F.OH, F.MB, F.OPP, F.L, F.MB]))
+	var libero := F.at(libero_tmd, 5)
+	var base := team_data.teamStrategy.block_strategy.backcourt_defence_local(libero, libero_tmd)
+	check_eq(receive.receive_transition_local(libero_tmd, libero, 1.0), base, "no pass: base spot")
 	var pass_world := CourtGeometry.to_world(Vector3(2.0, 0.0, -3.0), 1.0)
-	var shaded := receive.receive_transition_local(tmd, libero, 1.0, pass_world)
+	var shaded := receive.receive_transition_local(libero_tmd, libero, 1.0, pass_world)
 	check(shaded.x < base.x and shaded.z < base.z, "shaded towards the pass: %s from %s" % [shaded, base])
 
 func test_attacker_goes_straight_to_the_runup_when_the_set_comes_quickly() -> void:

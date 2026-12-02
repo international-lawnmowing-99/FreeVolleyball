@@ -22,38 +22,48 @@ func test_bail_out_never_goes_to_the_setter_or_a_libero() -> void:
 	var other_tmd := F.match_data(other)
 	check_eq(other.teamStrategy.attack_strategy.choose_attacker(other_tmd), F.at(other_tmd, 3))
 
+## The attack spot of a player of `kind` standing in `position` of a 5-1.
+func _bucket(kind: String, position: int) -> String:
+	var placed := F.place(kind, position)
+	return attack.attack_role_bucket(placed.athlete, placed.match_data)
+
+func _contact(kind: String, position: int) -> Vector3:
+	var placed := F.place(kind, position)
+	return attack.attack_contact_local(placed.athlete, placed.match_data)
+
 func test_attack_jobs_by_position_and_role() -> void:
-	check_eq(attack.attack_role_bucket(F.athlete("M", F.MB, 3)), "middle", "middles attack the middle")
-	check_eq(attack.attack_role_bucket(F.athlete("M", F.MB, 6)), "back_middle", "a back-row middle attacks from behind the 3 m line")
-	check_eq(attack.attack_role_bucket(F.athlete("O", F.OH, 4)), "outside_left")
-	check_eq(attack.attack_role_bucket(F.athlete("O", F.OH, 3)), "outside_left", "outsides swing left")
-	check_eq(attack.attack_role_bucket(F.athlete("O", F.OH, 2)), "opposite_front", "position 2 attacks the right")
-	check_eq(attack.attack_role_bucket(F.athlete("X", F.OPP, 4)), "opposite_front", "opposites attack the right")
-	check_eq(attack.attack_role_bucket(F.athlete("S", F.S, 3)), "opposite_front", "a front-row setter in 3 attacks right")
-	check_eq(attack.attack_role_bucket(F.athlete("B", F.OH, 5)), "back_left")
-	check_eq(attack.attack_role_bucket(F.athlete("B", F.OH, 6)), "back_middle")
-	check_eq(attack.attack_role_bucket(F.athlete("B", F.OPP, 1)), "back_right")
+	check_eq(_bucket(F.MB, 3), "middle", "middles attack the middle")
+	check_eq(_bucket(F.MB, 6), "back_middle", "a back-row middle attacks from behind the 3 m line")
+	check_eq(_bucket(F.OH, 4), "outside_left")
+	check_eq(_bucket(F.OH, 3), "outside_left", "outsides swing left")
+	check_eq(_bucket(F.OH, 2), "opposite_front", "position 2 attacks the right")
+	check_eq(_bucket(F.OPP, 4), "opposite_front", "opposites attack the right")
+	check_eq(_bucket(F.S, 3), "opposite_front", "a front-row setter in 3 attacks right")
+	check_eq(_bucket(F.OH, 5), "back_left")
+	check_eq(_bucket(F.OH, 6), "back_middle")
+	check_eq(_bucket(F.OPP, 1), "back_right")
 	check_eq(attack.attack_role_bucket(null), "back_middle")
 
 func test_contact_spots_are_at_the_net_for_the_front_row_and_behind_the_attack_line_for_the_back() -> void:
-	check(attack.attack_contact_local(F.athlete("O", F.OH, 4)).x < CourtGeometry.ATTACK_LINE)
-	check(attack.attack_contact_local(F.athlete("B", F.OH, 6)).x > CourtGeometry.ATTACK_LINE)
+	check(_contact(F.OH, 4).x < CourtGeometry.ATTACK_LINE)
+	check(_contact(F.OH, 6).x > CourtGeometry.ATTACK_LINE)
 
 func test_runup_starts_behind_the_contact_and_inside_the_court() -> void:
-	var hitter := F.athlete("O", F.OH, 4)
+	var placed := F.place(F.OH, 4)
+	var hitter: AthleteStats = placed.athlete
 	var contact := Vector3(1.1, 0.0, 6.0)
 	var start := attack.attack_runup_start_local(contact, hitter)
 	check(start.x > contact.x and start.x <= 8.3, "run-up depth %s" % start)
 	check(is_equal_approx(start.z, 4.15), "clamped inside the sideline: %s" % start)
-	check_eq(attack.attack_runup_start_local(Vector3.ZERO, hitter), attack.attack_transition_local(hitter),
+	check_eq(attack.attack_runup_start_local(Vector3.ZERO, hitter, placed.match_data), attack.attack_transition_local(hitter, placed.match_data),
 		"no contact point: wait at the attack spot")
 
 func test_approach_time_grows_with_distance_and_falls_with_speed() -> void:
-	var hitter := F.athlete("O", F.OH, 4)
+	var hitter := F.athlete("O", 4)
 	var near := attack.attack_approach_time(Vector3(5, 0, 3), Vector3(5.5, 0, 3), hitter)
 	var far := attack.attack_approach_time(Vector3(8, 0, -3), Vector3(5.5, 0, 3), hitter)
 	check(far > near)
-	var quick := F.athlete("Q", F.OH, 4, {"speed": 8.0})
+	var quick := F.athlete("Q", 4, {"speed": 8.0})
 	check(attack.attack_approach_time(Vector3(8, 0, -3), Vector3(5.5, 0, 3), quick) < far)
 
 func test_cover_surrounds_the_hitter_and_front_row_stays_off_the_net() -> void:

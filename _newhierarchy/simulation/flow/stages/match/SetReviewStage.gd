@@ -30,14 +30,14 @@ func decide_set_commands(sim: MatchSimulation, slot: String, previous_six: Array
 	return commands
 
 ## The same six as last set, turned to the rotation the lineup strategy scores
-## best. A fixed-position setter system keeps its order.
+## best (a fixed-position setter system turns the setter to their fixed spot).
 func decide_lineup(sim: MatchSimulation, slot: String, previous_six: Array[AthleteStats]) -> MatchCommand:
 	if previous_six.size() != 6:
 		return null
 	var strategy: TeamStrategy = sim.match_data_for_slot(slot).strategy
 	var offset := 0
-	if strategy != null and strategy.preferred_setter_system != TeamStrategy.SetterSystem.FIXED_POSITION_SETTER:
-		offset = strategy.lineup_strategy.choose_rotation_for(previous_six)
+	if strategy != null:
+		offset = strategy.lineup_strategy.choose_rotation_for(previous_six, sim.match_data_for_slot(slot))
 	var keys: Array[String] = []
 	for athlete in TeamMatchData.rotated(previous_six, offset):
 		keys.append(MatchStatsRecorder.athlete_key(athlete))

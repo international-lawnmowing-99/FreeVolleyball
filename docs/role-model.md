@@ -423,6 +423,26 @@ match fingerprint identical; behaviour changes only once the new model reproduce
    selection replaces the setter/middle/outside requirement counts. Squad and scouting screens
    show fit against the team's own roles (with G3). Libero replacement rules arrive here or with
    M6.
+   *(Done.)*
+   - *Demands and fit:* `PlayerRoleDefinition.attribute_demands()` sums each behaviour's
+     declared demands. `RoleFit.fit(athlete, role)` scores 0–100 from normalised stats,
+     rebuilt from stats rather than ported (decision 21). `RoleFit.fits_for(athlete,
+     system)` is the per-slot list for G3.
+   - *Lineups:* lineup selection gives the system's six slots the best total fit (an
+     exact, deterministic assignment) and returns the six in slot order, which is rotation
+     order. `TeamStrategy.playing_system()` is the team's system; the debug UI's
+     two-setter choice turns the built-in 5-1 into the built-in 6-2.
+   - *Rotation:* the starting rotation (and a fixed-position setter's spot) uses the
+     primary-setter role.
+   - *Match-local slots:* `TeamMatchData` maps each starter to the slot they're listed in.
+     Substitutions name a slot (`MatchCommand.slots_in`, `KEEP_OUTGOING_SLOT`). AI fatigue
+     subs pick by fit for the tired player's role. The setter/opposite double sub finds the
+     opposite as the slot across from the setter.
+   - *Labels gone:* `SimEnums.Role` is gone, and the sim neither reads nor writes
+     `AthleteStats.role`; the legacy field stays for the legacy UI until F4.
+   - *Libero:* the libero is designation only (`TeamMatchData.liberos`); replacement rules
+     are M6.
+   - *Fingerprint:* it changes, because lineups change (see the commit).
 6. **M5i. First real flexibility.** A test where the setter blocks middle and defends left must
    produce those positions and blocker choices. Add editor support for template + exceptions.
 

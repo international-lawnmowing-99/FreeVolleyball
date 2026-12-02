@@ -52,8 +52,8 @@ func test_targeting_the_weakest_receiver_names_them() -> void:
 
 func test_strong_servers_jump_serve_more() -> void:
 	var strategy := serving.teamStrategy.serve_strategy
-	var weak := F.athlete("W", F.OH, 1, {"serve": 30.0})
-	var strong := F.athlete("S", F.OH, 1, {"serve": 90.0})
+	var weak := F.athlete("W", 1, {"serve": 30.0})
+	var strong := F.athlete("S", 1, {"serve": 90.0})
 	check(strategy.serve_type_weights_for_server(strong)["jump"] > strategy.serve_type_weights_for_server(weak)["jump"])
 	check(strategy.serve_aggression_weights_for_server(strong, "float")["aggressive"] \
 		> strategy.serve_aggression_weights_for_server(weak, "float")["aggressive"])

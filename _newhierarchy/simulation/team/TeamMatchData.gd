@@ -35,6 +35,10 @@ func _init(_team: TeamData):
 	court_players = _copy_athletes(team.courtPlayers)
 	bench_players = _copy_athletes(team.benchPlayers)
 	strategy = copy_strategy(team.teamStrategy, team)
+	# The club's starting six is in slot order (TeamLineupStrategy), so each starter
+	# plays the role of the slot they're listed in.
+	for slot in range(mini(court_players.size(), 6)):
+		role_slots[court_players[slot]] = slot
 	_sync_rotation_positions()
 
 static func _copy_athletes(athletes: Array[AthleteStats]) -> Array[AthleteStats]:
@@ -67,17 +71,19 @@ func rotate_on_sideout() -> void:
 	_sync_rotation_positions()
 
 ## Swaps a bench player onto court in the outgoing player's spot (M7). The
-## caller checks legality (TeamSetLedger). `role` is a SimEnums.Role, or
-## MatchCommand.KEEP_OUTGOING_ROLE to play the outgoing player's role.
-func substitute(outgoing: AthleteStats, incoming: AthleteStats, role: int = MatchCommand.KEEP_OUTGOING_ROLE) -> void:
+## caller checks legality (TeamSetLedger). `slot` is the system slot whose role the
+## incoming player plays, or MatchCommand.KEEP_OUTGOING_SLOT for the outgoing player's.
+func substitute(outgoing: AthleteStats, incoming: AthleteStats, slot: int = MatchCommand.KEEP_OUTGOING_SLOT) -> void:
 	var index := court_players.find(outgoing)
 	if index == -1 or incoming == null:
 		return
-	var new_role: int = int(outgoing.role) if role == MatchCommand.KEEP_OUTGOING_ROLE else role
+	var new_slot: int = RoleResolver.slot_for(self, outgoing) if slot == MatchCommand.KEEP_OUTGOING_SLOT else slot
 	court_players[index] = incoming
 	bench_players.erase(incoming)
 	bench_players.append(outgoing)
-	TeamLineupStrategy.assign_role(incoming, new_role as SimEnums.Role)
+	role_slots.erase(outgoing)
+	if new_slot >= 0:
+		role_slots[incoming] = new_slot
 	_sync_rotation_positions()
 
 ## Puts `six` on court in position order (index 0 is position 1) and everyone
@@ -251,7 +257,7 @@ func _serialise_player_context(
 	movement_state: Dictionary = {},
 	current_time: float = 0.0
 ) -> Dictionary:
-	var role_id: int = int(athlete.role)
+	var role_id: int = RoleResolver.slot_for(self, athlete)
 	var rotation_position: int = int(athlete.rotationPosition)
 	var is_highlighted: bool = athlete == highlighted_player
 	var is_front_row: bool = rotation_position >= 2 and rotation_position <= 4
@@ -259,7 +265,7 @@ func _serialise_player_context(
 	var animation_state := _build_replay_animation_state(athlete, phase, is_highlighted, has_ball_control, is_front_row)
 	var internal_state := {
 		"role_id": role_id,
-		"role_name": _role_name(role_id),
+		"role_name": _role_name(athlete),
 		"rotation_position": rotation_position,
 		"is_front_row": is_front_row,
 		"is_back_row": not is_front_row,
@@ -430,20 +436,14 @@ func _phase_readiness(athlete: AthleteStats, phase: String, is_front_row: bool) 
 
 	return float(clamp(primary_skill / 100.0 * 0.65 + athlete.gameRead * 0.2 + athlete.stamina * 0.15, 0.0, 1.0))
 
-func _role_name(role_id: int) -> String:
-	match role_id:
-		SimEnums.Role.Setter:
-			return "setter"
-		SimEnums.Role.Middle:
-			return "middle"
-		SimEnums.Role.Outside:
-			return "outside"
-		SimEnums.Role.Opposite:
-			return "opposite"
-		SimEnums.Role.Libero:
-			return "libero"
-		_:
-			return "unknown"
+## The name the replay shows for a player's job: "libero" for a designated libero, else
+## the display name of their slot's role ("unknown" without one). `role_id` is the slot.
+func _role_name(athlete: AthleteStats) -> String:
+	if RoleResolver.is_libero(self, athlete):
+		return "libero"
+	if RoleResolver.slot_for(self, athlete) < 0:
+		return "unknown"
+	return RoleResolver.role_of(self, athlete).display_name
 
 func _vector3_to_dict(value: Vector3) -> Dictionary:
 	return {

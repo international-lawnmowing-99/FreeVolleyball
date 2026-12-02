@@ -19,7 +19,7 @@ func test_six_two_uses_the_back_row_setter() -> void:
 	var tmd := F.match_data(team_data)
 	for _rotation in range(6):
 		var setter := team_data.teamStrategy.setting_strategy.choose_setter(tmd)
-		check_eq(setter.role, F.S)
+		check_eq(F.kind(tmd, setter), F.S)
 		check(not CourtCoordinateSystem.is_front_court(setter.rotationPosition),
 			"setter in position %d" % setter.rotationPosition)
 		tmd.rotate_on_sideout()
@@ -56,12 +56,13 @@ func test_preference_weights_follow_the_manager_settings() -> void:
 	strategy.prefer_middle_sets = 2.0
 	strategy.prefer_outside_sets = 1.5
 	var setting := strategy.setting_strategy
-	check_eq(setting.setting_preference_weight_for_attacker(F.athlete("M", F.MB, 3)), 2.0)
-	check_eq(setting.setting_preference_weight_for_attacker(F.athlete("O", F.OH, 4)), 1.5)
-	check_eq(setting.setting_preference_weight_for_attacker(F.athlete("B", F.OH, 6)), 0.75)
+	for case in [[F.MB, 3, 2.0], [F.OH, 4, 1.5], [F.OH, 6, 0.75]]:
+		var placed := F.place(case[0], case[1])
+		check_eq(setting.setting_preference_weight_for_attacker(placed.athlete, placed.match_data), case[2], "%s in %d" % [case[0], case[1]])
 	check_eq(setting.setting_preference_weight_for_attacker(null), 1.0)
 
 func test_preference_weight_never_drops_to_zero() -> void:
 	var team_data := F.team()
 	team_data.teamStrategy.prefer_back_court_sets = 0.0
-	check_eq(team_data.teamStrategy.setting_strategy.setting_preference_weight_for_attacker(F.athlete("B", F.OH, 6)), 0.05)
+	var placed := F.place(F.OH, 6)
+	check_eq(team_data.teamStrategy.setting_strategy.setting_preference_weight_for_attacker(placed.athlete, placed.match_data), 0.05)

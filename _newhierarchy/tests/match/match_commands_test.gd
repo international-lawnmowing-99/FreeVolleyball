@@ -63,6 +63,7 @@ func test_queued_commands_apply_before_the_next_rally() -> void:
 	sim.play_point()
 	var data := sim.match_data_for_slot("a")
 	var outgoing := data.court_players[2]
+	var outgoing_slot := RoleResolver.slot_for(data, outgoing)
 	var incoming := data.bench_players[0]
 	check_eq(sim.submit_command(MatchCommand.substitution("a",
 		MatchStatsRecorder.athlete_key(outgoing), MatchStatsRecorder.athlete_key(incoming))), "", "sub accepted")
@@ -73,7 +74,7 @@ func test_queued_commands_apply_before_the_next_rally() -> void:
 	var applied: Array = point.get("commands_before_rally", [])
 	check_eq(applied.size(), 2, "both applied before the rally")
 	check(not data.court_players.has(outgoing) and data.court_players.has(incoming), "swapped")
-	check_eq(incoming.role, outgoing.role, "the substitute plays the outgoing role")
+	check_eq(RoleResolver.slot_for(data, incoming), outgoing_slot, "the substitute plays the outgoing slot's role")
 	check_eq(incoming.rotationPosition, data.court_players.find(incoming) + 1, "rotation position kept in sync")
 	var result := sim.build_match_result()
 	check_eq(result.team_a.substitutions, 1, "substitution counted in the box score")
@@ -193,7 +194,8 @@ func test_ai_timeout_on_a_run() -> void:
 
 # --- helpers ---
 
-## Roles and rotation spots of the club's own athletes, which a match must not write.
+## Legacy role labels and rotation spots of the club's own athletes, which a match must
+## not write.
 func _world_state(team: TeamData) -> Array:
 	var state: Array = []
 	for athlete in team.matchPlayers:
