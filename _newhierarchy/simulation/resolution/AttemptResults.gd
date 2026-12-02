@@ -62,6 +62,11 @@ const FAULT_BACK_ROW_ATTACK := "back_row_attack"
 const FAULT_LIBERO_SET_ATTACK := "libero_front_zone_set_attack"
 ## The server took longer than the serve clock allows (12.4.4, M7b; only when turned on).
 const FAULT_SERVE_DELAY := "serve_delay"
+## Net faults from the action (M6b): touching the net (11.4.4), a foot across the centre
+## line (11.4.3), and a back-row player or libero completing a block (14.6.2, 14.6.3).
+const FAULT_NET_TOUCH := "net_touch"
+const FAULT_CENTRE_LINE := "centre_line"
+const FAULT_ILLEGAL_BLOCK := "illegal_block"
 
 const PASS_RESULTS: Array[String] = [
 	PASS_PERFECT, PASS_PLAYABLE, PASS_SHANK, PASS_FAULT,
@@ -83,7 +88,8 @@ const BY_ACTION := {
 	"set": [SET_PERFECT, SET_IMPERFECT_OWN_SIDE, SET_IMPERFECT_OVER_NET, SET_FAULT],
 	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY],
 	"block": [BLOCK_NO_TOUCH, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
-	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT, FAULT_POSITIONAL, FAULT_BACK_ROW_ATTACK, FAULT_LIBERO_SET_ATTACK, FAULT_SERVE_DELAY],
+	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT, FAULT_POSITIONAL, FAULT_BACK_ROW_ATTACK, FAULT_LIBERO_SET_ATTACK, FAULT_SERVE_DELAY,
+		FAULT_NET_TOUCH, FAULT_CENTRE_LINE, FAULT_ILLEGAL_BLOCK],
 	"landing": [LANDING_IN, LANDING_OUT],
 	# A serve clipping the tape and rolling over (engine record; the serve itself is in play).
 	"net_cord": [NET_CORD_OVER],

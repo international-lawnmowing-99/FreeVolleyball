@@ -6,6 +6,8 @@ const GRAVITY: float = 9.8
 const COURT_HALF_LENGTH: float = CourtGeometry.HALF_LENGTH
 const SERVICE_LINE_BUFFER: float = 0.12
 const NET_BUFFER: float = 0.1
+## How far from the net, on their own side, a blocker's body is at the top of the jump.
+const BLOCK_HANDS_FROM_NET: float = 0.25
 
 static func initialise_rally_tracking(ctx: RallyState) -> void:
 	ctx.movement_time = 0.0
@@ -295,7 +297,10 @@ static func _plan_block_phase(
 ) -> void:
 	if is_source_team and athlete == ctx.chosen_blocker:
 		var jump_anchor: Vector3 = _block_plan_target(ctx, athlete, team_match_data, team_side)
-		var contact_position: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3(jump_anchor.x, max(athlete.blockHeight, 2.4), jump_anchor.z))
+		# The blocker's hands go up at the net on their own side, in line with the hit (the
+		# attacker's contact point is on the other side, so it can't be the blocker's).
+		var attack_contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3(jump_anchor.x, max(athlete.blockHeight, 2.4), jump_anchor.z))
+		var contact_position := Vector3(team_side * BLOCK_HANDS_FROM_NET, attack_contact.y, attack_contact.z)
 		var landing_position: Vector3 = jump_anchor
 		var recovery_position: Vector3 = jump_anchor
 		_apply_jump_recovery_plan(

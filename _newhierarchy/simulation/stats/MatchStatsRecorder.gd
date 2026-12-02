@@ -91,6 +91,8 @@ func record_from_rally_state(state: RallyState) -> Dictionary:
 			event["reception_grade"] = str(outcome.metadata["reception_grade"])
 		if outcome.metadata.has("blocker_ids"):
 			event["blocker_ids"] = outcome.metadata["blocker_ids"].duplicate()
+		if outcome.metadata.has("attempted_phase"):
+			event["attempted_phase"] = str(outcome.metadata["attempted_phase"])
 		events.append(event)
 	return {
 		"serving_team": _slot_for_team(state, state.serving_team),
@@ -254,6 +256,12 @@ func _credit_point(events: Array, winner: String) -> void:
 		var fault_result := str(last.get("result", ""))
 		if fault_result in [AttemptResults.FAULT_BACK_ROW_ATTACK, AttemptResults.FAULT_LIBERO_SET_ATTACK]:
 			action = "spike"
+		elif fault_result in [AttemptResults.FAULT_NET_TOUCH, AttemptResults.FAULT_CENTRE_LINE]:
+			# The fault's actor made it: a hitter's counts as an attack error, a blocker's
+			# as a blocking error.
+			action = "blocking_error" if str(last.get("attempted_phase", "")) == "block" else "spike"
+		elif fault_result == AttemptResults.FAULT_ILLEGAL_BLOCK:
+			action = "blocking_error"
 		elif fault_result == AttemptResults.FAULT_POSITIONAL:
 			winning_stats.points_from_opponent_errors += 1
 			return

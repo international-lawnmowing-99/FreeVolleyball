@@ -22,6 +22,9 @@ const PLANNED_FLIGHT_TIMES := {"dig": 0.0, "fault": 0.0}
 const MAX_TEAM_TOUCHES: int = 3
 ## The serve clock (rule 12.4.4): seconds the server has to serve after the whistle.
 const SERVE_CLOCK_SECONDS: float = 8.0
+
+## Scales the chance of net faults (M6b); tests force them with a large value.
+var net_fault_scale: float = 1.0
 ## A back-row take-off this far onto the attack line still counts as behind it (the line
 ## belongs to the front zone, but the sim's point feet are approximate).
 const BACK_ROW_TAKEOFF_TOLERANCE: float = 0.02
@@ -380,6 +383,8 @@ func _resolve_attack(ctx:RallyState) -> RallyState:
 		return ctx
 	if _attack_rule_fault(ctx, attacker):
 		return ctx
+	if _hitter_net_fault(ctx, attacker):
+		return ctx
 	ctx.attack_count += 1
 	var attempt := AttackAttempt.new(attacker, ctx, rng)
 
@@ -403,6 +408,8 @@ func _resolve_block(ctx:RallyState) -> RallyState:
 	var attempt := BlockAttempt.new(blocker, ctx, rng)
 
 	var outcome := attempt.resolve()
+	if _block_rule_fault(ctx, blocker, outcome):
+		return ctx
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "block", ctx.team_without_ball, ctx.team_with_ball)
@@ -698,6 +705,66 @@ func _attack_rule_fault(ctx: RallyState, attacker: AthleteStats) -> bool:
 	_record_rule_fault(ctx, attacker, AttemptResults.FAULT_BACK_ROW_ATTACK, "13.3.3",
 		ctx.team_with_ball, ctx.team_without_ball, "attack", {"takeoff_distance": takeoff})
 	return true
+
+## A hitter touching the net or crossing the centre line (M6b), from how tight the set
+## was: the blocking team wins the point.
+func _hitter_net_fault(ctx: RallyState, attacker: AthleteStats) -> bool:
+	if attacker == null:
+		return false
+	var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+	if contact == Vector3.ZERO:
+		return false
+	var distance := absf(CourtGeometry.to_team_relative(contact, ctx.court_side_for(ctx.team_with_ball)).x)
+	var chances := NetFaults.hitter_chances(attacker, distance, str(ctx.chosen_set_option.get("set_quality", "")) == "imperfect" \
+		or float(ctx.chosen_set_option.get("set_difficulty", 0.0)) > 0.6)
+	var fault := _net_fault_roll(chances)
+	if fault.is_empty():
+		return false
+	_record_rule_fault(ctx, attacker, fault, _net_rule(fault), ctx.team_with_ball, ctx.team_without_ball, "attack",
+		{"tightness": chances["tightness"]})
+	return true
+
+## A block's faults (M6b): a back-row player or a libero who completes a block (14.6.2,
+## 14.6.3), then the blocker touching the net or crossing the centre line, more likely
+## after a long move along the net. The attacking team wins the point.
+func _block_rule_fault(ctx: RallyState, blocker: AthleteStats, outcome: AttemptOutcome) -> bool:
+	if blocker == null:
+		return false
+	var touched := str(outcome.metadata.get("result", "")) != AttemptResults.BLOCK_NO_TOUCH
+	var blocking_data := ctx.team_without_ball_match_data
+	if touched and blocking_data != null and (blocking_data.is_libero(blocker) \
+			or not CourtCoordinateSystem.is_front_court(int(blocker.rotationPosition))):
+		_record_rule_fault(ctx, blocker, AttemptResults.FAULT_ILLEGAL_BLOCK,
+			"14.6.3" if blocking_data.is_libero(blocker) else "14.6.2", ctx.team_without_ball, ctx.team_with_ball, "block", {})
+		return true
+	if str(outcome.metadata.get("reason", "")) == "no_reachable_blocker":
+		return false  # nobody jumped
+	var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+	var moved := 0.0
+	for blocker_plan in ctx.defensive_positioning_plan.get("blockers", []):
+		if blocker_plan.get("athlete") == blocker:
+			var start: Vector3 = blocker_plan.get("start_position", contact)
+			moved = absf(start.z - contact.z)
+	var chances := NetFaults.blocker_chances(moved)
+	var fault := _net_fault_roll(chances)
+	if fault.is_empty():
+		return false
+	_record_rule_fault(ctx, blocker, fault, _net_rule(fault), ctx.team_without_ball, ctx.team_with_ball, "block",
+		{"moved_along_net": moved})
+	return true
+
+## One roll for both net faults: "" for none.
+func _net_fault_roll(chances: Dictionary) -> String:
+	var roll := rng.randf()
+	var net := float(chances["net"]) * net_fault_scale
+	if roll < net:
+		return AttemptResults.FAULT_NET_TOUCH
+	if roll < net + float(chances["centre_line"]) * net_fault_scale:
+		return AttemptResults.FAULT_CENTRE_LINE
+	return ""
+
+static func _net_rule(fault: String) -> String:
+	return "11.4.4" if fault == AttemptResults.FAULT_NET_TOUCH else "11.4.3"
 
 func _record_rule_fault(ctx: RallyState, actor: AthleteStats, fault: String, rule: String,
 		faulting_team: TeamData, other_team: TeamData, phase: String, details: Dictionary) -> void:
