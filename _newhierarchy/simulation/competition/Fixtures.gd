@@ -1,0 +1,90 @@
+class_name Fixtures
+extends RefCounted
+
+## Schedules and draws (C2): round robins, serpentine pools and knockout brackets. Pure
+## functions of their inputs, so a competition's fixtures are the same every time.
+
+## Round-robin rounds by the circle method: every team meets every other once (twice when
+## `double`, with home and away swapped in the second half). Each round is an Array of
+## [home, away]; with an odd number of teams one team rests each round.
+static func round_robin(teams: Array, double: bool = false) -> Array:
+	var slots: Array = teams.duplicate()
+	if slots.size() % 2 == 1:
+		slots.append("")  # the bye
+	var n := slots.size()
+	var rounds: Array = []
+	if n < 2:
+		return rounds
+	for round_index in range(n - 1):
+		var pairs: Array = []
+		for i in range(n / 2):
+			var home: String = slots[i]
+			var away: String = slots[n - 1 - i]
+			if home.is_empty() or away.is_empty():
+				continue
+			# Alternate home and away so no team is always at home.
+			if (round_index + i) % 2 == 1:
+				pairs.append([away, home])
+			else:
+				pairs.append([home, away])
+		rounds.append(pairs)
+		# Keep the first slot fixed and rotate the rest one place.
+		var last: Variant = slots.pop_back()
+		slots.insert(1, last)
+	if double:
+		var second: Array = []
+		for pairs in rounds:
+			var swapped: Array = []
+			for pair in pairs:
+				swapped.append([pair[1], pair[0]])
+			second.append(swapped)
+		rounds.append_array(second)
+	return rounds
+
+## Teams in seeding order dealt into `pool_count` pools in a serpentine (snake): seeds 1..P
+## go left to right, the next P right to left, and so on.
+static func serpentine(seeded: Array, pool_count: int) -> Array:
+	var pools: Array = []
+	for _i in range(pool_count):
+		pools.append([])
+	for i in range(seeded.size()):
+		var row := i / pool_count
+		var column := i % pool_count
+		if row % 2 == 1:
+			column = pool_count - 1 - column
+		pools[column].append(seeded[i])
+	return pools
+
+## The seed order of a knockout bracket of `size` (a power of two) so that the top seeds
+## meet as late as possible: for 8, [1, 8, 4, 5, 2, 7, 3, 6] (pairs 1-8, 4-5, 2-7, 3-6).
+static func bracket_seed_order(size: int) -> Array:
+	var order: Array = [1]
+	while order.size() < size:
+		var total := order.size() * 2 + 1
+		var next: Array = []
+		for seed in order:
+			next.append(seed)
+			next.append(total - seed)
+		order = next
+	return order
+
+## First-round pairs for seeded teams. With fewer teams than the bracket holds, the top
+## seeds get byes: their pair is [team, ""].
+static func knockout_first_round(seeded: Array) -> Array:
+	var size := 1
+	while size < seeded.size():
+		size *= 2
+	var pairs: Array = []
+	var order := bracket_seed_order(size)
+	for i in range(0, size, 2):
+		var a: String = seeded[order[i] - 1] if order[i] <= seeded.size() else ""
+		var b: String = seeded[order[i + 1] - 1] if order[i + 1] <= seeded.size() else ""
+		pairs.append([a, b])
+	return pairs
+
+## The next round from the winners of the last, in bracket order.
+static func next_round(winners: Array) -> Array:
+	var pairs: Array = []
+	for i in range(0, winners.size() - 1, 2):
+		pairs.append([winners[i], winners[i + 1]])
+	return pairs
