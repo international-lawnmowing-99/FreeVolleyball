@@ -62,7 +62,9 @@ static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteStats
 	var system := system_for(team_match_data)
 	var result: Dictionary
 	var rotation := 0
-	if slot >= 0:
+	if is_libero(team_match_data, athlete) and slot < 0:
+		result = TeamSystem.resolve(team_match_data.libero_role, -1, 0, position, phase, in_system, [])
+	elif slot >= 0:
 		rotation = TeamSystem.rotation_for(slot, position)
 		var match_exceptions: Array = team_match_data.role_exceptions if team_match_data != null else []
 		result = system.instructions_for(slot, rotation, phase, in_system, match_exceptions)
@@ -183,6 +185,8 @@ static func is_libero(team_match_data: TeamMatchData, athlete: AthleteStats) -> 
 
 ## The role of the athlete's slot, before exceptions (a blank role if they have none).
 static func role_of(team_match_data: TeamMatchData, athlete: AthleteStats) -> PlayerRoleDefinition:
+	if is_libero(team_match_data, athlete):
+		return team_match_data.libero_role
 	var slot := slot_for(team_match_data, athlete)
 	return system_for(team_match_data).role_for_slot(slot) if slot >= 0 else _blank_role()
 
@@ -204,6 +208,10 @@ static func _assign_slots(team_match_data: TeamMatchData) -> void:
 	var kept := {}
 	var taken := {}
 	for athlete in team_match_data.court_players:
+		if is_libero(team_match_data, athlete):
+			# The libero plays the libero role and keeps no system slot (M6).
+			kept[athlete] = -1
+			continue
 		var slot := int(team_match_data.role_slots.get(athlete, -1))
 		if slot >= 0 and not taken.has(slot):
 			kept[athlete] = slot

@@ -20,6 +20,9 @@ const DIG_CONTACT_HEIGHT: float = 0.8
 const PLANNED_FLIGHT_TIMES := {"dig": 0.0, "fault": 0.0}
 ## Contacts a team may make before the ball must cross the net.
 const MAX_TEAM_TOUCHES: int = 3
+## A back-row take-off this far onto the attack line still counts as behind it (the line
+## belongs to the front zone, but the sim's point feet are approximate).
+const BACK_ROW_TAKEOFF_TOLERANCE: float = 0.02
 ## Safety net against endless rallies: once this many attacks have been made, the next dig
 ## or cover misses. Real rallies almost never get near it; it exists so a balance bug can't
 ## hang a match.
@@ -41,7 +44,9 @@ func Resolve(ctx: RallyState) -> RallyState:
 	_log_phase(ctx, "pre serve - receiving team", "Choosing serve-receive strategy for this rally.", ctx.serving_team, ctx.server)
 	_choose_receiving_strategy(ctx)
 
-	var current_result:RallyState = _resolve_serve(ctx)
+	var current_result: RallyState = ctx
+	if not _positional_fault(ctx):
+		current_result = _resolve_serve(ctx)
 
 	while not current_result.is_terminal:
 		match current_result.next_phase:
@@ -359,6 +364,8 @@ func _resolve_attack(ctx:RallyState) -> RallyState:
 	_log_phase(ctx, "attack", "Executing spike.", ctx.team_with_ball, attacker)
 	if _touch_fault(ctx, attacker, "attack"):
 		return ctx
+	if _attack_rule_fault(ctx, attacker):
+		return ctx
 	ctx.attack_count += 1
 	var attempt := AttackAttempt.new(attacker, ctx, rng)
 
@@ -511,6 +518,71 @@ func _touch_fault(ctx: RallyState, actor: AthleteStats, phase: String) -> bool:
 	_record_ball_touch(ctx, outcome, "fault", ctx.team_with_ball, ctx.team_without_ball)
 	_log_action(ctx, "FAULT", outcome, ctx.team_with_ball)
 	return true
+
+## Positional faults as the server hits (rule 7.5, M6): the serving team is judged
+## first (12.7.1), then the receivers. A fault ends the rally before the serve, with the
+## point to the other team; the player out of position is the fault's actor.
+func _positional_fault(ctx: RallyState) -> bool:
+	for serving in [true, false]:
+		var team: TeamData = ctx.serving_team if serving else ctx.receiving_team
+		var match_data: TeamMatchData = ctx.serving_team_match_data if serving else ctx.receiving_team_match_data
+		if match_data == null:
+			continue
+		var faults := RotationOverlap.team_faults(match_data, ctx.court_side_for(team), serving)
+		if faults.is_empty():
+			continue
+		var fault: Dictionary = faults[0]
+		var offender: AthleteStats = match_data.court_players[int(fault["positions"][1]) - 1]
+		var other: TeamData = ctx.receiving_team if serving else ctx.serving_team
+		_record_rule_fault(ctx, offender, AttemptResults.FAULT_POSITIONAL, str(fault["rule"]), team, other, "serve",
+			{"positions": fault["positions"], "overlap": fault["kind"]})
+		return true
+	return false
+
+## Attack-hit faults (M6): a back-row player whose take-off is in front of the attack
+## line and who hits the ball above the net (13.3.3), and any attack above the net off a
+## libero's overhand finger set from the front zone (13.3.6). Contact is always above the
+## net for a spike, so the height test only matters once M3 adds attacks below it.
+func _attack_rule_fault(ctx: RallyState, attacker: AthleteStats) -> bool:
+	if attacker == null:
+		return false
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+	if contact == Vector3.ZERO or contact.y <= ctx.rules.net_height:
+		return false
+	if bool(ctx.chosen_set_option.get("libero_front_zone_overhand_set", false)):
+		_record_rule_fault(ctx, attacker, AttemptResults.FAULT_LIBERO_SET_ATTACK, "13.3.6",
+			ctx.team_with_ball, ctx.team_without_ball, "attack", {})
+		return true
+	if CourtCoordinateSystem.is_front_court(int(attacker.rotationPosition)):
+		return false
+	var contact_distance: float = CourtGeometry.to_team_relative(contact, side).x
+	var share: float = float(ctx.chosen_set_option.get("horizontal_share", SpikeJump.BACK_HORIZONTAL_SHARE))
+	var takeoff: float = SpikeJump.takeoff_distance(attacker, contact_distance, share)
+	if takeoff >= CourtGeometry.ATTACK_LINE - BACK_ROW_TAKEOFF_TOLERANCE:
+		return false
+	_record_rule_fault(ctx, attacker, AttemptResults.FAULT_BACK_ROW_ATTACK, "13.3.3",
+		ctx.team_with_ball, ctx.team_without_ball, "attack", {"takeoff_distance": takeoff})
+	return true
+
+func _record_rule_fault(ctx: RallyState, actor: AthleteStats, fault: String, rule: String,
+		faulting_team: TeamData, other_team: TeamData, phase: String, details: Dictionary) -> void:
+	var outcome := AttemptOutcome.new()
+	outcome.actor = actor
+	outcome.success = false
+	outcome.terminal = true
+	outcome.point_winner = other_team
+	outcome.metadata["action"] = "fault"
+	outcome.metadata["fault"] = fault
+	outcome.metadata["rule"] = rule
+	outcome.metadata["attempted_phase"] = phase
+	outcome.metadata["result"] = fault
+	for key in details:
+		outcome.metadata[key] = details[key]
+	_apply_outcome(ctx, outcome)
+	ctx.event_log.add(outcome)
+	_record_ball_touch(ctx, outcome, "fault", faulting_team, other_team)
+	_log_action(ctx, "FAULT", outcome, faulting_team)
 
 ## The touch-rule fault the next contact by `actor` would commit, or "" if it is legal.
 static func touch_fault_for(ctx: RallyState, actor: AthleteStats) -> String:

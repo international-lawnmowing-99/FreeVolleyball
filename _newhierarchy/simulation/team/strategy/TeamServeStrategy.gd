@@ -100,6 +100,13 @@ func serve_defence_setup_local(athlete: AthleteStats, team_match_data: TeamMatch
 		position = int(clamp(athlete.rotationPosition, 1, 6))
 	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(position, Vector3(6.0, 0.0, 0.0))
 
+## Where a player on the serving team stands as the serve is hit: their own rotation
+## spot, in rotation order (M6). A role that switches block lane or defensive slot waits
+## at the switched spot only once the ball is in the air (serve_defence_setup_local);
+## standing there at the hit would be a positional fault (rule 7.5).
+func serve_hit_local(athlete: AthleteStats) -> Vector3:
+	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+
 ## Where the server stands: behind the end line, in line with their rotation spot.
 func server_local(athlete: AthleteStats) -> Vector3:
 	var base_local: Vector3 = CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))

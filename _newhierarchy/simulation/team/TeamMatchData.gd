@@ -12,10 +12,20 @@ var sideout_rotations: int = 0
 ## Where this team's setter has set so far this match, by attack lane ({lane: count}).
 ## Opponents read it to adapt their block (M3b, ThreatModel.threats). Match-local.
 var set_lane_history: Dictionary = {}
-## Designated liberos and the one currently acting (M7 swaps them; M6 brings
-## the acting libero on court). Empty until M6 designates liberos.
+## Designated liberos and the one currently acting (M6 designates them through
+## LiberoReplacement; a LIBERO_CHANGE swaps the acting one).
 var liberos: Array[AthleteStats] = []
 var acting_libero: AthleteStats = null
+## The libero on court now (M6), the player they replaced (on the bench meanwhile) and
+## that player's system slot, kept for their return. Null / -1 when the libero is off.
+var libero_on_court: AthleteStats = null
+var libero_replaced: AthleteStats = null
+var libero_replaced_slot: int = -1
+## The rally before which the last libero replacement happened (19.3.2.1 pacing).
+var last_libero_replacement_rally: int = -1000
+## The role the libero plays on court. The built-in libero role until the role editor
+## lets a team define its own (docs/role-model.md 2.7).
+var libero_role: PlayerRoleDefinition = RoleTemplates.libero()
 ## Match-local role state (M5c). Which system slot each court athlete plays, kept by
 ## `RoleResolver` (a substitute inherits the free slot of their role), and the match's
 ## own role exceptions: between-rally tactic changes such as "our setter now blocks
@@ -109,6 +119,10 @@ func limit_squad(max_squad_size: int) -> void:
 	while bench_players.size() > bench_room:
 		var dropped: AthleteStats = bench_players.pop_back()
 		liberos.erase(dropped)
+
+## The id of the role whose back-row player the libero replaces (TeamStrategy).
+func libero_replaces_role_id() -> String:
+	return strategy.libero_replaces_role_id if strategy != null else RoleTemplates.MIDDLE_ID
 
 func squad_size() -> int:
 	return court_players.size() + bench_players.size()

@@ -71,6 +71,12 @@ static func front_row_contact_distance(athlete: AthleteStats, share: float) -> f
 static func back_row_contact_distance(athlete: AthleteStats, share: float) -> float:
 	return CourtGeometry.ATTACK_LINE + BACK_ROW_TAKEOFF_MARGIN - drift_to_apex(_jump(athlete), share) - hand_forward(athlete)
 
+## Where the hitter took off, metres from the net, for a contact at `contact_distance`
+## with `share` of the take-off energy horizontal: the centre of mass drifts forward to
+## the apex and the hand is ahead of it (inverse of back_row_contact_distance).
+static func takeoff_distance(athlete: AthleteStats, contact_distance: float, share: float) -> float:
+	return contact_distance + drift_to_apex(_jump(athlete), share) + hand_forward(athlete)
+
 ## Where the hitter wants to meet a good set, metres from the net.
 static func ideal_contact_distance(athlete: AthleteStats, back_row: bool) -> float:
 	if back_row:

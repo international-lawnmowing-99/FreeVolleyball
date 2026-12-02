@@ -130,7 +130,7 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 		MatchCommand.Type.TACTIC_CHANGE:
 			match_data.strategy.set(command.tactic_key, command.tactic_value)
 		MatchCommand.Type.LIBERO_CHANGE:
-			match_data.acting_libero = match_data.find_athlete(command.libero)
+			LiberoReplacement.change_acting(match_data, match_data.find_athlete(command.libero))
 		MatchCommand.Type.SET_LINEUP:
 			var six: Array[AthleteStats] = []
 			for key in command.lineup:
@@ -158,6 +158,8 @@ func _validate_substitution(match_data: TeamMatchData, team_ledger: TeamSetLedge
 	for i in range(command.players_out.size()):
 		var outgoing := match_data.find_athlete(command.players_out[i])
 		var incoming := match_data.find_athlete(command.players_in[i])
+		if incoming != null and incoming == match_data.libero_replaced:
+			return "%s is replaced by the libero and can only come back for them" % TeamSetLedger._name(incoming)
 		var problem := trial.validate_substitution(court, bench, match_data.liberos, outgoing, incoming)
 		if not problem.is_empty():
 			return problem

@@ -94,6 +94,7 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 	team_b_match_data.team_slot = "b"
 	for match_data in [team_a_match_data, team_b_match_data]:
 		match_data.limit_squad(rules.max_squad_size)
+		LiberoReplacement.designate(match_data, rules)
 	rally_engine = RallyEngine.new(rng, workflow_log)
 	stats_recorder = MatchStatsRecorder.new(team_a, team_b)
 	command_queue = MatchCommandQueue.new(team_a_match_data, team_b_match_data)
@@ -424,15 +425,31 @@ func _run_decision_point() -> void:
 	_timeout_effect_by_slot.clear()
 	if _set_break_pending:
 		_run_set_break()
+		# Subs and timeouts queued during the set break apply at 0-0.
+		for slot in _decision_order():
+			_apply_pending(slot)
 	else:
 		for slot in _decision_order():
 			if not match_data_for_slot(slot).team.isHuman:
 				command_queue.pending.append_array(point_break_stage.decide_commands(self, slot))
 			_apply_pending(slot)
-		return
-	# Subs and timeouts queued during the set break apply at 0-0.
+	_run_libero_replacements()
+
+## The libero comes on or off for the next rally (M6). After the commands, so a
+## substitution or a libero change has already happened.
+func _run_libero_replacements() -> void:
 	for slot in _decision_order():
-		_apply_pending(slot)
+		var match_data := match_data_for_slot(slot)
+		for event in LiberoReplacement.before_rally(match_data, serving_team == match_data.team, rally_number + 1):
+			_record_libero_event(event)
+
+func _record_libero_event(event: Dictionary) -> void:
+	if event.is_empty():
+		return
+	event["set"] = current_set_number()
+	event["score"] = [int(score.points[team_a]), int(score.points[team_b])]
+	command_queue.events.append(event)
+	last_decision_events.append(event)
 
 func _decision_order() -> Array[String]:
 	if last_point_winner_slot.is_empty():
@@ -493,6 +510,8 @@ func _estimated_win_chance(slot: String) -> float:
 ## (alternating between sets, a fresh coin toss for the fifth).
 func _run_set_break() -> void:
 	_set_break_pending = false
+	for slot in ["a", "b"]:
+		_record_libero_event(LiberoReplacement.withdraw(match_data_for_slot(slot), rally_number + 1))
 	if current_set_number() > 1:
 		condition_tracker.rest_everyone(MatchConditionTracker.SET_BREAK_SECONDS)
 	var set_types := [MatchCommand.Type.SET_LINEUP, MatchCommand.Type.TACTIC_CHANGE]

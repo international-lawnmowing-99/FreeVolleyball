@@ -14,6 +14,11 @@ const CONTACT_SAMPLE_STEP: float = 0.02
 const CONTACT_FLOOR: float = 1.5
 ## Where the other team plays a set that drifts over the net.
 const OVER_NET_CONTACT_HEIGHT: float = 1.0
+## A libero in the front zone sets with the forearms (M6): an overhand set from there
+## can't be attacked above the net (13.3.6), so the libero gives up the cleaner finger
+## set. A forearm set can't be a lift or double contact but is less accurate: it is
+## judged as if the setting skill were this fraction of the libero's.
+const FOREARM_SET_SKILL_FACTOR: float = 0.75
 
 func resolve() -> SetOutcome:
 	var outcome := SetOutcome.new()
@@ -22,8 +27,11 @@ func resolve() -> SetOutcome:
 	var desired_target: Vector3 = chosen_option.get("contact_position", Vector3.ZERO)
 	var desired_velocity: Vector3 = chosen_option.get("set_velocity", Vector3.ZERO)
 	var difficulty: float = float(chosen_option.get("set_difficulty", 0.45))
-	var error_threshold: float = 100.0 * pow((actor.set / 100.0 - 1.0), 8.0)
-	var perfect_threshold: float = 100.0 - 100.0 / (1.0 + pow(2.71828, -((actor.set / 100.0) - 0.5) / 0.1))
+	var technique := technique_for(ctx, actor, set_origin)
+	var set_skill: float = float(actor.set) * (FOREARM_SET_SKILL_FACTOR if technique == "forearm" else 1.0)
+	var error_threshold: float = 0.0 if technique == "forearm" else 100.0 * pow((set_skill / 100.0 - 1.0), 8.0)
+	var perfect_threshold: float = 100.0 - 100.0 / (1.0 + pow(2.71828, -((set_skill / 100.0) - 0.5) / 0.1))
+	ctx.chosen_set_option["libero_front_zone_overhand_set"] = false
 	var set_execution: float = rng.randf_range(0.0, 100.0)
 	var projected_velocity: Vector3 = desired_velocity
 	var actual_target: Vector3 = desired_target
@@ -40,6 +48,7 @@ func resolve() -> SetOutcome:
 	outcome.metadata["set_court_bucket"] = str(chosen_option.get("court_bucket", ""))
 	outcome.metadata["error_threshold"] = error_threshold
 	outcome.metadata["perfect_threshold"] = perfect_threshold
+	outcome.metadata["technique"] = technique
 
 	var side: float = ctx.court_side_for(ctx.team_with_ball)
 	if desired_target == Vector3.ZERO:
@@ -103,6 +112,14 @@ func resolve() -> SetOutcome:
 		outcome.point_winner = ctx.team_without_ball
 
 	return outcome
+
+## How `setter` plays this set: "overhand", or "forearm" for a libero whose set would
+## start in front of the attack line (M6, rule 13.3.6).
+static func technique_for(ctx: RallyState, setter: AthleteStats, set_origin: Vector3) -> String:
+	if setter == null or not RoleResolver.is_libero(ctx.team_with_ball_match_data, setter):
+		return "overhand"
+	var local := CourtGeometry.to_team_relative(set_origin, ctx.court_side_for(ctx.team_with_ball))
+	return "forearm" if local.x < CourtGeometry.ATTACK_LINE else "overhand"
 
 ## Where the hitter meets a set that didn't go where it was meant to (docs/spike-contact.md,
 ## "Adjusting to the set"). Samples the set's path from its apex down and scores each

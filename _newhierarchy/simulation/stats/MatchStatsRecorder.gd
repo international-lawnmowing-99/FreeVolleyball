@@ -245,6 +245,15 @@ func _credit_point(events: Array, winner: String) -> void:
 	var action := str(last.get("action", ""))
 	if action == "block" and str(last.get("result", "")) == AttemptResults.BLOCK_ERROR:
 		action = "blocking_error"
+	# Rule faults (M6): an attack-hit fault is the attacker's error; a positional fault
+	# is the team's, with no player line to charge it to.
+	if action == "fault":
+		var fault_result := str(last.get("result", ""))
+		if fault_result in [AttemptResults.FAULT_BACK_ROW_ATTACK, AttemptResults.FAULT_LIBERO_SET_ATTACK]:
+			action = "spike"
+		elif fault_result == AttemptResults.FAULT_POSITIONAL:
+			winning_stats.points_from_opponent_errors += 1
+			return
 	if CONCEDED_BY_ERROR.has(action):
 		var line := _line_for(last)
 		if line != null:

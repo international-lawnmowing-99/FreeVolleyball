@@ -38,7 +38,7 @@ static func _initialise_team_tracking(ctx: RallyState, team_match_data: TeamMatc
 		var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
 		var start_position: Vector3 = team_match_data.get_phase_position_for_player(
 			athlete,
-			"serve" if is_serving_team else "receive",
+			"serve_hit" if is_serving_team else "receive",
 			team_side,
 			athlete if is_serving_team and athlete == team_match_data.get_server() else null,
 			is_serving_team and athlete == team_match_data.get_server()

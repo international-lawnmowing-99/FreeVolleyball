@@ -128,6 +128,9 @@ var block_strategy: TeamBlockStrategy
 # Blocking options
 @export var maxCommitDistanceFromNet = 2
 
+## The role whose back-row player the libero replaces (M6, a role id from the team's
+## system; empty: the libero never comes on).
+@export var libero_replaces_role_id: String = RoleTemplates.MIDDLE_ID
 @export var playerToLiberoServe = []
 @export var playerToLiberoReceive = []
 
@@ -197,6 +200,10 @@ func phase_local_target(
 			if is_highlighted:
 				return serve_strategy.server_local(athlete)
 			return serve_strategy.serve_defence_setup_local(athlete, team_match_data)
+		"serve_hit":
+			if is_highlighted:
+				return serve_strategy.server_local(athlete)
+			return serve_strategy.serve_hit_local(athlete)
 		"receive":
 			return receive_strategy.receive_layout_local(team_match_data, athlete)
 		"set":
