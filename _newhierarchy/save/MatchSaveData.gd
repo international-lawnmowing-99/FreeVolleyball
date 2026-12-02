@@ -14,5 +14,8 @@ extends Resource
 ## The save's hidden timeout effect the match is using (M7c), so a resumed
 ## match keeps it.
 @export var timeout_effect: TimeoutEffectModel
+## Commands submitted so far with their logical positions (N0): seed + journal rebuild
+## the match.
+@export var command_journal: Array[Dictionary] = []
 ## The rules the match is played under (F8).
 @export var rules: RulesProfile

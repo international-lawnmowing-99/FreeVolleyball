@@ -20,6 +20,10 @@ var team_a_fifth_set_side: float = 0.0
 var rally_number: int = 0
 var match_over: bool = false
 var rally_replays: Array[Dictionary] = []
+## Every command accepted through submit_command(), as plain data with its logical
+## position: {"set", "before_rally", "command"} (N0; multiplayer seam 4, ROADMAP 10.3).
+## AI commands aren't journaled: they come from the seed. Seed + journal rebuild the match.
+var command_journal: Array[Dictionary] = []
 var workflow_log: SimulationEventLog
 var pending_rally_steps: Array[String] = []
 var pending_rally_result: Dictionary = {}
@@ -134,7 +138,23 @@ func build_match_result() -> MatchResult:
 ## just before the next rally starts. Returns "" when accepted, otherwise the
 ## reason it can't be given now. It is checked again when applied.
 func submit_command(command: MatchCommand) -> String:
-	return command_queue.submit(self, command)
+	var problem := command_queue.submit(self, command)
+	if problem.is_empty():
+		command_journal.append({
+			"set": current_set_number(),
+			"before_rally": rally_number + 1,
+			"command": command.to_dict(),
+		})
+	return problem
+
+## Submits the journal's commands meant for the next decision point (N0): replaying a
+## match from its seed and journal calls this before each point.
+func submit_journal_for_next_rally(journal: Array) -> void:
+	for entry in journal:
+		if int(entry.get("before_rally", -1)) == rally_number + 1:
+			var command := MatchCommand.from_dict(entry.get("command", {}))
+			if command != null:
+				submit_command(command)
 
 ## Every command that reached a decision point, applied or rejected, as plain data.
 func match_events() -> Array[Dictionary]:
@@ -669,6 +689,7 @@ func create_save_data() -> MatchSaveData:
 	save.match_events = match_events().duplicate(true)
 	save.timeout_effect = timeout_effect
 	save.rules = rules
+	save.command_journal = command_journal.duplicate(true)
 	#save.team_a_rotation_index = team_a_state.rotation_index
 	#save.team_b_rotation_index = team_b_state.rotation_index
 

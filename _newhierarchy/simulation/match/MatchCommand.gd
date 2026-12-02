@@ -124,16 +124,45 @@ func add_pair(out_key: String, in_key: String, slot_in: int = KEEP_OUTGOING_SLOT
 	slots_in.append(slot_in)
 	return self
 
+## The command to_dict() describes, or null if the data isn't a command.
+static func from_dict(data: Dictionary) -> MatchCommand:
+	var type_key := str(data.get("type", "")).to_upper()
+	if not Type.has(type_key):
+		return null
+	var command := MatchCommand.new()
+	command.type = Type[type_key]
+	command.team_slot = str(data.get("team", ""))
+	command.reason = str(data.get("reason", ""))
+	for key in data.get("players_out", []):
+		command.players_out.append(str(key))
+	for key in data.get("players_in", []):
+		command.players_in.append(str(key))
+	for slot_value in data.get("slots_in", []):
+		command.slots_in.append(int(slot_value))
+	if command.type == Type.SUBSTITUTION and command.slots_in.size() < command.players_in.size():
+		# Events from before N0 had no slots: every pair kept the outgoing slot.
+		command.slots_in.resize(command.players_in.size())
+		command.slots_in.fill(KEEP_OUTGOING_SLOT)
+	command.tactic_key = str(data.get("tactic_key", ""))
+	command.tactic_value = float(data.get("tactic_value", 0.0))
+	for key in data.get("lineup", []):
+		command.lineup.append(str(key))
+	command.libero = str(data.get("libero", ""))
+	command.removal = str(data.get("removal", ""))
+	return command
+
 func type_name() -> String:
 	return str(Type.keys()[type]).to_lower()
 
-## Plain-data form for the match event list, replays and saves.
+## Plain-data form for the match event list, replays, saves and the command journal
+## (N0). from_dict() rebuilds the same command.
 func to_dict() -> Dictionary:
 	var data := {"type": type_name(), "team": team_slot}
 	match type:
 		Type.SUBSTITUTION:
 			data["players_out"] = players_out.duplicate()
 			data["players_in"] = players_in.duplicate()
+			data["slots_in"] = slots_in.duplicate()
 		Type.TACTIC_CHANGE:
 			data["tactic_key"] = tactic_key
 			data["tactic_value"] = tactic_value
