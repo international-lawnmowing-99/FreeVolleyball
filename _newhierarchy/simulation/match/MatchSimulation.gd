@@ -83,6 +83,15 @@ var _set_start_six: Dictionary = {"a": [], "b": []}
 
 ## When true, rally and score progress is printed to stdout. Off by default so
 ## headless runs and tests stay quiet; the debug scene turns it on.
+## False for background matches nobody watches (P2): the match plays exactly the same and
+## keeps its score, stats and timeline (without player snapshots), but skips the replay
+## payloads, court snapshots and step messages, about half the cost of a match.
+var record_detail: bool = true:
+	set(value):
+		record_detail = value
+		if rally_engine != null:
+			rally_engine.record_detail = value
+
 var echo_to_console: bool = false:
 	set(value):
 		echo_to_console = value
@@ -424,10 +433,13 @@ func _prepare_pending_rally() -> bool:
 	pending_rally_steps = rally_result.step_messages.duplicate()
 	if start_message != "":
 		pending_rally_steps.push_front(start_message)
-	pending_court_snapshots = _snapshots_for_rally_steps(
-		_build_pending_court_snapshots(rally_result),
-		pending_rally_steps.size()
-	)
+	if record_detail:
+		pending_court_snapshots = _snapshots_for_rally_steps(
+			_build_pending_court_snapshots(rally_result),
+			pending_rally_steps.size()
+		)
+	else:
+		pending_court_snapshots.clear()
 	pending_court_snapshot_index = -1
 	pending_serve_plan_locked = false
 	pending_rally_result = {
@@ -455,12 +467,13 @@ func _commit_pending_rally() -> Dictionary:
 		decision_journal.append(entry)
 	for match_data in [team_a_match_data, team_b_match_data]:
 		match_data.decision_provider.rally_committed()
-	var replay_payload: Dictionary = rally_result.build_replay_data()
-	rally_replays.append({
-		"rally_number": rally_result.rally_number,
-		"point_winner_name": rally_result.point_winner.teamName,
-		"replay": replay_payload
-	})
+	var replay_payload: Dictionary = rally_result.build_replay_data() if record_detail else {}
+	if record_detail:
+		rally_replays.append({
+			"rally_number": rally_result.rally_number,
+			"point_winner_name": rally_result.point_winner.teamName,
+			"replay": replay_payload
+		})
 	if rally_result.point_winner != previous_serving_team:
 		_team_match_data_for(rally_result.point_winner).rotate_on_sideout()
 	serving_team = rally_result.point_winner

@@ -18,15 +18,19 @@ extends RefCounted
 ## "cup": {"champion", "results"}, "promoted": [...], "relegated": [...]}.
 var outcomes: Dictionary = {}
 
-## Plays the season for the world's nations (all, or `nation_ids`).
-func run(world: SimulationWorldState, play: Callable, nation_ids: Array = []) -> Dictionary:
+## Plays the season for the world's nations (all, or `nation_ids`). With `parallel`, each
+## league's round robin plays on the WorkerThreadPool (P2); results are the same either way.
+func run(world: SimulationWorldState, play: Callable, nation_ids: Array = [], parallel: bool = false) -> Dictionary:
 	outcomes.clear()
+	var was_parallel := CompetitionRunner.parallel_round_robins
+	CompetitionRunner.parallel_round_robins = parallel
 	var ids: Array = world.leagues_by_nation.keys()
 	ids.sort()
 	for nation_id in ids:
 		if not nation_ids.is_empty() and not nation_ids.has(nation_id):
 			continue
 		outcomes[nation_id] = _run_nation(world, nation_id, play)
+	CompetitionRunner.parallel_round_robins = was_parallel
 	return outcomes
 
 func _run_nation(world: SimulationWorldState, nation_id: String, play: Callable) -> Dictionary:

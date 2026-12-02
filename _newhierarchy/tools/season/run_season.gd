@@ -24,7 +24,7 @@ func _initialize() -> void:
 	SimulationDirector.new().generate_game_world(world, rng)
 	var play := SeasonRunner.detailed_play(world, 1) if detailed else SeasonRunner.rating_play(world, 1)
 	var started := Time.get_ticks_msec()
-	var outcomes := SeasonRunner.new().run(world, play)
+	var outcomes := SeasonRunner.new().run(world, play, [], detailed)
 	var seconds := (Time.get_ticks_msec() - started) / 1000.0
 	var matches := 0
 	for nation_id in outcomes:
@@ -34,7 +34,8 @@ func _initialize() -> void:
 		matches += outcome["cup"]["results"].size()
 		print("%s: league %s, cup %s" % [nation_id, outcome["leagues"][0]["champion"], outcome["cup"]["champion"]])
 	var per_match := seconds / maxf(1.0, matches)
-	print("%d matches in %.1f s (%.3f s a match, %s)" % [matches, seconds, per_match, "detailed" if detailed else "rating stand-in"])
+	print("%d matches in %.1f s (%.3f s a match, %s, %d threads)" % [matches, seconds, per_match,
+		"detailed, background mode" if detailed else "rating stand-in", OS.get_processor_count()])
 	if detailed:
 		var full := SimulationWorldState.new()
 		var clubs := 0

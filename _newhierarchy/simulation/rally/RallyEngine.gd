@@ -23,6 +23,10 @@ const MAX_TEAM_TOUCHES: int = 3
 ## The serve clock (rule 12.4.4): seconds the server has to serve after the whistle.
 const SERVE_CLOCK_SECONDS: float = 8.0
 
+## False for background matches (P2): the rally plays exactly the same, but the per-touch
+## player snapshots and step messages that only replays and debug views read are not built.
+var record_detail: bool = true
+
 ## Scales the chance of net faults (M6b); tests force them with a large value.
 var net_fault_scale: float = 1.0
 ## A back-row take-off this far onto the attack line still counts as behind it (the line
@@ -803,6 +807,8 @@ func _apply_outcome(ctx: RallyState, outcome: AttemptOutcome) -> void:
 		ctx.point_winner = outcome.point_winner
 
 func _log_action(ctx: RallyState, action: String, outcome: AttemptOutcome, team: TeamData) -> void:
+	if not record_detail and not echo_to_console:
+		return
 	var athlete_name := _athlete_name(outcome.actor)
 	var result := str(outcome.metadata.get("result", ""))
 	_emit_step(ctx,
@@ -811,6 +817,8 @@ func _log_action(ctx: RallyState, action: String, outcome: AttemptOutcome, team:
 	)
 
 func _log_rally_end(ctx: RallyState) -> void:
+	if not record_detail and not echo_to_console:
+		return
 	_emit_step(ctx, "[Rally %d] RALLY END: %s wins point" % [ctx.rally_number, ctx.point_winner.teamName])
 
 func _athlete_name(athlete: AthleteStats) -> String:
@@ -830,13 +838,17 @@ func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String,
 	ctx.ball_velocity = snapshot["velocity"]
 	ctx.ball_topspin = snapshot["topspin"]
 	PlayerMovementPlannerScript.advance_phase(ctx, phase, source_team, target_team, outcome, ctx.ball_time)
+	outcome.metadata["ball_snapshot"] = _serialise_ball_snapshot(snapshot)
+	ctx.event_log.add_ball_touch(outcome.metadata["ball_snapshot"])
+	if not record_detail:
+		# Background match (P2): only the timing the stats and the timeline read.
+		ctx.event_log.add_context_snapshot({"phase": phase, "timestamp": ctx.ball_time})
+		return
+	# Built once and shared: nothing changes a snapshot after it is recorded (P2).
 	var phase_context: Dictionary = _build_phase_context_snapshot(ctx, phase, outcome, source_team, target_team)
 	ctx.phase_context = phase_context
-	ctx.phase_context_history.append(phase_context.duplicate(true))
-	outcome.metadata["ball_snapshot"] = _serialise_ball_snapshot(snapshot)
-	outcome.metadata["phase_context"] = phase_context.duplicate(true)
-	ctx.event_log.add_ball_touch(_serialise_ball_snapshot(snapshot))
-	ctx.event_log.add_context_snapshot(phase_context.duplicate(true))
+	ctx.phase_context_history.append(phase_context)
+	ctx.event_log.add_context_snapshot(phase_context)
 
 	_emit_step(ctx,
 		"[Rally %d] BALL %s | pos=%s vel=%s topspin=%.3f"
@@ -1038,7 +1050,8 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) ->
 	ctx.chosen_blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)
 	ctx.chosen_blocker = _decide_blocker(ctx)
 
-	_emit_step(ctx, _set_assessment_summary(ctx))
+	if record_detail or echo_to_console:
+		_emit_step(ctx, _set_assessment_summary(ctx))
 
 ## How well the blocking team reads the setter: its blockers' mean gameRead.
 func _blocking_read(plan: Dictionary) -> float:

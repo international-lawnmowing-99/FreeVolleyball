@@ -51,20 +51,52 @@ static func simulated_play(teams_by_id: Dictionary, rules: RulesProfile, competi
 	return func(home: String, away: String, game_key: String) -> Array:
 		var match_seed := absi(hash("%d|%s" % [competition_seed, game_key])) % 2147483647
 		var sim := MatchSimulation.new(teams_by_id[home], teams_by_id[away], match_seed, null, rules)
+		sim.record_detail = false  # nobody watches a background match (P2)
 		sim.play_match()
 		var sets: Array = []
 		for set_score in sim.score.previous_set_scores:
 			sets.append(Vector2i(int(set_score[sim.team_a]), int(set_score[sim.team_b])))
 		return sets
 
+static func _key(stage_index: int, round_label: String, home: String, away: String) -> String:
+	return "s%d|%s|%s|%s" % [stage_index, round_label, home, away]
+
 static func _play(play: Callable, home: String, away: String, stage_index: int, round_label: String) -> Dictionary:
-	var key := "s%d|%s|%s|%s" % [stage_index, round_label, home, away]
+	var key := _key(stage_index, round_label, home, away)
 	var sets: Array = play.call(home, away, key)
 	return {"home": home, "away": away, "sets": sets, "stage": stage_index, "round": round_label}
+
+## Plays `games` ([home, away, game key] each) on the WorkerThreadPool (P2) and returns a
+## Callable answering from those results, falling back to `play` for anything else. The
+## games must be independent: each has its own seed, so the results don't depend on which
+## thread plays them or in what order.
+static func prefetched(play: Callable, games: Array) -> Callable:
+	var results: Array = []
+	results.resize(games.size())
+	var task := func(index: int) -> void:
+		var game: Array = games[index]
+		results[index] = play.call(game[0], game[1], game[2])
+	var group := WorkerThreadPool.add_group_task(task, games.size(), -1, true, "competition games")
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	var by_key := {}
+	for i in range(games.size()):
+		by_key[games[i][2]] = results[i]
+	return func(home: String, away: String, key: String) -> Array:
+		return by_key[key] if by_key.has(key) else play.call(home, away, key)
+
+## Whether round robins play their games in parallel (P2). Only for `play` Callables that
+## are safe to call from several threads at once, like simulated_play().
+static var parallel_round_robins: bool = false
 
 static func _round_robin(format: CompetitionFormat, stage: Dictionary, stage_index: int, teams: Array, play: Callable) -> Dictionary:
 	var results: Array = []
 	var rounds := Fixtures.round_robin(teams, bool(stage.get("double", false)))
+	if parallel_round_robins:
+		var games: Array = []
+		for round_index in range(rounds.size()):
+			for pair in rounds[round_index]:
+				games.append([pair[0], pair[1], _key(stage_index, "round %d" % (round_index + 1), pair[0], pair[1])])
+		play = prefetched(play, games)
 	for round_index in range(rounds.size()):
 		for pair in rounds[round_index]:
 			results.append(_play(play, pair[0], pair[1], stage_index, "round %d" % (round_index + 1)))
