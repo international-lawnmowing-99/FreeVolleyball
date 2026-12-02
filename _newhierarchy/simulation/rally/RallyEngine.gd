@@ -106,6 +106,7 @@ func _resolve_serve(ctx: RallyState) -> RallyState:
 	ctx.ball_velocity = Vector3.ZERO
 
 	var outcome := attempt.resolve()
+	_check_screening(ctx, outcome)
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "serve", ctx.serving_team, ctx.team_with_ball)
@@ -518,6 +519,40 @@ func _touch_fault(ctx: RallyState, actor: AthleteStats, phase: String) -> bool:
 	_record_ball_touch(ctx, outcome, "fault", ctx.team_with_ball, ctx.team_without_ball)
 	_log_action(ctx, "FAULT", outcome, ctx.team_with_ball)
 	return true
+
+## Screening (rule 12.5, M6c): a serve in play that the serving team hid from a
+## receiver behind a group of players, and that passes over them, becomes a serve fault
+## (12.6.2.3): point and service to the receivers.
+func _check_screening(ctx: RallyState, outcome: AttemptOutcome) -> void:
+	if str(outcome.metadata.get("result", "")) != AttemptResults.SERVE_IN_PLAY:
+		return
+	if ctx.serving_team_match_data == null or ctx.receiving_team_match_data == null:
+		return
+	var players := Screening.line_up(ctx.serving_team_match_data, ctx.court_side_for(ctx.serving_team),
+		ctx.receiving_team_match_data, ctx.court_side_for(ctx.receiving_team))
+	var velocity: Vector3 = _vector3_from(outcome.metadata.get("projected_velocity", {}))
+	var screen := Screening.check(ctx.ball_position, velocity, float(outcome.metadata.get("gravity_scale", 1.0)),
+		players["screeners"], players["receivers"])
+	if not bool(screen["screened"]):
+		return
+	outcome.success = false
+	outcome.service_error = true
+	outcome.terminal = true
+	outcome.point_winner = ctx.team_with_ball
+	outcome.metadata["result"] = AttemptResults.SERVE_FAULT
+	outcome.metadata["fault_kind"] = "screening"
+	outcome.metadata["rule"] = "12.6.2.3"
+	outcome.metadata["screened_receivers"] = screen["receivers"]
+	outcome.metadata["screeners"] = screen["screeners"]
+	outcome.metadata.erase("net_cord")
+	ctx.incoming_flight = {}
+
+static func _vector3_from(value: Variant) -> Vector3:
+	if value is Vector3:
+		return value
+	if value is Dictionary:
+		return Vector3(float(value.get("x", 0.0)), float(value.get("y", 0.0)), float(value.get("z", 0.0)))
+	return Vector3.ZERO
 
 ## Positional faults as the server hits (rule 7.5, M6): the serving team is judged
 ## first (12.7.1), then the receivers. A fault ends the rally before the serve, with the

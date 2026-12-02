@@ -68,7 +68,7 @@ static func _check_position_collisions(rotation: int, phase: String, players: Ar
 ## checks the formations it takes for the serve against the overlap rules. The stand-ins
 ## have identical, average ratings, so only the system decides where they stand.
 static func _check_overlaps(system: TeamSystem, findings: Array[Dictionary]) -> void:
-	var match_data := _stand_in_team(system)
+	var match_data := stand_in_team(system)
 	for rotation in range(1, 7):
 		for serving in [true, false]:
 			for fault in RotationOverlap.team_faults(match_data, -1.0, serving):
@@ -77,7 +77,8 @@ static func _check_overlaps(system: TeamSystem, findings: Array[Dictionary]) -> 
 					"Positions %d and %d overlap as the serve is hit (rule %s): a positional fault." % [pair[0], pair[1], fault["rule"]]))
 		match_data.rotate_on_sideout()
 
-static func _stand_in_team(system: TeamSystem) -> TeamMatchData:
+## A team of six identical, average stand-ins lined up in `system` (rotation 1).
+static func stand_in_team(system: TeamSystem) -> TeamMatchData:
 	var team := TeamData.new()
 	team.teamName = "Validator"
 	team.active_system = system
