@@ -63,12 +63,24 @@ static func select_national_team(nation: NationData, pool: Array, squad_size: in
 		var key := RoleTemplates.OUTSIDE_ID if int(counts[RoleTemplates.OUTSIDE_ID]) >= int(counts[RoleTemplates.MIDDLE_ID]) else RoleTemplates.MIDDLE_ID
 		counts[key] = int(counts[key]) - 1
 		total -= 1
+	# Each fit is computed once and the best few taken by scanning (A4 reselects every
+	# nation's team each year, so a sort per role over the whole pool was too slow).
+	var taken := {}
 	for role_id in counts:
 		var role := RoleTemplates.for_id(role_id)
-		var candidates: Array = pool.filter(func(athlete: AthleteData) -> bool: return not chosen.has(athlete))
-		candidates.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return RoleFit.fit(x, role) > RoleFit.fit(y, role))
-		for i in range(mini(int(counts[role_id]), candidates.size())):
-			chosen.append(candidates[i])
+		var fits: Array[float] = []
+		for athlete in pool:
+			fits.append(-INF if taken.has(athlete) else RoleFit.fit(athlete, role))
+		for _i in range(int(counts[role_id])):
+			var best := -1
+			for j in range(fits.size()):
+				if fits[j] > -INF and (best < 0 or fits[j] > fits[best]):
+					best = j
+			if best < 0:
+				break
+			chosen.append(pool[best])
+			taken[pool[best]] = true
+			fits[best] = -INF
 	team.matchPlayers.assign(chosen)
 	if chosen.size() >= 6:
 		team.select_starting_lineup()

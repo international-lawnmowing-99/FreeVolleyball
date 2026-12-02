@@ -17,6 +17,8 @@ var nations: NationCatalogue
 var generation_settings: WorldGenerationSettings
 var players: Array[AthleteData] = []
 var free_agent_players: Array[AthleteData] = []
+## Athletes who have retired (A4), oldest retirements first. Kept for history.
+var retired_players: Array[AthleteData] = []
 var clubs: Array[ClubData] = []
 ## nation id -> Array[LeagueData], top tier first.
 var leagues_by_nation: Dictionary = {}

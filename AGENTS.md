@@ -128,7 +128,7 @@ godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- 
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --rallies=20
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --no-players
 
-# generate a world and time it (W2–W5): the full world takes about 150 s
+# generate a world and time it (W2–W5): the full world takes about 30 s
 godot --headless -s res://_newhierarchy/tools/world/generate_world.gd -- --scale=0.3 --nations=BRA,ITA,USA
 
 # play a domestic season (C3): quick model by default; --detailed uses the full match sim
@@ -137,6 +137,10 @@ godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --human=IT
 # refit the quick match model (M11) to the detailed engine after balance changes
 godot --headless -s res://_newhierarchy/tools/calibration/fit_quick_model.gd -- --matches=24
 godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --nations=VAT --scale=0.3 --detailed
+
+# play 20 athlete year ends on a small world (A4: ageing, retirement, intake, squads, national
+# teams) and print population, age pyramid and strength each year; a full-world year takes ~23 s
+godot --headless -s res://_newhierarchy/tools/world/run_years.gd -- --years=20 --scale=0.3 --nations=BRA,ITA,USA
 
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500

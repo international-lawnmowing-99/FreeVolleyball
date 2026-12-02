@@ -38,35 +38,62 @@ static func generate_squad(rng: RandomNumberGenerator, first_names: Array[String
 ## Athletes for one nation (W2): their base skill drawn from the nation's talent pool
 ## (normal around `mean_skill`, on the same scale as the default draw, whose mean is 25),
 ## ages from a pyramid peaking in the mid-twenties, and their nationality.
+##
+## `mean_skill` describes the athletes at their peak: a younger athlete starts lower by
+## the growth AgeingModel is expected to give them (A4), so a world doesn't drift stronger
+## as its young players develop.
 static func generate_for_nation(rng: RandomNumberGenerator, nation_id: String, count: int, mean_skill: float,
 		skill_spread: float, first_names: Array[String], last_names: Array[String]) -> Array[AthleteData]:
 	var athletes: Array[AthleteData] = []
 	for _i in range(count):
 		var skill := clampf(rng.randfn(mean_skill, skill_spread), 0.0, 60.0)
-		var age := clampi(roundi(rng.randfn(PYRAMID_PEAK_AGE, PYRAMID_SPREAD)), MIN_AGE, PYRAMID_MAX_AGE)
-		var athlete := generate_athlete(rng, first_names, last_names, skill, age)
-		athlete.nationality_id = nation_id
-		athletes.append(athlete)
+		var age := pyramid_age(rng)
+		athletes.append(generate_entrant(rng, nation_id, skill, age, first_names, last_names))
 	return athletes
 
+## One athlete of `nation_id` whose base skill at their peak would be `peak_skill`, aged
+## `age` at the end of `as_of_year` (youth intake, A4, uses later years).
+static func generate_entrant(rng: RandomNumberGenerator, nation_id: String, peak_skill: float, age: int,
+		first_names: Array[String], last_names: Array[String], as_of_year: int = REFERENCE_YEAR) -> AthleteData:
+	var athlete := generate_athlete(rng, first_names, last_names, peak_skill - expected_growth(age), age, null, as_of_year)
+	athlete.nationality_id = nation_id
+	return athlete
+
+## An age from the pyramid: a rounded normal around PYRAMID_PEAK_AGE, redrawn outside
+## MIN_AGE..PYRAMID_MAX_AGE (not clamped, which would pile the tails onto the end ages and
+## break the steady state AthleteLifecycle derives from this shape).
+static func pyramid_age(rng: RandomNumberGenerator) -> int:
+	while true:
+		var age := roundi(rng.randfn(PYRAMID_PEAK_AGE, PYRAMID_SPREAD))
+		if age >= MIN_AGE and age <= PYRAMID_MAX_AGE:
+			return age
+	return MIN_AGE
+
+## The overall rating an athlete of `age` is expected to gain before they stop growing:
+## the mean headroom per year times the growing years left.
+static func expected_growth(age: int) -> float:
+	return maxi(DEVELOPMENT_END_AGE - age, 0) * (HEADROOM_PER_YEAR_MIN + HEADROOM_PER_YEAR_MAX) / 2.0
+
 static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[String], last_names: Array[String],
-		base_skill: float = -1.0, fixed_age: int = -1, into: AthleteData = null) -> AthleteData:
+		base_skill: float = -1.0, fixed_age: int = -1, into: AthleteData = null,
+		as_of_year: int = REFERENCE_YEAR) -> AthleteData:
 	var stats := into if into != null else AthleteData.new()
-	var skill := _sum_of(rng, 5, 0.0, 10.0) if base_skill < 0.0 else base_skill
+	# A negative base (a young entrant from a weak pool, A4) is allowed; skills stop at 0.
+	var skill := _sum_of(rng, 5, 0.0, 10.0) if base_skill == -1.0 else base_skill
 
 	stats.firstName = _pick_name(rng, first_names, "Player")
 	stats.lastName = _pick_name(rng, last_names, "Unknown")
 	stats.athlete_id = "athlete-%08x%08x" % [rng.randi(), rng.randi()]
 
-	stats.serve = skill + _sum_of(rng, 2, 0.0, 25.0)
-	stats.reception = skill + _sum_of(rng, 2, 0.0, 25.0)
-	stats.block = skill + _sum_of(rng, 2, 0.0, 25.0)
-	stats.set = skill + _sum_of(rng, 2, 0.0, 25.0)
-	stats.spike = skill + _sum_of(rng, 2, 0.0, 25.0)
+	stats.serve = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
+	stats.reception = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
+	stats.block = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
+	stats.set = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
+	stats.spike = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
 	stats.verticalJump = _sum_of(rng, 10, 0.05, 0.13)
 	stats.height = _sum_of(rng, 10, 0.1, 0.25)
 	stats.speed = rng.randf_range(5.5, 7.5)
-	stats.dump = skill + _sum_of(rng, 2, 0.0, 25.0)
+	stats.dump = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
 
 	stats.spikeHeight = stats.height * ARM_FACTOR_SPIKE + stats.verticalJump
 	stats.blockHeight = stats.height * ARM_FACTOR_BLOCK + stats.verticalJump
@@ -76,17 +103,17 @@ static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[Stri
 
 	var age := MIN_AGE + rng.randi() % AGE_SPREAD if fixed_age < 0 else fixed_age
 	stats.stamina = rng.randf()
-	stats.gameRead = skill / 50.0 + rng.randf() / 2.0 * age / float(MIN_AGE + AGE_SPREAD)
-	_add_f4_traits(stats, age)
+	stats.gameRead = maxf(skill / 50.0 + rng.randf() / 2.0 * age / float(MIN_AGE + AGE_SPREAD), 0.0)
+	_add_f4_traits(stats, age, as_of_year)
 	return stats
 
 ## Birth date, potential and hidden traits (F4). They come from an RNG seeded by the
 ## athlete's ID rather than the shared one, so adding them left every existing seeded
 ## world, squad and match exactly as it was.
-static func _add_f4_traits(athlete: AthleteData, age: int) -> void:
+static func _add_f4_traits(athlete: AthleteData, age: int, as_of_year: int) -> void:
 	var traits := RandomNumberGenerator.new()
 	traits.seed = athlete.athlete_id.hash()
-	var born_year := REFERENCE_YEAR - age
+	var born_year := as_of_year - age
 	var day_of_year := traits.randi_range(0, 364 if not GameDate.is_leap_year(born_year) else 365)
 	athlete.birth_date = GameDate.from_ymd(born_year, 1, 1) + day_of_year
 	var years_left := maxi(DEVELOPMENT_END_AGE - age, 0)
