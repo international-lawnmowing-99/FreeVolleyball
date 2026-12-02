@@ -26,6 +26,13 @@ var last_libero_replacement_rally: int = -1000
 ## The role the libero plays on court. The built-in libero role until the role editor
 ## lets a team define its own (docs/role-model.md 2.7).
 var libero_role: PlayerRoleDefinition = RoleTemplates.libero()
+## Players who may not play (M7d), by athlete key -> why: for the rest of the match
+## (disqualified, exceptionally replaced, or injured and replaced) and for the rest of
+## this set (expelled; cleared at the set break).
+var out_for_match: Dictionary = {}
+var out_for_set: Dictionary = {}
+## Athlete keys that have had their one injury recovery time this match (17.1.2).
+var recovery_used: Dictionary = {}
 ## Match-local role state (M5c). Which system slot each court athlete plays, kept by
 ## `RoleResolver` (a substitute inherits the free slot of their role), and the match's
 ## own role exceptions: between-rally tactic changes such as "our setter now blocks
@@ -123,6 +130,23 @@ func limit_squad(max_squad_size: int) -> void:
 ## The id of the role whose back-row player the libero replaces (TeamStrategy).
 func libero_replaces_role_id() -> String:
 	return strategy.libero_replaces_role_id if strategy != null else RoleTemplates.MIDDLE_ID
+
+## Whether the athlete may take part now (not removed for the match or this set).
+func is_available(athlete: AthleteStats) -> bool:
+	var key := MatchStatsRecorder.athlete_key(athlete)
+	return not out_for_match.has(key) and not out_for_set.has(key)
+
+## Players who could stand in the six now: available and not a libero.
+func eligible_players(include_set_removals: bool = true) -> Array[AthleteStats]:
+	var eligible: Array[AthleteStats] = []
+	for athlete in court_players + bench_players:
+		if is_libero(athlete):
+			continue
+		var key := MatchStatsRecorder.athlete_key(athlete)
+		if out_for_match.has(key) or (include_set_removals and out_for_set.has(key)):
+			continue
+		eligible.append(athlete)
+	return eligible
 
 func squad_size() -> int:
 	return court_players.size() + bench_players.size()

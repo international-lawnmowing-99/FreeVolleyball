@@ -44,6 +44,24 @@ func award_point(team: TeamData) -> Dictionary:
 
 	return {"type": "point"}
 
+## The other team is given what it needs to win the current set because `team` is
+## incomplete (rules 6.4.3, 7.3.1): the points to reach the target with the lead; `team`
+## keeps the points it had. Returns the same event as award_point().
+func concede_set(team: TeamData) -> Dictionary:
+	var other := team_b if team == team_a else team_a
+	var target := rules.points_for_set(current_set_number())
+	points[other] = maxi(maxi(target, int(points[team]) + rules.lead_needed), int(points[other]))
+	return _win_set(other)
+
+## The other team is given the points and sets it needs to win the match (an incomplete
+## team that can't go on, or a default at the start, rule 6.4). Each remaining set after
+## the current one is recorded as a set to nil.
+func concede_match(team: TeamData) -> Dictionary:
+	var event := concede_set(team)
+	while event.get("type", "") != "match_over":
+		event = concede_set(team)
+	return event
+
 func _win_set(team: TeamData) -> Dictionary:
 	var other := team_b if team == team_a else team_a
 

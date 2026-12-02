@@ -97,6 +97,19 @@ func validate(sim: MatchSimulation, command: MatchCommand) -> String:
 				return "%s is not a designated libero" % command.libero
 			if libero == match_data.acting_libero:
 				return "already the acting libero"
+			if not match_data.is_available(libero):
+				return "%s may not play now" % command.libero
+			return ""
+		MatchCommand.Type.FORCED_REMOVAL:
+			if command.players_out.size() != 1:
+				return "a removal names one player"
+			if not ForcedRemoval.REASONS.has(command.removal):
+				return "'%s' is not a reason for a removal" % command.removal
+			var removed := match_data.find_athlete(command.players_out[0])
+			if removed == null:
+				return "%s is not in the squad" % command.players_out[0]
+			if not match_data.is_available(removed):
+				return "%s is already out" % command.players_out[0]
 			return ""
 		MatchCommand.Type.SET_LINEUP:
 			if not at_set_break:
@@ -131,6 +144,8 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 			match_data.strategy.set(command.tactic_key, command.tactic_value)
 		MatchCommand.Type.LIBERO_CHANGE:
 			LiberoReplacement.change_acting(match_data, match_data.find_athlete(command.libero))
+		MatchCommand.Type.FORCED_REMOVAL:
+			event.merge(ForcedRemoval.apply(sim, command.team_slot, match_data.find_athlete(command.players_out[0]), command.removal))
 		MatchCommand.Type.SET_LINEUP:
 			var six: Array[AthleteStats] = []
 			for key in command.lineup:
@@ -158,6 +173,8 @@ func _validate_substitution(match_data: TeamMatchData, team_ledger: TeamSetLedge
 	for i in range(command.players_out.size()):
 		var outgoing := match_data.find_athlete(command.players_out[i])
 		var incoming := match_data.find_athlete(command.players_in[i])
+		if incoming != null and not match_data.is_available(incoming):
+			return "%s may not play now" % TeamSetLedger._name(incoming)
 		if incoming != null and incoming == match_data.libero_replaced:
 			return "%s is replaced by the libero and can only come back for them" % TeamSetLedger._name(incoming)
 		var problem := trial.validate_substitution(court, bench, match_data.liberos, outgoing, incoming)
@@ -181,5 +198,7 @@ func _validate_lineup(match_data: TeamMatchData, command: MatchCommand) -> Strin
 			return "%s is listed twice" % key
 		if match_data.is_libero(athlete):
 			return "a libero can't be in the starting six"
+		if not match_data.is_available(athlete):
+			return "%s may not play now" % key
 		seen[athlete] = true
 	return ""

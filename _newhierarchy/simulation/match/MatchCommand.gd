@@ -20,6 +20,10 @@ enum Type {
 	LIBERO_CHANGE,
 	## The six (in position order 1..6) for the next set. Only legal at a set break.
 	SET_LINEUP,
+	## A player forced off (M7d): `players_out[0]` with a `removal` reason ("injury",
+	## "illness", "expulsion", "disqualification"). Stands in for A3b's injuries and P6's
+	## sanctions; the team follows the rules' chain (ForcedRemoval).
+	FORCED_REMOVAL,
 }
 
 ## TeamStrategy settings a TACTIC_CHANGE may set, with their allowed range. They
@@ -53,6 +57,8 @@ var tactic_value: float = 0.0
 ## SET_LINEUP: six athlete keys, position 1 first. LIBERO_CHANGE: the new libero.
 var lineup: Array[String] = []
 var libero: String = ""
+## FORCED_REMOVAL: why the player must leave (ForcedRemoval.REASONS).
+var removal: String = ""
 ## Free text for logs and the replay ("planned double sub", "run of 3").
 var reason: String = ""
 
@@ -104,6 +110,14 @@ static func set_lineup(slot: String, six_keys: Array[String], why: String = "") 
 	command.reason = why
 	return command
 
+static func forced_removal(slot: String, athlete_key: String, why: String) -> MatchCommand:
+	var command := MatchCommand.new()
+	command.type = Type.FORCED_REMOVAL
+	command.team_slot = slot
+	command.players_out.append(athlete_key)
+	command.removal = why
+	return command
+
 func add_pair(out_key: String, in_key: String, slot_in: int = KEEP_OUTGOING_SLOT) -> MatchCommand:
 	players_out.append(out_key)
 	players_in.append(in_key)
@@ -127,6 +141,9 @@ func to_dict() -> Dictionary:
 			data["libero"] = libero
 		Type.SET_LINEUP:
 			data["lineup"] = lineup.duplicate()
+		Type.FORCED_REMOVAL:
+			data["players_out"] = players_out.duplicate()
+			data["removal"] = removal
 	if not reason.is_empty():
 		data["reason"] = reason
 	return data

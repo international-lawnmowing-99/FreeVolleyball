@@ -206,7 +206,8 @@ static func _eligible_bench(match_data: TeamMatchData, ledger: TeamSetLedger) ->
 	var eligible: Array[AthleteStats] = []
 	for athlete in match_data.bench_players:
 		var key := MatchStatsRecorder.athlete_key(athlete)
-		if match_data.is_libero(athlete) or ledger.is_starter(key) or ledger.substitutes_entered.has(key):
+		if match_data.is_libero(athlete) or ledger.is_starter(key) or ledger.substitutes_entered.has(key) \
+				or not match_data.is_available(athlete):
 			continue
 		eligible.append(athlete)
 	return eligible

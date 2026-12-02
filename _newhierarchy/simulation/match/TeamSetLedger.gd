@@ -39,6 +39,9 @@ var starters_left: Dictionary = {}
 var starters_returned: Dictionary = {}
 ## Substitute keys that have come on this set.
 var substitutes_entered: Dictionary = {}
+## Exceptional substitutions (15.7, M7d): not regular ones, so they don't use up the
+## limit, but recorded in the set's total.
+var exceptional_substitutions: int = 0
 
 func _init(_set_number: int = 1, starting_six: Array[AthleteStats] = [], _rules: RulesProfile = null) -> void:
 	set_number = _set_number
@@ -111,6 +114,18 @@ func record_substitution(outgoing: AthleteStats, incoming: AthleteStats) -> void
 	else:
 		starters_returned[in_key] = true
 
+## Records an exceptional substitution (M7d). The player who left may not return in the
+## match (the caller marks that); the one who came on can't be replaced by a regular
+## substitution, since they have no starter to pair with.
+func record_exceptional(outgoing: AthleteStats, incoming: AthleteStats) -> void:
+	exceptional_substitutions += 1
+	substitutes_entered[MatchStatsRecorder.athlete_key(incoming)] = true
+	starters_left[MatchStatsRecorder.athlete_key(outgoing)] = true
+
+## Regular and exceptional substitutions this set (what the score sheet's total shows).
+func total_substitutions() -> int:
+	return substitutions_used + exceptional_substitutions
+
 func validate_timeout() -> String:
 	if timeouts_left() <= 0:
 		return "no timeouts left this set"
@@ -128,6 +143,7 @@ func copy() -> TeamSetLedger:
 	other.starters_left = starters_left.duplicate()
 	other.starters_returned = starters_returned.duplicate()
 	other.substitutes_entered = substitutes_entered.duplicate()
+	other.exceptional_substitutions = exceptional_substitutions
 	return other
 
 static func _name(athlete: AthleteStats) -> String:

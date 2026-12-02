@@ -331,6 +331,12 @@ func _prepare_pending_rally() -> bool:
 	# compared like for like; pressure and momentum are added for the rally.
 	condition_tracker.apply_fatigue_only()
 	_run_decision_point()
+	# A team made incomplete at the decision point has lost the set (or the match):
+	# start the next set, or stop (M7d).
+	while _set_break_pending and not match_over:
+		_run_decision_point()
+	if match_over:
+		return false
 	condition_tracker.apply_before_rally(self)
 	rally_number += 1
 	var rally_ctx := _create_rally_context()
@@ -435,6 +441,47 @@ func _run_decision_point() -> void:
 			_apply_pending(slot)
 	_run_libero_replacements()
 
+## A team is incomplete (M7d, rules 6.4.3 and 7.3.1): it loses the set, or the match
+## when it can't field six eligible players for the next set either. A team that can't
+## field six before the first rally is in default (6.4.1): it loses every set to nil.
+## The opponents get what they need; the incomplete team keeps what it had.
+func declare_incomplete(slot: String, for_match: bool) -> void:
+	var team := match_data_for_slot(slot).team
+	var kind := "incomplete_set"
+	if for_match:
+		kind = "default" if rally_number == 0 and score.previous_set_scores.is_empty() else "incomplete_match"
+	var event := {"type": kind, "team": slot, "set": current_set_number(), "before_rally": rally_number + 1,
+		"score": [int(score.points[team_a]), int(score.points[team_b])], "applied": true}
+	var score_event := score.concede_match(team) if for_match else score.concede_set(team)
+	command_queue.events.append(event)
+	last_decision_events.append(event)
+	_handle_score_event(score_event)
+
+## Before a set: a starter who may not play (removed for the match, M7d) is replaced by
+## the eligible bench player who best fits their role. Not a substitution: the set hasn't
+## started. A team without six eligible players can't go on.
+func _replace_unavailable_starters(slot: String) -> void:
+	var match_data := match_data_for_slot(slot)
+	if match_data.eligible_players().size() < 6:
+		declare_incomplete(slot, true)
+		return
+	var system := RoleResolver.system_for(match_data)
+	for athlete in match_data.court_players.duplicate():
+		if match_data.is_available(athlete):
+			continue
+		var role_slot := RoleResolver.slot_for(match_data, athlete)
+		var role := system.role_for_slot(role_slot) if role_slot >= 0 else RoleResolver.role_of(match_data, athlete)
+		var best: AthleteStats = null
+		var best_fit := -INF
+		for candidate in match_data.bench_players:
+			if match_data.is_libero(candidate) or not match_data.is_available(candidate):
+				continue
+			var fit := RoleFit.fit(candidate, role)
+			if fit > best_fit:
+				best = candidate
+				best_fit = fit
+		match_data.substitute(athlete, best, role_slot if role_slot >= 0 else MatchCommand.KEEP_OUTGOING_SLOT)
+
 ## The libero comes on or off for the next rally (M6). After the commands, so a
 ## substitution or a libero change has already happened.
 func _run_libero_replacements() -> void:
@@ -511,6 +558,9 @@ func _estimated_win_chance(slot: String) -> float:
 func _run_set_break() -> void:
 	_set_break_pending = false
 	for slot in ["a", "b"]:
+		# An expelled player may play again in the next set (M7d).
+		match_data_for_slot(slot).out_for_set.clear()
+	for slot in ["a", "b"]:
 		_record_libero_event(LiberoReplacement.withdraw(match_data_for_slot(slot), rally_number + 1))
 	if current_set_number() > 1:
 		condition_tracker.rest_everyone(MatchConditionTracker.SET_BREAK_SECONDS)
@@ -525,6 +575,7 @@ func _run_set_break() -> void:
 		if not match_data.team.isHuman:
 			command_queue.pending.append_array(set_review_stage.decide_set_commands(self, slot, previous_six))
 		_apply_pending(slot, set_types)
+		_replace_unavailable_starters(slot)
 		_set_start_six[slot] = match_data.court_players.duplicate()
 	command_queue.at_set_break = false
 	command_queue.start_set(current_set_number(), team_a_match_data, team_b_match_data)

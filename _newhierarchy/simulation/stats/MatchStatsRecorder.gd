@@ -141,6 +141,9 @@ func record_command_event(event: Dictionary) -> void:
 			_timeout_before_rally[slot] = true
 		"substitution":
 			stats.substitutions += event.get("players_in", []).size()
+		"forced_removal":
+			if str(event.get("outcome", "")) in ["substitution", "exceptional_substitution"]:
+				stats.substitutions += 1
 
 ## Side-out straight after a timeout, against the rallies before it and against
 ## comparable runs with no timeout: the data that shows the "timeouts work"
