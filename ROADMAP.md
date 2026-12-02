@@ -105,7 +105,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **F3. Cut the Console/UI dependency from sim data.** *(Done.)* Remove `Console` and `PlayerChoiceState` from `TeamData`. Move player generation into a sim-side `AthleteGenerator(rng)` and route logging through `SimulationEventLog`. *Done:* a headless script builds two teams and runs `MatchSimulation.play_match()` to completion with a fixed seed.
 
-- **F4. Own athlete model.** Fill in `AthleteData` (identity, nationality, DOB, physicals, skills, potential, hidden attributes) and give it a separate per-match runtime state (fatigue, on court, stats). Migrate `_newhierarchy` off `AthleteStats` (an adapter at first, then a full replacement). Copy `AthleteStats` fields into `AthleteData` as they are needed, but not its position evaluations (`SetterEvaluation` … `SkillTotal`): those get rebuilt more completely (decision 21). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
+- **F4. Own athlete model.** Fill in `AthleteData` (identity, nationality, DOB, physicals, skills, potential, hidden attributes such as `temperament` for P6) and give it a separate per-match runtime state (fatigue, on court, stats). Migrate `_newhierarchy` off `AthleteStats` (an adapter at first, then a full replacement). Copy `AthleteStats` fields into `AthleteData` as they are needed, but not its position evaluations (`SetterEvaluation` … `SkillTotal`): those get rebuilt more completely (decision 21). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
 
 - **F5. Move Enums into the sim.** *(Done: `SimEnums`; the boundary test forbids the legacy `Enums`.)* Copy the needed enums (`Phase`, `Role`, …) into `_newhierarchy/simulation/` and remove the `res://Scripts/World/Enums.gd` preloads.
 
@@ -115,7 +115,19 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **F9. One source of court geometry.** *(Done: `CourtGeometry`, real 9 m halves, symmetry test.)* The new sim treats a half-court as 4.5 m deep (`RallyEngine.COURT_HALF_LENGTH`, serve-target bounds, server position), but a real half-court is 9 m, and the legacy 3D scene uses real depths. Put court dimensions in one `CourtGeometry` (later part of F8's `RulesProfile`), use real dimensions, and fix the inconsistent local-Z mirroring (see `AGENTS.md`, "Known geometry issues"). Expect rally balance to shift, so do this before M10 calibration.
 
-- **F8. Gender setting.** The gender is chosen once at new game and stored in the world. Add a `RulesProfile` (net height, court dimensions, squad sizes, sub/timeout limits) chosen by world gender and competition. Replace the `NET_HEIGHT` constant in `RallyEngine` with a lookup. *Done:* a women's match uses 2.24 m, and a test checks it.
+- **F8. Gender setting and competition rules.** The gender is chosen once at new game and stored in the world. Add a `RulesProfile` chosen by world gender and competition, and replace the `NET_HEIGHT` constant in `RallyEngine` with a lookup. Competitions differ, so every number the rulebook fixes comes from the profile, never from a constant:
+
+  - **Net and court:** net height (2.43 m men's, 2.24 m women's) and court dimensions.
+
+  - **Squad:** players on the score sheet and the number of liberos. FIVB allows 12; FIVB senior events allow up to 14, and then two liberos are mandatory (rule 19.1.1). C2 lists other cases, such as an injury 13th at the Olympics.
+
+  - **Interruptions:** substitutions per set (6 under FIVB; some leagues and youth or school competitions allow more, or unlimited) and whether the re-entry rules apply; timeouts per set and their length (30 s); technical timeouts for competitions that use them.
+
+  - **Match format:** sets to win (best of 5 or best of 3), points per set and in the deciding set, the lead needed, and the score at which teams change ends in the deciding set. `Score` and `TeamSetLedger` read these instead of their constants.
+
+  - **Times:** the interval between sets (3 min, rule 18.1) and the warm-up (6 or 10 min, rule 7.2; see P8).
+
+  Points for a result and tie-breakers stay in the competition format (C2). *Done:* a women's match uses 2.24 m, and a test plays a best-of-3 match from a non-default profile with more substitutions and a 14-player squad.
 
 ### Phase 1 — Complete match engine
 
@@ -169,11 +181,13 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
   - *Done:* every serve, attack and block touch records a velocity that lands on its target under the same gravity the replay uses; tests cover hitting the target, net clearance, the antenna check and a side swap (symmetry); faults come from the flight, and the seeded fingerprint change is explained in the commit.
 
-- **M3. Off-system play.** Add a sixth block outcome, **snick** (decision 19): a touch that leaves the flight as it was but makes the blockers the last to touch it, so a ball that lands out is the attackers' point. Its chance rises when the hitter aims at the block's edge (tooling the block), and the record keeps it so that a later video-challenge feature can query it. Setter dumps become a decision, not the legacy 1-in-30 roll: the setter weighs the dump against the block and back-row defence it reads, its `dump` rating, how tight the pass is and whether it is front row. Section 9.3 lists the other setting rules worth bringing over from `TeamSet.gd` (decision 20). Add free balls, down balls, overpasses (and attacks on them), setter dumps, dog-shot serve receives (there are TODO hooks in `_resolve_pass` and `_resolve_set`), and block-cover on soft blocks. Attack types are spike, controlled spike, tip, tooling the block, and recycling off the block.
+  - *The other net rules* (a ball driven into the net, a player touching the net, the centre line, reaching over the net) are in M6b.
+
+- **M3. Off-system play.** Add a sixth block outcome, **snick** (decision 19): a touch that leaves the flight as it was but makes the blockers the last to touch it, so a ball that lands out is the attackers' point. Its chance rises when the hitter aims at the block's edge (tooling the block), and the record keeps it for the stats and the replay (the referee is omniscient, so there is no video challenge: decision 26). Setter dumps become a decision, not the legacy 1-in-30 roll: the setter weighs the dump against the block and back-row defence it reads, its `dump` rating, how tight the pass is and whether it is front row. Section 9.3 lists the other setting rules worth bringing over from `TeamSet.gd` (decision 20). Add free balls, down balls, overpasses (and attacks on them), setter dumps, dog-shot serve receives (there are TODO hooks in `_resolve_pass` and `_resolve_set`), and block-cover on soft blocks. Attack types are spike, controlled spike, tip, tooling the block, and recycling off the block.
 
 - **M3b. Perception and the threat model.** **Must also fix blocker reachability** (found in M2c): `SetPlayAnalysis.identify_reachable_blockers` drops a blocker whenever the attacker's contact height is above the blocker's `blockHeight`, and only allows `height / 3` of sideways reach with no time to move along the net, so in about 70 % of attacks nobody blocks (`no_reachable_blocker`). Blockers should be judged on whether they can get their hands into the ball's path at the block plane in time (move along the net, then jump), using the attack's flight (`RallyState.attack_flight`) rather than the contact height. Do this before M10b calibration. Hitting over the block is a big advantage, so both sides weigh it: the attacker (and the setter choosing an option) compares its contact height with the reach of the blockers who can get there, and the blocking team decides who to commit and how to set its defence knowing which hitters can go over it (decision 19). Blockers estimate each attacker's threat as P(score) × P(being set), shaped by pass quality, and use it to stack, commit or drop off. The setter's view of the options and the attacker's read of the block and defence are imperfect, scaled by `gameRead`. The maximum set velocity (~10 m/s) limits which options can be reached. Set distribution preference (spread vs feed the best hitter) is a manager trait, and opponents adapt to it.
 
-- **M3c. Receiver choice per athlete.** Each athlete decides whether to take the serve. Collisions and "both leave it" become possible, with probabilities driven by communication, familiarity and gameRead.
+- **M3c. Receiver choice per athlete.** Each athlete decides whether to take the serve. Collisions and "both leave it" become possible, with probabilities driven by communication, familiarity and gameRead. A collision ends in one touch or none, never a simultaneous contact (decision 27, P7).
 
 - **M4. Finish the TeamStrategy split.** Move logic out of the 1,242-line `TeamStrategy` into the existing `TeamServe/Receive/Setting/Attack/Block/LineupStrategy` files, with a clear interface each. Add behaviour tests per module. *(Done.)* `TeamStrategy` keeps the manager's settings and a thin facade; each module owns its logic and constants and reaches siblings through `team_strategy`. Tests are in `tests/strategy/`, and `tests/framework/fingerprint_probe.gd` prints a seeded full-match fingerprint for checking that refactors (M5a–M5g) change nothing. The new tests found two bugs, fixed in a separate commit: the receive formation was looked up by `setter position − 1` although `defaultReceiveRotations` runs setter in 1, 6, 5, 4, 3, 2; and lineup selection fell back to "the first six in the squad" for about 70% of generated squads, because the capped position pools left no valid assignment (they now widen).
 
@@ -181,11 +195,47 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **M6. Libero & rotation legality.** Add libero replacements, the restrictions on liberos setting with overhand fingers in front of the 3 m line, and back-row attack rules. Add overlap and rotation validity checks against `RoleLineupValidator`.
 
+- **M6b. Net faults (rules 10, 11, 13.3.1, 14.3, 14.6).** M2c covers the ball crossing the net: the tape, the antennae and the crossing space. Every other net rule becomes a recorded fault that names its rule, with its chance coming from the action, not from a separate roll:
+
+  - **Ball at the net (rule 10).** A ball driven into the net may be played out of it within the three hits, so it needs a damped rebound off the net. A first-hit ball that crosses outside the antennae into the opponents' free zone may be chased and played back through the same external space (10.1.2); one from the second or third hit is out the moment it crosses. A ball heading under the net is in play until it has fully crossed (10.1.3).
+
+  - **Contact with the net (11.3, 11.4.4).** Touching the net between the antennae, or an antenna, during the action of playing the ball (take-off, hit or attempt, and landing) is a fault, and so is using the net for support. Touching it outside the antennae is not, nor is a ball driven into the net pushing it into a player (11.3.3). The chance rises for blockers who drift on a broad jump, hitters on a tight set, and anyone near the net when a ball is driven into it.
+
+  - **Centre line and penetration under the net (11.2, 11.4.2, 11.4.3).** A foot may cross the centre line only if part of it stays on or above the line; a whole foot over is a fault, and so is interfering with the opponents' play. The chance comes from where a blocker or hitter lands, which depends on their drift and on how tight the set was.
+
+  - **Reaching beyond the net (11.1, 11.4.1, 13.3.1, 14.3, 14.6.1, 14.6.5).** A blocker may touch the ball on the opponents' side only after the opponents' attack hit, so a tight set or a pass the opponents can still play can't be blocked early. An attacker must make contact in their own space but may follow through over the net. This matters most for M3's overpasses: a team may attack or block a ball only once it has crossed, or once the opponents have made their attack hit. Blocking from outside the antenna on the opponents' side is a fault.
+
+  - **Other block faults (14.6).** Back-row players and liberos completing or taking part in a block (with M6), blocking the serve, and a ball sent out off the block (the attackers' point, as M2b and M3's snick already give).
+
+  *Done:* a test forces each fault and checks the point and the recorded rule; seeded matches show net faults at a low, plausible rate (tune in M10b); symmetry and determinism pass.
+
+- **M6c. Screening (rule 12.5).** The serving team must not hide the server's hit, or the ball's flight up to the net, from the receivers. That includes players standing grouped, or waving their arms, jumping or moving sideways as the serve is hit. The rules engine checks for it at every toss by examining the serving side's rotation: where the serving team's players stand (rotation positions plus the team's serving formation from its system), against the server's contact point and the serve's flight to the net plane.
+
+  - **The check:** draw the sight lines from each receiver in the reception formation to the contact point and along the flight until it reaches the net plane. A screen is two or more serving-team players standing grouped across those lines, so that the receivers can see neither the hit nor the flight. If either is visible, it is not a screen (12.5.2). A screened serve that passes over the screen is a serve fault: point and service to the receiving team (12.6.2.3).
+
+  - **Avoiding it:** the AI's serving formations must not screen, and `SystemValidator` warns about a system whose serving formation screens in any rotation, so a human-built system from the role editor gets the warning before a match. The serve formation can still pull players aside for a server in a given rotation.
+
+  - **Hands:** serving-team players must not raise their hands above their heads until the ball has crossed the net (12.5.3). The sim never does this; the R5 animations must not either.
+
+  *Done:* a test builds a grouped formation in front of the server and gets a serve fault; a spread formation, or a group the sight lines miss, is legal; the validator flags a screening system; symmetry and determinism pass.
+
 - **M7. Between-rally commands.** *(Done.)* *`MatchCommand` (substitution, multi-player* *substitution, timeout, tactic change, libero change, set lineup) is queued with* *`MatchSimulation.submit_command()` and applied at the decision point before the next rally, the* *team that lost the point first. `TeamSetLedger` holds the per-set limits (6 subs, 2 timeouts;* *F8 moves them to `RulesProfile`) and the FIVB re-entry rules, returning a reason string so M6 can* *add libero and rotation checks. Each set starts with a set break: substitutions are undone, AI* *teams pick their rotation via `TeamLineupStrategy.choose_rotation_for()` (`SetReviewStage`),* *humans may submit a `SET_LINEUP`, and first serve alternates (coin toss for the fifth set).* *`PointBreakStage` gives AI timeouts on opponent runs (ROADMAP 8.4 patterns, no RNG) and the* *planned 5-1 setter/opposite double sub when `TeamStrategy.plan_setter_opposite_double_sub` is* *on (off by default). Tactic changes are whitelisted (`MatchCommand.TACTIC_RANGES`); tactics and* *athlete roles are restored when the match ends. Applied and rejected commands are recorded in* *`match_events()` and the save; `TeamMatchStats` counts timeouts and substitutions. Timeouts have* *no effect on play yet (M7c). Calibration after M2 + M7 (40 matches): upset 25 / 12.5 / 12.5 / 0 / 0 %,* *side-out 34 / 35 / 34 / 26 / 23 %, about 1.6–2 AI timeouts per team per set, no AI subs.* Add a `MatchCommand` queue for substitutions (6 per set, re-entry rules), timeouts (2 per set) and tactic changes. The team that lost the point gets first chance to call a timeout. Add planned double-subs for the setter/opposite swap, libero changes, and a choice of new rotation at the end of each set. Wire up `PointBreakStage` and `SetReviewStage` for AI teams.
 
 - **M7c. Timeout effect model.** *(Done.)* *`TimeoutEffectModel` (a Resource) is drawn once at new game (`SimulationWorldState.ensure_hidden_traits`, via `WorldBootstrapStage` when given the new game's RNG): normal, mean +0.5 pp, sd 1.5 pp, clamped −3…+5. It is stored in the new `WorldSaveData` (save as binary `.res`; text rounds floats) and in `MatchSaveData`, and never redrawn. Matches take it as `MatchSimulation.timeout_effect` (default: no effect). It applies only to the rally after the timeout, at full strength for runs ≤ 3 and margins ≤ 3, fading to zero by a run of 7 or a margin of 8, times `level_factor`. It is applied by rejection: with probability effect / (1 − q) the rally is re-simulated until the favoured team wins it (q = that team's phase win rate so far), so every rally shown is a real one and a zero effect draws no extra random numbers. The box score records side-out before and after timeouts and after runs of 3+ with no timeout; the harness reports them (`--timeout-effect=PP`). First report with a zero effect (40 matches, after M2b): the calling team sided out about 30 % in its last 4 receives before a timeout and 49–57 % straight after (35 % at gap 30), much like after runs with no timeout (38–58 %) and its overall side-out (48–55 %). Fatigue recovery at a timeout waits for M8. The harness default is now 6 matches per gap (about 110 s) since M2b made rallies longer.* Implement the hidden, per-save timeout effect described in section 8.4. *Done:* the M10 harness reproduces the "sideout looks better after a timeout" pattern even when the drawn effect is zero, and a test checks the drawn value is stored in the save and reused.
 
-- **M7b. DecisionProvider seam.** Route every in-rally choice (serve plan, receiver, set choice, attack type, block commitment) through a provider interface. The AI implementation is the default; a human "arcade" provider is a later experiment.
+- **M7b. DecisionProvider seam.** Route every in-rally choice (serve plan, receiver, set choice, attack type, block commitment) through a provider interface. The AI implementation is the default; a human "arcade" provider is a later experiment. **Optional serve clock:** when a human makes a serve decision, they can turn on a timer that mirrors the 8-second rule (12.4.4). It times only that decision, and if it runs out the serve is a fault (point and service to the opponent). It is off by default, and nothing else between rallies is timed (decision 25).
+
+- **M7d. Forced removals, incomplete teams and default (rules 6.4, 15.7, 15.8, 17.1, 19.4).** Extend `TeamSetLedger` and `MatchSimulation` so a player can be forced off: injured or ill (A3b), expelled or disqualified (P6). The team then goes down the rules' chain until one step works:
+
+  1. **A legal substitution** within the set's limits and the re-entry rules (15.6).
+
+  2. **An exceptional substitution** (15.7, 15.8): any player not on court, except the liberos and their regular replacement player, may come in beyond the limits. It counts in the set's total of substitutions but not as a regular one, and the player who left may not return in the match. An injured libero is re-designated instead (19.4).
+
+  3. **For injury or illness only, a 3-minute recovery** (17.1.2), at most once per player per match.
+
+  4. **Otherwise the team is incomplete** (6.4.3, 7.3.1): it can't keep six players on court. It loses the set, or the match if it can't field six eligible players for the next set either (an expelled player may return in the next set; a disqualified or exceptionally replaced one may not). The opponent is given the points, or the points and sets, it needs to win; the incomplete team keeps what it had. This covers the case where a team runs out of eligible substitutes through injuries and sanctions.
+
+  **Default** (6.4.1, 6.4.2) is the same at match start: a team that can't field six eligible players, or refuses to play, loses 0–3 with every set 0–25. C2 records it as a normal result with those scores, so tie-breakers use them. *Done:* tests force each step of the chain (legal substitution, exceptional substitution, recovery, incomplete for the set, incomplete for the match) and a default at match start, and the score and `MatchResult` follow rule 6.4. A test-only removal command stands in for injuries and sanctions until A3b and P6.
 
 - **M8. In-match fatigue, momentum and pressure.** *(Done.)* *`JumpDecayModel` (simulation/athlete) is the two-phase model: 60–85 near-free max-effort jumps by stamina, then a sigmoid elastic loss (up to 12 %) and a slow exponential strength loss; rest clears load exponentially over hours (tau 1–2 h by stamina), one curve for timeouts, set breaks, the bench and days between matches. `LoadTrackingStage.rally_load()` reads committed rallies (spike, each blocker, jump serve = 1; set 0.5; dig/receive 0.2), so M7c re-simulations count once. `MatchConditionTracker` keeps each athlete copy's fresh ratings and, before every rally, writes base × fatigue × pressure × momentum onto the copy, so the rally engine is unchanged and the club's athletes are never touched. `PressureModel` adds score pressure (late and close, set point, deciding set) scaled by composure (game reading for now; serve hit hardest, up to 12 %) and a small capped momentum for a team on a run (not reset by timeouts, so M7c stays the only timeout effect). Load comes in with `set_starting_load()` and goes out as `PlayerMatchStats.jumps` and `end_load`. AI decisions see fatigue-only ratings; `PointBreakStage.decide_fatigue_substitution()` takes a tired starter (capacity < 0.93) off for a bench player at least 3 % better for the position and brings them back once rested, within the M7 ledger. Calibration before → after (30 matches): weaker team's point share 49.9/44.7/41.0/36.5/31.8 % → 49.3/47.4/40.0/37.2/32.8 %, side-out about 1 pp higher, 40–58 max-effort jumps per team per set, no AI fatigue subs (starters stay better than the bench; fatigue only bites in long five-setters).* Add per-touch load (`LoadTrackingStage`) using the two-phase `JumpDecayModel` from the process flow: the first ~60–85 max-effort jumps are close to free, then elastic capacity falls off sigmoidally, followed by a slow exponential strength loss. Add a stamina recovery curve between sets and matches, and score-pressure/nerves modifiers. AI subs should use them.
 
@@ -233,7 +283,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **C1. Calendar core.** Add an in-game date, a **daily** advance loop and an event queue. Each day gets a "what to simulate" flag set (the GDD's simulation flags), and the useful parts of legacy `ScheduledMatch`/`Tournament` are ported. Avoid one big central list that has items removed from it; the GDD names this as the slowest operation. Keep per-day buckets or indices instead.
 
-- **C2. Competition formats as data.** Support round robin (single or double), pools to knockout, serpentine seeding, best-third-place qualifiers, play-off series (best of 3/5), promotion/relegation, and tie-breakers (match points, set ratio, point ratio). Points rules should be data too, e.g. 3-0 / 3-1 = 3 points and 3-2 = 2 + 1. Squad size is a rule (12, plus an injury 13th at the Olympics; 14 at the Pan-Am Games).
+- **C2. Competition formats as data.** Support round robin (single or double), pools to knockout, serpentine seeding, best-third-place qualifiers, play-off series (best of 3/5), promotion/relegation, and tie-breakers (match points, set ratio, point ratio). Points rules should be data too, e.g. 3-0 / 3-1 = 3 points and 3-2 = 2 + 1. Squad size is a rule (12, plus an injury 13th at the Olympics; 14 at the Pan-Am Games). Each competition names its F8 `RulesProfile` (squad size, liberos, substitutions, timeouts, sets and points), so a league, a youth event and the Olympics can each play by their own rules.
 
 - **C3. Domestic season.** Leagues and national cups for every nation, run with the detailed sim (note the time per season). *Done:* a headless one-season run produces tables and champions for all nations.
 
@@ -276,6 +326,8 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
   It builds on M3b (perception), A2b (plays and familiarity) and E4/E5 (manager preferences).
 
 - **A3. Form & injuries.** Implement `PlayerConditionStage`. Form comes from stacked sine waves plus a separate training/match-performance term. Injuries are either *acute* (out for a set time) or *ongoing niggles* (reduced physicals and higher acute risk while the player pushes through). Risk depends on load and age. A physio shortens recovery (E3).
+
+- **A3b. In-match injuries.** Players can be injured during a rally, with A3's risk (load, age, niggles) and a higher chance on landings near the net (M6b) and on dives. A serious injury stops the rally, which is replayed (17.1.1). The player leaves through M7d's chain, down to the team being incomplete and losing the set or the match. AI managers may also take off a player whose niggle is getting worse. The injury and its length carry on into A3's lifecycle. *Done:* seeded matches show injuries at a plausible rate, and a seeded case runs the chain all the way to an incomplete team.
 
 - **A4. Youth intake & retirement.** Add yearly intake per club scaled by facilities and the nation's talent-pool inputs (W2), and retirement driven by age, ability and contract. *Done:* a 20-season soak keeps the population size and age pyramid stable.
 
@@ -331,6 +383,22 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **P5. Calendar display (fun, late).** Show dates in local calendars, e.g. the Juche calendar for the DPRK.
 
+- **P6. Temperament and sanctions (rules 16, 21).** Add a hidden `temperament` rating to athletes (reserve it in F4 so saves don't need migrating) and to managers (E4). Very occasionally, under pressure (M8's pressure model: a close late score, a long run against, being stuffed repeatedly), a player or coach blows up and the referee applies the FIVB scale:
+
+  - *Minor misconduct* (21.1): a verbal warning, then a yellow card. Recorded, but no sanction.
+
+  - *Rude conduct* (21.2.1): a penalty, which is a point and service to the opponent. A second rude conduct by the same team member in the match is an expulsion.
+
+  - *Offensive conduct* (21.2.2): expulsion, out for the rest of the set. A second offensive conduct is a disqualification.
+
+  - *Aggression* (21.2.3): disqualification, out for the rest of the match. A competition may add a suspension for later matches (C2).
+
+  An expelled or disqualified player leaves through M7d's chain, which can leave the team incomplete. Delays (rule 16) belong here too: a team's first delay in a match is a delay warning, and every later one is a delay penalty (point and service). Delays come from temperament and from requests the ledger rejects as illegal (16.1.3). Sanctions are applied between rallies, and those given before or between sets count in the next set (16.2.4, 21.5). Each is a timeline event (R1) and a box-score line (M9). *Done:* a test forces each level and checks the point, the removal and the record; long seeded runs show cards rarely enough that each one is a talking point.
+
+- **P7. Revisit simultaneous contacts (rule 9.1.2, late).** Until then, action resolution never produces one: team-mates never touch the ball at the same instant (M3c), and a ball contested above the net goes to one team. Decide whether joust and simultaneous team-mate contacts are worth modelling (decision 27).
+
+- **P8. Watchable warm-up (polish).** The official warm-up (rule 7.2: 10 minutes at FIVB events, otherwise 6 or 10, from the F8 `RulesProfile`) plays with R5's warm-up animations. The player can watch all of it, and it ends at the allotted time; skipping, which most players will do, goes straight to the match.
+
 **Suggested first ten sessions:** F1 → F2 → F3 → F7 → F4 → F6 → R1 → R1b → M1 → M2 (F1–F3 and F7 done; slot F9 in before M2). The timeline and text printer come early because they are how you (and agents) will see what the engine does during M2 and onwards. M10 calibration follows. Once the sim runs headless with tests, everything else gets cheaper and safer for agents.
 
 
@@ -385,6 +453,16 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 23. **Archive, don't delete.** Retired legacy files go to the gitignored `_archive/` at their old paths (AGENTS.md). Section 9's **Delete** became **Archive**. Debug scenes still in use stay where they are.
 
 24. **Finance and training scenes stay** until E3 and A2 start.
+
+### Answered 2026-12-02: the FIVB rules 2025–2028
+
+25. **Real time starts at the toss.** Outside the window from the server's toss to the end of the rally the game isn't real time: between-rally decisions wait for the player, and each rally's presentation starts at the toss. The one exception is an optional serve clock for a human serving (M7b).
+
+26. **The referee is omniscient.** Every call is correct, so there is no video challenge, challenge referee or referee error. Snicks are still recorded (decision 19) for the stats and the replay.
+
+27. **No simultaneous contacts for now.** Rule 9.1.2 is avoided by never resolving an action into one; P7 revisits it near the end.
+
+28. **Temperament and sanctions come late** (P6), with delays bundled in. In-match injuries (A3b), forced removals and incomplete teams (M7d), every net fault (M6b), screening (M6c) and per-competition rules (F8, C2) are planned.
 
 ## 6. Still open
 
