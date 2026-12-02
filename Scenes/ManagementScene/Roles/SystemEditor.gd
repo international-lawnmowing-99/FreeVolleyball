@@ -29,6 +29,20 @@ var role_cards: Array[PanelContainer] = []
 var role_controls: Array[Dictionary] = []
 var rotation_buttons: Array[Button] = []
 var touch_options: Array[OptionButton] = []
+## Role mode (M5i): the toggles edit each slot's role, in every rotation, instead of
+## making an exception for the selected rotation.
+var editing_role := false
+var role_mode_toggle: CheckBox
+var template_options: Array[OptionButton] = []
+var reset_buttons: Array[Button] = []
+const TEMPLATE_CHOICES := [
+	["Custom role", ""],
+	["Setter", RoleTemplates.SETTER_ID],
+	["Outside hitter", RoleTemplates.OUTSIDE_ID],
+	["Opposite", RoleTemplates.OPPOSITE_ID],
+	["Middle blocker", RoleTemplates.MIDDLE_ID],
+	["Libero", RoleTemplates.LIBERO_ID],
+]
 
 @onready var saved_system_list: ItemList = $Margin/Root/Content/Library/SavedSystems
 @onready var default_system_list: ItemList = $Margin/Root/Content/Library/DefaultSystems
@@ -82,6 +96,7 @@ func _ready() -> void:
 			controls[key].toggled.connect(_on_role_toggle.bind(index, key))
 		controls["preparation"].item_selected.connect(_on_preparation_selected.bind(index))
 		card.get_node("Body/PlayerName").text = ["Player A", "Player B", "Player C", "Player D", "Player E", "Player F"][index]
+		_add_role_controls(card.get_node("Body"), index)
 	for option in [first_touch, second_touch, third_touch]:
 		option.add_item("Pass")
 		option.add_item("Set")
@@ -90,6 +105,12 @@ func _ready() -> void:
 		option.item_selected.connect(_on_touch_goal_changed)
 	for button in rotation_buttons:
 		button.pressed.connect(_on_rotation_pressed.bind(button))
+	role_mode_toggle = CheckBox.new()
+	role_mode_toggle.name = "EditRoles"
+	role_mode_toggle.text = "Edit roles (all rotations)"
+	role_mode_toggle.tooltip_text = "On: changes apply to the player's role in every rotation. Off: changes apply to this rotation only."
+	role_mode_toggle.toggled.connect(_on_role_mode_toggled)
+	$Margin/Root/Content/Editor/Tabs/PlayerRoles/RotationBar.add_child(role_mode_toggle)
 	editor_tabs.tab_changed.connect(_on_tab_changed)
 	saved_system_list.item_selected.connect(_on_saved_system_selected)
 	default_system_list.item_selected.connect(_on_default_system_selected)
@@ -214,7 +235,7 @@ func _load_default_systems() -> void:
 	blank.guide_text = "A neutral starting point with no player responsibilities selected."
 	blank.initialise_default_roles()
 	default_systems.append(blank)
-	default_systems.append(RoleTemplates.five_one_system())
+	default_systems.append_array(RoleTemplates.systems())
 	default_system_list.clear()
 	for system in default_systems:
 		default_system_list.add_item(system.display_name)
@@ -269,6 +290,8 @@ func _set_editing(enabled: bool) -> void:
 	save_button.disabled = not enabled
 	save_copy_button.disabled = not enabled
 	check_button.disabled = not enabled
+	if role_mode_toggle != null:
+		role_mode_toggle.disabled = not enabled
 	$Margin/Root/Content/Editor/Tabs/PlayerRoles/RotationBar.mouse_filter = Control.MOUSE_FILTER_IGNORE if not enabled else Control.MOUSE_FILTER_STOP
 	_refresh_constraints()
 	_refresh_phase_constraints()
@@ -299,9 +322,10 @@ func _refresh_controls_from_system(system: TeamSystem) -> void:
 	for index in range(6):
 		for key in ROLE_KEYS + ["backup_setter"]:
 			role_controls[index][key].button_pressed = _get_role_value(system, index, key)
-		var receive := system.instructions_for(index, selected_rotation, Phase.RECEIVE)
+		var receive := _current(system, index, Phase.RECEIVE)
 		var prepares := int(receive.receive_preparation) != RoleDefinition.Preparation.NONE
 		role_controls[index]["preparation"].select(0 if prepares else 1)
+		_refresh_card_role(system, index)
 	for control in controls:
 		control.set_block_signals(false)
 	_refresh_constraints()
@@ -315,8 +339,8 @@ func _write_controls_to_draft() -> void:
 	draft.first_touch = first_touch.selected
 	draft.second_touch = second_touch.selected
 	draft.third_touch = third_touch.selected
-	# This editor still works one rotation at a time: each change becomes an exception
-	# for that slot and rotation (M5i adds editing the slot's role itself).
+	# In role mode a change edits the slot's role (every rotation); otherwise it becomes
+	# an exception for that slot in the selected rotation.
 	for index in range(6):
 		for key in ROLE_KEYS + ["backup_setter"]:
 			_set_role_value(draft, index, key, role_controls[index][key].button_pressed)
@@ -358,133 +382,139 @@ func _refresh_phase_constraints() -> void:
 			second_touch.select(SystemDefinition.TouchGoal.ATTACK)
 			third_touch.select(SystemDefinition.TouchGoal.ATTACK)
 
+## Unusual combinations are allowed (a setter who blocks, two setters in a 6-2); the
+## validators give advice. The one hard rule here: in a single rotation, a back-court
+## player can't be given a block.
 func _on_role_toggle(pressed: bool, index: int, key: String) -> void:
-	if draft == null or not pressed:
+	if draft == null:
 		_refresh_constraints()
 		return
-	if _is_locked(index, key):
+	if pressed and _is_locked(index, key):
 		role_controls[index][key].button_pressed = false
 		_reject(role_controls[index][key], _lock_message(index, key))
 		return
-	if key == "set" and _has_other_role_value(index, "set"):
-		role_controls[index][key].button_pressed = false
-		_reject(role_controls[index][key], "Only one setter may be selected in a System.")
-		return
-	if key == "backup_setter" and _has_other_role_value(index, "backup_setter"):
-		role_controls[index][key].button_pressed = false
-		_reject(role_controls[index][key], "Only one Backup Setter may be selected.")
-		return
-	if key in ["receive", "attack"]:
-		role_controls[index]["set"].button_pressed = false
-	if key == "set":
-		role_controls[index]["receive"].button_pressed = false
-		role_controls[index]["attack"].button_pressed = false
 	_write_controls_to_draft()
-	_refresh_constraints()
+	_refresh_controls_from_system(draft)
 
 func _on_preparation_selected(_index: int, _player_index: int) -> void:
 	_write_controls_to_draft()
-
-func _has_other_role_value(index: int, key: String) -> bool:
-	for other in range(6):
-		if other != index and role_controls[other][key].button_pressed:
-			return true
-	return false
 
 ## Which phase the editor reads a responsibility in: blocking and back-court defence
 ## happen while the other team attacks; the rest belong to our own side-out.
 func _phase_for(key: String) -> int:
 	return Phase.DEFENCE if key in ["block", "defend"] else Phase.RECEIVE
 
-func _set_role_value(system: TeamSystem, index: int, key: String, value: bool) -> void:
-	var current := system.instructions_for(index, selected_rotation, _phase_for(key))
-	var changes := RoleDefinition.responsibility_changes(current, key, value)
-	if not changes.is_empty():
+## What the controls show and change: the slot's role itself in role mode (all
+## rotations), else that slot in the selected rotation (an exception).
+func _current(system: TeamSystem, index: int, phase: int) -> Dictionary:
+	if editing_role:
+		return system.role_for_slot(index).behaviours()
+	return system.instructions_for(index, selected_rotation, phase)
+
+func _apply(system: TeamSystem, index: int, changes: Dictionary) -> void:
+	if changes.is_empty():
+		return
+	if editing_role:
+		system.set_role_changes(index, changes)
+	else:
 		system.set_rotation_changes(index, selected_rotation, changes)
+
+func _set_role_value(system: TeamSystem, index: int, key: String, value: bool) -> void:
+	_apply(system, index, RoleDefinition.responsibility_changes(_current(system, index, _phase_for(key)), key, value))
 
 func _get_role_value(system: TeamSystem, index: int, key: String) -> bool:
 	if system == null:
 		return false
-	return RoleDefinition.has_responsibility(system.instructions_for(index, selected_rotation, _phase_for(key)), key)
+	return RoleDefinition.has_responsibility(_current(system, index, _phase_for(key)), key)
 
 ## "Prepare for next role" sends a non-receiver to the setting window if they set,
 ## otherwise to their attack approach; "Chill" leaves them where they are.
 func _set_preparation(system: TeamSystem, index: int, prepare: bool) -> void:
-	var current := system.instructions_for(index, selected_rotation, Phase.RECEIVE)
+	var current := _current(system, index, Phase.RECEIVE)
 	var preparation := RoleDefinition.Preparation.NONE
 	if prepare:
 		preparation = RoleDefinition.Preparation.SET_SECOND_BALL if RoleDefinition.has_responsibility(current, "set") else RoleDefinition.Preparation.ATTACK
 	if int(current.receive_preparation) != preparation and (not prepare or int(current.receive_preparation) == RoleDefinition.Preparation.NONE):
-		system.set_rotation_changes(index, selected_rotation, {"receive_preparation": preparation})
+		_apply(system, index, {"receive_preparation": preparation})
+
+## A template picker and a "this rotation only" reset button under each card's toggles.
+func _add_role_controls(body: Control, index: int) -> void:
+	var picker := OptionButton.new()
+	picker.name = "Template"
+	picker.tooltip_text = "Start this player's role from a built-in template."
+	for choice in TEMPLATE_CHOICES:
+		picker.add_item(choice[0])
+	picker.item_selected.connect(_on_template_selected.bind(index))
+	body.add_child(picker)
+	template_options.append(picker)
+	var reset := Button.new()
+	reset.name = "ResetRotation"
+	reset.text = "Reset this rotation"
+	reset.tooltip_text = "Remove this rotation's changes, so the player plays their role here."
+	reset.pressed.connect(_on_reset_rotation_pressed.bind(index))
+	body.add_child(reset)
+	reset_buttons.append(reset)
+
+## The card's title, template choice and reset button for the slot's role. A "*" marks a
+## rotation where the player differs from their role.
+func _refresh_card_role(system: TeamSystem, index: int) -> void:
+	var role := system.role_for_slot(index)
+	var differs := not editing_role and not system.overridden_fields(index, selected_rotation, Phase.ALL).is_empty()
+	role_cards[index].get_node("Body/PlayerName").text = "%s: %s%s" % [TeamSystem.slot_name(index), role.display_name, " *" if differs else ""]
+	if index < template_options.size():
+		var picker := template_options[index]
+		picker.set_block_signals(true)
+		picker.select(0)
+		for choice_index in range(TEMPLATE_CHOICES.size()):
+			if TEMPLATE_CHOICES[choice_index][1] == role.id and role.id != "":
+				picker.select(choice_index)
+		picker.set_block_signals(false)
+
+func _on_role_mode_toggled(enabled: bool) -> void:
+	editing_role = enabled
+	var system: TeamSystem = draft if draft != null else selected_system
+	if system != null:
+		_refresh_controls_from_system(system)
+
+func _on_template_selected(choice_index: int, index: int) -> void:
+	if draft == null or choice_index <= 0:
+		return
+	draft.use_template(index, TEMPLATE_CHOICES[choice_index][1])
+	_refresh_controls_from_system(draft)
+	status.text = "%s now plays the %s template." % [TeamSystem.slot_name(index), TEMPLATE_CHOICES[choice_index][0]]
+
+func _on_reset_rotation_pressed(index: int) -> void:
+	if draft == null:
+		return
+	draft.clear_rotation_changes(index, selected_rotation)
+	_refresh_controls_from_system(draft)
 
 func _is_locked(index: int, key: String) -> bool:
-	var controls: Dictionary = role_controls[index]
+	if editing_role:
+		return false
 	var physical_position := ((index + selected_rotation - 1) % 6) + 1
-	if key == "block" and not _is_front_court(physical_position):
-		return true
-	if key == "defend" and controls["block"].button_pressed:
-		return true
-	if key == "set":
-		return controls["receive"].button_pressed or controls["attack"].button_pressed
-	if key in ["receive", "attack"]:
-		return controls["set"].button_pressed
-	if key == "backup_setter":
-		for other in role_controls:
-			if other["backup_setter"].button_pressed:
-				return not controls["backup_setter"].button_pressed
-	return false
+	return key == "block" and not _is_front_court(physical_position)
 
 func _lock_message(_index: int, key: String) -> String:
 	if key == "block":
 		return "Block is only available to front-court players in this rotation."
-	if key == "defend":
-		return "Untick Block before selecting Defend."
-	if key == "set":
-		return "Untick Receive or Attack before selecting Set."
-	if key in ["receive", "attack"]:
-		return "Untick Set before selecting %s." % key.capitalize()
-	if key == "backup_setter":
-		return "Only one Backup Setter may be selected."
 	return "This responsibility is locked."
 
 func _refresh_constraints() -> void:
-	var has_setter := false
-	var has_backup := false
-	for controls in role_controls:
-		has_setter = has_setter or controls["set"].button_pressed
-		has_backup = has_backup or controls["backup_setter"].button_pressed
-	for controls in role_controls:
-		var player_index := role_controls.find(controls)
+	for player_index in range(role_controls.size()):
+		var controls: Dictionary = role_controls[player_index]
 		var physical_position := ((player_index + selected_rotation - 1) % 6) + 1
-		var receive_or_attack: bool = controls["receive"].button_pressed or controls["attack"].button_pressed
-		var is_setter: bool = controls["set"].button_pressed
-		var set_locked := receive_or_attack
-		var receive_locked := is_setter
-		var attack_locked := is_setter
-		controls["backup_setter"].visible = has_setter and not is_setter
-		var backup_locked: bool = has_backup and not controls["backup_setter"].button_pressed
-		controls["set"].disabled = not editing
-		controls["receive"].disabled = not editing
-		controls["attack"].disabled = not editing
-		controls["backup_setter"].disabled = not editing
-		var block_locked := not _is_front_court(physical_position)
-		var defend_locked: bool = controls["block"].button_pressed
-		controls["block"].disabled = not editing
-		controls["defend"].disabled = not editing
-		controls["preparation"].disabled = not editing
+		for key in ROLE_KEYS + ["backup_setter", "preparation"]:
+			controls[key].disabled = not editing
+		controls["backup_setter"].visible = not controls["set"].button_pressed
 		controls["preparation"].visible = not controls["receive"].button_pressed
-		controls["set"].modulate = Color(0.55, 0.55, 0.55, 1.0) if set_locked else Color.WHITE
-		controls["receive"].modulate = Color(0.55, 0.55, 0.55, 1.0) if receive_locked else Color.WHITE
-		controls["attack"].modulate = Color(0.55, 0.55, 0.55, 1.0) if attack_locked else Color.WHITE
-		controls["backup_setter"].modulate = Color(0.55, 0.55, 0.55, 1.0) if backup_locked else Color.WHITE
+		var block_locked := not editing_role and not _is_front_court(physical_position)
 		controls["block"].modulate = Color(0.55, 0.55, 0.55, 1.0) if block_locked else Color.WHITE
-		controls["defend"].modulate = Color(0.55, 0.55, 0.55, 1.0) if defend_locked else Color.WHITE
-		controls["set"].tooltip_text = _lock_message(0, "set") if set_locked else ""
-		controls["receive"].tooltip_text = _lock_message(0, "receive") if receive_locked else ""
-		controls["attack"].tooltip_text = _lock_message(0, "attack") if attack_locked else ""
-		controls["backup_setter"].tooltip_text = _lock_message(0, "backup_setter") if backup_locked else ""
 		controls["block"].tooltip_text = _lock_message(0, "block") if block_locked else ""
-		controls["defend"].tooltip_text = _lock_message(0, "defend") if defend_locked else ""
+		if player_index < template_options.size():
+			template_options[player_index].disabled = not editing
+			reset_buttons[player_index].disabled = not editing or editing_role or draft == null \
+				or draft.overridden_fields(player_index, selected_rotation, Phase.ALL).is_empty()
 
 func _is_front_court(physical_position: int) -> bool:
 	return physical_position >= 2 and physical_position <= 4

@@ -29,11 +29,16 @@ static func validate(system: TeamSystem) -> Array[Dictionary]:
 
 static func _check_setters(rotation: int, players: Array[Dictionary], findings: Array[Dictionary]) -> void:
 	var primary: Array[String] = []
+	var back_row_primary := 0
 	var backups: Array[String] = []
 	for player in players:
-		if Role.has_responsibility(player.instructions, "set"): primary.append(player.role_name)
+		if Role.has_responsibility(player.instructions, "set"):
+			primary.append(player.role_name)
+			if not CourtCoordinateSystem.is_front_court(player.physical_position):
+				back_row_primary += 1
 		if Role.has_responsibility(player.instructions, "backup_setter"): backups.append(player.role_name)
-	if primary.size() != 1:
+	# Two primary setters resolve when exactly one is in the back row: that one sets (6-2).
+	if primary.size() != 1 and not (primary.size() == 2 and back_row_primary == 1):
 		findings.append(_finding("Error", "Setting", rotation, "Expected one designated setter for a good pass; found %d (%s)." % [primary.size(), ", ".join(primary)]))
 	if backups.size() > 1:
 		findings.append(_finding("Error", "Setting", rotation, "Multiple backup setters create an ambiguous priority: %s." % ", ".join(backups)))

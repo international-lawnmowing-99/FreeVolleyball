@@ -31,6 +31,7 @@ const MIDDLE_ID := "builtin-middle"
 const LIBERO_ID := "builtin-libero"
 const FIVE_ONE_ID := "builtin-five-one"
 const SIX_TWO_ID := "builtin-six-two"
+const FOUR_TWO_ID := "builtin-four-two"
 
 ## Slots of the default 5-1, in rotation order: the setter in 1 with the opposite across
 ## in 4, outsides in 2 and 5, middles in 3 and 6.
@@ -113,6 +114,32 @@ static func five_one_system() -> TeamSystem:
 static func six_two_system() -> TeamSystem:
 	return system_from(SIX_TWO_SLOTS, SIX_TWO_ID, "6-2",
 		"Two setters across from each other: the back-row one sets, the front-row one attacks, so three hitters are always at the net.")
+
+## The built-in 4-2: the 6-2's slots, but each setter sets from the front row only. From
+## the back row a setter is the backup setter and goes to attack after the pass, so there
+## are always two front-row hitters and a front-row setter (rotation exceptions).
+static func four_two_system() -> TeamSystem:
+	var system := system_from(SIX_TWO_SLOTS, FOUR_TWO_ID, "4-2",
+		"Two setters across from each other: whichever is in the front row sets, leaving two front-row hitters. Simple to run, at the cost of a hitter.")
+	for slot in range(SIX_TWO_SLOTS.size()):
+		if SIX_TWO_SLOTS[slot] != SETTER_ID:
+			continue
+		var back_row := RoleException.new()
+		back_row.slot = slot
+		back_row.rotations = []
+		for position in [1, 5, 6]:
+			back_row.rotations.append(TeamSystem.rotation_for(slot, position))
+		back_row.rotations.sort()
+		back_row.changes = {
+			"set_priority": Role.SetPriority.BACKUP,
+			"receive_preparation": Role.Preparation.ATTACK,
+		}
+		system.exceptions.append(back_row)
+	return system
+
+## The built-in systems the editor offers as starting points.
+static func systems() -> Array[TeamSystem]:
+	return [five_one_system(), six_two_system(), four_two_system()]
 
 ## A system from template ids in slot order. Outsides hold the right side from position
 ## 2 and setters attack right from position 3 (see `five_one_system`).

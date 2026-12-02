@@ -126,6 +126,65 @@ func set_rotation_changes(slot: int, rotation: int, changes: Dictionary) -> void
 	if exception.is_empty():
 		exceptions.erase(exception)
 
+## Edits a slot's role itself, so the change applies in every rotation (M5i). Rotation
+## exceptions that now just repeat the role's value are dropped, and exceptions left
+## empty are removed.
+func set_role_changes(slot: int, changes: Dictionary) -> void:
+	var role := role_for_slot(slot)
+	for field in changes:
+		if PlayerRoleDefinition.BEHAVIOUR_FIELDS.has(field):
+			var value: Variant = changes[field]
+			role.set(field, value.duplicate() if value is Array else value)
+	_prune_exceptions(slot)
+
+## Starts a slot from a fresh copy of a built-in template (`RoleTemplates` id). The
+## system's exceptions for that slot stay.
+func use_template(slot: int, template_id: String) -> void:
+	var template := RoleTemplates.for_id(template_id)
+	if template == null:
+		return
+	initialise_default_roles()
+	slot_roles[clampi(slot, 0, 5)] = template
+	_prune_exceptions(slot)
+
+## Removes every exception for a slot in one rotation, so it plays its role there. An
+## exception that also covers other rotations keeps applying to those.
+func clear_rotation_changes(slot: int, rotation: int) -> void:
+	for exception in exceptions.duplicate():
+		if exception == null or exception.slot != slot or not exception.rotations.has(rotation):
+			continue
+		if exception.rotations.size() == 1:
+			exceptions.erase(exception)
+		else:
+			exception.rotations.erase(rotation)
+
+## The behaviour fields that differ from the slot's role in a rotation and phase (from
+## any exception), for the editor to highlight.
+func overridden_fields(slot: int, rotation: int, phase: int = PlayerRoleException.Phase.RECEIVE) -> Array[String]:
+	var fields: Array[String] = []
+	for exception in exceptions:
+		if exception == null or not exception.matches(slot, rotation, phase):
+			continue
+		if exception.hold_position:
+			for field in PlayerRoleDefinition.POSITIONAL_FIELDS:
+				if not fields.has(field):
+					fields.append(field)
+		for field in exception.changes:
+			if not fields.has(str(field)):
+				fields.append(str(field))
+	return fields
+
+func _prune_exceptions(slot: int) -> void:
+	var base := role_for_slot(slot).behaviours()
+	for exception in exceptions.duplicate():
+		if exception == null or exception.slot != slot:
+			continue
+		for field in exception.changes.keys():
+			if base.get(field) == exception.changes[field]:
+				exception.changes.erase(field)
+		if exception.is_empty():
+			exceptions.erase(exception)
+
 ## The editor's own exception for a slot and rotation: one rotation, every phase.
 func _rotation_exception(slot: int, rotation: int) -> PlayerRoleException:
 	for exception in exceptions:
