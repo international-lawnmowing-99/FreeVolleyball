@@ -21,15 +21,21 @@ func _resolve(rotation_position: int, phase: int = Phase.RECEIVE, situation: Dic
 
 # Slots
 
-func test_slots_follow_labels_in_a_conventional_lineup() -> void:
+func test_slots_come_from_the_starting_order() -> void:
 	for index in range(6):
 		check_eq(RoleResolver.slot_for(tmd, tmd.court_players[index]), index, "slot of player %d" % index)
 
-func test_slots_follow_labels_in_any_lineup_order() -> void:
-	# Lineup selection lists positions grouped by label (setter, middles, outsides, opposite).
-	var grouped := F.match_data(F.team([F.S, F.MB, F.MB, F.OH, F.OH, F.OPP]))
-	var slots := grouped.court_players.map(func(athlete): return RoleResolver.slot_for(grouped, athlete))
-	check_eq(slots, [0, 2, 5, 1, 4, 3])
+func test_a_court_athlete_without_a_slot_takes_the_free_slot_they_fit_best() -> void:
+	# Free the setter's and a middle's slots; the athlete with great hands takes the setter's.
+	var hands := F.at(tmd, 3)
+	var other := F.at(tmd, 1)
+	_set_rating(hands, 95.0)
+	hands.gameRead = 1.4
+	_set_rating(other, 10.0)
+	tmd.role_slots.erase(hands)
+	tmd.role_slots.erase(other)
+	check_eq(RoleResolver.slot_for(tmd, hands), 0)
+	check_eq(RoleResolver.slot_for(tmd, other), 2)
 
 func test_slots_survive_rotation_and_substitutes_take_the_free_slot() -> void:
 	var before := tmd.court_players.map(func(athlete): return RoleResolver.slot_for(tmd, athlete))
@@ -39,20 +45,29 @@ func test_slots_survive_rotation_and_substitutes_take_the_free_slot() -> void:
 		check_eq(RoleResolver.slot_for(tmd, athlete), before[(index + 1) % 6], athlete.firstName)
 	var outgoing := F.at(tmd, 3)
 	var outgoing_slot := RoleResolver.slot_for(tmd, outgoing)
-	var incoming := F.athlete("Sub", SimEnums.Role.UNDEFINED, 1)
+	var incoming := F.athlete("Sub", 1)
 	tmd.substitute(outgoing, incoming)
 	check_eq(RoleResolver.slot_for(tmd, incoming), outgoing_slot, "the sub inherits the slot")
 	check(not tmd.role_slots.has(outgoing), "the outgoing player is off the slot map")
+	# A substitute can also be given another slot's role (as in a double sub).
+	var second := F.athlete("Sub2", 1)
+	tmd.substitute(F.at(tmd, 1), second, 0)
+	check_eq(RoleResolver.slot_for(tmd, second), 0)
 
-func test_athlete_without_a_matching_slot_plays_their_template() -> void:
+func test_without_match_data_a_player_has_no_role() -> void:
+	var instructions := RoleResolver.behaviours_for(null, F.athlete("Alone", 4))
+	check_eq(instructions.slot, -1)
+	check_eq(instructions.receive_priority, Role.ReceivePriority.NONE)
+	check_eq(instructions.set_priority, Role.SetPriority.NONE)
+	check_eq(instructions.attack_lane, Role.Lane.NONE)
+
+func test_a_libero_slot_plays_the_libero_template() -> void:
 	var with_libero := F.match_data(F.team([F.S, F.OH, F.MB, F.OPP, F.L, F.MB]))
 	var libero := with_libero.court_players[4]
-	check_eq(RoleResolver.slot_for(with_libero, libero), -1)
 	var instructions := RoleResolver.behaviours_for(with_libero, libero)
 	check_eq(instructions.role_name, RoleTemplates.libero().display_name)
 	check_eq(instructions.receive_priority, Role.ReceivePriority.PRIMARY)
-	# The outside the libero displaced leaves slot 4 free; nobody else takes it.
-	check(not with_libero.role_slots.values().has(4))
+	check(instructions.is_libero, "designated by the fixture")
 
 # Layers 1–5: role, out of system, exceptions, CURRENT
 
@@ -91,7 +106,7 @@ func test_match_exception_layer_stays_in_the_match() -> void:
 	tmd.role_exceptions.append(change)
 	for _i in range(3):
 		tmd.rotate_on_sideout()
-	var setter := tmd.court_players.filter(func(a): return a.role == F.S)[0] as AthleteStats
+	var setter := tmd.court_players.filter(func(a): return F.kind(tmd, a) == F.S)[0] as AthleteStats
 	check_eq(setter.rotationPosition, 4)
 	check_eq(RoleResolver.behaviours_for(tmd, setter, Phase.DEFENCE).block_lane, Role.Lane.MIDDLE)
 	check_eq(RoleResolver.behaviours_for(tmd, setter, Phase.RECEIVE).block_lane, Role.Lane.LEFT, "only in defence")
@@ -122,7 +137,7 @@ func test_back_row_attack_uses_the_back_lane_and_decoys_stay_legal() -> void:
 	tmd.rotate_on_sideout()
 	# The middle who started in 3 is now in 6: a back-row middle attack and a decoy at the net.
 	var middle := F.at(tmd, 6)
-	check_eq(middle.role, F.MB)
+	check_eq(F.kind(tmd, middle), F.MB)
 	var change := PlayerRoleException.new()
 	change.slot = RoleResolver.slot_for(tmd, middle)
 	change.changes = {"decoy_lane": Role.Lane.MIDDLE}
@@ -157,7 +172,7 @@ func test_switch_happens_only_if_the_player_can_get_there() -> void:
 	for _i in range(5):
 		tmd.rotate_on_sideout()
 	var outside := F.at(tmd, 3)
-	check_eq(outside.role, F.OH)
+	check_eq(F.kind(tmd, outside), F.OH)
 	var always := func(_athlete, _field, _lane): return true
 	var never := func(_athlete, _field, _lane): return false
 	var switched := RoleResolver.behaviours_for(tmd, outside, Phase.TRANSITION, {"can_reach": always})
@@ -189,7 +204,7 @@ func test_setter_for_prefers_the_back_row_primary() -> void:
 	var six_two := F.match_data(F.team([F.S, F.OH, F.MB, F.S, F.OH, F.MB]))
 	for _rotation in range(6):
 		var setter := RoleResolver.setter_for(six_two)
-		check_eq(setter.role, F.S)
+		check_eq(F.kind(six_two, setter), F.S)
 		check(not CourtCoordinateSystem.is_front_court(setter.rotationPosition))
 		six_two.rotate_on_sideout()
 

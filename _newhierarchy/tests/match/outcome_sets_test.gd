@@ -5,7 +5,10 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 200
-const SEED := 21
+## Several seeded matches, pooled: spike errors and overpasses each happen in under 1% of
+## rallies, so a single match (about 200 rallies at most) can miss them by chance whenever
+## anything upstream (lineups, M5h) reshuffles it.
+const SEEDS: Array[int] = [21, 22, 23]
 
 var _played: Dictionary = {}
 
@@ -31,7 +34,7 @@ func test_main_outcomes_all_occur() -> void:
 		"dig/playable", "dig/not_reached",
 		"landing/in", "landing/out",
 	]:
-		check(seen.has(key), "never saw %s in %d rallies: %s" % [key, RALLIES, str(seen.keys())])
+		check(seen.has(key), "never saw %s in %d matches: %s" % [key, SEEDS.size(), str(seen.keys())])
 
 func test_ball_over_the_net_is_played_by_the_other_team() -> void:
 	var played := _seeded_rallies()
@@ -113,7 +116,15 @@ func test_overpass_out_on_reception_is_an_ace() -> void:
 
 func _seeded_rallies() -> Dictionary:
 	if _played.is_empty():
-		_played = _play(SEED, RALLIES)
+		for seed_value in SEEDS:
+			var played := _play(seed_value, RALLIES)
+			if _played.is_empty():
+				_played = played
+				continue
+			_played.seen.merge(played.seen)
+			_played.disallowed.append_array(played.disallowed)
+			for key in ["events", "bad_terminal", "over_net_checked", "over_net_wrong"]:
+				_played[key] += played[key]
 	return _played
 
 func _play(seed_value: int, rally_count: int) -> Dictionary:

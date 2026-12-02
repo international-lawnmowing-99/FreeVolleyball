@@ -12,7 +12,7 @@ func test_fallback_blocker_is_the_front_row_middle() -> void:
 	tmd.rotate_on_sideout()
 	# The other middle (was in 6) is now in 5, back row; the one in 2 is the front-row middle.
 	var blocker := team_data.teamStrategy.block_strategy.choose_blocker(tmd)
-	check_eq(blocker.role, F.MB)
+	check_eq(F.kind(tmd, blocker), F.MB)
 	check_eq(blocker.rotationPosition, 2)
 
 func test_without_a_middle_the_centre_blocks_then_the_right() -> void:
@@ -32,16 +32,17 @@ func test_back_row_and_liberos_never_block() -> void:
 
 func test_block_phase_puts_the_front_row_at_the_net_and_the_back_row_deep() -> void:
 	var team_data := F.team()
+	var tmd := F.match_data(team_data)
 	var block := team_data.teamStrategy.block_strategy
-	for player in team_data.courtPlayers:
-		var spot := block.block_phase_local(player)
+	for player in tmd.court_players:
+		var spot := block.block_phase_local(player, tmd)
 		if CourtCoordinateSystem.is_front_court(player.rotationPosition):
 			check(spot.x < 1.0, "position %d blocks at the net: %s" % [player.rotationPosition, spot])
 		else:
 			check(spot.x > CourtGeometry.ATTACK_LINE, "position %d defends deep: %s" % [player.rotationPosition, spot])
 	# Position 4 blocks on the team's left (+Z), position 2 on its right.
-	check(block.block_start_local(F.athlete("A", F.OH, 4)).z > 0.0)
-	check(block.block_start_local(F.athlete("B", F.OPP, 2)).z < 0.0)
+	check(block.block_start_local(F.at(tmd, 4), tmd).z > 0.0)
+	check(block.block_start_local(F.at(tmd, 2), tmd).z < 0.0)
 
 func test_defensive_plan_target_reads_the_plan_and_falls_back() -> void:
 	var team_data := F.team()

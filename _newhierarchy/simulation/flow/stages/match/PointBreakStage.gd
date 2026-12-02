@@ -63,14 +63,14 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 	if ledger.substitutions_left() <= reserve:
 		return null
 	var tracker := sim.condition_tracker
-	var lineup := strategy.lineup_strategy
 	var best_gain := SUB_SCORE_MARGIN
 	var best_out: AthleteStats = null
 	var best_in: AthleteStats = null
 	for athlete in match_data.court_players:
-		var role_key := TeamLineupStrategy.role_key_for_enum(int(athlete.role))
-		if role_key.is_empty() or match_data.is_libero(athlete):
+		# Like for like: the replacement is judged on the role the tired player plays.
+		if RoleResolver.slot_for(match_data, athlete) < 0 or match_data.is_libero(athlete):
 			continue
+		var role := RoleResolver.role_of(match_data, athlete)
 		var key := MatchStatsRecorder.athlete_key(athlete)
 		var candidates: Array[AthleteStats] = []
 		if ledger.is_starter(key):
@@ -87,13 +87,13 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 			if ledger.validate_substitution(match_data.court_players, match_data.bench_players,
 					match_data.liberos, athlete, candidate).is_empty():
 				legal.append(candidate)
-		var incoming := lineup.best_player_for_role(legal, role_key)
+		var incoming := TeamLineupStrategy.best_player_for(legal, role)
 		if incoming == null:
 			continue
-		var current_score := lineup.score_player_for_role(athlete, role_key)
+		var current_score := RoleFit.fit(athlete, role)
 		if current_score <= 0.0:
 			continue
-		var gain := lineup.score_player_for_role(incoming, role_key) / current_score - 1.0
+		var gain := RoleFit.fit(incoming, role) / current_score - 1.0
 		if gain > best_gain:
 			best_gain = gain
 			best_out = athlete
@@ -103,7 +103,7 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 	var why := "fatigue" if ledger.is_starter(MatchStatsRecorder.athlete_key(best_out)) else "rested starter back"
 	_log("AI substitution: %s." % why, match_data.team)
 	return MatchCommand.substitution(slot, MatchStatsRecorder.athlete_key(best_out),
-		MatchStatsRecorder.athlete_key(best_in), MatchCommand.KEEP_OUTGOING_ROLE, why)
+		MatchStatsRecorder.athlete_key(best_in), MatchCommand.KEEP_OUTGOING_SLOT, why)
 
 ## A timeout when the opponent is on a run. Following the calling patterns in
 ## ROADMAP 8.4: mostly when trailing slightly, more readily late in the set, and
@@ -143,9 +143,14 @@ func decide_double_substitution(sim: MatchSimulation, slot: String) -> MatchComm
 	var ledger := sim.command_queue.ledger(slot)
 	if ledger == null or match_data.court_players.size() < 6:
 		return null
-	var setter := _court_player_with_role(match_data, SimEnums.Role.Setter)
-	var opposite := _court_player_with_role(match_data, SimEnums.Role.Opposite)
-	if setter == null or opposite == null or match_data.court_players.find(setter) != 3:
+	# The setter is the primary setter's slot; the opposite is the slot across from it.
+	var setter := _primary_setter_on_court(match_data)
+	if setter == null:
+		return null
+	var setter_slot := RoleResolver.slot_for(match_data, setter)
+	var opposite_slot := (setter_slot + 3) % 6
+	var opposite := _court_player_in_slot(match_data, opposite_slot)
+	if opposite == null or match_data.court_players.find(setter) != 3:
 		return null
 	var setter_key := MatchStatsRecorder.athlete_key(setter)
 	var opposite_key := MatchStatsRecorder.athlete_key(opposite)
@@ -155,16 +160,16 @@ func decide_double_substitution(sim: MatchSimulation, slot: String) -> MatchComm
 		if not ledger.is_starter(opposite_key) or ledger.substitutions_left() < DOUBLE_SUB_COST:
 			return null
 		var candidates := _eligible_bench(match_data, ledger)
-		var lineup_strategy := strategy.lineup_strategy
-		var bench_setter := lineup_strategy.best_player_for_role(candidates, "setter")
+		var system := RoleResolver.system_for(match_data)
+		var bench_setter := TeamLineupStrategy.best_player_for(candidates, system.role_for_slot(setter_slot))
 		candidates.erase(bench_setter)
-		var bench_opposite := lineup_strategy.best_player_for_role(candidates, "opposite")
+		var bench_opposite := TeamLineupStrategy.best_player_for(candidates, system.role_for_slot(opposite_slot))
 		if bench_setter == null or bench_opposite == null:
 			return null
 		_log("AI double substitution: setter to the front row.", match_data.team)
 		return MatchCommand.multi_substitution(slot, "planned double sub") \
-			.add_pair(setter_key, MatchStatsRecorder.athlete_key(bench_opposite), SimEnums.Role.Opposite) \
-			.add_pair(opposite_key, MatchStatsRecorder.athlete_key(bench_setter), SimEnums.Role.Setter)
+			.add_pair(setter_key, MatchStatsRecorder.athlete_key(bench_opposite), opposite_slot) \
+			.add_pair(opposite_key, MatchStatsRecorder.athlete_key(bench_setter), setter_slot)
 
 	# Coming back: the bench setter has reached position 4.
 	var starter_for_setter: String = str(ledger.partner.get(setter_key, ""))
@@ -177,16 +182,22 @@ func decide_double_substitution(sim: MatchSimulation, slot: String) -> MatchComm
 		return null
 	_log("AI double substitution: starters back.", match_data.team)
 	return MatchCommand.multi_substitution(slot, "planned double sub back") \
-		.add_pair(setter_key, starter_for_setter, sim.command_queue.original_role(returning_opposite)) \
-		.add_pair(opposite_key, starter_for_opposite, sim.command_queue.original_role(returning_setter))
+		.add_pair(setter_key, starter_for_setter, sim.command_queue.original_slot(returning_opposite)) \
+		.add_pair(opposite_key, starter_for_opposite, sim.command_queue.original_slot(returning_setter))
 
 ## Kept for SimulationDirector's world-level flow; the match calls decide_commands().
 func evaluate_post_point(team: TeamData) -> void:
 	_log("Evaluating end-of-point decisions.", team)
 
-static func _court_player_with_role(match_data: TeamMatchData, role: int) -> AthleteStats:
+static func _primary_setter_on_court(match_data: TeamMatchData) -> AthleteStats:
 	for athlete in match_data.court_players:
-		if int(athlete.role) == role:
+		if RoleResolver.role_of(match_data, athlete).set_priority == PlayerRoleDefinition.SetPriority.PRIMARY:
+			return athlete
+	return null
+
+static func _court_player_in_slot(match_data: TeamMatchData, slot: int) -> AthleteStats:
+	for athlete in match_data.court_players:
+		if RoleResolver.slot_for(match_data, athlete) == slot:
 			return athlete
 	return null
 

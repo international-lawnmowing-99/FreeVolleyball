@@ -19,14 +19,10 @@ class_name RoleResolver
 ## as in a 6-2), then BACKUP, then EMERGENCY by setting skill, skipping whoever played
 ## the first ball or can't reach it.
 ##
-## Slots are match-local (`TeamMatchData.role_slots`). Until M5h assigns athletes to
-## slots, an athlete takes the first free slot whose built-in template matches their
-## position label, in court order; a substitute takes the slot their role left free. An
-## athlete with no matching slot (a custom system, or a libero the system doesn't list)
-## plays their label's built-in template with no exceptions. Without match data (tools,
-## tests), the default 5-1 stands in and the athlete takes the first slot of their label.
-##
-## Nothing in the rally calls this yet; M5d–M5g switch decision points over one by one.
+## Slots are match-local (`TeamMatchData.role_slots`): the starting lineup is in slot
+## order (M5h), and a substitute takes the slot the command gives them. An athlete on
+## court without a slot takes the free slot they fit best (`RoleFit`). Without match data
+## there are no slots, and the player gets a blank role (no behaviours).
 ##
 ## The `situation` dictionary (all keys optional):
 ## - `in_system` (bool, default true): false applies the out-of-system patches;
@@ -44,7 +40,7 @@ const RoleException = preload("res://_newhierarchy/simulation/team/roles/PlayerR
 const RULE_LIBERO_NO_ATTACK := "libero_no_attack"
 const RULE_LIBERO_NO_BLOCK := "libero_no_block"
 
-static var _template_cache: Dictionary = {}
+static var _blank: PlayerRoleDefinition
 static var _default_system: TeamSystem
 
 ## The player's resolved instructions. Every behaviour field (lanes and slots are
@@ -71,7 +67,7 @@ static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteStats
 		var match_exceptions: Array = team_match_data.role_exceptions if team_match_data != null else []
 		result = system.instructions_for(slot, rotation, phase, in_system, match_exceptions)
 	else:
-		result = TeamSystem.resolve(_role_for_label(athlete.role), -1, 0, position, phase, in_system, [])
+		result = TeamSystem.resolve(_blank_role(), -1, 0, position, phase, in_system, [])
 	result["slot"] = slot
 	result["rotation"] = rotation
 	result["in_system"] = in_system
@@ -159,15 +155,12 @@ static func setter_for(team_match_data: TeamMatchData, phase: int = RoleExceptio
 static func system_for(team_match_data: TeamMatchData) -> TeamSystem:
 	if team_match_data == null:
 		return _the_default_system()
-	var system: TeamSystem = null
 	if team_match_data.strategy != null:
-		system = team_match_data.strategy.active_system
-	if system == null and team_match_data.team != null:
-		system = team_match_data.team.active_system
-	if system == null:
-		return _the_default_system()
-	system.initialise_default_roles()
-	return system
+		return team_match_data.strategy.playing_system()
+	if team_match_data.team != null and team_match_data.team.active_system != null:
+		team_match_data.team.active_system.initialise_default_roles()
+		return team_match_data.team.active_system
+	return _the_default_system()
 
 static func _the_default_system() -> TeamSystem:
 	if _default_system == null:
@@ -178,19 +171,20 @@ static func _the_default_system() -> TeamSystem:
 ## Assignments live in `team_match_data.role_slots` and survive rotations; they are
 ## redone for athletes who are new on court or whose slot another athlete now holds.
 static func slot_for(team_match_data: TeamMatchData, athlete: AthleteStats) -> int:
-	if athlete == null:
+	if athlete == null or team_match_data == null:
 		return -1
-	if team_match_data == null:
-		return _first_slot_for_label(_the_default_system(), int(athlete.role), {})
 	if not _assignment_is_current(team_match_data, athlete):
 		_assign_slots(team_match_data)
 	return int(team_match_data.role_slots.get(athlete, -1))
 
+## Whether the athlete is a designated libero in this match (M6 designates them).
 static func is_libero(team_match_data: TeamMatchData, athlete: AthleteStats) -> bool:
-	if team_match_data != null and team_match_data.liberos.has(athlete):
-		return true
-	# Until M6 designates liberos, the position label stands in.
-	return athlete.role == SimEnums.Role.Libero
+	return team_match_data != null and team_match_data.liberos.has(athlete)
+
+## The role of the athlete's slot, before exceptions (a blank role if they have none).
+static func role_of(team_match_data: TeamMatchData, athlete: AthleteStats) -> PlayerRoleDefinition:
+	var slot := slot_for(team_match_data, athlete)
+	return system_for(team_match_data).role_for_slot(slot) if slot >= 0 else _blank_role()
 
 static func _assignment_is_current(team_match_data: TeamMatchData, athlete: AthleteStats) -> bool:
 	if not team_match_data.role_slots.has(athlete):
@@ -204,8 +198,7 @@ static func _assignment_is_current(team_match_data: TeamMatchData, athlete: Athl
 	return true
 
 ## Keeps every court athlete's slot that is still theirs alone, then gives each
-## unassigned athlete (in court order) the first free slot whose built-in template
-## matches their label.
+## unassigned athlete (in court order) the free slot they fit best.
 static func _assign_slots(team_match_data: TeamMatchData) -> void:
 	var system := system_for(team_match_data)
 	var kept := {}
@@ -218,17 +211,23 @@ static func _assign_slots(team_match_data: TeamMatchData) -> void:
 	for athlete in team_match_data.court_players:
 		if kept.has(athlete):
 			continue
-		var found := _first_slot_for_label(system, int(athlete.role), taken)
+		var found := _best_free_slot(system, athlete, taken)
 		if found >= 0:
 			taken[found] = true
 		kept[athlete] = found
 	team_match_data.role_slots = kept
 
-static func _first_slot_for_label(system: TeamSystem, label: int, taken: Dictionary) -> int:
+static func _best_free_slot(system: TeamSystem, athlete: AthleteStats, taken: Dictionary) -> int:
+	var best := -1
+	var best_fit := -INF
 	for slot in range(6):
-		if not taken.has(slot) and RoleTemplates.label_for_id(system.role_for_slot(slot).id) == label:
-			return slot
-	return -1
+		if taken.has(slot):
+			continue
+		var fit := RoleFit.fit(athlete, system.role_for_slot(slot))
+		if fit > best_fit:
+			best = slot
+			best_fit = fit
+	return best
 
 ## What kind of attacker the player's role makes them, from the role's own front-row
 ## lane (before exceptions and "play where you are"): "middle" for the middle lane,
@@ -237,20 +236,17 @@ static func _first_slot_for_label(system: TeamSystem, label: int, taken: Diction
 static func attack_kind(team_match_data: TeamMatchData, athlete: AthleteStats) -> String:
 	if athlete == null or is_libero(team_match_data, athlete):
 		return "other"
-	var slot := slot_for(team_match_data, athlete)
-	var role: PlayerRoleDefinition = system_for(team_match_data).role_for_slot(slot) if slot >= 0 else _role_for_label(athlete.role)
-	var lane := int(role.front_attack_lane)
+	var lane := int(role_of(team_match_data, athlete).front_attack_lane)
 	if lane == Role.Lane.MIDDLE:
 		return "middle"
 	if lane == Role.Lane.LEFT or lane == Role.Lane.RIGHT:
 		return "outside"
 	return "other"
 
-static func _role_for_label(label: int) -> PlayerRoleDefinition:
-	if not _template_cache.has(label):
-		var template := RoleTemplates.for_label(label as SimEnums.Role)
-		_template_cache[label] = template if template != null else Role.new()
-	return _template_cache[label]
+static func _blank_role() -> PlayerRoleDefinition:
+	if _blank == null:
+		_blank = Role.new()
+	return _blank
 
 static func _best_setter(candidates: Array) -> AthleteStats:
 	var best: AthleteStats = null

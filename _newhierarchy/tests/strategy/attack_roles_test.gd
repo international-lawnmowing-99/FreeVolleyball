@@ -63,7 +63,7 @@ func test_attack_spot_follows_the_resolved_lane() -> void:
 
 func test_back_row_middle_attacks_from_behind_the_three_metre_line() -> void:
 	var middle := F.at(tmd, 6)
-	check_eq(middle.role, F.MB)
+	check_eq(F.kind(tmd, middle), F.MB)
 	check_eq(strategy.attack_strategy.attack_role_bucket(middle, tmd), "back_middle")
 	check(strategy.attack_strategy.attack_transition_local(middle, tmd).x > CourtGeometry.ATTACK_LINE)
 	check_eq(_option_for(middle).court_bucket, "back")

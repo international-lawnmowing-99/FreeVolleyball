@@ -21,16 +21,16 @@ var events: Array[Dictionary] = []
 ## True while the match is between sets; SET_LINEUP is only legal then.
 var at_set_break: bool = true
 
-## Athlete key -> role at the start of the match, so a starter coming back
+## Athlete key -> system slot at the start of the match, so a starter coming back
 ## (e.g. at the end of a double sub) can take up their own role again.
-var _role_originals: Dictionary = {}
+var _slot_originals: Dictionary = {}
 
 func _init(team_a_data: TeamMatchData = null, team_b_data: TeamMatchData = null) -> void:
 	for match_data in [team_a_data, team_b_data]:
 		if match_data == null:
 			continue
-		for athlete in match_data.court_players + match_data.bench_players:
-			_role_originals[MatchStatsRecorder.athlete_key(athlete)] = int(athlete.role)
+		for athlete in match_data.court_players:
+			_slot_originals[MatchStatsRecorder.athlete_key(athlete)] = RoleResolver.slot_for(match_data, athlete)
 
 func ledger(slot: String) -> TeamSetLedger:
 	return ledgers.get(slot)
@@ -39,9 +39,10 @@ func start_set(set_number: int, team_a_data: TeamMatchData, team_b_data: TeamMat
 	ledgers["a"] = TeamSetLedger.new(set_number, team_a_data.court_players)
 	ledgers["b"] = TeamSetLedger.new(set_number, team_b_data.court_players)
 
-## The role an athlete had before the match (for a starter returning to their spot).
-func original_role(athlete: AthleteStats) -> int:
-	return int(_role_originals.get(MatchStatsRecorder.athlete_key(athlete), int(athlete.role)))
+## The slot a starter had at the start of the match (for a starter returning to their
+## spot), or KEEP_OUTGOING_SLOT for anyone else.
+func original_slot(athlete: AthleteStats) -> int:
+	return int(_slot_originals.get(MatchStatsRecorder.athlete_key(athlete), MatchCommand.KEEP_OUTGOING_SLOT))
 
 ## Queues a command for the next decision point. Returns "" when accepted, else why not.
 func submit(sim: MatchSimulation, command: MatchCommand) -> String:
@@ -123,7 +124,7 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 				var outgoing := match_data.find_athlete(command.players_out[i])
 				var incoming := match_data.find_athlete(command.players_in[i])
 				ledger(command.team_slot).record_substitution(outgoing, incoming)
-				match_data.substitute(outgoing, incoming, command.roles_in[i])
+				match_data.substitute(outgoing, incoming, command.slots_in[i])
 		MatchCommand.Type.TACTIC_CHANGE:
 			match_data.strategy.set(command.tactic_key, command.tactic_value)
 		MatchCommand.Type.LIBERO_CHANGE:
@@ -146,7 +147,7 @@ func count_applied(slot: String, type_name: String) -> int:
 
 func _validate_substitution(match_data: TeamMatchData, team_ledger: TeamSetLedger, command: MatchCommand) -> String:
 	if command.players_out.is_empty() or command.players_out.size() != command.players_in.size() \
-			or command.roles_in.size() != command.players_out.size():
+			or command.slots_in.size() != command.players_out.size():
 		return "a substitution needs matching players out and in"
 	# Check each swap against the state the swaps before it leave behind.
 	var court: Array[AthleteStats] = match_data.court_players.duplicate()

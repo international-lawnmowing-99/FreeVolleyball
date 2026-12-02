@@ -146,9 +146,30 @@ func _init(_teamData: TeamData = null) -> void:
 	attack_strategy = TeamAttackStrategy.new(self)
 	block_strategy = TeamBlockStrategy.new(self)
 
-## Stores the team's role system. Nothing reads it yet; M5 drives rallies from it.
+## Stores the team's role system, which lineups and rallies are played with.
 func configure_system(system: TeamSystem) -> void:
 	active_system = system
+
+## The system the team plays: its active system, except that the debug UI's two-setter
+## choice turns the built-in 5-1 into the built-in 6-2. Lineup selection and the rally
+## must agree on it, so both ask here.
+func playing_system() -> TeamSystem:
+	var system: TeamSystem = active_system
+	if system == null and teamData != null:
+		system = teamData.active_system
+	if system == null:
+		system = _builtin("five_one")
+	if preferred_setter_system == SetterSystem.TWO_SETTER and system.id == RoleTemplates.FIVE_ONE_ID:
+		system = _builtin("six_two")
+	system.initialise_default_roles()
+	return system
+
+var _builtin_systems := {}
+
+func _builtin(name: String) -> TeamSystem:
+	if not _builtin_systems.has(name):
+		_builtin_systems[name] = RoleTemplates.six_two_system() if name == "six_two" else RoleTemplates.five_one_system()
+	return _builtin_systems[name]
 
 ## The six players on court: from the match data when there is one (it rotates), else
 ## the team's own court list.
