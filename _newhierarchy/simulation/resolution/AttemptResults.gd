@@ -60,6 +60,8 @@ const FAULT_DOUBLE_CONTACT := "double_contact"
 const FAULT_POSITIONAL := "positional"
 const FAULT_BACK_ROW_ATTACK := "back_row_attack"
 const FAULT_LIBERO_SET_ATTACK := "libero_front_zone_set_attack"
+## The server took longer than the serve clock allows (12.4.4, M7b; only when turned on).
+const FAULT_SERVE_DELAY := "serve_delay"
 
 const PASS_RESULTS: Array[String] = [
 	PASS_PERFECT, PASS_PLAYABLE, PASS_SHANK, PASS_FAULT,
@@ -81,7 +83,7 @@ const BY_ACTION := {
 	"set": [SET_PERFECT, SET_IMPERFECT_OWN_SIDE, SET_IMPERFECT_OVER_NET, SET_FAULT],
 	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY],
 	"block": [BLOCK_NO_TOUCH, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
-	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT, FAULT_POSITIONAL, FAULT_BACK_ROW_ATTACK, FAULT_LIBERO_SET_ATTACK],
+	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT, FAULT_POSITIONAL, FAULT_BACK_ROW_ATTACK, FAULT_LIBERO_SET_ATTACK, FAULT_SERVE_DELAY],
 	"landing": [LANDING_IN, LANDING_OUT],
 	# A serve clipping the tape and rolling over (engine record; the serve itself is in play).
 	"net_cord": [NET_CORD_OVER],

@@ -56,6 +56,12 @@ func resolve() -> AttackOutcome:
 	if contact == Vector3.ZERO:
 		contact = CourtGeometry.to_world(Vector3(1.0, ctx.rules.net_height + 0.35, 0.0), attacking_side)
 	var target: Vector3 = _landing_target(contact, defending_side)
+	if ctx.decide.is_valid():
+		# M7b: the attacking team's provider may aim elsewhere (in the defenders' frame).
+		var ai_spot := CourtGeometry.to_team_relative(target, defending_side)
+		var spot: Variant = ctx.decide.call(ctx, "attack", ctx.team_with_ball, [], ai_spot, actor)
+		if spot is Vector3 and spot != ai_spot:
+			target = CourtGeometry.to_world(spot, defending_side)
 	# Forward momentum from the approach adds a little (docs/spike-contact.md, step 7).
 	var share: float = float(chosen_option.get("horizontal_share", SpikeJump.FRONT_HORIZONTAL_SHARE))
 	var speed: float = (BASE_SPEED + SPEED_PER_SKILL * clampf(spike_skill / 100.0, 0.0, 1.2)) * rng.randf_range(0.9, 1.0) \

@@ -11,6 +11,14 @@ var team_b: TeamData
 var set_number: int = 1
 ## The match's rules (F8): net height, the deciding set and when ends change in it.
 var rules: RulesProfile = RulesProfile.new()
+## Decisions (M7b). The engine's `_decide`, so attempts can ask too; the first request a
+## provider left pending (the rally stops there); the answered requests, in order; and
+## whether the server ran out the serve clock.
+var decide: Callable
+var awaiting_decision: Dictionary = {}
+var decisions: Array[Dictionary] = []
+var decision_count: int = 0
+var serve_clock_expired: bool = false
 var team_a_points: int = 0
 var team_b_points: int = 0
 var team_a_initial_side: float = -1.0

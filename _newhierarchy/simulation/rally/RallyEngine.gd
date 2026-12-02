@@ -20,6 +20,8 @@ const DIG_CONTACT_HEIGHT: float = 0.8
 const PLANNED_FLIGHT_TIMES := {"dig": 0.0, "fault": 0.0}
 ## Contacts a team may make before the ball must cross the net.
 const MAX_TEAM_TOUCHES: int = 3
+## The serve clock (rule 12.4.4): seconds the server has to serve after the whistle.
+const SERVE_CLOCK_SECONDS: float = 8.0
 ## A back-row take-off this far onto the attack line still counts as behind it (the line
 ## belongs to the front zone, but the sim's point feet are approximate).
 const BACK_ROW_TAKEOFF_TOLERANCE: float = 0.02
@@ -38,17 +40,26 @@ func _init(_rng, _workflow_log: SimulationEventLog = null) -> void:
 	workflow_log = _workflow_log
 
 func Resolve(ctx: RallyState) -> RallyState:
+	ctx.decide = _decide
+	for match_data in [ctx.serving_team_match_data, ctx.receiving_team_match_data]:
+		if match_data != null and match_data.decision_provider != null:
+			match_data.decision_provider.begin_rally()
 	PlayerMovementPlannerScript.initialise_rally_tracking(ctx)
 	_log_phase(ctx, "pre serve", "Choosing serving strategy for this rally.", ctx.serving_team, ctx.server)
 	_choose_serving_strategy(ctx)
+	if not ctx.awaiting_decision.is_empty():
+		return ctx
 	_log_phase(ctx, "pre serve - receiving team", "Choosing serve-receive strategy for this rally.", ctx.serving_team, ctx.server)
 	_choose_receiving_strategy(ctx)
 
 	var current_result: RallyState = ctx
-	if not _positional_fault(ctx):
+	if ctx.serve_clock_expired:
+		_record_rule_fault(ctx, ctx.server, AttemptResults.FAULT_SERVE_DELAY, "12.4.4",
+			ctx.serving_team, ctx.receiving_team, "serve", {"serve_clock": SERVE_CLOCK_SECONDS})
+	elif not _positional_fault(ctx):
 		current_result = _resolve_serve(ctx)
 
-	while not current_result.is_terminal:
+	while not current_result.is_terminal and current_result.awaiting_decision.is_empty():
 		match current_result.next_phase:
 			SimEnums.Phase.Receive:
 
@@ -88,7 +99,8 @@ func Resolve(ctx: RallyState) -> RallyState:
 				push_error("RallyEngine: no handler for phase %d" % current_result.next_phase)
 				break
 
-	_log_rally_end(current_result)
+	if current_result.awaiting_decision.is_empty():
+		_log_rally_end(current_result)
 	return current_result
 
 func _resolve_serve(ctx: RallyState) -> RallyState:
@@ -157,6 +169,7 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 		return ctx
 	# Communication and familiarity have no data yet (ReceiverCall): neutral for now.
 	var call: Dictionary = ReceiverCall.resolve(candidates, rng, ReceiverCall.NEUTRAL, ReceiverCall.NEUTRAL)
+	call = _decide_receiver(ctx, candidates, call)
 	var call_note := {"receive_call": str(call["call"])}
 	if not (call["contested"] as Array).is_empty():
 		call_note["contested_by"] = (call["contested"] as Array).map(func(a: AthleteStats) -> String: return _athlete_name(a))
@@ -520,6 +533,92 @@ func _touch_fault(ctx: RallyState, actor: AthleteStats, phase: String) -> bool:
 	_log_action(ctx, "FAULT", outcome, ctx.team_with_ball)
 	return true
 
+## Asks the team's DecisionProvider (M7b). The AI's choice is worked out first, always, so
+## the random numbers drawn never depend on who decides. Returns the choice to use; a
+## pending answer records the request (the rally stops) and returns the AI's choice so
+## the rest of this attempt runs harmlessly until the engine notices.
+func _decide(ctx: RallyState, kind: String, team: TeamData, options: Variant, ai_choice: Variant,
+		actor: AthleteStats = null) -> Variant:
+	var match_data := _match_data_for_team(ctx, team)
+	if match_data == null or match_data.decision_provider == null or not ctx.awaiting_decision.is_empty():
+		return ai_choice
+	var request := {
+		"kind": kind, "team": match_data.team_slot, "actor": MatchStatsRecorder.athlete_key(actor),
+		"options": options, "ai_choice": ai_choice, "rally": ctx.rally_number, "index": ctx.decision_count,
+	}
+	ctx.decision_count += 1
+	var answer: Dictionary = match_data.decision_provider.decide(request)
+	if bool(answer.get("pending", false)):
+		ctx.awaiting_decision = request
+		return ai_choice
+	if not bool(answer.get("ai", false)):
+		ctx.decisions.append({"kind": kind, "team": match_data.team_slot, "index": request["index"],
+			"answer": answer.duplicate(true)})
+	if kind == "serve_plan" and match_data.serve_clock_enabled \
+			and float(answer.get("elapsed_seconds", 0.0)) > SERVE_CLOCK_SECONDS:
+		ctx.serve_clock_expired = true
+	return answer.get("choice", ai_choice)
+
+func _decide_serve_plan(ctx: RallyState, plan: Dictionary) -> Dictionary:
+	var ai := {
+		"target": plan.get("target", Vector3.ZERO),
+		"serve_type": str(plan.get("serve_type", "float")),
+		"aggression": str(plan.get("aggression", "moderate")),
+	}
+	var options := {"serve_types": ["underarm", "float", "jump"], "aggressions": ["safety", "moderate", "aggressive"]}
+	var choice: Variant = _decide(ctx, "serve_plan", ctx.serving_team, options, ai, ctx.server)
+	if choice is Dictionary and choice != ai:
+		plan = plan.duplicate()
+		for key in choice:
+			plan[key] = choice[key]
+		plan["strategy"] = "manager"
+	return plan
+
+func _decide_receiver(ctx: RallyState, candidates: Array, call: Dictionary) -> Dictionary:
+	# Candidates are {"athlete", "distance", …} (TeamReceiveStrategy).
+	var keys: Array = []
+	for candidate in candidates:
+		keys.append(MatchStatsRecorder.athlete_key(candidate["athlete"]))
+	var ai_key := MatchStatsRecorder.athlete_key(call["taker"]) if call["taker"] != null else ""
+	var choice := str(_decide(ctx, "receiver", ctx.team_with_ball, keys, ai_key))
+	if choice == ai_key:
+		return call
+	var taker: AthleteStats = null
+	for candidate in candidates:
+		if MatchStatsRecorder.athlete_key(candidate["athlete"]) == choice:
+			taker = candidate["athlete"]
+	return {"taker": taker, "extra_difficulty": 0.0, "call": "manager", "contested": []}
+
+func _decide_set_option(ctx: RallyState, setter: AthleteStats) -> Dictionary:
+	if ctx.set_options.is_empty():
+		return ctx.chosen_set_option
+	var summary: Array = []
+	var ai_index := -1
+	for i in range(ctx.set_options.size()):
+		var option: Dictionary = ctx.set_options[i]
+		if ai_index < 0 and is_same(option, ctx.chosen_set_option):
+			ai_index = i
+		summary.append({"index": i, "attacker": MatchStatsRecorder.athlete_key(option.get("attacker")),
+			"lane": str(option.get("attack_lane", "")), "bucket": str(option.get("court_bucket", ""))})
+	var choice := int(_decide(ctx, "set_option", ctx.team_with_ball, summary, ai_index, setter))
+	if choice == ai_index or choice < 0 or choice >= ctx.set_options.size():
+		return ctx.chosen_set_option
+	return ctx.set_options[choice]
+
+func _decide_blocker(ctx: RallyState) -> AthleteStats:
+	var keys: Array = []
+	var by_key := {}
+	for blocker_plan in ctx.defensive_positioning_plan.get("blockers", []):
+		var athlete: AthleteStats = blocker_plan.get("athlete")
+		if athlete != null:
+			keys.append(MatchStatsRecorder.athlete_key(athlete))
+			by_key[keys.back()] = athlete
+	if keys.is_empty():
+		return ctx.chosen_blocker
+	var ai_key := MatchStatsRecorder.athlete_key(ctx.chosen_blocker)
+	var choice := str(_decide(ctx, "block", ctx.team_without_ball, keys, ai_key))
+	return by_key.get(choice, ctx.chosen_blocker) if choice != ai_key else ctx.chosen_blocker
+
 ## Screening (rule 12.5, M6c): a serve in play that the serving team hid from a
 ## receiver behind a group of players, and that passes over them, becomes a serve fault
 ## (12.6.2.3): point and service to the receivers.
@@ -862,6 +961,7 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) ->
 	ctx.set_options = ThreatModel.setter_view(ctx.set_options, setter, ctx.last_toucher, lane_blockers, rng)
 	ctx.set_options = SetPlayAnalysisScript.weigh_attacking_options(ctx.set_options, ctx.strategy_for(ctx.team_with_ball))
 	ctx.chosen_set_option = SetPlayAnalysisScript.pick_weighted_option(ctx.set_options, rng)
+	ctx.chosen_set_option = _decide_set_option(ctx, setter)
 	if not ctx.defensive_positioning_plan.is_empty() and not ctx.set_options.is_empty():
 		var option_threats: Array[float] = ThreatModel.threats(
 			ctx.set_options, lane_blockers, _blocking_read(ctx.defensive_positioning_plan),
@@ -869,6 +969,7 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) ->
 		ThreatModel.apply_to_plan(ctx.defensive_positioning_plan, ctx.set_options, option_threats,
 			blocking_strategy.block_commit_tendency if blocking_strategy != null else 1.0, blocking_side)
 	ctx.chosen_blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)
+	ctx.chosen_blocker = _decide_blocker(ctx)
 
 	_emit_step(ctx, _set_assessment_summary(ctx))
 
@@ -983,6 +1084,7 @@ func _choose_serving_strategy(ctx: RallyState) -> void:
 		rng
 	)
 	# The serve plan's target is relative to the receiving team's half.
+	plan = _decide_serve_plan(ctx, plan)
 	var planned_target: Vector3 = plan.get("target", Vector3.ZERO)
 	ctx.serve_target = CourtGeometry.to_world(planned_target, ctx.court_side_for(ctx.receiving_team)) if planned_target != Vector3.ZERO else Vector3.ZERO
 	ctx.serve_type = str(plan.get("serve_type", "float"))

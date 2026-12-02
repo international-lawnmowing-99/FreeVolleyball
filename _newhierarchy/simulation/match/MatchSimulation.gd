@@ -24,6 +24,15 @@ var rally_replays: Array[Dictionary] = []
 ## position: {"set", "before_rally", "command"} (N0; multiplayer seam 4, ROADMAP 10.3).
 ## AI commands aren't journaled: they come from the seed. Seed + journal rebuild the match.
 var command_journal: Array[Dictionary] = []
+## The in-rally decision the match is waiting for (M7b): a request a team's provider
+## answered pending. Empty while nothing is pending. answer_decision() supplies it.
+var awaiting_decision: Dictionary = {}
+## Answers from human (non-AI) providers, with the rally they belong to (M7b).
+var decision_journal: Array[Dictionary] = []
+## The rally being decided: its random-number state and what it may change outside its
+## RallyState, so it can be played again from the start when an answer arrives.
+var _rally_rng_state: int = 0
+var _rally_lane_history: Dictionary = {}
 ## The match as a timeline of events (R1), written as the match plays.
 var timeline_recorder: MatchTimelineRecorder
 var timeline: MatchTimeline:
@@ -124,6 +133,8 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 func play_match() -> Dictionary:
 	while not match_over:
 		play_point()
+		if not awaiting_decision.is_empty():
+			return {"type": "awaiting_decision", "request": awaiting_decision.duplicate(true)}
 
 	return {
 		"winner": score.get_match_winner().teamName,
@@ -213,6 +224,8 @@ func play_set() -> Dictionary:
 
 	while not match_over and score.previous_set_scores.size() == set_index_before:
 		var point_result = play_point()
+		if not awaiting_decision.is_empty():
+			return {"type": "awaiting_decision", "request": awaiting_decision.duplicate(true)}
 		last_event = point_result["score_event"]
 		last_rally_time = float(point_result.get("rally_time", 0.0))
 		rallies_in_set += 1
@@ -281,8 +294,25 @@ func next_rally_step() -> Dictionary:
 
 	return result
 
+## Sets who makes a team's in-rally choices (M7b); null restores the AI.
+func set_decision_provider(slot: String, provider: DecisionProvider) -> void:
+	match_data_for_slot(slot).decision_provider = provider if provider != null else DecisionProvider.new()
+
+## Gives the pending decision its answer ({"choice": …}, see DecisionProvider). The rally
+## is played again from its start on the next play_point(). Returns "" when accepted.
+func answer_decision(answer: Dictionary) -> String:
+	if awaiting_decision.is_empty():
+		return "no decision is pending"
+	var provider := match_data_for_slot(str(awaiting_decision.get("team", ""))).decision_provider
+	if not provider.has_method("add_answer"):
+		return "this team's decisions are not answered from outside"
+	provider.add_answer(answer)
+	return ""
+
 func _play_rally() -> Dictionary:
-	_prepare_pending_rally()
+	if not _prepare_pending_rally() and not awaiting_decision.is_empty():
+		return {"type": "awaiting_decision", "request": awaiting_decision.duplicate(true), "point_winner": null,
+			"point_winner_name": "", "score_event": {"type": "point"}}
 	while not pending_rally_steps.is_empty():
 		pending_rally_steps.pop_front()
 	return _commit_pending_rally()
@@ -353,19 +383,30 @@ func _prepare_pending_rally() -> bool:
 	if not pending_rally_steps.is_empty():
 		return true
 
-	# Decisions see fatigue only, so a tired starter and a fresh bench player are
-	# compared like for like; pressure and momentum are added for the rally.
-	condition_tracker.apply_fatigue_only()
-	_run_decision_point()
-	# A team made incomplete at the decision point has lost the set (or the match):
-	# start the next set, or stop (M7d).
-	while _set_break_pending and not match_over:
+	var resuming := not awaiting_decision.is_empty()
+	if not resuming:
+		# Decisions see fatigue only, so a tired starter and a fresh bench player are
+		# compared like for like; pressure and momentum are added for the rally.
+		condition_tracker.apply_fatigue_only()
 		_run_decision_point()
-	if match_over:
-		return false
-	condition_tracker.apply_before_rally(self)
-	rally_number += 1
+		# A team made incomplete at the decision point has lost the set (or the match):
+		# start the next set, or stop (M7d).
+		while _set_break_pending and not match_over:
+			_run_decision_point()
+		if match_over:
+			return false
+		condition_tracker.apply_before_rally(self)
+		rally_number += 1
 	var rally_ctx := _create_rally_context()
+	if resuming:
+		# Play the rally again from its start, with the same random numbers (M7b).
+		rng.state = _rally_rng_state
+		team_a_match_data.set_lane_history = _rally_lane_history["a"].duplicate()
+		team_b_match_data.set_lane_history = _rally_lane_history["b"].duplicate()
+	else:
+		_rally_rng_state = rng.state
+		_rally_lane_history = {"a": team_a_match_data.set_lane_history.duplicate(),
+			"b": team_b_match_data.set_lane_history.duplicate()}
 	var start_message := ""
 	if workflow_log != null:
 		var team_name := serving_team.teamName if serving_team != null else "N/A"
@@ -376,6 +417,10 @@ func _prepare_pending_rally() -> bool:
 		workflow_log.log("rally", "Starting rally simulation.", serving_team, rally_ctx.server)
 
 	var rally_result := _resolve_rally(rally_ctx)
+	if not rally_result.awaiting_decision.is_empty():
+		awaiting_decision = rally_result.awaiting_decision.duplicate(true)
+		return false
+	awaiting_decision = {}
 	pending_rally_steps = rally_result.step_messages.duplicate()
 	if start_message != "":
 		pending_rally_steps.push_front(start_message)
@@ -404,6 +449,12 @@ func _commit_pending_rally() -> Dictionary:
 
 	var rally_result: RallyState = pending_rally_result["rally_result"]
 	var previous_serving_team: TeamData = pending_rally_result["previous_serving_team"]
+	for decision in rally_result.decisions:
+		var entry: Dictionary = decision.duplicate(true)
+		entry["rally"] = rally_result.rally_number
+		decision_journal.append(entry)
+	for match_data in [team_a_match_data, team_b_match_data]:
+		match_data.decision_provider.rally_committed()
 	var replay_payload: Dictionary = rally_result.build_replay_data()
 	rally_replays.append({
 		"rally_number": rally_result.rally_number,
@@ -559,6 +610,8 @@ func _on_timeout(slot: String) -> void:
 ## rally, and a zero effect draws no extra random numbers, so it changes nothing.
 func _resolve_rally(rally_ctx: RallyState) -> RallyState:
 	var result: RallyState = rally_engine.Resolve(rally_ctx)
+	if not result.awaiting_decision.is_empty():
+		return result
 	var net := float(_timeout_effect_by_slot.get("a", 0.0)) - float(_timeout_effect_by_slot.get("b", 0.0))
 	if is_zero_approx(net):
 		return result
@@ -570,6 +623,8 @@ func _resolve_rally(rally_ctx: RallyState) -> RallyState:
 	var tries := 0
 	while slot_for_team(result.point_winner) != favoured and tries < MAX_TIMEOUT_RESIMULATIONS:
 		result = rally_engine.Resolve(_create_rally_context())
+		if not result.awaiting_decision.is_empty():
+			return result
 		tries += 1
 	return result
 

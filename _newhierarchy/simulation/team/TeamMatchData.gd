@@ -33,6 +33,12 @@ var out_for_match: Dictionary = {}
 var out_for_set: Dictionary = {}
 ## Athlete keys that have had their one injury recovery time this match (17.1.2).
 var recovery_used: Dictionary = {}
+## Who makes this team's in-rally choices (M7b): the AI unless a manager's provider is set
+## (MatchSimulation.set_decision_provider).
+var decision_provider: DecisionProvider = DecisionProvider.new()
+## The optional serve clock (M7b, rule 12.4.4): when a manager turns it on, a serve plan
+## that took longer than the allowed time is a serve fault.
+var serve_clock_enabled: bool = false
 ## Match-local role state (M5c). Which system slot each court athlete plays, kept by
 ## `RoleResolver` (a substitute inherits the free slot of their role), and the match's
 ## own role exceptions: between-rally tactic changes such as "our setter now blocks
