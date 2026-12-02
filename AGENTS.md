@@ -125,6 +125,9 @@ godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- 
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --rallies=20
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --no-players
 
+# generate a world and time it (W2–W5): the full world takes about 150 s
+godot --headless -s res://_newhierarchy/tools/world/generate_world.gd -- --scale=0.3 --nations=BRA,ITA,USA
+
 # refresh the global class cache after adding or renaming a class_name, then check for import errors
 godot --headless --editor --quit
 ```

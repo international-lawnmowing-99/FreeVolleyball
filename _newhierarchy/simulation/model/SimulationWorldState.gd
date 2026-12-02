@@ -11,6 +11,20 @@ var firstNames:Array[String] = []
 var lastNames:Array[String] = []
 var nationsText:Array[String] = []
 
+## The world's nations (W1) and what generation made of them (W2–W5). Generation only runs
+## when `generation_settings` is set (WorldBootstrapStage), so tools and tests that make a
+## bare world stay quick. Athletes are AthleteStats until F4 replaces them (`athletes`,
+## the AthleteData list above, stays empty until then).
+var nations: NationCatalogue
+var generation_settings: WorldGenerationSettings
+var players: Array[AthleteStats] = []
+var free_agent_players: Array[AthleteStats] = []
+var clubs: Array[ClubData] = []
+## nation id -> Array[LeagueData], top tier first.
+var leagues_by_nation: Dictionary = {}
+## nation id -> TeamData.
+var national_team_by_nation: Dictionary = {}
+
 ## The hidden per-save timeout effect (M7c). Drawn once at new game; matches
 ## take it from here. Null until drawn or loaded.
 var timeout_effect: TimeoutEffectModel

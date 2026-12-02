@@ -46,6 +46,8 @@ class_name AthleteStats
 ## PlayerRoleDefinition owned by the team, without coupling the player to a
 ## particular TeamStrategy implementation.
 @export var athlete_id: String = ""
+## Nation id (NationData.id) the athlete plays for (W2). Empty for athletes made outside a world.
+@export var nationality_id: String = ""
 @export var role_definition_id: String = ""
 @export var rotationPosition:int
 @export var uiSelected:bool = false

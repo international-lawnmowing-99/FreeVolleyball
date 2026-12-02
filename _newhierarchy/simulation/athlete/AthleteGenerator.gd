@@ -12,6 +12,10 @@ const DEFAULT_SQUAD_SIZE := 12
 const REFERENCE_YEAR := 2023
 const MIN_AGE := 17
 const AGE_SPREAD := 28
+## The age pyramid for a nation's athletes (W2): normal around the peak, cut at the ends.
+const PYRAMID_PEAK_AGE := 25.0
+const PYRAMID_SPREAD := 4.5
+const PYRAMID_MAX_AGE := 38
 ## Arm-length factor of the current placeholder model ("new new woman").
 const ARM_FACTOR_SPIKE := 1.25
 const ARM_FACTOR_BLOCK := 1.2
@@ -23,9 +27,24 @@ static func generate_squad(rng: RandomNumberGenerator, first_names: Array[String
 		squad.append(generate_athlete(rng, first_names, last_names))
 	return squad
 
-static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[String], last_names: Array[String]) -> AthleteStats:
+## Athletes for one nation (W2): their base skill drawn from the nation's talent pool
+## (normal around `mean_skill`, on the same scale as the default draw, whose mean is 25),
+## ages from a pyramid peaking in the mid-twenties, and their nationality.
+static func generate_for_nation(rng: RandomNumberGenerator, nation_id: String, count: int, mean_skill: float,
+		skill_spread: float, first_names: Array[String], last_names: Array[String]) -> Array[AthleteStats]:
+	var athletes: Array[AthleteStats] = []
+	for _i in range(count):
+		var skill := clampf(rng.randfn(mean_skill, skill_spread), 0.0, 60.0)
+		var age := clampi(roundi(rng.randfn(PYRAMID_PEAK_AGE, PYRAMID_SPREAD)), MIN_AGE, PYRAMID_MAX_AGE)
+		var athlete := generate_athlete(rng, first_names, last_names, skill, age)
+		athlete.nationality_id = nation_id
+		athletes.append(athlete)
+	return athletes
+
+static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[String], last_names: Array[String],
+		base_skill: float = -1.0, fixed_age: int = -1) -> AthleteStats:
 	var stats := AthleteStats.new()
-	var skill := _sum_of(rng, 5, 0.0, 10.0)
+	var skill := _sum_of(rng, 5, 0.0, 10.0) if base_skill < 0.0 else base_skill
 
 	stats.firstName = _pick_name(rng, first_names, "Player")
 	stats.lastName = _pick_name(rng, last_names, "Unknown")
@@ -47,7 +66,7 @@ static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[Stri
 	stats.standingSetHeight = stats.height * 1.15
 	stats.jumpSetHeight = stats.standingSetHeight + stats.verticalJump
 
-	var age := MIN_AGE + rng.randi() % AGE_SPREAD
+	var age := MIN_AGE + rng.randi() % AGE_SPREAD if fixed_age < 0 else fixed_age
 	stats.stamina = rng.randf()
 	stats.dob["year"] = REFERENCE_YEAR - age
 	stats.gameRead = skill / 50.0 + rng.randf() / 2.0 * age / float(MIN_AGE + AGE_SPREAD)

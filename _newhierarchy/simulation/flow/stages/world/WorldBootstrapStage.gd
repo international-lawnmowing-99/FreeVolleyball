@@ -12,6 +12,14 @@ func create_initial_world(world: SimulationWorldState, rng: RandomNumberGenerato
 	event_log.log("world", "Initial world creation started.")
 	if rng != null:
 		world.ensure_hidden_traits(rng)
+	if world.generation_settings != null:
+		# W2–W5: nations, athletes, clubs, leagues, rosters and national teams.
+		if world.nations == null:
+			world.nations = NationCatalogue.load_default()
+		var seed_value := rng.randi() if rng != null else 0
+		WorldGenerator.new().generate(world, world.generation_settings, seed_value)
+		event_log.log("world", "Generated %d athletes, %d clubs in %d leagues, %d national teams." % [
+			world.players.size(), world.clubs.size(), world.leagues.size(), world.national_teams.size()])
 	generate_professional_athletes(world)
 	generate_professional_teams(world)
 	for team in world.professional_teams:
