@@ -47,6 +47,16 @@ func _init(_rng, _workflow_log: SimulationEventLog = null) -> void:
 	workflow_log = _workflow_log
 
 func Resolve(ctx: RallyState) -> RallyState:
+	for match_data in [ctx.serving_team_match_data, ctx.receiving_team_match_data]:
+		if match_data != null:
+			match_data.behaviour_cache = {}
+	var result := _resolve(ctx)
+	for match_data in [ctx.serving_team_match_data, ctx.receiving_team_match_data]:
+		if match_data != null:
+			match_data.behaviour_cache = null
+	return result
+
+func _resolve(ctx: RallyState) -> RallyState:
 	ctx.decide = _decide
 	for match_data in [ctx.serving_team_match_data, ctx.receiving_team_match_data]:
 		if match_data != null and match_data.decision_provider != null:

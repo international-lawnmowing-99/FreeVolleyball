@@ -54,6 +54,18 @@ static var _default_system: TeamSystem
 ## - `holds_position` (a patch turned switching off), `switches_skipped` (fields the
 ##   reach fallback reset), `rules_applied` (the rules that removed something).
 static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteStats, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}) -> Dictionary:
+	# P2: during a rally nothing these depend on changes (slots, rotation, exceptions,
+	# liberos), so the engine turns on a per-rally cache. Callers get their own copy.
+	if team_match_data != null and team_match_data.behaviour_cache != null and athlete != null:
+		var key := "%d|%d|%d" % [athlete.get_instance_id(), phase, hash(situation)]
+		var cached: Variant = team_match_data.behaviour_cache.get(key)
+		if cached == null:
+			cached = _resolve_behaviours(team_match_data, athlete, phase, situation)
+			team_match_data.behaviour_cache[key] = cached
+		return (cached as Dictionary).duplicate()
+	return _resolve_behaviours(team_match_data, athlete, phase, situation)
+
+static func _resolve_behaviours(team_match_data: TeamMatchData, athlete: AthleteStats, phase: int, situation: Dictionary) -> Dictionary:
 	if athlete == null:
 		return {}
 	var in_system := bool(situation.get("in_system", true))

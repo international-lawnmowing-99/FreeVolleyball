@@ -43,6 +43,9 @@ var decision_provider: DecisionProvider = DecisionProvider.new()
 ## The optional serve clock (M7b, rule 12.4.4): when a manager turns it on, a serve plan
 ## that took longer than the allowed time is a serve fault.
 var serve_clock_enabled: bool = false
+## Resolved role behaviours while a rally is being played (P2; RallyEngine turns it on and
+## off). Null outside rallies, when lineups and roles may change.
+var behaviour_cache: Variant = null
 ## Match-local role state (M5c). Which system slot each court athlete plays, kept by
 ## `RoleResolver` (a substitute inherits the free slot of their role), and the match's
 ## own role exceptions: between-rally tactic changes such as "our setter now blocks
