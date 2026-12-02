@@ -39,6 +39,15 @@ static func league(double: bool = true, playoff_teams: int = 8, gender: RulesPro
 		format.stages.append({"type": "knockout", "best_of": best_of, "third_place": false})
 	return format
 
+## A national cup: every club, single-match knockout (byes for the top seeds).
+static func cup(gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
+	var format := CompetitionFormat.new()
+	format.id = "cup"
+	format.display_name = "Cup"
+	format.rules_profile = RulesProfile.for_gender(gender)
+	format.stages = [{"type": "knockout", "best_of": 1, "third_place": false}]
+	return format
+
 ## The Olympic tournament: 12 teams in three pools of four, the top two of each pool and the
 ## two best third places to single-match quarter-finals, and a bronze-medal match.
 ## Twelve on the score sheet (an injury replacement 13th is a squad rule for later).
