@@ -7,8 +7,10 @@ class_name BlockAttempt
 const KILL_BLOCK_GRADIENT: float = 0.6
 ## Blocking errors come from the flight (M2c): when the hands meet the ball this close
 ## above the tape, the ball drives them into the net. A badly aligned block (reaching
-## sideways) is caught lower down, so the band widens as squareness falls.
-const NET_TOUCH_BAND: float = 0.2
+## sideways) is caught lower down, so the band widens as squareness falls. Halved in M3b,
+## when squareness started to vary (before, the plan had no primary blocker and it was
+## always 1), which had tripled blocking errors.
+const NET_TOUCH_BAND: float = 0.1
 ## Speed kept by the ball off the block, as a fraction of the attack's speed at the hands,
 ## scaled by how square the hands are (0 = reaching, 1 = square).
 const KILL_REBOUND := Vector2(0.35, 0.6)
@@ -25,7 +27,11 @@ func resolve() -> BlockOutcome:
 	var outcome := BlockOutcome.new()
 	var actual_option: Dictionary = ctx.chosen_set_option
 	var positioning_plan: Dictionary = ctx.defensive_positioning_plan
-	var available_blocker_plans: Array[Dictionary] = SetPlayAnalysis.identify_reachable_blockers(positioning_plan, actual_option)
+	# Judged where the attack actually crosses the block plane (M3b).
+	var ball_z: Variant = null
+	if ctx.attack_flight.has("block_point"):
+		ball_z = (ctx.attack_flight["block_point"] as Vector3).z
+	var available_blocker_plans: Array[Dictionary] = SetPlayAnalysis.identify_reachable_blockers(positioning_plan, actual_option, ball_z)
 	var available_blockers: Array[AthleteStats] = []
 	for blocker_plan in available_blocker_plans:
 		var blocker: AthleteStats = blocker_plan.get("athlete")
@@ -34,12 +40,11 @@ func resolve() -> BlockOutcome:
 	ctx.available_blocker_plans = available_blocker_plans
 	ctx.available_blockers = available_blockers
 
-	var block_alignment: float = 1.0
-	var primary_blocker: Dictionary = positioning_plan.get("primary_blocker", {})
-	if not actual_option.is_empty() and not primary_blocker.is_empty():
-		var target_position: Vector3 = actual_option.get("contact_position", Vector3.ZERO)
-		var planned_position: Vector3 = primary_blocker.get("start_position", Vector3.ZERO)
-		block_alignment = clamp(1.2 - abs(planned_position.z - target_position.z) * 0.18, 0.72, 1.2)
+	# How square the best-placed blocker got (M3b): time to spare means square hands.
+	var best_squareness: float = 0.0
+	for blocker_plan in available_blocker_plans:
+		best_squareness = maxf(best_squareness, float(blocker_plan.get("squareness", 0.0)))
+	var block_alignment: float = lerpf(0.72, 1.2, best_squareness) if not available_blocker_plans.is_empty() else 1.0
 
 	outcome.actor = actor
 	outcome.metadata["action"] = "block"

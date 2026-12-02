@@ -33,6 +33,17 @@ const SPEED_ERROR: float = 0.07
 ## Blockers' hands meet the ball this far into the blocking side.
 const BLOCK_PLANE_DEPTH: float = 0.25
 const DIG_CONTACT_HEIGHT: float = 0.8
+## The hitter's read of the block and defence (M3b): metres of misjudgement per unit of
+## ThreatModel.misread_for, candidate spots, and how spots are scored.
+const READ_ERROR_METRES: float = 1.5
+const TARGET_DEPTHS: Array[float] = [3.5, 5.5, 7.5]
+const TARGET_ACROSS: Array[float] = [-3.6, -1.8, 0.0, 1.8, 3.6]
+const OPEN_SPACE_CAP: float = 6.0
+const BLOCK_SHADOW_PENALTY: float = 3.0
+const BLOCK_HALF_WIDTH: float = 0.45
+## Contact this far above a blocker's reach goes over their hands.
+const OVER_BLOCK_MARGIN: float = 0.15
+const AIM_JITTER: float = 0.8
 
 func resolve() -> AttackOutcome:
 	var outcome := AttackOutcome.new()
@@ -150,16 +161,69 @@ static func _deeper_target(contact: Vector3, target: Vector3) -> Vector3:
 static func error_factor_for(spike_skill: float, set_difficulty: float) -> float:
 	return clampf(1.25 - spike_skill / 100.0, 0.3, 1.25) + clampf(set_difficulty, 0.0, 1.0) * 0.8
 
-## Where the attacker aims, on the floor of the defending half: somewhere between line
-## (same sideline) and cross-court (the far sideline), between the 3 m line and the end
-## line. Drawn in the defending team's frame, so both ends of the court behave alike.
+## Where the attacker aims, on the floor of the defending half (M3b). They read the block
+## and the defence, imperfectly (the read is off by an amount that shrinks with gameRead),
+## and pick the spot that is furthest from the defenders they see, avoiding the shadow of
+## the block unless they can hit over it. Spots are a grid between the 3 m line and the
+## end line, in the defending team's frame so both ends of the court behave alike.
 func _landing_target(contact: Vector3, defending_side: float) -> Vector3:
 	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, defending_side)
-	var cross_amount: float = rng.randf()
-	var z: float = lerpf(contact_local.z, -contact_local.z, cross_amount) + rng.randf_range(-1.0, 1.0)
-	z = clampf(z, -(CourtGeometry.HALF_WIDTH - 0.5), CourtGeometry.HALF_WIDTH - 0.5)
-	var depth: float = rng.randf_range(CourtGeometry.ATTACK_LINE, CourtGeometry.HALF_LENGTH - 1.0)
-	return CourtGeometry.to_world(Vector3(depth, 0.0, z), defending_side)
+	var misread: float = ThreatModel.misread_for(float(actor.gameRead) if actor != null else 1.0) * READ_ERROR_METRES
+	var blockers: Array = _seen_blockers(defending_side, misread)
+	var defenders: Array = _seen_defenders(defending_side, misread)
+	var best := Vector3(CourtGeometry.HALF_LENGTH - 2.0, 0.0, -contact_local.z)
+	var best_score: float = -INF
+	for depth in TARGET_DEPTHS:
+		for across in TARGET_ACROSS:
+			var spot := Vector3(depth, 0.0, across)
+			var score: float = _open_space(spot, defenders) - (BLOCK_SHADOW_PENALTY if _in_block_shadow(contact_local, spot, blockers, contact.y) else 0.0)
+			score += rng.randf_range(0.0, AIM_JITTER)
+			if score > best_score:
+				best_score = score
+				best = spot
+	return CourtGeometry.to_world(best, defending_side)
+
+## The block as the hitter sees it: {"z", "reach"} per blocker in the defending frame.
+func _seen_blockers(defending_side: float, misread: float) -> Array:
+	var seen: Array = []
+	var assignments: Dictionary = ctx.defensive_positioning_plan.get("lane_assignments", {})
+	for blocker_plan in assignments.get(str(ctx.chosen_set_option.get("attack_lane", "middle")), []):
+		var athlete: AthleteStats = blocker_plan.get("athlete")
+		if athlete == null:
+			continue
+		var start: Vector3 = blocker_plan.get("start_position", blocker_plan.get("base_position", Vector3.ZERO))
+		var local: Vector3 = CourtGeometry.to_team_relative(start, defending_side)
+		seen.append({"z": local.z + rng.randfn(0.0, misread), "reach": float(athlete.blockHeight)})
+	return seen
+
+## The back-court defenders as the hitter sees them, in the defending frame.
+func _seen_defenders(defending_side: float, misread: float) -> Array:
+	var seen: Array = []
+	for defender_plan in ctx.defensive_positioning_plan.get("backcourt", []):
+		var base: Vector3 = defender_plan.get("base_position", Vector3.ZERO)
+		var local: Vector3 = CourtGeometry.to_team_relative(base, defending_side)
+		seen.append(Vector2(local.x + rng.randfn(0.0, misread), local.z + rng.randfn(0.0, misread)))
+	return seen
+
+static func _open_space(spot: Vector3, defenders: Array) -> float:
+	var nearest: float = OPEN_SPACE_CAP
+	for defender in defenders:
+		nearest = minf(nearest, (defender as Vector2).distance_to(Vector2(spot.x, spot.z)))
+	return nearest
+
+## Whether a line from the contact to the spot crosses the net where a blocker's hands
+## are, and the hitter can't go over them.
+static func _in_block_shadow(contact_local: Vector3, spot: Vector3, blockers: Array, contact_height: float) -> bool:
+	# contact_local is in the defending frame, so the contact has negative x (other side).
+	var span: float = spot.x - contact_local.x
+	if absf(span) < 0.01:
+		return false
+	var share: float = (BLOCK_PLANE_DEPTH - contact_local.x) / span
+	var z_at_block: float = lerpf(contact_local.z, spot.z, clampf(share, 0.0, 1.0))
+	for blocker in blockers:
+		if absf(z_at_block - float(blocker["z"])) <= BLOCK_HALF_WIDTH and contact_height <= float(blocker["reach"]) + OVER_BLOCK_MARGIN:
+			return true
+	return false
 
 func _serialise_vector3(value: Vector3) -> Dictionary:
 	return {"x": value.x, "y": value.y, "z": value.z}

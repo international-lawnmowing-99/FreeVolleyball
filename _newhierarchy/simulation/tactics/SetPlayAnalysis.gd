@@ -61,8 +61,18 @@ static func evaluate_attacking_options(
 	return options
 
 static func choose_attacking_option(options: Array[Dictionary], team_strategy: TeamStrategy, rng: RandomNumberGenerator) -> Dictionary:
+	return pick_weighted_option(weigh_attacking_options(options, team_strategy), rng)
+
+## Draws one option by its "attack_weight" (from weigh_attacking_options).
+static func pick_weighted_option(weighted_options: Array[Dictionary], rng: RandomNumberGenerator) -> Dictionary:
+	return _weighted_option_choice(weighted_options, "attack_weight", rng)
+
+## Each option with "attack_weight": how likely the setter is to choose it, from its
+## tendency, the team's set distribution preference (spread or feed the best hitter) and
+## how attackable the set is.
+static func weigh_attacking_options(options: Array[Dictionary], team_strategy: TeamStrategy) -> Array[Dictionary]:
 	if options.is_empty():
-		return {}
+		return []
 
 	var preference_for_best: float = 0.55
 	if team_strategy != null:
@@ -80,7 +90,7 @@ static func choose_attacking_option(options: Array[Dictionary], team_strategy: T
 		enriched["attack_weight"] = total_weight
 		weighted_options.append(enriched)
 
-	return _weighted_option_choice(weighted_options, "attack_weight", rng)
+	return weighted_options
 
 static func build_defensive_positioning_plan(
 	team_side: float,
@@ -161,16 +171,21 @@ static func choose_reacting_blocker(positioning_plan: Dictionary, actual_option:
 
 	return best
 
-## KNOWN ISSUE (ROADMAP M3b, must fix before M10b): this drops a blocker whenever the
-## attacker's contact is higher than the blocker's reach, and allows only height / 3 of
-## sideways reach with no time to move. So about 70 % of attacks go unblocked. A blocker
-## should instead be judged on reaching the ball's path at the block plane in time.
-static func identify_reachable_blockers(positioning_plan: Dictionary, actual_option: Dictionary) -> Array[Dictionary]:
+## The blockers who can get their hands to this attack (M3b): those assigned to its lane
+## (or all blockers if none is), each judged on reaching the ball where it crosses the
+## block plane, from the spot the threat model put them in, in the time the set gives them
+## (ThreatModel.lateral_reach). Whether the ball goes over their hands is the block's own
+## check (BlockAttempt). `ball_z` is the ball's world z at the block plane when the attack
+## has been hit; before that, the contact point's z.
+static func identify_reachable_blockers(positioning_plan: Dictionary, actual_option: Dictionary, ball_z: Variant = null) -> Array[Dictionary]:
 	var reachable: Array[Dictionary] = []
 	if positioning_plan.is_empty() or actual_option.is_empty():
 		return reachable
 
 	var contact_position: Vector3 = actual_option.get("contact_position", Vector3.ZERO)
+	var target_z: float = float(ball_z) if ball_z != null else contact_position.z
+	var set_time: float = float(actual_option.get("set_time", 1.0))
+	var attacker: AthleteStats = actual_option.get("attacker", null)
 	var attack_lane: String = str(actual_option.get("attack_lane", "middle"))
 	var lane_assignments: Dictionary = positioning_plan.get("lane_assignments", {})
 	var prioritised_blockers: Array = lane_assignments.get(attack_lane, [])
@@ -182,16 +197,20 @@ static func identify_reachable_blockers(positioning_plan: Dictionary, actual_opt
 		var athlete: AthleteStats = blocker_plan.get("athlete")
 		if athlete == null:
 			continue
-		var start_position: Vector3 = blocker_plan.get("start_position", Vector3.ZERO)
-		var lateral_reach: float = max(float(athlete.height) / 3.0, 0.55)
-		var reaches_lane: bool = abs(contact_position.z - start_position.z) <= lateral_reach
-		var reaches_height: bool = contact_position.y <= float(athlete.blockHeight)
-		if not reaches_lane or not reaches_height:
+		var start_position: Vector3 = blocker_plan.get("start_position", blocker_plan.get("base_position", Vector3.ZERO))
+		var committed_to = blocker_plan.get("committed_to", null)
+		var committed_elsewhere: bool = committed_to != null and committed_to != attacker
+		var lateral_reach: float = ThreatModel.lateral_reach(athlete, set_time, committed_elsewhere)
+		var lane_delta: float = absf(target_z - start_position.z)
+		if lane_delta > lateral_reach:
 			continue
 
 		var enriched_plan: Dictionary = blocker_plan.duplicate(true)
-		enriched_plan["lane_delta"] = abs(contact_position.z - start_position.z)
+		enriched_plan["lane_delta"] = lane_delta
 		enriched_plan["lateral_reach"] = lateral_reach
+		# Square hands when there was time to spare; reaching at full stretch, not.
+		var arm: float = maxf(float(athlete.height) * ThreatModel.ARM_REACH_PER_HEIGHT, 0.1)
+		enriched_plan["squareness"] = clampf((lateral_reach - lane_delta) / arm, 0.0, 1.0)
 		enriched_plan["height_margin"] = float(athlete.blockHeight) - contact_position.y
 		reachable.append(enriched_plan)
 

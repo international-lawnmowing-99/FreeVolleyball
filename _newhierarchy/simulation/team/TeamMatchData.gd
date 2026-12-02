@@ -9,6 +9,9 @@ var team_slot: String
 var court_players: Array[AthleteStats]
 var bench_players: Array[AthleteStats]
 var sideout_rotations: int = 0
+## Where this team's setter has set so far this match, by attack lane ({lane: count}).
+## Opponents read it to adapt their block (M3b, ThreatModel.threats). Match-local.
+var set_lane_history: Dictionary = {}
 ## Designated liberos and the one currently acting (M7 swaps them; M6 brings
 ## the acting libero on court). Empty until M6 designates liberos.
 var liberos: Array[AthleteStats] = []
