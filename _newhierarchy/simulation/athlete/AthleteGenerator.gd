@@ -16,9 +16,9 @@ const AGE_SPREAD := 28
 const PYRAMID_PEAK_AGE := 25.0
 const PYRAMID_SPREAD := 4.5
 const PYRAMID_MAX_AGE := 38
-## Potential (F4 placeholder until A1): athletes keep improving until this age, gaining
-## between these many overall points per year left.
-const DEVELOPMENT_END_AGE := 27
+## Potential: athletes keep improving until AgeingModel.TECHNICAL_GROWTH_END (A1), with
+## between these many overall points of headroom per year left.
+const DEVELOPMENT_END_AGE := AgeingModel.TECHNICAL_GROWTH_END
 const HEADROOM_PER_YEAR_MIN := 0.5
 const HEADROOM_PER_YEAR_MAX := 2.0
 ## Arm-length factor of the current placeholder model ("new new woman").

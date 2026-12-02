@@ -1,0 +1,39 @@
+extends SceneTree
+
+## Prints how a cohort of generated 17-year-olds develops to 37 under AgeingModel (A1):
+## mean jump, speed, stamina, technical skill, game read, overall and potential by age.
+##
+##   godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd
+##   godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500 --seed=3
+
+const NAMES: Array[String] = ["Ana"]
+
+func _initialize() -> void:
+	var cohort_size := 300
+	var seed_value := 1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--cohort="):
+			cohort_size = int(arg.trim_prefix("--cohort="))
+		elif arg.begins_with("--seed="):
+			seed_value = int(arg.trim_prefix("--seed="))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var cohort: Array[AthleteData] = []
+	for _i in range(cohort_size):
+		cohort.append(AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, 17))
+	print("age   jump  speed  stamina  skill  read  overall  potential")
+	for age in range(17, 38):
+		var row := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+		for athlete in cohort:
+			var untyped: Variant = athlete
+			var skill := 0.0
+			for field in AgeingModel.TECHNICAL_FIELDS:
+				skill += float(untyped[field]) / AgeingModel.TECHNICAL_FIELDS.size()
+			var values := [athlete.verticalJump, athlete.speed, athlete.stamina, skill, athlete.gameRead,
+				athlete.overall(), athlete.potential]
+			for i in range(values.size()):
+				row[i] += float(values[i]) / cohort_size
+		print("%3d  %5.3f  %5.2f  %7.3f  %5.1f  %4.2f  %7.1f  %9.1f" % ([age] + row))
+		for athlete in cohort:
+			AgeingModel.age_one_year(athlete, age, rng)
+	quit(0)

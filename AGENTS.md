@@ -11,7 +11,7 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
 | `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim (to move to `presentation/` in R3). |
 | `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline` (R1b's text printer so far). |
-| `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness). Not sim code. |
+| `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness, A1 ageing curves). Not sim code. |
 | `_newhierarchy/tests/` | Headless tests and the runner. |
 | `Scripts/`, `Scenes/` | **Legacy** code: the 3D match scene with its own state machines, old world model, management UI. Reuse assets from it; don't add sim logic to it. |
 | `Data/` | Name lists and `nationsAndPop.txt` (nations, population, codes). |
@@ -137,6 +137,9 @@ godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --human=IT
 # refit the quick match model (M11) to the detailed engine after balance changes
 godot --headless -s res://_newhierarchy/tools/calibration/fit_quick_model.gd -- --matches=24
 godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --nations=VAT --scale=0.3 --detailed
+
+# print how a cohort of 17-year-olds develops and declines to 37 (A1)
+godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
 
 # refresh the global class cache after adding or renaming a class_name, then check for import errors
 godot --headless --editor --quit
