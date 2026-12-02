@@ -18,30 +18,45 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 	team_strategy = _team_strategy
 
 ## The receiver is whoever in the reception formation covers the spot the serve lands
-## on. Only players with the highest receive priority on court take part
+## on: the nearest of `receiver_candidates_for_ball`. When two of them are about equally
+## near, the rally engine lets them call it between them (ReceiverCall, M3c).
+func choose_passer_for_ball(team_match_data: TeamMatchData, ball_position: Vector3, team_side: float) -> AthleteStats:
+	var candidates: Array = receiver_candidates_for_ball(team_match_data, ball_position, team_side)
+	if candidates.is_empty():
+		var players := team_strategy.players_for(team_match_data)
+		return players[0] if not players.is_empty() else null
+	var passer: AthleteStats = candidates[0]["athlete"]
+	var shortest: float = INF
+	for candidate in candidates:
+		if float(candidate["distance"]) < shortest:
+			shortest = float(candidate["distance"])
+			passer = candidate["athlete"]
+	return passer
+
+## The players who may take a serve landing at `ball_position`, each with their distance
+## (metres) from their spot in the reception formation: [{"athlete", "distance"}, ...].
+## Only players with the highest receive priority on court take part
 ## (`TeamMatchData.get_serve_receive_candidates`), and a receiver assigned a zone covers
 ## only that third of the court, unless no receiver covers the landing spot's third.
-func choose_passer_for_ball(team_match_data: TeamMatchData, ball_position: Vector3, team_side: float) -> AthleteStats:
+func receiver_candidates_for_ball(team_match_data: TeamMatchData, ball_position: Vector3, team_side: float) -> Array:
 	var players := team_strategy.players_for(team_match_data)
 	if players.is_empty() or team_match_data == null or ball_position == Vector3.ZERO:
-		return players[0] if not players.is_empty() else null
-
+		return []
 	var landing_local := CourtGeometry.to_team_relative(ball_position, team_side)
 	var receivers: Array[AthleteStats] = _covering_zone(team_match_data, team_match_data.get_serve_receive_candidates(), landing_local)
 	if receivers.is_empty():
 		receivers = players
-	var passer: AthleteStats = receivers[0]
-	var shortest_distance: float = INF
+	var candidates: Array = []
 	for player in receivers:
 		var player_local := CourtGeometry.to_team_relative(
 			team_match_data.get_phase_position_for_player(player, "receive", team_side),
 			team_side
 		)
-		var distance := Vector2(landing_local.x, landing_local.z).distance_squared_to(Vector2(player_local.x, player_local.z))
-		if distance < shortest_distance:
-			shortest_distance = distance
-			passer = player
-	return passer
+		candidates.append({
+			"athlete": player,
+			"distance": Vector2(landing_local.x, landing_local.z).distance_to(Vector2(player_local.x, player_local.z)),
+		})
+	return candidates
 
 ## The receivers whose zone covers the landing spot (`ANY` covers everything), or all
 ## of them if none does.

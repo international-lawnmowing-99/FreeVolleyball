@@ -83,11 +83,16 @@ func test_queued_commands_apply_before_the_next_rally() -> void:
 func test_losing_team_acts_first() -> void:
 	var sim := _sim(12)
 	_play_points(sim, 3)
-	var loser := MatchSimulation.other_slot(sim.last_point_winner_slot)
-	sim.submit_command(MatchCommand.timeout(sim.last_point_winner_slot))
+	var winner := sim.last_point_winner_slot
+	var loser := MatchSimulation.other_slot(winner)
+	sim.submit_command(MatchCommand.timeout(winner))
 	sim.submit_command(MatchCommand.timeout(loser))
 	var applied: Array = sim.play_point().get("commands_before_rally", [])
-	if check_eq(applied.size(), 2, "two timeouts"):
+	# The AI may add a timeout of its own (M7c) when a team is on a run, so check that both
+	# submitted timeouts applied rather than an exact count, and that the team that lost
+	# the point went first.
+	var teams: Array = applied.map(func(command: Dictionary) -> String: return str(command["team"]))
+	if check(teams.has(winner) and teams.has(loser), "both timeouts applied: %s" % str(teams)):
 		check_eq(applied[0]["team"], loser, "the team that lost the point goes first")
 
 func test_invalid_commands_are_refused() -> void:

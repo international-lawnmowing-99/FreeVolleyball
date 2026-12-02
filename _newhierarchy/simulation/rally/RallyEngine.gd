@@ -139,28 +139,45 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 	if true: #how do we decide this?
 		ctx.next_phase = SimEnums.Phase.Set
 
-	var passer = ctx.strategy_for(ctx.team_with_ball).choose_passer_for_ball(
+	# The receivers the roles allow for this spot decide between them who takes it (M3c).
+	var strategy: TeamStrategy = ctx.strategy_for(ctx.team_with_ball)
+	var candidates: Array = strategy.receive_strategy.receiver_candidates_for_ball(
 		ctx.team_with_ball_match_data,
 		ctx.ball_position,
 		ctx.court_side_for(ctx.team_with_ball)
 	)
-	_log_phase(ctx, "pass", "Executing pass.", ctx.team_with_ball, passer)
-	_play_first_contact(ctx, passer, "receive")
+	if candidates.is_empty():
+		var fallback: AthleteStats = strategy.choose_passer_for_ball(ctx.team_with_ball_match_data, ctx.ball_position, ctx.court_side_for(ctx.team_with_ball))
+		_play_first_contact(ctx, fallback, "receive")
+		return ctx
+	# Communication and familiarity have no data yet (ReceiverCall): neutral for now.
+	var call: Dictionary = ReceiverCall.resolve(candidates, rng, ReceiverCall.NEUTRAL, ReceiverCall.NEUTRAL)
+	var call_note := {"receive_call": str(call["call"])}
+	if not (call["contested"] as Array).is_empty():
+		call_note["contested_by"] = (call["contested"] as Array).map(func(a: AthleteStats) -> String: return _athlete_name(a))
+	if call["taker"] == null:
+		_log_phase(ctx, "pass", "Both receivers left it.", ctx.team_with_ball)
+		_ball_lands(ctx, call_note)
+		return ctx
+	_log_phase(ctx, "pass", "Executing pass.", ctx.team_with_ball, call["taker"])
+	_play_first_contact(ctx, call["taker"], "receive", float(call["extra_difficulty"]), call_note)
 	return ctx
 
 ## One first contact (M2d), whoever plays it and whatever sent the ball: the player may
 ## leave a ball the other team sent; otherwise PassAttempt plays it, with its difficulty
 ## read from the incoming ball.
-func _play_first_contact(ctx: RallyState, player: AthleteStats, phase: String) -> void:
+func _play_first_contact(ctx: RallyState, player: AthleteStats, phase: String, extra_difficulty: float = 0.0, note: Dictionary = {}) -> void:
 	if _leaves_ball(ctx, player):
-		_ball_lands(ctx)
+		_ball_lands(ctx, note)
 		return
 	if _touch_fault(ctx, player, phase):
 		return
 	var attempt := PassAttempt.new(player, ctx, rng)
 	attempt.reach_distance = _distance_to_ball(ctx, ctx.team_with_ball_match_data, player, phase == "receive")
 	attempt.forced_miss = ctx.attack_count >= MAX_ATTACKS_PER_RALLY
+	attempt.extra_difficulty = extra_difficulty
 	var outcome := attempt.resolve()
+	outcome.metadata.merge(note, true)
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	var was_cover: bool = ctx.dig_is_cover
@@ -238,7 +255,7 @@ func _flight_landing(flight: Dictionary) -> Dictionary:
 ## Nobody plays the ball, so it comes down. This is the moment a ball going out becomes a
 ## fault: in court, the team on whose side it lands loses the point; out, the team that
 ## touched it last loses it.
-func _ball_lands(ctx: RallyState) -> void:
+func _ball_lands(ctx: RallyState, note: Dictionary = {}) -> void:
 	var flight: Dictionary = ctx.incoming_flight
 	var origin: Vector3 = ctx.ball_position
 	var velocity: Vector3 = Vector3.ZERO
@@ -276,6 +293,7 @@ func _ball_lands(ctx: RallyState) -> void:
 	outcome.metadata["projected_velocity"] = _serialise_vector3(velocity)
 	outcome.metadata["projected_target_position"] = _serialise_vector3(landing)
 	outcome.metadata["projected_flight_time"] = time
+	outcome.metadata.merge(note, true)
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	var other_team: TeamData = ctx.team_with_ball if sender_team == ctx.team_without_ball else ctx.team_without_ball
