@@ -33,6 +33,9 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 4. **Graphics only read records.** Presentation code consumes replay/timeline data and never
    decides outcomes.
 5. **Players act through commands** at legal decision points (between rallies for now).
+   Commands are plain serialisable data (IDs and keys, never object references), and UI code
+   never writes to world objects directly. Multiplayer depends on this and on the other seams
+   in ROADMAP 10.3, so check that list when working on the chunks it names.
 6. **Simulation work should be self-contained**: snapshot in, result out, with no writes to
    shared world objects. This keeps background or threaded simulation possible later (ROADMAP 8.1).
 

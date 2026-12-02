@@ -88,6 +88,7 @@ Rules I suggest committing to:
 | **6. Economy & AI clubs** | Contracts, wages, transfers/free agency, budgets, AI managers that build squads and pick tactics | 3, 5 |
 | **7. Manager game loop & UI** | Career start, inbox/day advance, squad, tactics editor, match day (watch/skip), tables and stats | 1–6 |
 | **8. Persistence, performance, polish** | Save/load of the whole world, multi-season soak tests, profiling, balance passes, retiring the legacy code | all |
+| **9. Multiplayer** (section 10) | Dedicated server, head-to-head matches with live coach shouts, ranked ladder, shared and async career worlds | 7, 8 (seams in 10.3 apply now) |
 
 
 Phases 1–2 and 3–4 can run in parallel once Phase 0 is done.
@@ -223,7 +224,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **M7c. Timeout effect model.** *(Done.)* *`TimeoutEffectModel` (a Resource) is drawn once at new game (`SimulationWorldState.ensure_hidden_traits`, via `WorldBootstrapStage` when given the new game's RNG): normal, mean +0.5 pp, sd 1.5 pp, clamped −3…+5. It is stored in the new `WorldSaveData` (save as binary `.res`; text rounds floats) and in `MatchSaveData`, and never redrawn. Matches take it as `MatchSimulation.timeout_effect` (default: no effect). It applies only to the rally after the timeout, at full strength for runs ≤ 3 and margins ≤ 3, fading to zero by a run of 7 or a margin of 8, times `level_factor`. It is applied by rejection: with probability effect / (1 − q) the rally is re-simulated until the favoured team wins it (q = that team's phase win rate so far), so every rally shown is a real one and a zero effect draws no extra random numbers. The box score records side-out before and after timeouts and after runs of 3+ with no timeout; the harness reports them (`--timeout-effect=PP`). First report with a zero effect (40 matches, after M2b): the calling team sided out about 30 % in its last 4 receives before a timeout and 49–57 % straight after (35 % at gap 30), much like after runs with no timeout (38–58 %) and its overall side-out (48–55 %). Fatigue recovery at a timeout waits for M8. The harness default is now 6 matches per gap (about 110 s) since M2b made rallies longer.* Implement the hidden, per-save timeout effect described in section 8.4. *Done:* the M10 harness reproduces the "sideout looks better after a timeout" pattern even when the drawn effect is zero, and a test checks the drawn value is stored in the save and reused.
 
-- **M7b. DecisionProvider seam.** Route every in-rally choice (serve plan, receiver, set choice, attack type, block commitment) through a provider interface. The AI implementation is the default; a human "arcade" provider is a later experiment. **Optional serve clock:** when a human makes a serve decision, they can turn on a timer that mirrors the 8-second rule (12.4.4). It times only that decision, and if it runs out the serve is a fault (point and service to the opponent). It is off by default, and nothing else between rallies is timed (decision 25).
+- **M7b. DecisionProvider seam.** Route every in-rally choice (serve plan, receiver, set choice, attack type, block commitment) through a provider interface. The AI implementation is the default; a human "arcade" provider is a later experiment. **Optional serve clock:** when a human makes a serve decision, they can turn on a timer that mirrors the 8-second rule (12.4.4). It times only that decision, and if it runs out the serve is a fault (point and service to the opponent). It is off by default, and nothing else between rallies is timed (decision 25). **Multiplayer seam (10.3, rule 3):** let a provider answer "pending" so the engine can stop at a decision point and resume later, rather than blocking.
 
 - **M7d. Forced removals, incomplete teams and default (rules 6.4, 15.7, 15.8, 17.1, 19.4).** Extend `TeamSetLedger` and `MatchSimulation` so a player can be forced off: injured or ill (A3b), expelled or disqualified (P6). The team then goes down the rules' chain until one step works:
 
@@ -261,7 +262,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **R5. 3D athletes (late; visuals are lowest priority).** Write a new `ReplayAthlete` node that reuses the legacy models (placeholders for now), animations and IK but takes keyframes and contact events from the record. No state machine should decide outcomes. Add animation selection per touch type. Carry over the GDD's open 3D bug list as acceptance checks: acceleration and deceleration on direction changes, a cooldown on repeated block jumps, dig IK in the vertical plane, and no diagonal jumps from unfinished transitions.
 
-- **R6. Live "watch" mode.** Simulate one rally, play it back, then wait for commands before the next. Show score, rotation and stats overlays. Re-host the legacy match UI panels (lineups, subs, tactics) so they talk to M7's command queue.
+- **R6. Live "watch" mode.** Simulate one rally, play it back, then wait for commands before the next. Show score, rotation and stats overlays. Re-host the legacy match UI panels (lineups, subs, tactics) so they talk to M7's command queue. **Multiplayer seam (10.3, rule 6):** play a timeline that grows while it plays.
 
 - **R7. Retire legacy match logic.** Once R5 and R6 match the old features, archive the `Scripts/State/*` state machines and the `TeamNode`/`MatchManager` logic.
 
@@ -347,7 +348,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
   - **Staff:** physio, assistant coaches, fitness coach, scouts.
 
-- **E4. Managers as entities.** Each manager (AI or human) is a world entity with tactical preferences (systems, serve/attack style, sub habits) and strategic ones (youth vs stars, rest policy, contract style), plus reputation and a career history. Team behaviour is read from the manager, not the club. Reuse the `TeamLineupWeightProfile` concepts.
+- **E4. Managers as entities.** Each manager (AI or human) is a world entity with tactical preferences (systems, serve/attack style, sub habits) and strategic ones (youth vs stars, rest policy, contract style), plus reputation and a career history. Team behaviour is read from the manager, not the club. Reuse the `TeamLineupWeightProfile` concepts. **Multiplayer seams (10.3, rules 2 and 7):** any number of managers can be human, and standing orders are stored on the manager as data.
 
 - **E5. AI manager decisions.** Implement squad building, choosing a system per squad, lineup and rest rotation, and season goals, all driven by the manager's preferences.
 
@@ -361,7 +362,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **G2. Management hub.** Add the calendar, inbox/news, a "continue" button that advances to the next event, and stop conditions (a match day, an offer arrives).
 
-- **G3. Squad & player screens.** Add the squad list, player profile with attribute history, and scouting with fog of war on other players' attributes.
+- **G3. Squad & player screens.** Add the squad list, player profile with attribute history, and scouting with fog of war on other players' attributes. **Multiplayer seam (10.3, rule 5):** mark hidden data so a per-manager view can leave it out.
 
 - **G4. Tactics.** Integrate the System/Role editor into the club flow, save systems per team, and assign a system per match.
 
@@ -371,7 +372,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 ### Phase 8 — Persistence, performance, polish
 
-- **P1. Save/load.** Serialize the whole world: athletes, team strategies, stadiums, the date, and standings in every competition. Use IDs instead of object references, versioned migrations, and a replay storage policy (keep only the user's matches?). Saving mid-match should store a `MatchSimulation` snapshot (seed, timeline so far, rotations, states), which the sim/replay split makes small. Add autosave. *Done:* save, load, advance a season, and the result matches a run that never saved.
+- **P1. Save/load.** Serialize the whole world: athletes, team strategies, stadiums, the date, and standings in every competition. Use IDs instead of object references, versioned migrations, and a replay storage policy (keep only the user's matches?). Saving mid-match should store a `MatchSimulation` snapshot (seed, timeline so far, rotations, states), which the sim/replay split makes small. Add autosave. *Done:* save, load, advance a season, and the result matches a run that never saved. **Multiplayer seam (10.3, rule 8):** a save loads headless with no UI state.
 
 - **P2. Performance.** Profile a full world season, set a time budget per in-game day, and run independent matches on the `WorkerThreadPool`, with background pre-simulation (section 8). Then consider moving the rally engine to a native extension (section 8).
 
@@ -463,6 +464,28 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 27. **No simultaneous contacts for now.** Rule 9.1.2 is avoided by never resolving an action into one; P7 revisits it near the end.
 
 28. **Temperament and sanctions come late** (P6), with delays bundled in. In-match injuries (A3b), forced removals and incomplete teams (M7d), every net fault (M6b), screening (M6c) and per-competition rules (F8, C2) are planned.
+
+### Answered 2026-12-02: multiplayer (section 10)
+
+29. **Three modes:** head-to-head matches, a shared career world, and async leagues. No hotseat.
+
+30. **Strangers can play**, so the server owns the world and every result; clients only send commands and receive views (10.2).
+
+31. **Hosting is both:** a community dedicated server anyone can run, and optionally an official server with a global ladder.
+
+32. **Human against human is live**, with a decision clock between rallies and in-rally **coach shouts** that the opponent also hears. This is the use case for M7b's arcade seam (decision 10). Quicker speeds with fewer interjections are available (10.4).
+
+33. **Head-to-head teams** come from a shared world, a career club on the server, or a points budget built from any world (including a squad uploaded from a saved game), with separate options to clear injuries and form. Results can count for a ranked ladder.
+
+34. **The calendar advances by ready-up or by the league's admin.** No server clock.
+
+35. **An absent manager is covered by AI** with their standing orders, then sacked after an absence the league sets.
+
+36. **Clients run on desktop, web and mobile**, so the transport is WebSocket over TLS.
+
+37. **Communication is preset phrases;** free text only where a server's admin turns it on.
+
+38. **Build late, keep the seams now** (10.3).
 
 ## 6. Still open
 
@@ -712,3 +735,158 @@ Setting rules in `TeamSet.gd`, for decision 20 and section 6:
 
 **Still in use, so they stay:** `Scenes/debugCube.tscn`, `debugCylinder.tscn` and `debugSphere.tscn` are debug markers in `Scenes/MatchScene/MatchScene.tscn`, and `Scenes/new new woman import.tscn` (with `.gd`) is the athlete model in `Scenes/MatchScene/Athlete/Athlete.tscn`. Archive the markers with the scene shell (R4). The model is a placeholder asset (decision 2).
 
+
+
+## 10. Multiplayer
+
+Planned 2026-12-02 from a question-and-answer session (decisions 29–38). Multiplayer is built **late**, after Phase 7 and the save/performance work in Phase 8, but the seams in 10.3 apply **now**, to the chunks they name, so nothing built in the meantime blocks it.
+
+### 10.1 What multiplayer means here
+
+Three modes, in build order:
+
+1. **Head-to-head match.** Two managers play one match against each other, online. Teams come from a shared world (clubs or nations), a manager's career club on that server, or a **custom team built on a points budget** from any world (the default world, the server's world, or a squad uploaded from either player's saved game). Before the match the two sides can agree to **clear injuries** and, separately, to **clear form**, to even things up. Matches can count towards a **ranked ladder**.
+
+2. **Shared career world.** Several managers each take a job (club or national team) in one world, like a Football Manager network game. Every other job is held by an AI manager (E4). Human clubs meet in the same leagues and cups.
+
+3. **Async league.** The same shared world, played over days or weeks. Managers log in when they like and leave orders. The world advances when the league's admin says so (10.5).
+
+Players can be **strangers** (public servers), so the design assumes any client may be modified. Clients run on **desktop, web and mobile**.
+
+Not planned: hotseat (several people on one computer), a server clock that advances the world on a timer, and free-text chat on public servers.
+
+### 10.2 Architecture: the server owns everything
+
+```
+ client (desktop / web / mobile)            server (headless Godot build)
+ ┌────────────────────────────┐  commands   ┌──────────────────────────────────────────┐
+ │ UI · replay player (R2–R5) │ ──────────▶ │ validate ▶ command journal ▶ simulation  │
+ │ holds only its own view    │ ◀────────── │ per-manager views, fog of war filtered   │
+ └────────────────────────────┘  views and  └──────────────────────────────────────────┘
+                                 timelines
+```
+
+- **The server is a headless export of this same project.** It runs the simulation exactly as single player does. One server process hosts several *rooms*: head-to-head matches and career worlds.
+
+- **Clients are thin.** They send commands (M7's `MatchCommand` and its world-level equivalents) and receive *views*: the slice of the world their manager is allowed to see, plus match timelines (R1) streamed event by event. A client never simulates anything that decides an outcome. This is the "graphics only read records" rule (section 2) stretched across a network.
+
+- **Why not lockstep?** Lockstep is the classic approach for deterministic games: every machine runs the same simulation and only commands are exchanged, which saves bandwidth and server load. It is the wrong fit here for three reasons. (a) Every client would hold the whole world, including the opponent's hidden data (scouted attributes, standing orders, the hidden timeout effect), and the code is GPL, so a modified client could simply read it. (b) Strangers need a referee that no player controls. (c) Determinism across machines isn't guaranteed: browser (WebAssembly), ARM phones and x86 desktops can differ in the last bit of `sin`, `exp` or `pow`, and one bit is enough to make two worlds drift apart. Determinism still pays off on the server, where one machine replays its own command journal (below).
+
+- **Command journal.** The server records every accepted command with its *logical position* (date, match ID, set, rally, decision index), never the wall-clock time it arrived. A world is its last save plus its journal: replaying the journal from the save must give the identical world (F6's determinism, extended). This gives crash recovery, audits of disputed results, and bug reports that reproduce exactly.
+
+- **Transport: WebSocket over TLS (`wss://`) everywhere.** Browsers can't open raw UDP connections, so one WebSocket server serves desktop, web and mobile alike. A manager game sends little data (a rally's timeline is a few kilobytes) and doesn't need UDP's low latency. Use Godot's `WebSocketPeer` with our own small, versioned message protocol rather than Godot's high-level RPCs, which are tied to node paths in the scene tree (against sim rule 1) and expose more surface than a public server should. Decode with `JSON` or with `bytes_to_var` *without* objects (never `allow_objects = true`), cap message sizes and rate-limit each connection.
+
+- **Hosting: both.** Anyone can run a **community dedicated server** (one download, one command). Optionally an **official server** run by the project adds accounts and a global ranked ladder. Community servers can register with an optional public server list; players can also join by address or invite code. Each server's admin is trusted for that server's rooms. A server needs a TLS certificate for web clients (Let's Encrypt or a reverse proxy); the server guide (N13) covers this.
+
+- **Versions.** Client and server compare protocol and timeline (R1) versions in the handshake and refuse to pair if they differ.
+
+### 10.3 Seams to keep now
+
+Each rule names the chunk it attaches to. They cost little now and are expensive to retrofit.
+
+1. **Every human input is a serialisable command.** Already true for `MatchCommand` (athlete keys, not objects). Keep it true for everything Phase 7's UI does to the world (training plans, transfer offers, tactics, lineups, contract talks): the UI builds a command, the sim validates it and returns a reason string when it refuses, then applies it. UI code never writes to world objects directly. Add `to_dict()`/`from_dict()` and a round-trip test as each command type appears. Free-text fields such as `MatchCommand.reason` are for logs only and never reach another player. *(M7, Phase 7 G-chunks, E1, E2.)*
+
+2. **No singleton "the player".** There's no global "the human's team" (the legacy `PlayerChoiceState` pattern). The world holds managers (E4), each flagged human or AI with an owner ID, and any number can be human. *(E4, G1, G2.)*
+
+3. **The rally engine can stop and resume at a decision point.** When M7b routes in-rally choices through `DecisionProvider`, the engine shouldn't assume a provider answers immediately. Let a provider return "pending" so the engine can save its place and continue when the answer arrives (`advance_to_next_decision()`), instead of blocking inside a loop. Live shouts (N5) and the human arcade provider both depend on this; a server can't block one room while it waits for a player. *(M7b.)*
+
+4. **Inputs have a logical position, not a time.** Commands carry (date, match, set, rally, decision index), and the RNG never draws differently because of when something arrived, only because of what arrived and at which logical position. *(M7, M7b, C1.)*
+
+5. **Hidden information is marked as hidden.** Scouting fog (G3), other managers' standing orders and tactics, the hidden timeout effect (M7c) and AI intentions must be identifiable in the data, so a per-manager view can leave them out. *(G3, M7c, E4, E5.)*
+
+6. **The replay player accepts a growing timeline.** R2 and R6 should play a timeline that gets events appended while it plays (streaming), not only a complete one. *(R1, R2, R6.)*
+
+7. **Standing orders are data.** A manager's preferences for what to do when they aren't there to decide (lineup rules, sub habits, "timeout after a run of 3") are stored on the manager entity and read by the AI. Single player uses them for quick-sim; multiplayer uses them for offline managers and quick matches. *(E4, E5, M7.)*
+
+8. **Saves are server-portable.** P1's save format must load headless with no UI state, so a server can host a world started as a single-player career. *(P1.)*
+
+### 10.4 Matches between two humans
+
+- **Live, with a decision clock.** Both managers watch the same streamed timeline. Between rallies each can submit commands (subs, timeouts, tactic changes) until a short decision clock runs out (default about 10 s, a room setting). This replaces decision 25's "between-rally decisions wait for the player", which stays true in single player. A timeout pauses the clock for its length, as in a real match.
+
+- **Coach shouts during the rally.** A manager can shout an instruction from a **fixed catalogue**: "Use the pipe!", "Go to the middle!", "Tip it!", "Serve short!", "Serve at number 7!", "Watch the pipe!", "Commit on the middle!" and so on. This is the in-rally "arcade" input that M7b's `DecisionProvider` seam was kept open for (decision 10).
+  - *Effect:* a shout biases the shouting team's provider at the next matching decision (the setter's choice, the serve plan, a blocker's commitment). How much depends on the athlete (game read, and later composure and chemistry), so it is advice, not remote control.
+  - *It is heard.* The opponent sees and hears every shout as it happens, and their players' perception (M3b) can use it: shouting "use the pipe!" tells the blockers where the set is going. The opponent can counter-shout ("watch the pipe!"). Whether to shout is a gamble.
+  - *Timing:* the server simulates the rally one decision at a time (seam 3), in step with playback. Clients play about 0.3–0.5 s behind the server, and each decision has a short window for shouts to arrive, so both players get the same chance despite different connection speeds. A shout counts at the first decision whose window it reaches, and the server records it at that logical position (seam 4).
+  - *Limits:* a cooldown (one shout per team per rally, as a starting value) and diminishing effect from repeating the same shout.
+
+- **Match speeds** (both managers agree, or the league sets it):
+  - **Full:** every rally watched, live shouts, decision clock between rallies.
+  - **Quick:** condensed playback (key rallies only, or the rest at high speed). Shouts become an *emphasis* that starts with the next rally and fades over a few rallies, so rallies can be computed whole. Commands only at set breaks, in timeouts, or when a manager calls a pause (limited number).
+  - **Instant:** standing orders only (seam 7); both see the result and can watch the replay afterwards.
+
+- **Disconnects.** The team is run by its AI assistant using standing orders until the manager reconnects (with a session token) within a grace period. The match never waits. Phones drop connections often, so this path is normal, not an edge case.
+
+- **Points-budget teams.** The server prices every athlete from their attributes with one public price function, rising in every attribute, and a squad must fit the budget. Squads uploaded from a local save are untrusted: the server re-prices them from the uploaded numbers and rejects values outside the generator's ranges (W2, A4). Because the price rises with every attribute, editing a save to inflate a player only makes them more expensive, so the budget keeps an uploaded team fair. "Clear injuries" and "clear form" are two separate toggles; fatigue always starts fresh.
+
+### 10.5 The shared career world
+
+- **Seats.** A world has a number of human seats. A new human takes a vacant job or applies for one through the job market (E6). Every other job is AI.
+
+- **Advancing the calendar.** Each league picks one of:
+  - **Ready-up:** every human clicks *continue*, and the day advances when all are ready (or after a ready timeout the admin sets). Best for live sessions.
+  - **Admin advances:** the league's admin advances the world, by a day or to a date, for example once a week. This is the async mode: managers log in between advances, leave orders and check results. Automatic deadlines are a possible later addition.
+
+- **Match days.** Every match on a day is simulated on the server, in the background where nothing a human can still do affects it (section 8.1). A human may watch their own match live (full or quick speed). Two humans who are both online can play their match live (10.4); otherwise it is played from standing orders. Under ready-up, the day ends when every live match has finished.
+
+- **Absence.** A human who isn't there is covered by an AI assistant following their standing orders. After an absence the league sets (in days of real time or in in-game matches), they are sacked and the job goes to the market (E6) for a human or an AI.
+
+- **The server owns the save.** Clients keep nothing authoritative. The admin can export the world, import it into another server, or start a server world from a single-player career save (seam 8).
+
+### 10.6 Players and community
+
+- **Accounts per server.** A community server keeps its own accounts (name, password hash, session tokens). The official server adds the global ladder. Linking accounts across servers is out of scope.
+
+- **Ranked ladder.** A rating per manager per server (Glicko-2, which copes better than Elo with players who play rarely), matchmaking by rating, and fixed ranked rules: points-budget teams, an agreed speed, no clearing toggles that only one side wants.
+
+- **Communication.** Preset phrases everywhere ("Good game!", the shout catalogue). Free-text chat only on servers whose admin turns it on, for friend leagues. Every player can always mute or block another, and can report to the server's admin, who can kick and ban.
+
+- **Spectators (later).** Read-only viewers of a live match, with a delay so they can't relay standing orders or tactics to the opponent in time to matter.
+
+### 10.7 Chunks (Phase 9)
+
+Seams (10.3) are folded into the chunks they name and need no chunk of their own, except N0.
+
+- **N0. Command journal replay test (can be done any time).** Serialise every `MatchCommand` submitted during a seeded match, then rebuild the match from seed + journal and require the same timeline hash. Add `to_dict()`/`from_dict()` to `MatchCommand`. *Done:* the test passes, and a round-trip test covers every command type.
+
+- **N1. Dedicated server shell.** A headless server export preset and entry script, a room manager, and an in-process loopback "client" that plays a head-to-head match through the message layer with no network. *Done:* a headless test plays a full match between two loopback clients.
+
+- **N2. Protocol & transport.** The versioned message schema, a WebSocket (`wss://`) transport, a handshake with version checks, session tokens, reconnect and resume, size limits and rate limits. *Done:* two headless clients on localhost play a match; killing and reconnecting one mid-match resumes it under AI cover.
+
+- **N3. Accounts.** Per-server registration and login, password hashing, tokens, mute and block lists. *Done:* tests for register, login, a bad password and token expiry.
+
+- **N4. Head-to-head match, full speed.** Lobby and invite codes, team choice from the server's world, streamed timeline playback (seam 6), the between-rally decision clock, AI cover on disconnect, the result screen. Depends on R6, M7, N2.
+
+- **N5. Live coach shouts.** The shout catalogue, the resumable rally (seam 3, from M7b), decision windows and the playback buffer, shouts shown to both sides, the perception hook for the listening team (M3b), cooldown and diminishing effect. *Done:* seeded tests show "use the pipe!" raising pipe sets and "watch the pipe!" raising pipe blocks, and shouts land at the same logical position whatever the simulated lag.
+
+- **N6. Match speeds & standing orders.** Quick and instant speeds, shout-as-emphasis, standing-order editing in the UI (the data comes from seam 7).
+
+- **N7. Points-budget teams.** The price function, the team builder (from any world: default, server, uploaded save), server-side re-pricing and range checks, and the clear-injuries and clear-form toggles. *Done:* a doctored upload is either rejected or priced over budget.
+
+- **N8. Ranked ladder.** Glicko-2 ratings, matchmaking, ranked rules, leaderboards.
+
+- **N9. Shared career world.** Career rooms with seats, joining and applying, per-manager views (seam 5), every Phase 7 action as a command (seam 1), ready-up and admin advance, the server-owned save. Depends on Phase 7, P1, P2, N2.
+
+- **N10. Live career match days.** Concurrent human matches on a match day, live head-to-head between online humans, standing orders otherwise, the day completing when live matches end.
+
+- **N11. Absence, AI cover and vacancies.** The AI assistant from standing orders, the league's absence limit, sacking and handing the job to E6's market.
+
+- **N12. Async leagues.** Leaving orders between advances, admin tools (advance by a day or to a date), a "what happened since you were last here" summary.
+
+- **N13. Server list, official server and server guide.** Optional registration with a public list, join by address or invite code, a guide for running a community server (TLS, backups, updates), and the official server's operations.
+
+- **N14. Chat & moderation.** Preset phrases, free-text chat as an admin option, reporting, kick and ban.
+
+- **N15. Web & mobile clients.** Web export (single-threaded build, `wss://` only), mobile layouts for the management and match screens, and reconnect behaviour when a phone sleeps or changes network.
+
+- **N16. Spectators (later).** Delayed, read-only match viewing.
+
+Suggested order: N0 now; then, after Phase 7 and P1–P2, N1 → N2 → N3 → N4 → N5 → N6 → N7 → N8 (head-to-head is complete and testable with strangers); then N9 → N10 → N11 → N12; N13–N15 run alongside wherever they're needed; N16 last.
+
+### 10.8 Still open
+
+1. **Shout catalogue and effect sizes.** Which shouts, how strongly each biases a decision, and how much the listening team gains. Calibrate with M10's harness once N5 exists.
+2. **Decision clock length** and the number of pauses in quick matches.
+3. **The price function** for points-budget teams, and the default budget.
+4. **Whether the official server runs at all**, and if so who pays for it and who moderates it.
+5. **Notifications for async leagues** (email or push when the admin advances) are out of scope until N12 shows they're needed.
