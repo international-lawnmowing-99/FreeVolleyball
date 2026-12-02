@@ -6,10 +6,9 @@ extends RefCounted
 ## move up and down between tiers.
 ##
 ## Matches are played by a `play` Callable(home id, away id, game key) -> set scores, as in
-## CompetitionRunner: detailed_play() uses MatchSimulation for every match (decision 4),
-## which is far too slow for a whole world today (see tools/season/run_season.gd);
-## rating_play() is a quick stand-in from squad strength for tests and previews until P2
-## or M11 make the full season affordable.
+## CompetitionRunner: detailed_play() uses MatchSimulation, quick_play() the fast
+## QuickMatchModel (M11), and policy_play() mixes them as decided on 2026-12-02: full
+## detail only for the leagues (and cup matches) of human managers' clubs.
 ##
 ## Not on the calendar yet: matches have no dates (C1 can schedule the rounds once the
 ## world loop exists).
@@ -90,32 +89,35 @@ static func detailed_play(world: SimulationWorldState, season_seed: int) -> Call
 	var rules: RulesProfile = RulesProfile.for_gender(world.generation_settings.gender if world.generation_settings != null else RulesProfile.Gender.MEN)
 	return CompetitionRunner.simulated_play(teams, rules, season_seed)
 
-## A quick stand-in for tests and previews: each set is won by the stronger squad with a
-## chance from the gap in squad strength (WorldGenerator.overall of the best seven), with
-## plausible set scores. Seeded per game, so it is deterministic. Not a match model.
-static func rating_play(world: SimulationWorldState, season_seed: int) -> Callable:
-	var strength := {}
+## The quick model (M11) for every match: seeded per game, deterministic.
+static func quick_play(world: SimulationWorldState, season_seed: int) -> Callable:
+	var teams := {}
 	for club in world.clubs:
-		var players: Array = club.team.matchPlayers.duplicate()
-		players.sort_custom(func(x: AthleteStats, y: AthleteStats) -> bool: return WorldGenerator.overall(x) > WorldGenerator.overall(y))
-		var total := 0.0
-		for athlete in players.slice(0, 7):
-			total += WorldGenerator.overall(athlete)
-		strength[club.id] = total / maxf(1.0, minf(7.0, players.size()))
+		teams[club.id] = club.team
+	var rules: RulesProfile = RulesProfile.for_gender(world.generation_settings.gender if world.generation_settings != null else RulesProfile.Gender.MEN)
 	return func(home: String, away: String, game_key: String) -> Array:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = absi(hash("%d|%s" % [season_seed, game_key]))
-		var chance := 1.0 / (1.0 + exp(-(float(strength[home]) - float(strength[away])) / 4.0))
-		var sets: Array = []
-		var won := Vector2i.ZERO
-		while won.x < 3 and won.y < 3:
-			var deciding := won.x == 2 and won.y == 2
-			var target := 15 if deciding else 25
-			var loser_points := rng.randi_range(target - 12, target - 2)
-			if rng.randf() < chance:
-				sets.append(Vector2i(target, loser_points))
-				won.x += 1
-			else:
-				sets.append(Vector2i(loser_points, target))
-				won.y += 1
-		return sets
+		return QuickMatchModel.play(teams[home], teams[away], rules, absi(hash("%d|%s" % [season_seed, game_key])))
+
+## The world's play policy (decision 2026-12-02): every match in a league that has a human
+## manager's club, and any match a human manager's club plays (cups), in full detail; every
+## other match with the quick model.
+static func policy_play(world: SimulationWorldState, season_seed: int) -> Callable:
+	var detailed := detailed_play(world, season_seed)
+	var quick := quick_play(world, season_seed)
+	var in_detail := {}
+	for nation_id in world.leagues_by_nation:
+		for league in world.leagues_by_nation[nation_id]:
+			var watched := false
+			for club in league.clubs:
+				watched = watched or club.team.isHuman
+			if watched:
+				for club in league.clubs:
+					in_detail[club.id] = true
+	var human := {}
+	for club in world.clubs:
+		if club.team.isHuman:
+			human[club.id] = true
+	return func(home: String, away: String, game_key: String) -> Array:
+		if (in_detail.has(home) and in_detail.has(away)) or human.has(home) or human.has(away):
+			return detailed.call(home, away, game_key)
+		return quick.call(home, away, game_key)

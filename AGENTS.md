@@ -128,8 +128,11 @@ godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 
 # generate a world and time it (W2–W5): the full world takes about 150 s
 godot --headless -s res://_newhierarchy/tools/world/generate_world.gd -- --scale=0.3 --nations=BRA,ITA,USA
 
-# play a domestic season (C3); --detailed uses the full match sim (about 8 s a match)
+# play a domestic season (C3): quick model by default; --detailed uses the full match sim
 godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --scale=0.3
+godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --human=ITA-C001   # the play policy, full world (~6.5 min)
+# refit the quick match model (M11) to the detailed engine after balance changes
+godot --headless -s res://_newhierarchy/tools/calibration/fit_quick_model.gd -- --matches=24
 godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --nations=VAT --scale=0.3 --detailed
 
 # refresh the global class cache after adding or renaming a class_name, then check for import errors

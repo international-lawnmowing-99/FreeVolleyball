@@ -246,7 +246,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **M10b. Calibration target bands.** Do this only once the gameplay chunks (M2–M8) are in. Commit target bands as a curve against strength gap, not single numbers: men's elite side-out ≈ 65–70 % for evenly matched teams, falling for the weaker team as the gap grows (but staying high, since receiving is an advantage), plus an upset rate at each gap. Fail the test when results drift outside the bands, then tune the engine to fit.
 
-- **M11. Fast-sim fidelity (deferred, only if needed).** Build this only if P2 shows detailed simulation of every match is too slow. It would be a statistical match model (point-by-point, rotation-aware, driven by aggregated team ratings) fitted to M10's output. *Done:* the distributions match within tolerance, and the season time budget is met.
+- **M11. Fast-sim fidelity.** *(Done, first version; needed per decision 39. `simulation/match/QuickMatchModel.gd`: point by point and rotation-aware, side-out chance from a logistic curve of the receiving six's passing and front-row attack against the serving six's server, block and defence, fitted to the detailed engine by `tools/calibration/fit_quick_model.gd` (3,492 rallies: bias -0.026, slope 0.020, 49 % side-out at an even gap). About 4 ms a match. On fresh pairings it agrees with the detailed winner in 10 of 12 and plays slightly more sets (4.2 vs 3.7), so it separates teams a little less than the engine; refit after M10b. `SeasonRunner.quick_play` and `policy_play`. Tests: `tests/match/quick_match_test.gd`.)* Build this only if P2 shows detailed simulation of every match is too slow. It would be a statistical match model (point-by-point, rotation-aware, driven by aggregated team ratings) fitted to M10's output. *Done:* the distributions match within tolerance, and the season time budget is met.
 
 ### Phase 2 — Replay contract & presentation
 
@@ -411,7 +411,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 3. **Use real names** for nations and competitions for now.
 
-4. **Simulate every match in detail.** Scale down (M11) only when profiling shows it's too slow.
+4. **Simulate every match in detail.** Scale down (M11) only when profiling shows it's too slow. *(Revised 2026-12-02, see decision 39: profiling showed it, so only human managers' leagues are simulated in detail.)*
 
 5. **Managers are entities** with tactical and strategic preferences. They can move between jobs or be sacked. Depending on game mode, a manager can run a club and a national team at once. The national job can be offered on performance, assigned automatically, or turned off (E4–E6, G1). This replaces the process flow's "separate coaches, maybe for the sequel".
 
@@ -486,6 +486,8 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 37. **Communication is preset phrases;** free text only where a server's admin turns it on.
 
 38. **Build late, keep the seams now** (10.3).
+
+39. **Only the human managers' leagues are simulated in detail** (2026-12-02). Every match in a league that has a human manager's club, and every match a human manager's club plays (cups), uses MatchSimulation; everything else uses the quick model (M11). Profiling: a detailed match is about 1.5 s in background mode, so a full world's season in detail would take about 26 hours; under this policy it takes about 6.5 minutes (`SeasonRunner.policy_play`).
 
 ## 6. Still open
 
