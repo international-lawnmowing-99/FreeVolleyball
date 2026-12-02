@@ -445,6 +445,26 @@ match fingerprint identical; behaviour changes only once the new model reproduce
    - *Fingerprint:* it changes, because lineups change (see the commit).
 6. **M5i. First real flexibility.** A test where the setter blocks middle and defends left must
    produce those positions and blocker choices. Add editor support for template + exceptions.
+   *(Done.)*
+   - *Setter flexibility:* `tests/system/role_flexibility_test.gd` gives the setter
+     `block_lane` MIDDLE and `defensive_slot` LEFT, plus two rotation exceptions (whoever
+     is in 3 swaps sides with the setter). In every rotation the setter starts at the middle
+     of the net, is first in line for the middle lane, is the blocker chosen against a middle
+     attack, and digs left back. A seeded match plays through with it.
+   - *Systems:* `RoleTemplates.four_two_system()` (setters set only from the front row) joins
+     the 5-1 and 6-2. `RoleTemplates.systems()` is the editor's list.
+     `RoleLineupValidator` accepts two primary setters when exactly one is in the back row,
+     and the preview draws only the setter who sets.
+   - *Editing as roles plus exceptions:* `TeamSystem.set_role_changes`, `use_template`,
+     `clear_rotation_changes` and `overridden_fields`. In the legacy system editor:
+     - an "Edit roles (all rotations)" toggle edits each slot's role;
+     - each card has a template picker and a "Reset this rotation" button;
+     - a `*` marks a rotation that differs from the role.
+   - *Editor rules relaxed:* the editor's old pre-role rules (Set excludes Receive and Attack,
+     Block excludes Defend, one setter per system) are gone, and the validators advise
+     instead (2.8). The only hard rule left is no back-row block when editing one rotation.
+   - *Editor tests:* a separate Godot process drives the editor scene
+     (`tests/framework/system_editor_probe.gd`).
 
 After M5i, the M7 command queue can carry behaviour changes between rallies with no further
 model work.

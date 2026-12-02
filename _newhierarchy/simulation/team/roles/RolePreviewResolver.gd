@@ -13,9 +13,18 @@ const Role = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefini
 static func build_phase(rotation: int, phase: String, system: TeamSystem, in_system: bool = true) -> Array[Dictionary]:
 	var tactical: RoleTacticalSystem = system.tactical_positions if system != null and system.tactical_positions != null else DefaultSystem.new()
 	var output: Array[Dictionary] = []
+	var all_instructions: Array[Dictionary] = []
+	for slot in range(6):
+		all_instructions.append(system.instructions_for(slot, rotation, role_phase(phase), in_system) if system != null else {})
+	var setting_slot := _setting_slot(all_instructions)
 	for slot in range(6):
 		var physical_position := TeamSystem.physical_position(slot, rotation)
-		var instructions := system.instructions_for(slot, rotation, role_phase(phase), in_system) if system != null else {}
+		var instructions := all_instructions[slot]
+		var drawn := instructions
+		if phase == "set" and slot != setting_slot and Role.has_responsibility(instructions, "set"):
+			# Another primary setter (the front-row one in a 6-2) attacks instead.
+			drawn = instructions.duplicate()
+			drawn.set_priority = Role.SetPriority.NONE
 		var start: Vector3 = CourtCoordinates.ROTATION_ANCHORS.get(physical_position, Vector3(7.0, 0.0, 0.0))
 		output.append({
 			"slot": slot + 1,
@@ -23,9 +32,23 @@ static func build_phase(rotation: int, phase: String, system: TeamSystem, in_sys
 			"role_name": instructions.get("role_name", "Unassigned"),
 			"instructions": instructions,
 			"start": start,
-			"target": _target_for(phase, start, physical_position, instructions, tactical)
+			"target": _target_for(phase, start, physical_position, drawn, tactical)
 		})
 	return output
+
+## The slot that sets when the pass is good: the primary setter, the back-row one first
+## when there are two (as `RoleResolver.setter_for` decides). −1 if there is none.
+static func _setting_slot(all_instructions: Array[Dictionary]) -> int:
+	var first := -1
+	for slot in range(all_instructions.size()):
+		var instructions := all_instructions[slot]
+		if not Role.has_responsibility(instructions, "set"):
+			continue
+		if not CourtCoordinates.is_front_court(int(instructions.physical_position)):
+			return slot
+		if first < 0:
+			first = slot
+	return first
 
 ## The exception phase a preview phase belongs to.
 static func role_phase(phase: String) -> int:
