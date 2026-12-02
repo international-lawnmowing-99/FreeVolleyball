@@ -341,6 +341,11 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	_record_ball_touch(ctx, outcome, "set", ctx.team_with_ball, ctx.team_without_ball)
 	_log_action(ctx, "SET", outcome, ctx.team_with_ball)
 	ctx.incoming_flight = {}
+	if not outcome.terminal and ctx.team_with_ball_match_data != null:
+		# What the opponents get to see of this setter's habits (M3b).
+		var lane := str(ctx.chosen_set_option.get("attack_lane", "middle"))
+		var history: Dictionary = ctx.team_with_ball_match_data.set_lane_history
+		history[lane] = int(history.get(lane, 0)) + 1
 	if str(outcome.metadata.get("result", "")) == AttemptResults.SET_IMPERFECT_OVER_NET:
 		ctx.incoming_flight = _flight_from_record(set_origin, outcome, ctx.team_with_ball)
 		_send_over_as_free_ball(ctx)
@@ -737,16 +742,40 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteStats = null) ->
 		ctx.strategy_for(ctx.team_with_ball)
 	)
 	ctx.set_options = _refine_set_options_for_pass(ctx.set_options)
-	ctx.chosen_set_option = SetPlayAnalysisScript.choose_attacking_option(ctx.set_options, ctx.strategy_for(ctx.team_with_ball), rng)
+	var blocking_side: float = ctx.court_side_for(ctx.team_without_ball)
+	var blocking_strategy: TeamStrategy = ctx.strategy_for(ctx.team_without_ball)
 	ctx.defensive_positioning_plan = SetPlayAnalysisScript.build_defensive_positioning_plan(
-		ctx.court_side_for(ctx.team_without_ball),
+		blocking_side,
 		ctx.team_without_ball_match_data,
-		ctx.strategy_for(ctx.team_without_ball),
+		blocking_strategy,
 		ctx.set_options
 	)
+	# M3b: the setter reads each option against the block it would meet; the blockers read
+	# the threats and move to them.
+	var lane_blockers: Dictionary = ThreatModel.blockers_by_lane(ctx.defensive_positioning_plan)
+	ctx.set_options = ThreatModel.setter_view(ctx.set_options, setter, ctx.last_toucher, lane_blockers, rng)
+	ctx.set_options = SetPlayAnalysisScript.weigh_attacking_options(ctx.set_options, ctx.strategy_for(ctx.team_with_ball))
+	ctx.chosen_set_option = SetPlayAnalysisScript.pick_weighted_option(ctx.set_options, rng)
+	if not ctx.defensive_positioning_plan.is_empty() and not ctx.set_options.is_empty():
+		var option_threats: Array[float] = ThreatModel.threats(
+			ctx.set_options, lane_blockers, _blocking_read(ctx.defensive_positioning_plan),
+			ctx.team_with_ball_match_data.set_lane_history, rng)
+		ThreatModel.apply_to_plan(ctx.defensive_positioning_plan, ctx.set_options, option_threats,
+			blocking_strategy.block_commit_tendency if blocking_strategy != null else 1.0, blocking_side)
 	ctx.chosen_blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)
 
 	_emit_step(ctx, _set_assessment_summary(ctx))
+
+## How well the blocking team reads the setter: its blockers' mean gameRead.
+func _blocking_read(plan: Dictionary) -> float:
+	var total: float = 0.0
+	var count: int = 0
+	for blocker_plan in plan.get("blockers", []):
+		var athlete: AthleteStats = blocker_plan.get("athlete")
+		if athlete != null:
+			total += float(athlete.gameRead)
+			count += 1
+	return total / float(count) if count > 0 else 1.0
 
 func _set_assessment_summary(ctx: RallyState) -> String:
 	if ctx.chosen_set_option.is_empty():
