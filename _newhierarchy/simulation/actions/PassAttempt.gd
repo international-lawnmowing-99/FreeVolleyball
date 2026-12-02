@@ -97,11 +97,13 @@ const READABILITY := {"serve": 1.0, "attack": 0.9, "block": 0.3, "free_ball": 1.
 var reach_distance: float = 0.0
 ## Set by the engine when the rally has hit its length cap: the ball goes down.
 var forced_miss: bool = false
+## Added to the ball's difficulty, e.g. after two receivers collide (ReceiverCall).
+var extra_difficulty: float = 0.0
 
 func resolve() -> AttemptOutcome:
 	var outcome: AttemptOutcome = AttemptOutcome.new()
 	var ball: Dictionary = describe_incoming(ctx.incoming_flight, ctx.ball_velocity)
-	var difficulty: float = difficulty_for(ball)
+	var difficulty: float = clampf(difficulty_for(ball) + extra_difficulty, 0.0, 1.0)
 	var touch_chance: float = 0.0 if forced_miss or actor == null else touch_chance_for(actor, ball, reach_distance)
 	var touch_roll: float = rng.randf()
 
