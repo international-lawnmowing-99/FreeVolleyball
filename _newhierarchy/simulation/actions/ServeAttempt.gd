@@ -83,7 +83,7 @@ func resolve() -> ServeOutcome:
 	var target := Vector3(attack_target.x, 0.0, attack_target.z)
 	var top_speed: float = top_speed_for(type_name, float(actor.serve) if actor != null else 50.0)
 	var intended: Vector3 = intended_velocity(origin, target, top_speed * float(SPEED_FRACTION[aggression_name]),
-		float(AIMED_CLEARANCE[aggression_name]), gravity_scale)
+		float(AIMED_CLEARANCE[aggression_name]), gravity_scale, ctx.rules.net_height)
 
 	var error_factor: float = _error_factor(type_name, aggression_name)
 	var actual: Vector3 = BallFlight.perturbed(
@@ -92,7 +92,7 @@ func resolve() -> ServeOutcome:
 		rng.randfn(0.0, AZIMUTH_ERROR * error_factor),
 		1.0 + rng.randfn(0.0, SPEED_ERROR * error_factor)
 	)
-	var flight: Dictionary = BallFlight.judge(origin, actual, gravity_scale, RallyEngine.NET_HEIGHT, RECEIVE_CONTACT_HEIGHT)
+	var flight: Dictionary = BallFlight.judge(origin, actual, gravity_scale, ctx.rules.net_height, RECEIVE_CONTACT_HEIGHT)
 
 	outcome.metadata["flight_origin"] = _serialise_vector3(origin)
 	outcome.metadata["gravity_scale"] = gravity_scale
@@ -181,10 +181,11 @@ static func top_speed_for(serve_type: String, serve_skill: float) -> float:
 
 ## The launch the server means to make: through the aimed point over the net if they can
 ## hit that hard, otherwise at the speed they have (the clearance is then the result).
-static func intended_velocity(origin: Vector3, target: Vector3, speed: float, aimed_clearance: float, gravity_scale: float) -> Vector3:
+static func intended_velocity(origin: Vector3, target: Vector3, speed: float, aimed_clearance: float, gravity_scale: float,
+		net_height: float = RulesProfile.DEFAULT_NET_HEIGHT) -> Vector3:
 	var to_net: float = (BallFlight.NET_X - origin.x) / (target.x - origin.x) if absf(target.x - origin.x) > 1e-4 else 0.5
 	var net_point: Vector3 = origin.lerp(target, clampf(to_net, 0.05, 0.95))
-	net_point.y = RallyEngine.NET_HEIGHT + BallFlight.BALL_RADIUS + aimed_clearance
+	net_point.y = net_height + BallFlight.BALL_RADIUS + aimed_clearance
 	var through: Vector3 = BallFlight.velocity_through(origin, net_point, target, gravity_scale)
 	if through != Vector3.ZERO and through.length() <= speed:
 		return through
@@ -192,7 +193,7 @@ static func intended_velocity(origin: Vector3, target: Vector3, speed: float, ai
 	# gets over the tape, otherwise lofted.
 	var usable: float = maxf(speed, BallFlight.minimum_speed(origin, target, gravity_scale) * 1.01)
 	var flat: Vector3 = BallFlight.velocity_for_speed(origin, target, usable, false, gravity_scale)
-	var crossing: Dictionary = BallFlight.net_crossing(origin, flat, RallyEngine.NET_HEIGHT, gravity_scale)
+	var crossing: Dictionary = BallFlight.net_crossing(origin, flat, net_height, gravity_scale)
 	if not crossing.is_empty() and float(crossing["clearance"]) >= aimed_clearance:
 		return flat
 	var lofted: Vector3 = BallFlight.velocity_for_speed(origin, target, usable, true, gravity_scale)

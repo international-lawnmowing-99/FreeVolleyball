@@ -9,3 +9,6 @@ extends Resource
 ## reused for every match of this save. Save as binary (.res): text .tres rounds
 ## floats slightly, and a resumed game should replay exactly.
 @export var timeout_effect: TimeoutEffectModel
+
+## Men's or women's volleyball for the whole world (F8), chosen at new game.
+@export var gender: RulesProfile.Gender = RulesProfile.Gender.MEN

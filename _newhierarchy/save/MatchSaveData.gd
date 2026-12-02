@@ -14,3 +14,5 @@ extends Resource
 ## The save's hidden timeout effect the match is using (M7c), so a resumed
 ## match keeps it.
 @export var timeout_effect: TimeoutEffectModel
+## The rules the match is played under (F8).
+@export var rules: RulesProfile

@@ -176,7 +176,7 @@ func resolve() -> AttemptOutcome:
 		_:
 			landing_local.y = OVERPASS_CONTACT_HEIGHT
 			reception_target = CourtGeometry.to_world(landing_local, side)
-			ball_max_height = maxf(_standard_pass_max_height(reception_target), RallyEngine.NET_HEIGHT + 0.5)
+			ball_max_height = maxf(_standard_pass_max_height(reception_target), ctx.rules.net_height + 0.5)
 
 	# The ball must rise off the platform, however high the contact.
 	ball_max_height = maxf(ball_max_height, ctx.ball_position.y + 0.3)

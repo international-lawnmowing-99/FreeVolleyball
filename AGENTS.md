@@ -65,8 +65,9 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
   the blocking team's right.
 - **Rotations:** `TeamMatchData.court_players` is kept in position order. Index 0 is position 1,
   the server. `rotate_on_sideout()` moves P2 into P1, P3 into P2, … and P1 into P6.
-- **Net height** is currently the constant `RallyEngine.NET_HEIGHT = 2.43` (men's). F8 makes it
-  follow the gender chosen at new game (2.43 m men's, 2.24 m women's).
+- **Rules come from the match's `RulesProfile`** (F8): net height (2.43 m men's, 2.24 m
+  women's, from the world's gender), match format, per-set limits and squad size. In a rally read
+  `ctx.rules`; in a match, `MatchSimulation.rules`. Never add a rulebook number as a constant.
 
 ### Known geometry issues (don't build on these; fix them deliberately)
 - **(Fixed.)** The sim now uses real dimensions: 9 m from net to end line, 9 m wide, attack line at

@@ -15,6 +15,10 @@ var nationsText:Array[String] = []
 ## take it from here. Null until drawn or loaded.
 var timeout_effect: TimeoutEffectModel
 
+## Men's or women's volleyball (F8). Chosen once at new game (G1) and never changed;
+## it picks the base RulesProfile for every match in this world.
+var gender: RulesProfile.Gender = RulesProfile.Gender.MEN
+
 
 
 func _init() -> void:
@@ -26,13 +30,25 @@ func ensure_hidden_traits(rng: RandomNumberGenerator) -> void:
 	if timeout_effect == null:
 		timeout_effect = TimeoutEffectModel.draw(rng)
 
+## The rules a match in `competition` is played under (F8). Competitions (C2) will
+## carry their own overrides; until then the kinds are "" (an ordinary match on the
+## world's base profile) and "fivb_senior_event" (14-player squads, two liberos).
+func rules_for_competition(competition: String = "") -> RulesProfile:
+	match competition:
+		"fivb_senior_event":
+			return RulesProfile.fivb_senior_event(gender)
+		_:
+			return RulesProfile.for_gender(gender)
+
 func create_save_data() -> WorldSaveData:
 	var save := WorldSaveData.new()
+	save.gender = gender
 	save.timeout_effect = timeout_effect
 	return save
 
 func apply_save_data(save: WorldSaveData) -> void:
 	timeout_effect = save.timeout_effect
+	gender = save.gender
 
 func LoadText():
 	var f = FileAccess.open("res://Data/firstNames.txt", FileAccess.READ)

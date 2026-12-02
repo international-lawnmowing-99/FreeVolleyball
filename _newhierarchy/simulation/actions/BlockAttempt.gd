@@ -70,11 +70,11 @@ func resolve() -> BlockOutcome:
 		return outcome
 
 	# The attack's flight decides whether the hands can get to the ball at all.
-	var block_point: Vector3 = ctx.attack_flight.get("block_point", Vector3(0.0, RallyEngine.NET_HEIGHT + 0.5, 0.0))
+	var block_point: Vector3 = ctx.attack_flight.get("block_point", Vector3(0.0, ctx.rules.net_height + 0.5, 0.0))
 	var highest_reach: float = 0.0
 	for blocker in available_blockers:
 		highest_reach = maxf(highest_reach, float(blocker.blockHeight))
-	var height_over_tape: float = block_point.y - RallyEngine.NET_HEIGHT
+	var height_over_tape: float = block_point.y - ctx.rules.net_height
 	outcome.metadata["ball_height_at_block"] = block_point.y
 	outcome.metadata["highest_reach"] = highest_reach
 	if block_point.y - BallFlight.BALL_RADIUS > highest_reach:

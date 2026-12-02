@@ -181,9 +181,10 @@ func finish(score_data: Dictionary) -> MatchResult:
 		result.set_scores.append(Vector2i(int(set_score["a"]), int(set_score["b"])))
 	var sets_won: Dictionary = score_data.get("sets_won", {})
 	result.winner_slot = ""
-	if int(sets_won.get("a", 0)) >= 3:
+	var sets_to_win := int(score_data.get("sets_to_win", 3))
+	if int(sets_won.get("a", 0)) >= sets_to_win:
 		result.winner_slot = "a"
-	elif int(sets_won.get("b", 0)) >= 3:
+	elif int(sets_won.get("b", 0)) >= sets_to_win:
 		result.winner_slot = "b"
 	return result
 

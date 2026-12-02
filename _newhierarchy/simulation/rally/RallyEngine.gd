@@ -10,7 +10,6 @@ var workflow_log: SimulationEventLog
 ## When true, rally step messages are also printed to stdout (debug scenes).
 var echo_to_console: bool = false
 
-const NET_HEIGHT: float = 2.43
 const CONTACT_HEIGHT_MARGIN: float = 0.35
 const GRAVITY: float = 9.8
 const RECEIVE_CONTACT_HEIGHT: float = 0.9

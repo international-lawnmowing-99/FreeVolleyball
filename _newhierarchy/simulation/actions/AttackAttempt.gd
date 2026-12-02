@@ -54,13 +54,13 @@ func resolve() -> AttackOutcome:
 	var defending_side: float = ctx.court_side_for(ctx.team_without_ball)
 	var contact: Vector3 = chosen_option.get("contact_position", Vector3.ZERO)
 	if contact == Vector3.ZERO:
-		contact = CourtGeometry.to_world(Vector3(1.0, RallyEngine.NET_HEIGHT + 0.35, 0.0), attacking_side)
+		contact = CourtGeometry.to_world(Vector3(1.0, ctx.rules.net_height + 0.35, 0.0), attacking_side)
 	var target: Vector3 = _landing_target(contact, defending_side)
 	# Forward momentum from the approach adds a little (docs/spike-contact.md, step 7).
 	var share: float = float(chosen_option.get("horizontal_share", SpikeJump.FRONT_HORIZONTAL_SHARE))
 	var speed: float = (BASE_SPEED + SPEED_PER_SKILL * clampf(spike_skill / 100.0, 0.0, 1.2)) * rng.randf_range(0.9, 1.0) \
 		+ SpikeJump.momentum_speed_bonus(actor, share)
-	var intended: Vector3 = intended_velocity(contact, target, speed, SPIKE_GRAVITY_SCALE)
+	var intended: Vector3 = intended_velocity(contact, target, speed, SPIKE_GRAVITY_SCALE, ctx.rules.net_height)
 	var error_factor: float = error_factor_for(spike_skill, set_difficulty)
 	var actual: Vector3 = BallFlight.perturbed(
 		intended,
@@ -68,7 +68,7 @@ func resolve() -> AttackOutcome:
 		rng.randfn(0.0, AZIMUTH_ERROR * error_factor),
 		1.0 + rng.randfn(0.0, SPEED_ERROR * error_factor)
 	)
-	var flight: Dictionary = BallFlight.judge(contact, actual, SPIKE_GRAVITY_SCALE, RallyEngine.NET_HEIGHT, DIG_CONTACT_HEIGHT)
+	var flight: Dictionary = BallFlight.judge(contact, actual, SPIKE_GRAVITY_SCALE, ctx.rules.net_height, DIG_CONTACT_HEIGHT)
 
 	outcome.actor = actor
 	outcome.metadata["action"] = "spike"
@@ -126,19 +126,20 @@ func resolve() -> AttackOutcome:
 ## comfortably; else as hard as they can deeper along the same line (a hard ball from a
 ## contact off the net has to go long to get over); else slower, which arcs the ball over;
 ## and as a last resort a roll shot just over the tape.
-static func intended_velocity(contact: Vector3, target: Vector3, speed: float, gravity_scale: float) -> Vector3:
+static func intended_velocity(contact: Vector3, target: Vector3, speed: float, gravity_scale: float,
+		net_height: float = RulesProfile.DEFAULT_NET_HEIGHT) -> Vector3:
 	var targets: Array[Vector3] = [target, _deeper_target(contact, target)]
 	for speed_scale in SPEED_STEPS:
 		for aim in targets:
 			var shot: Vector3 = BallFlight.velocity_for_speed(contact, aim, speed * speed_scale, false, gravity_scale)
 			if shot == Vector3.ZERO:
 				continue
-			var crossing: Dictionary = BallFlight.net_crossing(contact, shot, RallyEngine.NET_HEIGHT, gravity_scale)
+			var crossing: Dictionary = BallFlight.net_crossing(contact, shot, net_height, gravity_scale)
 			if not crossing.is_empty() and float(crossing["clearance"]) >= MIN_HARD_CLEARANCE:
 				return shot
 	var to_net: float = (BallFlight.NET_X - contact.x) / (target.x - contact.x) if absf(target.x - contact.x) > 1e-4 else 0.5
 	var over_tape: Vector3 = contact.lerp(target, clampf(to_net, 0.05, 0.95))
-	over_tape.y = maxf(RallyEngine.NET_HEIGHT + BallFlight.BALL_RADIUS + ROLL_SHOT_CLEARANCE, contact.y + 0.1)
+	over_tape.y = maxf(net_height + BallFlight.BALL_RADIUS + ROLL_SHOT_CLEARANCE, contact.y + 0.1)
 	var roll: Vector3 = BallFlight.velocity_through(contact, over_tape, target, gravity_scale)
 	if roll != Vector3.ZERO:
 		return roll

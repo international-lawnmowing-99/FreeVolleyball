@@ -8,6 +8,9 @@ var team_a:TeamData
 var team_b:TeamData
 
 var score: Score
+## The rules this match is played under (F8): net height, match format, per-set limits
+## and squad size. Fixed for the whole match.
+var rules: RulesProfile
 
 var serving_team: TeamData
 var team_a_match_data: TeamMatchData
@@ -68,12 +71,17 @@ var echo_to_console: bool = false:
 		if rally_engine != null:
 			rally_engine.echo_to_console = value
 
-func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: SimulationEventLog = null) -> void:
+func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: SimulationEventLog = null,
+		_rules: RulesProfile = null) -> void:
 	team_a = _team_a
 	team_b = _team_b
 	workflow_log = _workflow_log
+	rules = _rules if _rules != null else RulesProfile.new()
+	var rules_problem := rules.validate()
+	if not rules_problem.is_empty():
+		push_error("MatchSimulation: unplayable rules profile '%s': %s" % [rules.profile_id, rules_problem])
 
-	score = Score.new(team_a, team_b)
+	score = Score.new(team_a, team_b, rules)
 
 	if _seed != -1:
 		rng.seed = _seed
@@ -84,9 +92,12 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 	team_a_match_data.team_slot = "a"
 	team_b_match_data = TeamMatchData.new(team_b)
 	team_b_match_data.team_slot = "b"
+	for match_data in [team_a_match_data, team_b_match_data]:
+		match_data.limit_squad(rules.max_squad_size)
 	rally_engine = RallyEngine.new(rng, workflow_log)
 	stats_recorder = MatchStatsRecorder.new(team_a, team_b)
 	command_queue = MatchCommandQueue.new(team_a_match_data, team_b_match_data)
+	command_queue.rules = rules
 	condition_tracker = MatchConditionTracker.new(team_a_match_data, team_b_match_data)
 	point_break_stage = PointBreakStage.new(workflow_log)
 	set_review_stage = SetReviewStage.new(workflow_log)
@@ -143,8 +154,10 @@ func points_for_slot(slot: String) -> int:
 func current_set_number() -> int:
 	return score.previous_set_scores.size() + 1
 
+## True in the deciding set (the fifth of a best of 5, the third of a best of 3). The
+## name predates F8's RulesProfile.
 func is_fifth_set() -> bool:
-	return current_set_number() == 5
+	return rules.is_deciding_set(current_set_number())
 
 func play_point() -> Dictionary:
 	if match_over:
@@ -253,10 +266,11 @@ func _create_rally_context() -> RallyState:
 	state.team_a = team_a
 	state.team_b = team_b
 	state.set_number = score.previous_set_scores.size() + 1
+	state.rules = rules
 	state.team_a_points = int(score.points.get(team_a, 0))
 	state.team_b_points = int(score.points.get(team_b, 0))
 	state.team_a_initial_side = team_a_initial_side
-	if state.set_number == 5 and team_a_fifth_set_side == 0.0:
+	if rules.is_deciding_set(state.set_number) and team_a_fifth_set_side == 0.0:
 		team_a_fifth_set_side = -1.0 if rng.randf() < 0.5 else 1.0
 	state.team_a_fifth_set_side = team_a_fifth_set_side
 	var serving_match_data: TeamMatchData = _team_match_data_for(serving_team)
@@ -501,7 +515,7 @@ func _run_set_break() -> void:
 	var set_number := current_set_number()
 	if set_number == 1:
 		first_server_of_set = serving_team
-	elif set_number == 5:
+	elif rules.is_deciding_set(set_number):
 		first_server_of_set = team_a if rng.randf() < 0.5 else team_b
 	else:
 		first_server_of_set = team_b if first_server_of_set == team_a else team_a
@@ -584,6 +598,7 @@ func create_save_data() -> MatchSaveData:
 	save.rally_replays = rally_replays.duplicate(true)
 	save.match_events = match_events().duplicate(true)
 	save.timeout_effect = timeout_effect
+	save.rules = rules
 	#save.team_a_rotation_index = team_a_state.rotation_index
 	#save.team_b_rotation_index = team_b_state.rotation_index
 

@@ -100,6 +100,19 @@ func set_lineup(six: Array[AthleteStats]) -> void:
 			bench_players.append(athlete)
 	_sync_rotation_positions()
 
+## Cuts the match squad to the score sheet's size (F8, rule 4.1.1): the six on court
+## stay and the bench is cut from its end. Club squads can be bigger than a score
+## sheet; picking *which* bench players dress is a manager choice that arrives with G5,
+## so for now the bench order (the lineup strategy's) decides.
+func limit_squad(max_squad_size: int) -> void:
+	var bench_room: int = maxi(max_squad_size - court_players.size(), 0)
+	while bench_players.size() > bench_room:
+		var dropped: AthleteStats = bench_players.pop_back()
+		liberos.erase(dropped)
+
+func squad_size() -> int:
+	return court_players.size() + bench_players.size()
+
 func is_libero(athlete: AthleteStats) -> bool:
 	return liberos.has(athlete)
 

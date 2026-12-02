@@ -20,6 +20,8 @@ var ledgers: Dictionary = {}
 var events: Array[Dictionary] = []
 ## True while the match is between sets; SET_LINEUP is only legal then.
 var at_set_break: bool = true
+## The match's rules (F8), for each set's ledgers. MatchSimulation sets it.
+var rules: RulesProfile = RulesProfile.new()
 
 ## Athlete key -> system slot at the start of the match, so a starter coming back
 ## (e.g. at the end of a double sub) can take up their own role again.
@@ -36,8 +38,8 @@ func ledger(slot: String) -> TeamSetLedger:
 	return ledgers.get(slot)
 
 func start_set(set_number: int, team_a_data: TeamMatchData, team_b_data: TeamMatchData) -> void:
-	ledgers["a"] = TeamSetLedger.new(set_number, team_a_data.court_players)
-	ledgers["b"] = TeamSetLedger.new(set_number, team_b_data.court_players)
+	ledgers["a"] = TeamSetLedger.new(set_number, team_a_data.court_players, rules)
+	ledgers["b"] = TeamSetLedger.new(set_number, team_b_data.court_players, rules)
 
 ## The slot a starter had at the start of the match (for a starter returning to their
 ## spot), or KEEP_OUTGOING_SLOT for anyone else.

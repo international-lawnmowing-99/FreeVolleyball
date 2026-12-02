@@ -9,6 +9,8 @@ var server:AthleteStats
 var team_a: TeamData
 var team_b: TeamData
 var set_number: int = 1
+## The match's rules (F8): net height, the deciding set and when ends change in it.
+var rules: RulesProfile = RulesProfile.new()
 var team_a_points: int = 0
 var team_b_points: int = 0
 var team_a_initial_side: float = -1.0
@@ -86,12 +88,12 @@ var rally_over: bool = false
 
 func court_side_for(team: TeamData) -> float:
 	var team_a_side: float = team_a_initial_side
-	if set_number >= 2 and set_number <= 4 and set_number % 2 == 0:
-		team_a_side *= -1.0
-	elif set_number >= 5:
+	if rules.is_deciding_set(set_number):
 		team_a_side = team_a_fifth_set_side if team_a_fifth_set_side != 0.0 else team_a_initial_side
-		if max(team_a_points, team_b_points) >= 8:
+		if max(team_a_points, team_b_points) >= rules.deciding_set_switch_at:
 			team_a_side *= -1.0
+	elif set_number % 2 == 0:
+		team_a_side *= -1.0
 
 	if team == team_a:
 		return team_a_side

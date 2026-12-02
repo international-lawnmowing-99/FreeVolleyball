@@ -5,7 +5,10 @@ extends RefCounted
 ## for them. A new ledger starts every set.
 ##
 ## Substitution rules (FIVB 15.5–15.7, regular substitutions only):
-## - At most SUBSTITUTIONS_PER_SET players come in per set.
+## - At most `rules.substitutions_per_set` players come in per set (or any number when
+##   the profile allows unlimited substitutions).
+## With `rules.re_entry_rules` off, any bench player may replace any court player.
+## Otherwise:
 ## - A starter (one of the six that began the set) may leave once and come back
 ##   once, and only in place of the player who replaced them, so they return to
 ##   their own spot in the rotation.
@@ -17,9 +20,12 @@ extends RefCounted
 ## (the UI, the AI, tests) can show why. M6 extends it with libero and rotation
 ## checks; exceptional (injury) substitutions are not modelled yet.
 
-## Per-set limits. F8's RulesProfile will supply these per competition.
-const SUBSTITUTIONS_PER_SET := 6
-const TIMEOUTS_PER_SET := 2
+## Per-set limits and whether the re-entry rules apply, from the match's RulesProfile
+## (F8). A ledger built without one uses the FIVB defaults (6 substitutions, 2 timeouts).
+var rules: RulesProfile
+
+## What substitutions_left() reports when the profile sets no limit.
+const UNLIMITED_LEFT := 999
 
 var set_number: int = 1
 var substitutions_used: int = 0
@@ -34,16 +40,20 @@ var starters_returned: Dictionary = {}
 ## Substitute keys that have come on this set.
 var substitutes_entered: Dictionary = {}
 
-func _init(_set_number: int = 1, starting_six: Array[AthleteStats] = []) -> void:
+func _init(_set_number: int = 1, starting_six: Array[AthleteStats] = [], _rules: RulesProfile = null) -> void:
 	set_number = _set_number
+	rules = _rules if _rules != null else RulesProfile.new()
 	for athlete in starting_six:
 		starters.append(MatchStatsRecorder.athlete_key(athlete))
 
+## Substitutions still allowed this set; a large number when unlimited.
 func substitutions_left() -> int:
-	return SUBSTITUTIONS_PER_SET - substitutions_used
+	if rules.has_unlimited_substitutions():
+		return UNLIMITED_LEFT
+	return rules.substitutions_per_set - substitutions_used
 
 func timeouts_left() -> int:
-	return TIMEOUTS_PER_SET - timeouts_used
+	return rules.timeouts_per_set - timeouts_used
 
 func is_starter(key: String) -> bool:
 	return starters.has(key)
@@ -65,6 +75,8 @@ func validate_substitution(court: Array[AthleteStats], bench: Array[AthleteStats
 		return "%s is not on the bench" % _name(incoming)
 	if liberos.has(outgoing) or liberos.has(incoming):
 		return "liberos are replaced by libero changes, not substitutions"
+	if not rules.re_entry_rules:
+		return ""
 
 	var out_key := MatchStatsRecorder.athlete_key(outgoing)
 	var in_key := MatchStatsRecorder.athlete_key(incoming)
@@ -108,7 +120,7 @@ func record_timeout() -> void:
 	timeouts_used += 1
 
 func copy() -> TeamSetLedger:
-	var other := TeamSetLedger.new(set_number)
+	var other := TeamSetLedger.new(set_number, [], rules)
 	other.substitutions_used = substitutions_used
 	other.timeouts_used = timeouts_used
 	other.starters = starters.duplicate()

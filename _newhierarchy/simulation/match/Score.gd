@@ -1,22 +1,24 @@
 extends RefCounted
 class_name Score
 
-## The match score: points in the current set, sets won and the finished sets. Sets 1–4
-## go to 25 and the fifth to 15, each won by 2; the first to 3 sets wins the match.
-## Moved here from the legacy `Scenes/Score.gd` (decision 2026-12-01), unchanged in
-## behaviour. Side switches live in `RallyState`, not here.
+## The match score: points in the current set, sets won and the finished sets. The
+## targets come from the match's RulesProfile (F8): by default sets 1–4 go to 25 and the
+## fifth to 15, each won by 2, and the first to 3 sets wins the match. Moved here from
+## the legacy `Scenes/Score.gd` (decision 2026-12-01). Side switches live in `RallyState`.
 
 var previous_set_scores := []
 
 var team_a: TeamData
 var team_b: TeamData
+var rules: RulesProfile
 
 var points := {}
 var sets_won := {}
 
-func _init(a: TeamData, b: TeamData) -> void:
+func _init(a: TeamData, b: TeamData, _rules: RulesProfile = null) -> void:
 	team_a = a
 	team_b = b
+	rules = _rules if _rules != null else RulesProfile.new()
 
 	points[team_a] = 0
 	points[team_b] = 0
@@ -36,13 +38,8 @@ func award_point(team: TeamData) -> Dictionary:
 
 	points[team] += 1
 
-	# Fifth set
-	if sets_won[team_a] == 2 and sets_won[team_b] == 2:
-		if points[team] >= 15 and points[team] >= points[other] + 2:
-			return _win_set(team)
-
-	# Sets 1–4
-	elif points[team] >= 25 and points[team] >= points[other] + 2:
+	var target := rules.points_for_set(current_set_number())
+	if points[team] >= target and points[team] >= points[other] + rules.lead_needed:
 		return _win_set(team)
 
 	return {"type": "point"}
@@ -59,7 +56,7 @@ func _win_set(team: TeamData) -> Dictionary:
 	points[team_a] = 0
 	points[team_b] = 0
 
-	if sets_won[team] >= 3:
+	if sets_won[team] >= rules.sets_to_win:
 		return {
 			"type": "match_over",
 			"winner": team
@@ -70,10 +67,14 @@ func _win_set(team: TeamData) -> Dictionary:
 		"winner": team
 	}
 
+## The set being played (1-based).
+func current_set_number() -> int:
+	return previous_set_scores.size() + 1
+
 func get_match_winner() -> TeamData:
-	if sets_won[team_a] >= 3:
+	if sets_won[team_a] >= rules.sets_to_win:
 		return team_a
-	elif sets_won[team_b] >= 3:
+	elif sets_won[team_b] >= rules.sets_to_win:
 		return team_b
 	else:
 		push_error("no winner, but queried")
@@ -88,5 +89,6 @@ func serialise() -> Dictionary:
 	return {
 		"points": {"a": points[team_a], "b": points[team_b]},
 		"sets_won": {"a": sets_won[team_a], "b": sets_won[team_b]},
-		"previous_set_scores": set_scores
+		"previous_set_scores": set_scores,
+		"sets_to_win": rules.sets_to_win
 	}
