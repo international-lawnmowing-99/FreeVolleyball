@@ -256,7 +256,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **R2. 2D replay helper.** Turn `CourtMiniMap` into a timeline player that steps event by event (play, pause, scrub) and draws players and ball. It reads only the `MatchTimeline`. Its job is to show what the sim is doing without needing the 3D work.
 
-- **R3. Presentation adapter scaffold.** Fill `presentation/adapters` with `MatchPlaybackController` (a clock and the current record), which emits events to views. `simulation_scene.gd` becomes a thin debug UI on top of it.
+- **R3. Presentation adapter scaffold.** *(Controller done. `presentation/adapters/MatchPlaybackController.gd`: a clock over a `MatchTimeline` with play, pause, speed (negative plays backwards), seek, step, `event_reached` and `time_changed` signals, and `state_at(t)`, a pure function of the timeline giving the current event, score, the ball on its trajectory and every player moved between snapshots (the R8 rule: seeking and playing agree, tested). It follows a timeline that grows while it plays (seam 6). **Not done:** moving `simulation_scene.gd` and `CourtMiniMap` onto it, which needs the UI checked by eye; that and R2 go together. Tests: `tests/replay/playback_controller_test.gd`.)* Fill `presentation/adapters` with `MatchPlaybackController` (a clock and the current record), which emits events to views. `simulation_scene.gd` becomes a thin debug UI on top of it.
 
 - **R4. 3D court replay, ball only.** Port the court and camera (`CameraController`) and drive `Ball` from the trajectory parameters in the record.
 
