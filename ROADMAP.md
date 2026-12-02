@@ -304,7 +304,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - The GDD's timing notes conflict slightly. Confirm the real cycle when this chunk is implemented: FIVB moved the World Championship to a two-year cycle in odd years from 2025. Keep the cycle in data so it's easy to correct.
 
-- **C6. Rankings.** A national ranking points system (Elo-like or similar to the real one), plus club coefficients if needed for seeding.
+- **C6. Rankings.** *(Done for national teams. `simulation/competition/WorldRanking.gd`, modelled on the FIVB World Ranking: the points gap (x 8/1000) shifts a standard normal cut at -1.06, -0.394, 0, 0.394, 1.06 into the probabilities of 0-3 ... 3-0 (values -2, -1.5, -1, +1, +1.5, +2); the expected result is their weighted sum, and each team moves by (actual - expected) x match weight / 8, zero-sum. Match weights are data (friendly 10 up to Olympics 50); the constants should be checked against the current FIVB document. Club coefficients are not built (not needed for seeding yet). Tests: `tests/competition/world_ranking_test.gd`.)* A national ranking points system (Elo-like or similar to the real one), plus club coefficients if needed for seeding.
 
 ### Phase 5 — Athlete lifecycle
 
