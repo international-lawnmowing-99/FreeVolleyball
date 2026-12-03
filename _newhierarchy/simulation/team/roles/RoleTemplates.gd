@@ -45,6 +45,8 @@ static func setter() -> PlayerRoleDefinition:
 	role.receive_priority = Role.ReceivePriority.SECONDARY
 	role.receive_preparation = Role.Preparation.SET_SECOND_BALL
 	role.set_priority = Role.SetPriority.PRIMARY
+	# May dump a tight pass from the front row (M3).
+	role.can_dump = true
 	# Attacks only when someone else sets (the setter played the first ball).
 	role.front_attack_lane = Role.Lane.CURRENT
 	role.back_attack_lane = Role.Lane.CURRENT

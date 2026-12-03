@@ -79,11 +79,20 @@ const TOOL_DEPTH: float = 5.0
 ## Recycle: a soft ball at the hands.
 const RECYCLE_SPEED := Vector2(7.0, 9.0)
 
+## Set by the engine for an attack whose type is already decided (a setter's dump is a
+## tip); empty lets the hitter choose.
+var forced_type: String = ""
+## The rating the attack is judged with instead of `spike` (a dump uses `dump`); negative
+## for none.
+var skill_override: float = -1.0
+
 func resolve() -> AttackOutcome:
 	var outcome := AttackOutcome.new()
 	var chosen_option: Dictionary = ctx.chosen_set_option
 	var set_difficulty: float = float(chosen_option.get("set_difficulty", 0.45))
 	var spike_skill: float = float(actor.spike) if actor != null else 0.0
+	if skill_override >= 0.0:
+		spike_skill = skill_override
 	var attacking_side: float = ctx.court_side_for(ctx.team_with_ball)
 	var defending_side: float = ctx.court_side_for(ctx.team_without_ball)
 	var contact: Vector3 = chosen_option.get("contact_position", Vector3.ZERO)
@@ -94,7 +103,8 @@ func resolve() -> AttackOutcome:
 	var blockers: Array = _seen_blockers(defending_side, misread)
 	var defenders: Array = _seen_defenders(defending_side, misread)
 	var aim: Dictionary = _best_spot(contact_local, contact.y, blockers, defenders)
-	var attack_type: String = _choose_attack_type(contact_local, contact.y, set_difficulty, blockers, bool(aim["shadowed"]))
+	var attack_type: String = forced_type if not forced_type.is_empty() \
+		else _choose_attack_type(contact_local, contact.y, set_difficulty, blockers, bool(aim["shadowed"]))
 	var target: Vector3 = CourtGeometry.to_world(aim["spot"], defending_side)
 	var gravity_scale: float = SPIKE_GRAVITY_SCALE
 	var speed_scale: float = 1.0

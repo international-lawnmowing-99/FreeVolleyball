@@ -32,6 +32,25 @@ var net_fault_scale: float = 1.0
 ## A back-row take-off this far onto the attack line still counts as behind it (the line
 ## belongs to the front zone, but the sim's point feet are approximate).
 const BACK_ROW_TAKEOFF_TOLERANCE: float = 0.02
+## The setter's dump (M3): only off a pass that arrives on the setter's side within
+## DUMP_MAX_NET_DISTANCE of the net and at least DUMP_OVER_TAPE above it, where the
+## setter plays it; DUMP_RATE is the chance at full value (a
+## dump rating of 100, a pass on the net and a short zone at least DUMP_OPEN_SPACE from
+## every defender). A first guess for M10b.
+const DUMP_MAX_NET_DISTANCE: float = 1.5
+const DUMP_RATE: float = 0.6
+const DUMP_OPEN_SPACE: float = 3.0
+const DUMP_SPOT_DEPTH: float = 1.5
+const DUMP_OVER_TAPE: float = 0.05
+const DUMP_LANE_EDGE: float = 1.5
+## Attacking an overpass (M3): the contact is this far into the attackers' own side, at
+## least this far over the tape, and the hitter's block spot is within reach along the
+## net. The chance of taking it rises from the base with game_read.
+const OVERPASS_CONTACT_DEPTH: float = 0.5
+const OVERPASS_MIN_OVER_TAPE: float = 0.2
+const OVERPASS_REACH: float = 2.0
+const OVERPASS_ATTACK_BASE: float = 0.5
+const OVERPASS_DIFFICULTY: float = 0.5
 ## Safety net against endless rallies: once this many attacks have been made, the next dig
 ## or cover misses. Real rallies almost never get near it; it exists so a balance bug can't
 ## hang a match.
@@ -240,6 +259,8 @@ func _after_first_contact(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 	elif result in AttemptResults.OVERPASS_IN_PLAY or result == AttemptResults.PASS_OVERPASS_OUT:
 		ctx.incoming_flight = _flight_from_record(origin, outcome, ctx.team_with_ball)
 		_send_over_as_free_ball(ctx)
+		if result == AttemptResults.PASS_ATTACKABLE_OVERPASS:
+			_plan_overpass_attack(ctx)
 	elif result == AttemptResults.PASS_SHANK:
 		ctx.incoming_flight = _flight_from_record(origin, outcome, ctx.team_with_ball)
 		_ball_lands(ctx)
@@ -343,7 +364,7 @@ func _serialise_vector3(value: Vector3) -> Dictionary:
 	return {"x": value.x, "y": value.y, "z": value.z}
 
 ## The ball crossed the net without being attacked (an overpass, or a set over the net):
-## the other team plays it as its first contact. M3 adds attacking an overpass.
+## the other team plays it as its first contact, or attacks it (M3, _plan_overpass_attack).
 func _send_over_as_free_ball(ctx: RallyState) -> void:
 	_ball_crossed_net(ctx)
 	_swap_team_with_ball(ctx)
@@ -352,11 +373,82 @@ func _send_over_as_free_ball(ctx: RallyState) -> void:
 	ctx.dig_is_cover = false
 	ctx.next_phase = SimEnums.Phase.Dig
 
+## An overpass the other team can attack (M3): a front-row player who can reach the
+## ball where it comes over attacks it on the first contact, at a contact on their own side
+## of the net (they may not reach across before it has crossed, 13.3.1, 14.3). The
+## overpassing team has no time to read it, so the blockers stand where they are. Most good
+## readers take the chance; a ball going out is left to land.
+func _plan_overpass_attack(ctx: RallyState) -> void:
+	var flight: Dictionary = ctx.incoming_flight
+	var match_data: TeamMatchData = ctx.team_with_ball_match_data
+	if flight.is_empty() or match_data == null or not BallFlight.lands_in(_flight_landing(flight)["position"]):
+		return
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var origin: Vector3 = flight["origin"]
+	var velocity: Vector3 = flight["velocity"]
+	var gravity_scale: float = float(flight["gravity_scale"])
+	var plane_x: float = CourtGeometry.to_world(Vector3(OVERPASS_CONTACT_DEPTH, 0.0, 0.0), side).x
+	var time: float = BallFlight.time_to_plane_x(origin, velocity, plane_x)
+	if time <= 0.0:
+		return
+	var contact: Vector3 = BallFlight.position_at(origin, velocity, time, gravity_scale)
+	if contact.y < ctx.rules.net_height + OVERPASS_MIN_OVER_TAPE:
+		return
+	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, side)
+	var attacker: AthleteData = null
+	var attacker_gap: float = INF
+	for athlete in match_data.court_players:
+		if athlete == null or match_data.is_libero(athlete) or not CourtCoordinateSystem.is_front_court(int(athlete.rotation_position)):
+			continue
+		if float(athlete.spike_height) < contact.y:
+			continue
+		var anchor: Vector3 = CourtGeometry.to_team_relative(
+			match_data.get_phase_position_for_player(athlete, "block", side, athlete, false), side)
+		var gap: float = absf(anchor.z - contact_local.z)
+		if gap <= OVERPASS_REACH and gap < attacker_gap:
+			attacker = athlete
+			attacker_gap = gap
+	if attacker == null or rng.randf() > OVERPASS_ATTACK_BASE + (1.0 - OVERPASS_ATTACK_BASE) * clampf(float(attacker.game_read), 0.0, 1.0):
+		return
+	var lane: String = "middle"
+	if contact_local.z > DUMP_LANE_EDGE:
+		lane = "left"
+	elif contact_local.z < -DUMP_LANE_EDGE:
+		lane = "right"
+	var option := {
+		"attacker": attacker,
+		"contact_position": contact,
+		"attack_lane": lane,
+		"court_bucket": "front",
+		"spike_skill": float(attacker.spike),
+		"set_difficulty": OVERPASS_DIFFICULTY,
+		"horizontal_share": SpikeJump.FRONT_HORIZONTAL_SHARE,
+		"overpass_attack": true,
+	}
+	# The overpass's record ran on to where a dig would have met it; it ends at the attack.
+	if not ctx.event_log.events.is_empty():
+		var pass_outcome: AttemptOutcome = ctx.event_log.events.back()
+		var recorded_time: float = float(pass_outcome.metadata.get("projected_flight_time", time))
+		pass_outcome.metadata["projected_target_position"] = _serialise_vector3(contact)
+		pass_outcome.metadata["projected_flight_time"] = time
+		var snapshot: Dictionary = pass_outcome.metadata.get("ball_snapshot", {})
+		if not snapshot.is_empty():
+			snapshot["position"] = _serialise_vector3(contact)
+		ctx.ball_time -= maxf(recorded_time - time, 0.0)
+	ctx.ball_position = contact
+	ctx.chosen_set_option = option
+	var options: Array[Dictionary] = [option]
+	ctx.set_options = options
+	ctx.defensive_positioning_plan = SetPlayAnalysisScript.build_defensive_positioning_plan(
+		ctx.court_side_for(ctx.team_without_ball), ctx.team_without_ball_match_data,
+		ctx.strategy_for(ctx.team_without_ball), ctx.set_options)
+	ctx.chosen_blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, option)
+	ctx.incoming_flight = {}
+	ctx.next_phase = SimEnums.Phase.Attack
+
 func _resolve_set(ctx:RallyState) -> RallyState:
 
-	_log_phase(ctx, "prePass", "TODO: consult strategy to decide if attacking (dumping) is a desirable option")
-	if true:
-		ctx.next_phase = SimEnums.Phase.Attack
+	ctx.next_phase = SimEnums.Phase.Attack
 
 	var setter: AthleteData = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	if setter != null and setter == ctx.last_toucher:
@@ -367,10 +459,12 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 		_assess_set_phase(ctx, setter)
 	elif ctx.chosen_set_option.is_empty():
 		_assess_set_phase(ctx, setter)
+	var set_origin: Vector3 = ctx.last_pass_target if ctx.last_pass_target != Vector3.ZERO else ctx.ball_position
+	if _setter_dumps(ctx, setter, set_origin):
+		return _resolve_dump(ctx, setter, set_origin)
 	_log_phase(ctx, "set", "Executing set.", ctx.team_with_ball, setter)
 	if _touch_fault(ctx, setter, "set"):
 		return ctx
-	var set_origin: Vector3 = ctx.last_pass_target if ctx.last_pass_target != Vector3.ZERO else ctx.ball_position
 	var attempt := SetAttempt.new(setter, ctx, rng)
 
 	var outcome := attempt.resolve()
@@ -391,11 +485,16 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	return ctx
 
 func _resolve_attack(ctx:RallyState) -> RallyState:
-	ctx.next_phase = SimEnums.Phase.Block
 	var attacker: AthleteData = ctx.chosen_set_option.get("attacker", null)
 	if attacker == null:
 		attacker = ctx.strategy_for(ctx.team_with_ball).choose_attacker(ctx.team_with_ball_match_data, rng)
 	_log_phase(ctx, "attack", "Executing spike.", ctx.team_with_ball, attacker)
+	return _play_attack(ctx, attacker)
+
+## One attack hit by `attacker` from `ctx.chosen_set_option`'s contact: the touch rules,
+## the attack-hit and net faults, then the flight to the block.
+func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = "", skill_override: float = -1.0) -> RallyState:
+	ctx.next_phase = SimEnums.Phase.Block
 	if _touch_fault(ctx, attacker, "attack"):
 		return ctx
 	if _attack_rule_fault(ctx, attacker):
@@ -404,16 +503,77 @@ func _resolve_attack(ctx:RallyState) -> RallyState:
 		return ctx
 	ctx.attack_count += 1
 	var attempt := AttackAttempt.new(attacker, ctx, rng)
+	attempt.forced_type = forced_type
+	attempt.skill_override = skill_override
 
 	var outcome := attempt.resolve()
+	if bool(ctx.chosen_set_option.get("dump", false)):
+		outcome.metadata["dump"] = true
+	if bool(ctx.chosen_set_option.get("overpass_attack", false)):
+		outcome.metadata["overpass_attack"] = true
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "attack", ctx.team_with_ball, ctx.team_without_ball)
-	_log_action(ctx, "SPIKE", outcome, ctx.team_with_ball)
+	_log_action(ctx, "DUMP" if outcome.metadata.has("dump") else "SPIKE", outcome, ctx.team_with_ball)
 	_ball_crossed_net(ctx)
 	ctx.incoming_flight = {}
 
 	return ctx
+
+## Whether the setter dumps the second ball over instead of setting (M3, decision 20): a
+## decision, not the legacy 1-in-30 roll. Only a front-row setter whose role allows it
+## (`can_dump`), never a libero, and only off a pass tight to the net. They weigh their
+## `dump` rating against how open the short zone looks, from their noisy read of where the
+## blockers and the back-court defence stand.
+func _setter_dumps(ctx: RallyState, setter: AthleteData, origin: Vector3) -> bool:
+	var match_data: TeamMatchData = ctx.team_with_ball_match_data
+	if setter == null or match_data == null or match_data.is_libero(setter):
+		return false
+	if not CourtCoordinateSystem.is_front_court(int(setter.rotation_position)):
+		return false
+	if not bool(RoleResolver.behaviours_for(match_data, setter).get("can_dump", false)):
+		return false
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var origin_local: Vector3 = CourtGeometry.to_team_relative(origin, side)
+	var tightness: float = clampf(1.0 - origin_local.x / DUMP_MAX_NET_DISTANCE, 0.0, 1.0)
+	if tightness <= 0.0 or origin_local.x <= 0.0 or origin.y < ctx.rules.net_height + DUMP_OVER_TAPE:
+		return false
+	# Where the dump would land, in the defenders' frame, and how open it looks.
+	var defending_side: float = ctx.court_side_for(ctx.team_without_ball)
+	var spot_local := Vector3(DUMP_SPOT_DEPTH, 0.0, -origin_local.z)
+	var misread: float = ThreatModel.misread_for(float(setter.game_read)) * AttackAttempt.READ_ERROR_METRES
+	var nearest: float = DUMP_OPEN_SPACE
+	for plan_key in ["blockers", "backcourt"]:
+		for plan in ctx.defensive_positioning_plan.get(plan_key, []):
+			var at: Vector3 = plan.get("start_position", plan.get("base_position", Vector3.ZERO))
+			var local: Vector3 = CourtGeometry.to_team_relative(at, defending_side)
+			var seen := Vector2(local.x + rng.randfn(0.0, misread), local.z + rng.randfn(0.0, misread))
+			nearest = minf(nearest, seen.distance_to(Vector2(spot_local.x, spot_local.z)))
+	var value: float = clampf(float(setter.dump) / 100.0, 0.0, 1.2) * tightness * clampf(nearest / DUMP_OPEN_SPACE, 0.0, 1.0)
+	return rng.randf() < DUMP_RATE * value
+
+## The dump itself: the setter's second contact is an attack hit, a tip over the net
+## from where the pass arrived, judged with their `dump` rating.
+func _resolve_dump(ctx: RallyState, setter: AthleteData, origin: Vector3) -> RallyState:
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var contact_local: Vector3 = CourtGeometry.to_team_relative(origin, side)
+	var lane: String = "middle"
+	if contact_local.z > DUMP_LANE_EDGE:
+		lane = "left"
+	elif contact_local.z < -DUMP_LANE_EDGE:
+		lane = "right"
+	ctx.chosen_set_option = {
+		"attacker": setter,
+		"contact_position": origin,
+		"attack_lane": lane,
+		"court_bucket": "front",
+		"spike_skill": float(setter.dump),
+		"set_difficulty": 0.2,
+		"horizontal_share": SpikeJump.FRONT_HORIZONTAL_SHARE,
+		"dump": true,
+	}
+	_log_phase(ctx, "attack", "Setter dumps the second ball.", ctx.team_with_ball, setter)
+	return _play_attack(ctx, setter, AttackAttempt.TYPE_TIP, float(setter.dump))
 
 func _resolve_block(ctx:RallyState) -> RallyState:
 	var blocker = ctx.chosen_blocker

@@ -71,6 +71,73 @@ func test_seeded_play_shows_every_attack_type_and_snicks() -> void:
 			snicks += 1
 	check(snicks > 0, "blocks are sometimes snicked (%d)" % snicks)
 
+func test_only_a_front_row_setter_dumps_a_tight_pass() -> void:
+	var sim := _sim(304)
+	var ctx := sim._create_rally_context()
+	var engine := sim.rally_engine
+	var data := ctx.team_with_ball_match_data
+	var setter: AthleteData = RoleResolver.setter_for(data)
+	setter.dump = 100.0
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var tight := CourtGeometry.to_world(Vector3(0.2, ctx.rules.net_height + 0.1, -1.0), side)
+	var off_net := CourtGeometry.to_world(Vector3(2.5, ctx.rules.net_height + 0.1, -1.0), side)
+	var saved_position := setter.rotation_position
+	setter.rotation_position = 2
+	var dumps := 0
+	for _i in range(200):
+		if engine._setter_dumps(ctx, setter, tight):
+			dumps += 1
+		check_false(engine._setter_dumps(ctx, setter, off_net), "never off a pass 2.5 m from the net")
+	check(dumps > 0, "a front-row setter with a good dump rating dumps a ball on the net sometimes (%d/200)" % dumps)
+	check(dumps < 200, "but not every time")
+	setter.rotation_position = 1
+	for _i in range(50):
+		check_false(engine._setter_dumps(ctx, setter, tight), "never from the back row")
+	setter.rotation_position = saved_position
+	var hitter: AthleteData = null
+	for athlete in data.court_players:
+		if athlete != setter and not bool(RoleResolver.behaviours_for(data, athlete).get("can_dump", false)):
+			hitter = athlete
+	hitter.rotation_position = 3
+	for _i in range(50):
+		check_false(engine._setter_dumps(ctx, hitter, tight), "only a role that may dump")
+
+func test_seeded_dumps_are_the_setters_attacks() -> void:
+	var sim := _match()
+	var dumps := 0
+	for event in sim.timeline.of_type("spike"):
+		if bool(event.details.get("dump", false)):
+			dumps += 1
+			check_eq(str(event.details.get("attack_type", "")), AttackAttempt.TYPE_TIP, "a dump is a tip")
+	check(dumps > 0, "setters dump in a seeded match (%d)" % dumps)
+
+func test_an_attackable_overpass_is_attacked_on_the_attackers_side() -> void:
+	var sim := _sim(305)
+	var ctx := sim._create_rally_context()
+	var passers: TeamData = ctx.team_with_ball
+	var passer_side: float = ctx.court_side_for(passers)
+	var origin := CourtGeometry.to_world(Vector3(2.0, 1.0, 0.5), passer_side)
+	var over_net := Vector3(0.0, 3.1, 0.5)
+	var target := CourtGeometry.to_world(Vector3(-4.0, 0.0, 0.5), passer_side)
+	var velocity := BallFlight.velocity_through(origin, over_net, target, 1.0)
+	check(velocity != Vector3.ZERO, "a flight over the net")
+	sim.rally_engine._swap_team_with_ball(ctx)
+	for athlete in ctx.team_with_ball_match_data.court_players:
+		athlete.spike_height = 3.6
+		athlete.game_read = 1.0
+	ctx.incoming_flight = {"origin": origin, "velocity": velocity, "gravity_scale": 1.0, "now": 0.0,
+		"read_time": 0.0, "source": "free_ball", "readability": 1.0, "sender": null, "sender_team": passers}
+	sim.rally_engine._plan_overpass_attack(ctx)
+	check_eq(ctx.next_phase, SimEnums.Phase.Attack, "the overpass is attacked")
+	var attacker: AthleteData = ctx.chosen_set_option.get("attacker")
+	check(attacker != null and CourtCoordinateSystem.is_front_court(int(attacker.rotation_position)), "by a front-row player")
+	var contact: Vector3 = ctx.chosen_set_option["contact_position"]
+	check(ctx.court_side_for(ctx.team_with_ball) * contact.x > 0.0, "on their own side of the net")
+	sim.rally_engine._resolve_attack(ctx)
+	var attack: AttemptOutcome = ctx.event_log.events.back()
+	check(bool(attack.metadata.get("overpass_attack", false)) or str(attack.metadata.get("action", "")) == "fault",
+		"recorded as an overpass attack (or a fault at the net)")
+
 func test_box_score_matches_the_score_with_the_new_attacks() -> void:
 	var sim := _match()
 	var result := sim.build_match_result()
