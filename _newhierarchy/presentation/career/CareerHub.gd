@@ -175,6 +175,8 @@ func refresh() -> void:
 		var opponent: String = waiting["away"] if waiting["home"] == club_id else waiting["home"]
 		_match_day.text = "Match day: %s against %s (%s). Watch it live, play and watch, or continue for the result." % [
 			"home" if waiting["home"] == club_id else "away", _club_name(opponent), waiting["competition"]]
+		if watching_live:
+			_match_day.text = "Watching your match against %s live. Continue lets your assistant finish it." % _club_name(opponent)
 	for child in _inbox.get_children():
 		child.queue_free()
 	var shown := 0

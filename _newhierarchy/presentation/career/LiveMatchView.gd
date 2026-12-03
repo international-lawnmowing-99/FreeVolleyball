@@ -3,8 +3,9 @@ extends VBoxContainer
 
 ## The live match day (R6): the human club's match played a rally at a time. Each rally is
 ## simulated, then played back on the 2D court; between rallies the manager can call a
-## timeout or make a substitution, then play the next rally (or let them run on with
-## "Auto"). "Finish" hands the rest to the assistant. The score, sets, the rotation on court
+## timeout, make a substitution, change a tactic for the rest of the match or swap the
+## acting libero (when two are designated), then play the next rally (or let them run on
+## with "Auto"). "Finish" hands the rest to the assistant. The score, sets, the rotation on court
 ## and the timeouts and substitutions left stay in view, with the box score at the end.
 ##
 ## It never changes the match itself: it asks the career loop to play and to pass on the
@@ -15,6 +16,12 @@ signal finished(sim: MatchSimulation)
 const TEXT := Color(0.9, 0.92, 0.95)
 const DIM := Color(0.6, 0.65, 0.72)
 const HIGHLIGHT := Color(1.0, 0.82, 0.3)
+## The in-match tactics the screen offers (MatchCommand.TACTIC_RANGES), with their names.
+const TACTIC_NAMES := {
+	"block_commit_tendency": "Block commitment", "set_distribution_preference": "Feed the best hitter",
+	"prefer_front_court_sets": "Front-court sets", "prefer_back_court_sets": "Back-row sets",
+	"prefer_middle_sets": "Middle sets", "prefer_outside_sets": "Outside sets", "dog_shot_rate": "Dog shot",
+}
 
 var loop: CareerLoop
 var sim: MatchSimulation
@@ -32,6 +39,12 @@ var _sub_out: OptionButton
 var _sub_in: OptionButton
 var _substitute: Button
 var _finish: Button
+var _tactic: OptionButton
+var _tactic_value: HSlider
+var _tactic_label: Label
+var _change_tactic: Button
+var _libero: OptionButton
+var _change_libero: Button
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -63,6 +76,30 @@ func _init() -> void:
 	_substitute = _button("Substitute", call_substitution, calls)
 	_finish = _button("Finish", finish, calls)
 	_finish.tooltip_text = "Let your assistant coach the rest; you see the result"
+	var more := HBoxContainer.new()
+	more.add_theme_constant_override("separation", 10)
+	add_child(more)
+	more.add_child(_label("Tactic", 14, DIM))
+	_tactic = OptionButton.new()
+	for key in TACTIC_NAMES:
+		_tactic.add_item(TACTIC_NAMES[key])
+		_tactic.set_item_metadata(_tactic.item_count - 1, key)
+	_tactic.item_selected.connect(func(_index: int) -> void: _show_tactic())
+	more.add_child(_tactic)
+	_tactic_value = HSlider.new()
+	_tactic_value.custom_minimum_size = Vector2(220, 0)
+	_tactic_value.step = 0.05
+	_tactic_value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tactic_value.value_changed.connect(func(value: float) -> void: _tactic_label.text = "%.2f" % value)
+	more.add_child(_tactic_value)
+	_tactic_label = _label("", 14, TEXT)
+	more.add_child(_tactic_label)
+	_change_tactic = _button("Change", change_tactic, more)
+	more.add_child(_label("   Libero", 14, DIM))
+	_libero = OptionButton.new()
+	_libero.custom_minimum_size = Vector2(170, 0)
+	more.add_child(_libero)
+	_change_libero = _button("Swap libero", swap_libero, more)
 	_status = _label("", 14, HIGHLIGHT)
 	add_child(_status)
 	box_score = BoxScoreView.new()
@@ -106,6 +143,20 @@ func call_substitution() -> void:
 		str(_sub_in.get_item_metadata(_sub_in.selected)), MatchCommand.KEEP_OUTGOING_SLOT, "manager")
 	_send(command.to_dict(), "Substitution made for the next rally.")
 
+## Changes the chosen tactic to the slider's value for the rest of the match (the match's
+## own copy of the strategy: the club's saved tactics stay as they are).
+func change_tactic() -> void:
+	var key := str(_tactic.get_item_metadata(maxi(_tactic.selected, 0)))
+	_send(MatchCommand.tactic_change(slot, key, _tactic_value.value, "manager").to_dict(),
+		"%s set to %.2f for the rest of the match." % [TACTIC_NAMES[key], _tactic_value.value])
+
+## Makes the other designated libero the acting one.
+func swap_libero() -> void:
+	if _libero.selected < 0:
+		return
+	_send(MatchCommand.libero_change(slot, str(_libero.get_item_metadata(_libero.selected))).to_dict(),
+		"Libero swapped for the next rally.")
+
 ## Hands the rest of the match to the assistant and shows the result.
 func finish() -> void:
 	if sim == null:
@@ -141,9 +192,12 @@ func refresh() -> void:
 		"Serving" if sim.serving_team == data.team else "Receiving", "  ".join(names),
 		ledger.timeouts_left() if ledger != null else 0, ledger.substitutions_left() if ledger != null else 0]
 	_fill_choices(data)
+	if _tactic_label.text.is_empty():
+		_show_tactic()
 	var live := not sim.match_over
-	for button in [_next, _timeout, _substitute, _finish]:
+	for button in [_next, _timeout, _substitute, _finish, _change_tactic]:
 		button.disabled = not live
+	_change_libero.disabled = not live or _libero.item_count == 0
 
 func _fill_choices(data: TeamMatchData) -> void:
 	_sub_out.clear()
@@ -158,6 +212,23 @@ func _fill_choices(data: TeamMatchData) -> void:
 			continue
 		_sub_in.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
 		_sub_in.set_item_metadata(_sub_in.item_count - 1, MatchStatsRecorder.athlete_key(athlete))
+	_libero.clear()
+	for athlete in data.liberos:
+		if athlete == data.acting_libero or not data.is_available(athlete):
+			continue
+		_libero.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
+		_libero.set_item_metadata(_libero.item_count - 1, MatchStatsRecorder.athlete_key(athlete))
+
+## The slider for the chosen tactic: its range and the match's current value.
+func _show_tactic() -> void:
+	if sim == null:
+		return
+	var key := str(_tactic.get_item_metadata(maxi(_tactic.selected, 0)))
+	var bounds: Vector2 = MatchCommand.TACTIC_RANGES[key]
+	_tactic_value.min_value = bounds.x
+	_tactic_value.max_value = bounds.y
+	_tactic_value.value = float(sim.match_data_for_slot(slot).strategy.get(key))
+	_tactic_label.text = "%.2f" % _tactic_value.value
 
 func _send(command: Dictionary, done: String) -> void:
 	var problem := loop.submit_match_command(sim, command)
