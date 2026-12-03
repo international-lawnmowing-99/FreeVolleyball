@@ -1,0 +1,56 @@
+extends SceneTree
+
+## Opens the management hub (G2) on a new career: a generated world and the given club
+## (the top club of the first nation by default). Needs a display. With --stops=N it
+## presses "continue" N times first; with --screenshot it saves the view and quits:
+##
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
+
+var _screenshot := ""
+var _frames := 0
+
+func _initialize() -> void:
+	var settings := WorldGenerationSettings.new()
+	settings.nation_ids.assign(["ITA", "VAT"])
+	var club_id := ""
+	var stops := 0
+	var seed_value := 1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--nations="):
+			settings.nation_ids.assign(arg.trim_prefix("--nations=").split(","))
+		elif arg.begins_with("--club="):
+			club_id = arg.trim_prefix("--club=")
+		elif arg.begins_with("--stops="):
+			stops = int(arg.trim_prefix("--stops="))
+		elif arg.begins_with("--seed="):
+			seed_value = int(arg.trim_prefix("--seed="))
+		elif arg.begins_with("--screenshot="):
+			_screenshot = arg.trim_prefix("--screenshot=")
+	var world := SimulationWorldState.new()
+	world.generation_settings = settings
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	SimulationDirector.new().generate_game_world(world, rng)
+	if club_id.is_empty():
+		club_id = world.leagues_by_nation[settings.nation_ids[0]][0].clubs[0].id
+	var loop := CareerLoop.new()
+	loop.detailed_human_leagues = false
+	loop.start(world, [club_id], 2026, seed_value)
+	for _i in range(stops):
+		loop.continue_to_next_stop()
+	root.size = Vector2i(1280, 820)
+	root.title = "FreeVolleyball: career hub"
+	var hub := CareerHub.new()
+	root.add_child(hub)
+	hub.show_career(loop, club_id)
+
+func _process(_delta: float) -> bool:
+	if _screenshot.is_empty():
+		return false
+	_frames += 1
+	if _frames < 6:
+		return false
+	root.get_texture().get_image().save_png(_screenshot)
+	print("saved ", _screenshot)
+	return true

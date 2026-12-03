@@ -1,0 +1,172 @@
+class_name CareerHub
+extends Control
+
+## The management hub (G2): today's date and the human club, the inbox, the club's league
+## table so far, its next match, and the "continue" button, which advances the career to
+## its next stop (CareerLoop). It reads the loop and never changes the world itself: the
+## only thing it does is ask the loop to continue (AGENTS.md rule 4).
+
+const BACKGROUND := Color(0.07, 0.08, 0.1)
+const PANEL := Color(0.12, 0.14, 0.18)
+const HIGHLIGHT := Color(1.0, 0.82, 0.3)
+const TEXT := Color(0.9, 0.92, 0.95)
+const DIM := Color(0.6, 0.65, 0.72)
+
+var loop: CareerLoop
+var club_id: String = ""
+var _date: Label
+var _club: Label
+var _next: Label
+var _inbox: VBoxContainer
+var _table: GridContainer
+var _continue: Button
+
+func _init() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := ColorRect.new()
+	background.color = BACKGROUND
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 16)
+	add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	_club = _label("", 22, TEXT)
+	_club.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_club)
+	_date = _label("", 18, HIGHLIGHT)
+	header.add_child(_date)
+	_next = _label("", 15, DIM)
+	column.add_child(_next)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 16)
+	column.add_child(body)
+	_inbox = VBoxContainer.new()
+	body.add_child(_panel("Inbox", _inbox, 3))
+	_table = GridContainer.new()
+	_table.columns = 6
+	_table.add_theme_constant_override("h_separation", 14)
+	body.add_child(_panel("League table", _table, 2))
+	_continue = Button.new()
+	_continue.text = "Continue"
+	_continue.custom_minimum_size = Vector2(200, 44)
+	_continue.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_continue.pressed.connect(continue_career)
+	column.add_child(_continue)
+
+func show_career(career: CareerLoop, human_club: String) -> void:
+	loop = career
+	club_id = human_club
+	refresh()
+
+## The "continue" button: on to the next stop, then redraw.
+func continue_career() -> void:
+	if loop == null:
+		return
+	loop.continue_to_next_stop()
+	refresh()
+
+func refresh() -> void:
+	if loop == null:
+		return
+	var club := _club_data()
+	_club.text = club.name if club != null else club_id
+	_date.text = GameDate.describe(loop.current_day())
+	_next.text = _next_match_text()
+	for child in _inbox.get_children():
+		child.queue_free()
+	var shown := 0
+	for index in range(loop.inbox.size() - 1, -1, -1):
+		if shown >= 14:
+			break
+		var item: Dictionary = loop.inbox[index]
+		var row := HBoxContainer.new()
+		row.add_child(_label(GameDate.iso(int(item["day"])), 13, DIM))
+		var text := _label(str(item["text"]), 14, HIGHLIGHT if str(item["kind"]) in ["champions", "promotion"] else TEXT)
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text)
+		_inbox.add_child(row)
+		shown += 1
+	for child in _table.get_children():
+		child.queue_free()
+	for heading in ["#", "Club", "P", "W", "L", "Pts"]:
+		_table.add_child(_label(heading, 13, DIM))
+	var league := _league_of(club)
+	if league != "":
+		for row in loop.schedule.table(league):
+			var colour := HIGHLIGHT if str(row["team"]) == club_id else TEXT
+			for value in [row["rank"], _club_name(str(row["team"])), row["played"], row["wins"], row["losses"], row["match_points"]]:
+				_table.add_child(_label(str(value), 14, colour))
+
+func _next_match_text() -> String:
+	var day := loop.calendar.today
+	var last := day + 400
+	while day < last:
+		for event in loop.calendar.events_on(day):
+			if str(event["kind"]) != SeasonSchedule.EVENT_KIND:
+				continue
+			var data: Dictionary = event["data"]
+			if data["home"] == club_id or data["away"] == club_id:
+				var opponent: String = data["away"] if data["home"] == club_id else data["home"]
+				return "Next: %s against %s (%s), %s" % [GameDate.describe(day), _club_name(opponent),
+					"home" if data["home"] == club_id else "away", data["competition"]]
+		day += 1
+	return "No match scheduled"
+
+func _club_data() -> ClubData:
+	for club in loop.world.clubs:
+		if club.id == club_id:
+			return club
+	return null
+
+func _league_of(club: ClubData) -> String:
+	if club == null:
+		return ""
+	for league in loop.world.leagues_by_nation.get(club.nation_id, []):
+		if league.tier == club.tier:
+			return league.id
+	return ""
+
+func _club_name(id: String) -> String:
+	for club in loop.world.clubs:
+		if club.id == id:
+			return club.name
+	return id
+
+func _panel(title: String, content: Control, stretch: float) -> Control:
+	var box := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = PANEL
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	box.add_theme_stylebox_override("panel", style)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_stretch_ratio = stretch
+	var column := VBoxContainer.new()
+	column.add_child(_label(title, 16, DIM))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	column.add_child(scroll)
+	box.add_child(column)
+	return box
+
+static func _label(text: String, font_size: int, colour: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", colour)
+	return label

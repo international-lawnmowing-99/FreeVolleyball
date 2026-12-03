@@ -31,6 +31,7 @@ var detailed_human_leagues: bool = true
 var _rng := RandomNumberGenerator.new()
 var _club_names: Dictionary = {}
 var _last_outcomes: Dictionary = {}
+var _start_day: int = 0
 var _previous_outcomes: Dictionary = {}
 
 func start(career_world: SimulationWorldState, human_club_ids: Array, year: int, seed_value: int) -> void:
@@ -41,7 +42,8 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 	for club in world.clubs:
 		_club_names[club.id] = club.name
 		club.team.is_human = human_clubs.has(club.id)
-	calendar = Calendar.new(GameDate.from_ymd(year, SEASON_START.x, SEASON_START.y))
+	_start_day = GameDate.from_ymd(year, SEASON_START.x, SEASON_START.y)
+	calendar = Calendar.new(_start_day)
 	_listen()
 	if world.international_circuit == null:
 		world.international_circuit = InternationalCircuit.new()
@@ -57,7 +59,7 @@ func to_dict() -> Dictionary:
 		schedule_competitions[id] = {"teams": (schedule.competitions[id]["teams"] as Array).duplicate()}
 	return {"calendar": calendar.to_dict(), "inbox": inbox.duplicate(true), "human_clubs": human_clubs.duplicate(),
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues,
-		"rng_state": _rng.state, "rng_seed": _rng.seed, "revealed": schedule.revealed.duplicate(true),
+		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "revealed": schedule.revealed.duplicate(true),
 		"schedule_competitions": schedule_competitions, "last_outcomes": _last_outcomes.duplicate(true),
 		"previous_outcomes": _previous_outcomes.duplicate(true)}
 
@@ -71,6 +73,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.detailed_human_leagues = bool(data["detailed_human_leagues"])
 	loop._rng.seed = int(data["rng_seed"])
 	loop._rng.state = int(data["rng_state"])
+	loop._start_day = int(data.get("start_day", 0))
 	loop.inbox.assign((data["inbox"] as Array).duplicate(true))
 	loop._last_outcomes = (data["last_outcomes"] as Dictionary).duplicate(true)
 	loop._previous_outcomes = (data["previous_outcomes"] as Dictionary).duplicate(true)
@@ -107,6 +110,11 @@ func _listen() -> void:
 	calendar.on("season_end", _on_season_end)
 	calendar.on("international_competition", _on_international)
 	calendar.on("club_competition", _on_club_competition)
+
+## The day the career is on: the last day played (the calendar's `today` is the next day
+## to play), or the start day before anything has been played.
+func current_day() -> int:
+	return maxi(calendar.today - 1, _start_day)
 
 ## Advances to the next stop and returns the news that came in on the way.
 func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
