@@ -64,6 +64,10 @@ var serve_type: String = ""
 var serve_aggression: String = ""
 var serve_target_strategy: String = ""
 var serve_target_receiver_name: String = ""
+## M12 change 6: how the receiving team reads the serve in play: {"reader" (the receiver
+## whose ball it looks like), "point" (where they read it will meet them), "in" (whether
+## they judge it in)}; empty before the serve or for a fault.
+var serve_read: Dictionary = {}
 var serve_target_reception: float = 0.0
 var ball_position: Vector3 = Vector3.ZERO
 var ball_velocity: Vector3 = Vector3.ZERO

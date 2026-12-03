@@ -205,6 +205,12 @@ the ball at contact, median and 90th percentile):
   aces 8.8 % → 11.4 % of points. Receivers reach less than the old shortcut allowed
   (acceleration and a reaction before every move), and the lunge costs the touch; that is
   for M10b's tuning, not changed here.
+- **6 (done):** after a serve in play, the receiver whose zone it looks like reads where it
+  will meet them and where it would land, off by the same misjudgement as leaving a ball
+  (it shrinks with game_read), and moves on that read (`RallyState.serve_read`); one who
+  reads it out stays in shape (`judge_out`). Nobody tracks the server's aim any more. The
+  planner never read the true attack flight for defenders: diggers hold their shape and
+  blockers move on M3b's threat reads, so the serve was the only place to fix.
 
 ## 5. Questions for you
 

@@ -38,6 +38,16 @@ func test_hitters_only_need_a_hitters_speed() -> void:
 	var over := spikes.filter(func(v: float) -> bool: return v > 7.0).size()
 	check(over * 5 < spikes.size(), "few need more than 7 m/s (%d of %d)" % [over, spikes.size()])
 
+func test_receivers_move_on_their_read_of_the_serve() -> void:
+	# Change 6: the receiver whose ball it looks like moves on their read (or lets a ball
+	# they read out go); nobody tracks the server's aim any more.
+	var actions := {}
+	for event in _match().timeline.of_type("receive"):
+		for player in event.players:
+			actions[str(player["action"])] = true
+	check(actions.has("track_serve_read"), "receivers track their read of the serve (%s)" % str(actions.keys()))
+	check_false(actions.has("track_serve_target"), "not the server's aim")
+
 func test_the_serve_shows_the_rally_start() -> void:
 	var sim := _match()
 	var serve: TimelineEvent = sim.timeline.of_type("serve")[0]

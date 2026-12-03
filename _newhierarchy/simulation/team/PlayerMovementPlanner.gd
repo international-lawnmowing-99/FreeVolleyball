@@ -165,9 +165,9 @@ static func _plan_serve_phase(
 		_apply_ground_plan(state, athlete, defensive_home, "serve", "serve_cover", "transition_to_defence", start_time, end_time)
 		return
 
-	var target_receiver_name: String = str(ctx.serve_target_receiver_name)
-	var player_name := "%s %s" % [athlete.first_name, athlete.last_name]
-	var is_target_receiver: bool = target_receiver_name != "" and target_receiver_name == player_name
+	# M12 change 6: the receiver whose ball it looks like moves on their read of the serve,
+	# and only if they judge it in; one who reads it out stays in shape and lets it go.
+	var is_target_receiver: bool = ctx.serve_read.get("reader") == athlete
 	var receive_target: Vector3
 	var movement_state := "receive_shape"
 	var movement_intent := "serve_receive_positioning"
@@ -175,10 +175,15 @@ static func _plan_serve_phase(
 		receive_target = _setter_window_target(team_match_data, athlete, team_side)
 		movement_state = "setter_release"
 		movement_intent = "beat_ball_to_window"
-	elif is_target_receiver:
-		receive_target = Vector3(ctx.serve_target.x, 0.0, ctx.serve_target.z)
-		movement_state = "track_serve_target"
+	elif is_target_receiver and bool(ctx.serve_read.get("in", true)):
+		var read_point: Vector3 = ctx.serve_read["point"]
+		receive_target = Vector3(read_point.x, 0.0, read_point.z)
+		movement_state = "track_serve_read"
 		movement_intent = "receive_first_ball"
+	elif is_target_receiver:
+		receive_target = state.get("position", Vector3.ZERO)
+		movement_state = "judge_out"
+		movement_intent = "let_it_go"
 	else:
 		receive_target = _receive_transition_target(team_match_data, athlete, team_side, Vector3.ZERO, {})
 		movement_state = "transition_shape"

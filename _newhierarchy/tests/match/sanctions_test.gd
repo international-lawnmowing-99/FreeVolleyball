@@ -159,8 +159,15 @@ func test_a_coach_can_be_sanctioned_too() -> void:
 	var hot := _sim(507)
 	hot.record_detail = false
 	hot.team_a_match_data.team.team_strategy.coach_temperament = 1.0
+	# Calm players, so their penalties can't end the match before the coach erupts.
+	for slot in ["a", "b"]:
+		for athlete in hot.match_data_for_slot(slot).court_players + hot.match_data_for_slot(slot).bench_players:
+			athlete.temperament = 0.0
+		hot.match_data_for_slot(slot).team.team_strategy.coach_temperament = 1.0 if slot == "a" else 0.0
 	hot.sanction_scale = 50.0
-	for _i in range(60):
+	var coach_sanctioned := func() -> bool:
+		return hot.match_events().any(func(e: Dictionary) -> bool: return e.get("type") == "sanction" and e.get("member") == MatchSimulation.COACH_MEMBER)
+	# Seed-independent: play on until it happens or the match ends.
+	while not hot.match_over and not coach_sanctioned.call():
 		hot.play_point()
-	check(hot.match_events().any(func(e: Dictionary) -> bool: return e.get("type") == "sanction" and e.get("member") == MatchSimulation.COACH_MEMBER),
-		"a hot-headed coach blows up when forced")
+	check(coach_sanctioned.call(), "a hot-headed coach blows up when forced")

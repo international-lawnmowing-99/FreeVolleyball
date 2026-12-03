@@ -179,6 +179,7 @@ func _resolve_serve(ctx: RallyState) -> RallyState:
 	var outcome := attempt.resolve()
 	_check_screening(ctx, outcome)
 	_apply_outcome(ctx, outcome)
+	ctx.serve_read = _read_serve(ctx, outcome)
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "serve", ctx.serving_team, ctx.team_with_ball)
 	_log_action(ctx, "SERVE", outcome, ctx.serving_team)
@@ -389,6 +390,26 @@ func _leaves_ball(ctx: RallyState, player: AthleteData) -> bool:
 	var error_local := Vector3(rng.randfn(0.0, misjudgement), 0.0, rng.randfn(0.0, misjudgement))
 	var perceived: Vector3 = landing["position"] + CourtGeometry.direction_to_world(error_local, ctx.court_side_for(ctx.team_with_ball))
 	return not BallFlight.lands_in(perceived)
+
+## M12 change 6: the receivers move on what they read of a serve in play, not on its true
+## flight. The receiver whose zone it looks like reads where it will meet them and where it
+## would land, off by an amount that shrinks with game_read (as when leaving a ball), and
+## judges it in or out before moving.
+func _read_serve(ctx: RallyState, outcome: AttemptOutcome) -> Dictionary:
+	if str(outcome.metadata.get("result", "")) != AttemptResults.SERVE_IN_PLAY or ctx.receiving_team_match_data == null:
+		return {}
+	var side: float = ctx.court_side_for(ctx.receiving_team)
+	var meets: Vector3 = _vector3_from_metadata(outcome.metadata.get("projected_target_position", {}), Vector3.ZERO)
+	var landing: Vector3 = _vector3_from_metadata(outcome.metadata.get("landing_position", {}), meets)
+	var candidates: Array = ctx.strategy_for(ctx.receiving_team).receive_strategy.receiver_candidates_for_ball(
+		ctx.receiving_team_match_data, meets, side)
+	if candidates.is_empty():
+		return {}
+	var reader: AthleteData = candidates[0]["athlete"]
+	var read: float = clampf(float(reader.game_read), 0.2, 1.0)
+	var misjudgement: float = LEAVE_READ_BEST + LEAVE_READ_SPREAD * (1.0 - read)
+	var error: Vector3 = CourtGeometry.direction_to_world(Vector3(rng.randfn(0.0, misjudgement), 0.0, rng.randfn(0.0, misjudgement)), side)
+	return {"reader": reader, "point": meets + error, "in": BallFlight.lands_in(landing + error)}
 
 func _flight_landing(flight: Dictionary) -> Dictionary:
 	var origin: Vector3 = flight["origin"]
