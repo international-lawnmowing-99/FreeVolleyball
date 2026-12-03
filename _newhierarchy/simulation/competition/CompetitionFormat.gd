@@ -107,6 +107,17 @@ static func continental_championship(teams: int, gender: RulesProfile.Gender = R
 	]
 	return format
 
+## A continental club competition or the Club World Championship (C4): the continental
+## championship's pools of four and knockout, played by clubs under the club game's rules
+## (12 on the score sheet, not a senior event's 14).
+static func club_championship(teams: int, gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
+	var format := continental_championship(teams, gender)
+	format.id = "club_championship"
+	format.display_name = "Club Championship"
+	format.rules_profile = RulesProfile.for_gender(gender)
+	format.rules_profile.profile_id = "club_championship"
+	return format
+
 ## The Pan American Games: two pools, semi-finals and medal matches, 14 on the score sheet.
 static func pan_american_games(gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
 	var format := CompetitionFormat.new()

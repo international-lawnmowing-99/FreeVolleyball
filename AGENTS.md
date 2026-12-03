@@ -160,6 +160,10 @@ godot --headless -s res://_newhierarchy/tools/world/run_years.gd -- --years=20 -
 # the quick model and print podiums, VNL movements and the ranking
 godot --headless -s res://_newhierarchy/tools/world/run_international.gd -- --years=4
 
+# play domestic seasons and the next year's club competitions (C4: continental club
+# competitions, Club World Championship) with the quick model and print the podiums
+godot --headless -s res://_newhierarchy/tools/world/run_club_competitions.gd -- --years=2
+
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
 
