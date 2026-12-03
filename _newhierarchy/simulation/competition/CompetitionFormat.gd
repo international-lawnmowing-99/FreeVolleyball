@@ -76,6 +76,37 @@ static func world_championship(gender: RulesProfile.Gender = RulesProfile.Gender
 	]
 	return format
 
+## The Volleyball Nations League (C5): every team plays every other once, then the top
+## eight play single-match quarter-finals, semi-finals and medal matches. A placeholder:
+## the real VNL plays twelve matches each over three weeks of pools, which needs dates
+## per week (section 6).
+static func nations_league(gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
+	var format := CompetitionFormat.new()
+	format.id = "nations_league"
+	format.display_name = "Nations League"
+	format.rules_profile = RulesProfile.fivb_senior_event(gender)
+	format.rules_profile.profile_id = "nations_league"
+	format.stages = [
+		{"type": "round_robin", "double": false, "advance": 8},
+		{"type": "knockout", "best_of": 1, "third_place": true},
+	]
+	return format
+
+## A continental championship for `teams` teams (C5): pools of four, the top two of each
+## to a single-match knockout (byes for the best seeds when the number isn't a power of
+## two), and a bronze-medal match. One pool of four goes straight to semi-finals.
+static func continental_championship(teams: int, gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
+	var format := CompetitionFormat.new()
+	format.id = "continental_championship"
+	format.display_name = "Continental Championship"
+	format.rules_profile = RulesProfile.fivb_senior_event(gender)
+	format.rules_profile.profile_id = "continental_championship"
+	format.stages = [
+		{"type": "pools", "pools": maxi(teams / 4, 1), "double": false, "advance_per_pool": 2 if teams > 4 else 4},
+		{"type": "knockout", "best_of": 1, "third_place": true},
+	]
+	return format
+
 ## The Pan American Games: two pools, semi-finals and medal matches, 14 on the score sheet.
 static func pan_american_games(gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
 	var format := CompetitionFormat.new()

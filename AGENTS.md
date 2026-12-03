@@ -156,6 +156,10 @@ godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --nations=
 # teams) and print population, age pyramid and strength each year; a full-world year takes ~23 s
 godot --headless -s res://_newhierarchy/tools/world/run_years.gd -- --years=20 --scale=0.3 --nations=BRA,ITA,USA
 
+# play international years (C5: VNL, continental championships, World Championship, Olympics) with
+# the quick model and print podiums, VNL movements and the ranking
+godot --headless -s res://_newhierarchy/tools/world/run_international.gd -- --years=4
+
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
 

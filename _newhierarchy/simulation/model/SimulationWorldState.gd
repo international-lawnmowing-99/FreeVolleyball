@@ -24,6 +24,9 @@ var clubs: Array[ClubData] = []
 var leagues_by_nation: Dictionary = {}
 ## nation id -> TeamData.
 var national_team_by_nation: Dictionary = {}
+## The national teams' competitions, ranking and history (C5); null until the first
+## international year is played.
+var international_circuit: InternationalCircuit = null
 
 ## The hidden per-save timeout effect (M7c). Drawn once at new game; matches
 ## take it from here. Null until drawn or loaded.
