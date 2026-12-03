@@ -6,9 +6,11 @@ extends SceneTree
 ##
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=30 --tab=2 --screenshot=/tmp/competitions.png
 
 var _screenshot := ""
 var _frames := 0
+var _tab := 0
 
 func _initialize() -> void:
 	var settings := WorldGenerationSettings.new()
@@ -25,6 +27,8 @@ func _initialize() -> void:
 			stops = int(arg.trim_prefix("--stops="))
 		elif arg.begins_with("--seed="):
 			seed_value = int(arg.trim_prefix("--seed="))
+		elif arg.begins_with("--tab="):
+			_tab = int(arg.trim_prefix("--tab="))
 		elif arg.begins_with("--screenshot="):
 			_screenshot = arg.trim_prefix("--screenshot=")
 	var world := SimulationWorldState.new()
@@ -44,6 +48,7 @@ func _initialize() -> void:
 	var hub := CareerHub.new()
 	root.add_child(hub)
 	hub.show_career(loop, club_id)
+	hub._tabs.current_tab = _tab
 
 func _process(_delta: float) -> bool:
 	if _screenshot.is_empty():

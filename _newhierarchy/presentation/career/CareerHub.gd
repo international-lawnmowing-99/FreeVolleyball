@@ -20,6 +20,9 @@ var _next: Label
 var _inbox: VBoxContainer
 var _table: GridContainer
 var _continue: Button
+var _tabs: TabContainer
+var _squad: SquadView
+var _competitions: CompetitionsView
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -44,10 +47,21 @@ func _init() -> void:
 	header.add_child(_date)
 	_next = _label("", 15, DIM)
 	column.add_child(_next)
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(tabs)
 	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.name = "Home"
 	body.add_theme_constant_override("separation", 16)
-	column.add_child(body)
+	tabs.add_child(body)
+	_squad = SquadView.new()
+	_squad.name = "Squad"
+	tabs.add_child(_squad)
+	_competitions = CompetitionsView.new()
+	_competitions.name = "Competitions"
+	tabs.add_child(_competitions)
+	tabs.tab_changed.connect(func(_tab: int) -> void: refresh())
+	_tabs = tabs
 	_inbox = VBoxContainer.new()
 	body.add_child(_panel("Inbox", _inbox, 3))
 	_table = GridContainer.new()
@@ -99,6 +113,9 @@ func refresh() -> void:
 		child.queue_free()
 	for heading in ["#", "Club", "P", "W", "L", "Pts"]:
 		_table.add_child(_label(heading, 13, DIM))
+	if club != null:
+		_squad.show_team(club.team, loop.current_day())
+		_competitions.show_career(loop, club.nation_id)
 	var league := _league_of(club)
 	if league != "":
 		for row in loop.schedule.table(league):

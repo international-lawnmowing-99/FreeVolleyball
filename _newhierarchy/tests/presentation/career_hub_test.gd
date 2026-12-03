@@ -24,4 +24,12 @@ func test_the_hub_shows_the_career_and_continues_it() -> void:
 	check(GameDate.weekday(loop.current_day()) in [SeasonSchedule.LEAGUE_WEEKDAY, SeasonSchedule.CUP_WEEKDAY], "and stops on a match day")
 	check(hub._date.text == GameDate.describe(loop.current_day()), "which the hub shows")
 	check(hub._table.get_child_count() > 6, "with the league table filled in")
+	var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]
+	var rows := hub._squad._list.get_root().get_children()
+	check_eq(rows.size(), club.team.match_players.size(), "the squad tab lists every player")
+	var starters := rows.filter(func(row: TreeItem) -> bool: return row.get_text(0) != "")
+	check_eq(starters.size(), club.team.court_players.size(), "and marks the starting six")
+	var profile := SquadView.profile_text(club.team.match_players[0], loop.current_day())
+	check(not profile.contains("temper") and not profile.contains("potential"), "hidden traits stay hidden")
+	check_eq(CompetitionsView.competition_name("vnl"), "Volleyball Nations League", "competition names")
 	hub.free()
