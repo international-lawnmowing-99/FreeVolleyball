@@ -177,3 +177,36 @@ func test_a_match_day_can_be_watched_live() -> void:
 	check(hub.live.box_score.visible, "with the box score")
 	check(not loop.has_match_day() or str(loop.match_day()["key"]) != match_key, "and the result is in the season (on to the next)")
 	hub.free()
+
+func test_competitions_can_be_browsed() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["ITA", "VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97
+	SimulationDirector.new().generate_game_world(world, rng)
+	var club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
+	var loop := CareerLoop.new()
+	loop.detailed_human_leagues = false
+	loop.hold_match_days = false
+	loop.start(world, [club.id], 2026, 7)
+	var names := {}
+	for each in world.clubs:
+		names[each.id] = each.name
+	var saw_rounds := false
+	while loop.honours.is_empty():
+		loop.continue_to_next_stop()
+		saw_rounds = saw_rounds or CompetitionsView.brackets_text(loop, "VAT", names).contains("Round 1")
+	loop.continue_to_next_stop()
+	var view := CompetitionsView.new()
+	view.show_career(loop, "VAT", club.id)
+	check(view._fixtures.text.contains(club.name), "the club's fixtures")
+	check(saw_rounds, "knockout rounds during the season")
+	check(view._brackets.text.contains("Cup"), "and the brackets tab")
+	check(view._ranking.text.contains("1. "), "the world ranking")
+	check(view._champions.text.contains("league: ") and view._champions.text.contains("cup: "), "domestic champions by season")
+	var honour: Dictionary = loop.honours.filter(func(h: Dictionary) -> bool: return h["nation"] == "VAT")[0]
+	check_eq(int(honour["year"]), 2026, "the 2026/27 season's honours")
+	var saved := CareerLoop.from_dict(world, loop.to_dict())
+	check_eq(saved.honours.size(), loop.honours.size(), "honours are saved")
+	view.free()

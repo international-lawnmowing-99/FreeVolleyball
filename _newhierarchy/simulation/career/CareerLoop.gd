@@ -65,7 +65,7 @@ func to_dict() -> Dictionary:
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues, "hold_match_days": hold_match_days,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "season": season.to_dict(),
 		"previous_outcomes": _previous_outcomes.duplicate(true), "command_journal": command_journal.duplicate(true),
-		"first_servers": first_servers.duplicate()}
+		"first_servers": first_servers.duplicate(), "honours": honours.duplicate(true)}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
 static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> CareerLoop:
@@ -83,6 +83,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop._previous_outcomes = (data["previous_outcomes"] as Dictionary).duplicate(true)
 	loop.command_journal.assign(data.get("command_journal", []))
 	loop.first_servers = (data.get("first_servers", {}) as Dictionary).duplicate()
+	loop.honours.assign(data.get("honours", []))
 	for club in career_world.clubs:
 		loop._club_names[club.id] = club.name
 	loop.calendar = Calendar.from_dict(data["calendar"])
@@ -128,6 +129,9 @@ var command_journal: Array[Dictionary] = []
 ## G5: club id -> the athlete id who serves first in the club's matches ("" for the AI's
 ## choice of rotation).
 var first_servers: Dictionary = {}
+## G6: every season's domestic honours, oldest first: {"year", "nation", "league" (the top
+## tier's champion), "cup"} per nation, for the champions screen.
+var honours: Array[Dictionary] = []
 
 ## A command from the hub's screens: {"type": "tactics", "club": id, "values": {…}}.
 ## Returns "" when applied, else why not. UI code never changes the world itself.
@@ -415,6 +419,11 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 		elif (entry["relegated"] as Array).has(club_id):
 			_news("relegation", "%s are relegated." % _name(club_id), {"club": club_id})
 	var year := int(event["data"]["year"])
+	var nation_ids: Array = summary.keys()
+	nation_ids.sort()
+	for nation_id in nation_ids:
+		honours.append({"year": year, "nation": nation_id, "league": summary[nation_id]["champion"],
+			"cup": summary[nation_id]["cup"]})
 	_previous_outcomes = outcomes
 	var report := AthleteLifecycle.run_year(world, year + 1, _rng)
 	_news("year_end", "The athletes' year is done: %d retired, %d new." % [int(report.get("retired", 0)), int(report.get("entered", 0))], {})

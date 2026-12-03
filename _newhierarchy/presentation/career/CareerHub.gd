@@ -198,7 +198,7 @@ func refresh() -> void:
 		_table.add_child(_label(heading, 13, DIM))
 	if club != null:
 		_squad.show_team(club.team, loop.current_day())
-		_competitions.show_career(loop, club.nation_id)
+		_competitions.show_career(loop, club.nation_id, club_id)
 	var league := _league_of(club)
 	if league != "":
 		for row in loop.season.table(league):
