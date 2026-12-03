@@ -51,6 +51,7 @@ func poll() -> void:
 		if peer.accept_stream(_tcp.take_connection()) == OK:
 			_peers["c%d" % _next_connection] = peer
 			_next_connection += 1
+	_send_all(rooms.tick(Time.get_ticks_msec() / 1000.0), "")
 	for connection in _peers.keys():
 		var peer: WebSocketPeer = _peers[connection]
 		peer.poll()

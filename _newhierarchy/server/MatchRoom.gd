@@ -23,6 +23,14 @@ var points_per_advance: int = 1
 var away: Dictionary = {}
 ## client id -> how many timeline events they have been sent.
 var _sent_events: Dictionary = {}
+## The between-rally decision clock (N4, ROADMAP 10.4), in seconds; 0 turns it off and the
+## room plays on whenever asked. With it on, the next rally starts when every present
+## seated client is ready, or when the clock runs out, whichever is first; a timeout stops
+## the clock for its length.
+var decision_clock: float = 0.0
+var _clock_started: float = -1.0
+var _clock_extra: float = 0.0
+var _ready: Dictionary = {}
 var _answered: Dictionary = {}
 
 func _init(room_code: String, simulation: MatchSimulation) -> void:
@@ -94,6 +102,36 @@ func answer(client: String, answer_data: Dictionary, for_key: String = "") -> St
 
 static func request_key(request: Dictionary) -> String:
 	return "%d|%d" % [int(request.get("rally", 0)), int(request.get("index", 0))]
+
+## A seated client is ready for the next rally. Returns the messages to send (the rally,
+## if everyone is now ready).
+func ready(client: String, now: float) -> Array:
+	if slot_of(client) == "":
+		return []
+	_ready[client] = true
+	return tick(now)
+
+## Plays the next rally if the decision clock allows it; call it often.
+func tick(now: float) -> Array:
+	if decision_clock <= 0.0 or sim.match_over:
+		return []
+	if _clock_started < 0.0:
+		_clock_started = now
+	var everyone_ready := true
+	for client in _clients():
+		everyone_ready = everyone_ready and _ready.has(client)
+	if not everyone_ready and now - _clock_started < decision_clock + _clock_extra:
+		return []
+	_ready.clear()
+	_clock_extra = 0.0
+	_clock_started = -1.0
+	var out := advance()
+	_clock_started = now
+	return out
+
+## A timeout called between rallies pauses the clock for its length.
+func pause_clock(seconds: float) -> void:
+	_clock_extra += seconds
 
 ## The events each present client is missing, without playing on.
 func catch_up() -> Array:

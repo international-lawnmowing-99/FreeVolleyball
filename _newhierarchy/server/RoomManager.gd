@@ -155,7 +155,10 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 			var room: MatchRoom = rooms.get(str(message.get("room", "")))
 			if room == null:
 				return [_reply(client, "error", {"reason": "no such room"})]
-			var problem := room.submit(client, message.get("command", {}))
+			var command_data: Dictionary = message.get("command", {})
+			var problem := room.submit(client, command_data)
+			if problem == "" and str(command_data.get("type", "")).to_lower() == "timeout":
+				room.pause_clock(room.sim.rules.timeout_seconds)
 			return [_reply(client, "command_result", {"room": room.code, "problem": problem})]
 		"answer":
 			var room: MatchRoom = rooms.get(str(message.get("room", "")))
@@ -175,10 +178,25 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 				return [_reply(client, "error", {"reason": "no such room"})]
 			if room.slot_of(client) == "":
 				return [_reply(client, "error", {"reason": "you are not seated in this room"})]
+			if room.decision_clock > 0.0:
+				# With a decision clock, asking to play on means "I'm ready".
+				var readied := _encode_all(room.ready(client, Time.get_ticks_msec() / 1000.0))
+				_after_advance(room)
+				return readied
 			var advanced := _encode_all(room.advance())
 			_after_advance(room)
 			return advanced
 	return [_reply(client, "error", {"reason": "unknown message type '%s'" % type})]
+
+## Runs every room's decision clock (N4); the transport calls this each poll. Returns the
+## encoded messages to send.
+func tick(now: float) -> Array:
+	var out: Array = []
+	for code in rooms:
+		var room: MatchRoom = rooms[code]
+		out.append_array(_encode_all(room.tick(now)))
+		_after_advance(room)
+	return out
 
 ## A connection closed. Its session (and its login) stays (it may come back with its token); meanwhile
 ## the AI covers its seats.
