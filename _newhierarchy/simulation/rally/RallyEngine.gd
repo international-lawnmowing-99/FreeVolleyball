@@ -333,7 +333,9 @@ func _after_first_contact(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 	var playable: bool = result in [AttemptResults.PASS_PERFECT, AttemptResults.PASS_PLAYABLE]
 	if playable:
 		ctx.last_pass_target = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
+		ctx.time_to_set_contact = float(outcome.metadata.get("projected_flight_time", 0.0))
 		_assess_set_phase(ctx)
+		ctx.time_to_set_contact = 0.0
 	_record_ball_touch(ctx, outcome, phase, ctx.team_with_ball, ctx.team_without_ball)
 	_log_action(ctx, label, outcome, ctx.team_with_ball)
 	if outcome.terminal:
@@ -1382,6 +1384,7 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteData = null) -> 
 		ctx.strategy_for(ctx.team_with_ball)
 	)
 	ctx.set_options = _refine_set_options_for_pass(ctx.set_options)
+	ctx.set_options = _hitters_in_time(ctx, ctx.set_options)
 	var blocking_side: float = ctx.court_side_for(ctx.team_without_ball)
 	var blocking_strategy: TeamStrategy = ctx.strategy_for(ctx.team_without_ball)
 	ctx.defensive_positioning_plan = SetPlayAnalysisScript.build_defensive_positioning_plan(
@@ -1440,6 +1443,47 @@ func _reset_sideout_assessment(ctx: RallyState) -> void:
 	ctx.chosen_blocker = null
 	ctx.available_blockers.clear()
 	ctx.available_blocker_plans.clear()
+
+## M12 change 2: only hitters who can get to their approach in time are set. From where
+## they stand now, a hitter needs to get to the run-up start and run up in one move, then
+## rise to the contact (MovementModel), before the pass and the set have flown. Their move
+## is planned (their job in transition), so there is no ball to react to. A late option is
+## dropped; if every option is late, the least late stays (the hitter scrambles, and
+## adjusts to the set as best they can).
+func _hitters_in_time(ctx: RallyState, options: Array[Dictionary]) -> Array[Dictionary]:
+	if options.is_empty() or ctx.team_with_ball_match_data == null:
+		return options
+	var match_data: TeamMatchData = ctx.team_with_ball_match_data
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var strategy: TeamStrategy = ctx.strategy_for(ctx.team_with_ball)
+	var in_time: Array[Dictionary] = []
+	var least_late: Dictionary = {}
+	var least_lateness: float = INF
+	for option in options:
+		var attacker: AthleteData = option.get("attacker", null)
+		var contact: Vector3 = option.get("contact_position", Vector3.ZERO)
+		if attacker == null or contact == Vector3.ZERO or strategy == null:
+			in_time.append(option)
+			continue
+		var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(attacker)]
+		var position: Vector3 = ctx.player_tracking_states[key]["position"] if ctx.player_tracking_states.has(key) \
+			else match_data.get_phase_position_for_player(attacker, "receive", side)
+		var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, side)
+		var runup_start: Vector3 = strategy.attack_strategy.attack_runup_start_local(contact_local, attacker, match_data)
+		var from_local: Vector3 = CourtGeometry.to_team_relative(position, side)
+		var to_runup: float = Vector2(from_local.x, from_local.z).distance_to(Vector2(runup_start.x, runup_start.z))
+		var runup: float = Vector2(runup_start.x, runup_start.z).distance_to(Vector2(contact_local.x, contact_local.z))
+		var needed: float = MovementModel.cover_time(attacker, to_runup + runup) + SpikeJump.time_to_apex(float(attacker.vertical_jump))
+		var available: float = ctx.time_to_set_contact + float(option.get("set_time", 0.0))
+		var lateness: float = needed - available
+		if lateness <= 0.0:
+			in_time.append(option)
+		elif lateness < least_lateness:
+			least_lateness = lateness
+			least_late = option
+	if in_time.is_empty() and not least_late.is_empty():
+		in_time.append(least_late)
+	return in_time
 
 func _refine_set_options_for_pass(options: Array[Dictionary]) -> Array[Dictionary]:
 	if options.is_empty():

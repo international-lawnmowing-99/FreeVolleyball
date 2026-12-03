@@ -80,14 +80,9 @@ const READ_TIME_SPAN: float = 0.7
 const DIFFICULTY_RATING_SCALE: float = 120.0
 ## game_read (0-1) on the 0-100 skill scale.
 const READING_PER_GAME_READ: float = 90.0
-## Reaching the ball: delay before moving, then a lunge plus running.
-const REACTION_BASE: float = 0.2
-const REACTION_POOR_READER: float = 0.2
-const REACTION_UNREADABLE: float = 0.25
-const LUNGE_REACH: float = 1.6
-## Share of top running speed averaged over a short sprint from a standing start.
-const RUN_EFFICIENCY: float = 0.75
-const DEFAULT_RUN_SPEED: float = 6.0
+## Reaching the ball (MovementModel, M12): react, move, then lunge. A lunge costs the
+## touch: the full lunge adds this much difficulty.
+const LUNGE_DIFFICULTY: float = 0.15
 const MIN_TOUCH_CHANCE: float = 0.03
 const MAX_TOUCH_CHANCE: float = 0.98
 ## How readable each kind of incoming ball is, 1 = completely.
@@ -103,7 +98,9 @@ var extra_difficulty: float = 0.0
 func resolve() -> AttemptOutcome:
 	var outcome: AttemptOutcome = AttemptOutcome.new()
 	var ball: Dictionary = describe_incoming(ctx.incoming_flight, ctx.ball_velocity)
-	var difficulty: float = clampf(difficulty_for(ball) + extra_difficulty, 0.0, 1.0)
+	var lunge: float = 0.0 if actor == null else MovementModel.lunge_share(actor, reach_distance,
+		float(ball.get("read_time", AMPLE_READ_TIME)), float(ball.get("readability", 1.0)))
+	var difficulty: float = clampf(difficulty_for(ball) + extra_difficulty + LUNGE_DIFFICULTY * lunge, 0.0, 1.0)
 	var touch_chance: float = 0.0 if forced_miss or actor == null else touch_chance_for(actor, ball, reach_distance)
 	var touch_roll: float = rng.randf()
 
@@ -116,6 +113,7 @@ func resolve() -> AttemptOutcome:
 	outcome.metadata["readability"] = float(ball["readability"])
 	outcome.metadata["difficulty"] = difficulty
 	outcome.metadata["reach_distance"] = reach_distance
+	outcome.metadata["lunge"] = lunge
 	outcome.metadata["touch_chance"] = touch_chance
 	outcome.metadata["incoming_ball"] = _serialise_ball_state(ctx.ball_position, ctx.ball_velocity, ctx.ball_topspin)
 	if forced_miss:
@@ -255,15 +253,11 @@ static func effective_skill(athlete: AthleteData, ball: Dictionary) -> float:
 		return handling
 	return (handling * pace_load + reading * read_load) / (pace_load + read_load)
 
-## Chance the player gets to the ball at all: after a reaction delay (longer for a poor
-## reader or an unreadable ball) they can lunge LUNGE_REACH plus run part of their speed.
+## Chance the player gets to the ball at all: their reach in the ball's read time
+## (MovementModel: react, move, lunge) against the distance.
 static func touch_chance_for(athlete: AthleteData, ball: Dictionary, distance: float) -> float:
-	var read: float = clampf(float(athlete.game_read), 0.0, 1.0) if athlete != null else 0.5
-	var readability: float = clampf(float(ball.get("readability", 1.0)), 0.0, 1.0)
-	var delay: float = REACTION_BASE + REACTION_POOR_READER * (1.0 - read) + REACTION_UNREADABLE * (1.0 - readability)
-	var move_time: float = maxf(float(ball.get("read_time", AMPLE_READ_TIME)) - delay, 0.0)
-	var run_speed: float = float(athlete.speed) if athlete != null and athlete.speed > 0.0 else DEFAULT_RUN_SPEED
-	var reach: float = LUNGE_REACH + run_speed * move_time * RUN_EFFICIENCY
+	var reach: float = MovementModel.reach_in(athlete, float(ball.get("read_time", AMPLE_READ_TIME)),
+		float(ball.get("readability", 1.0)))
 	var ratio: float = maxf(distance, 0.0) / reach
 	return clampf(1.0 - smoothstep(0.7, 1.5, ratio), MIN_TOUCH_CHANCE, MAX_TOUCH_CHANCE)
 

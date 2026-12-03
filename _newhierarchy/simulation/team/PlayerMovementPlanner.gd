@@ -134,8 +134,7 @@ static func _plan_serve_phase(
 		# contact, which is the rally's time zero (the ball leaves the hand then), so they
 		# happen before it; the server lands and moves into the court during the flight.
 		var serve_plan: Dictionary = _build_serve_motion_plan(ctx, athlete, team_side, _outcome)
-		var speed: float = maxf(float(athlete.speed), 0.5)
-		var runup_time: float = (serve_plan["start_position"] as Vector3).distance_to(serve_plan["takeoff_position"]) / speed
+		var runup_time: float = MovementModel.cover_time(athlete, (serve_plan["start_position"] as Vector3).distance_to(serve_plan["takeoff_position"]))
 		var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(serve_plan["jump_height"]), 0.01), 0.0)) / GRAVITY
 		_apply_jump_recovery_plan(
 			state,
@@ -225,6 +224,13 @@ static func _plan_receive_phase(
 			ctx.last_pass_target,
 			ctx.chosen_set_option
 		)
+		var hitter_contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+		if athlete == ctx.chosen_set_option.get("attacker", null) and hitter_contact != Vector3.ZERO:
+			# The chosen hitter's approach may start before the set (M12): planned backwards
+			# from the hit, which comes a set's flight after this window ends.
+			_approach_plan(state, athlete, team_match_data, team_side, hitter_contact,
+				end_time + float(ctx.chosen_set_option.get("set_time", 0.0)), "receive", start_time, end_time)
+			return
 		var releases := _receive_preparation(team_match_data, athlete) == PlayerRoleDefinition.Preparation.SET_SECOND_BALL
 		var movement_state: String = "transition_to_set" if releases else "transition_to_attack"
 		var movement_intent: String = "setter_window" if releases else "attack_timing"
@@ -236,6 +242,24 @@ static func _plan_receive_phase(
 
 	var defensive_target: Vector3 = _defensive_target(team_match_data, athlete, team_side)
 	_apply_ground_plan(state, athlete, defensive_target, "receive", "defensive_read", "read_sideout_shape", start_time, end_time)
+
+## A hitter's approach, planned backwards from the attack's contact at `contact_time`
+## (M12 changes 1 and 2): take-off a jump's rise before it, the run-up (MovementModel)
+## before that. Until the run-up must begin, the hitter makes for the run-up start and
+## waits there; after, they are on the run-up or in the air.
+static func _approach_plan(state: Dictionary, athlete: AthleteData, team_match_data: TeamMatchData, team_side: float,
+		contact_position: Vector3, contact_time: float, phase: String, start_time: float, end_time: float) -> void:
+	var geometry: Dictionary = _build_attack_geometry(state["position"], contact_position, team_side, athlete, team_match_data)
+	var runup_start: Vector3 = geometry["runup_start"]
+	var runup_time: float = MovementModel.cover_time(athlete, runup_start.distance_to(geometry["takeoff_position"]))
+	var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(geometry["jump_height"]), 0.01), 0.0)) / GRAVITY
+	var runup_begins: float = contact_time - runup_time - peak_time
+	if end_time <= runup_begins:
+		_apply_ground_plan(state, athlete, runup_start, phase, "approach_preparation", "attack_runup_start", start_time, end_time, false)
+		return
+	_apply_jump_recovery_plan(state, athlete, runup_start, geometry["takeoff_position"], geometry["contact_position"],
+		geometry["landing_position"], geometry["landing_position"], geometry["jump_height"], phase, "attack_approach",
+		"arrive_at_contact", runup_begins, end_time)
 
 static func _plan_set_phase(
 	ctx: RallyState,
@@ -252,17 +276,8 @@ static func _plan_set_phase(
 		var chosen_attacker: AthleteData = ctx.chosen_set_option.get("attacker", null)
 		var contact_position: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
 		if athlete == chosen_attacker and contact_position != Vector3.ZERO:
-			# M12 change 1: planned backwards from the attack's contact at the end of the set's
-			# flight: take-off a jump's rise before it, the run-up before that, and waiting
-			# at the run-up start until then.
-			var geometry: Dictionary = _build_attack_geometry(state["position"], contact_position, team_side, athlete, team_match_data)
-			var runup_start: Vector3 = geometry["runup_start"]
-			var speed: float = maxf(float(athlete.speed), 0.5)
-			var runup_time: float = runup_start.distance_to(geometry["takeoff_position"]) / speed
-			var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(geometry["jump_height"]), 0.01), 0.0)) / GRAVITY
-			_apply_jump_recovery_plan(state, athlete, runup_start, geometry["takeoff_position"], geometry["contact_position"],
-				geometry["landing_position"], geometry["landing_position"], geometry["jump_height"], "set", "attack_approach",
-				"arrive_at_contact", end_time - runup_time - peak_time, end_time)
+			# M12 change 1: the approach meets the ball at the end of the set's flight.
+			_approach_plan(state, athlete, team_match_data, team_side, contact_position, end_time, "set", start_time, end_time)
 			return
 
 		if TeamStrategy._is_primary_setter(team_match_data, athlete):
@@ -298,8 +313,7 @@ static func _plan_attack_phase(
 		var contact_position: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
 		var geometry: Dictionary = _build_attack_geometry(state["position"], contact_position, team_side, athlete, team_match_data)
 		var recovery_position: Vector3 = team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
-		var speed: float = maxf(float(athlete.speed), 0.5)
-		var runup_time: float = (geometry["runup_start"] as Vector3).distance_to(geometry["takeoff_position"]) / speed
+		var runup_time: float = MovementModel.cover_time(athlete, (geometry["runup_start"] as Vector3).distance_to(geometry["takeoff_position"]))
 		var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(geometry["jump_height"]), 0.01), 0.0)) / GRAVITY
 		_apply_jump_recovery_plan(
 			state,
@@ -399,16 +413,22 @@ static func _apply_ground_plan(
 	movement_state: String,
 	movement_intent: String,
 	start_time: float,
-	end_time: float
+	end_time: float,
+	react: bool = true
 ) -> void:
+	# M12 change 2: the shared movement model. The player reacts (unless the move is
+	# planned, like a hitter's way to the approach), then shuffles (a short move, facing the
+	# ball) or turns and runs, accelerating to their top speed; they get there early if they
+	# can, and wait.
 	var start_position: Vector3 = state.get("position", target_position)
-	var speed: float = max(float(athlete.speed), 0.5)
 	var distance: float = start_position.distance_to(target_position)
-	var travel_time: float = distance / speed if distance > 0.001 else 0.0
+	var reaction: float = MovementModel.reaction_time(athlete) if distance > 0.001 and react else 0.0
+	var travel_time: float = reaction + MovementModel.cover_time(athlete, distance) if distance > 0.001 else 0.0
 	var elapsed: float = max(end_time - start_time, 0.0)
-	var travelled: float = min(distance, speed * elapsed)
+	var travelled: float = MovementModel.covered_after(athlete, distance, elapsed - reaction)
 	var end_position: Vector3 = start_position.move_toward(target_position, travelled)
 	var expected_arrival_time: float = start_time + travel_time
+	state["footwork"] = MovementModel.footwork(athlete, distance) if distance > 0.001 else "set"
 
 	state["start_position"] = start_position
 	state["position"] = end_position
@@ -451,13 +471,15 @@ static func _apply_jump_recovery_plan(
 	start_time: float,
 	end_time: float
 ) -> void:
-	var speed: float = max(float(athlete.speed), 0.5)
-	var runup_time: float = start_position.distance_to(takeoff_position) / speed
+	# Run-up and recovery with the shared movement model (M12 change 2).
+	var runup_distance: float = start_position.distance_to(takeoff_position)
+	var runup_time: float = MovementModel.cover_time(athlete, runup_distance)
 	var jump_peak_time: float = sqrt(max(2.0 * GRAVITY * max(jump_height, 0.01), 0.0)) / GRAVITY
 	var takeoff_time: float = start_time + runup_time
 	var contact_time: float = takeoff_time + jump_peak_time
 	var landing_time: float = contact_time + jump_peak_time
-	var recovery_time: float = landing_position.distance_to(recovery_position) / speed
+	var recovery_distance: float = landing_position.distance_to(recovery_position)
+	var recovery_time: float = MovementModel.cover_time(athlete, recovery_distance)
 	var recovery_arrival_time: float = landing_time + recovery_time
 	var current_time: float = end_time
 	var current_position: Vector3 = start_position
@@ -465,7 +487,8 @@ static func _apply_jump_recovery_plan(
 	var is_airborne: bool = false
 
 	if current_time <= takeoff_time:
-		current_position = start_position.move_toward(takeoff_position, speed * max(current_time - start_time, 0.0))
+		current_position = start_position.move_toward(takeoff_position,
+			MovementModel.covered_after(athlete, runup_distance, current_time - start_time))
 		active_state = "runup"
 	elif current_time <= contact_time:
 		var ratio_up: float = clamp((current_time - takeoff_time) / max(jump_peak_time, 0.01), 0.0, 1.0)
@@ -480,7 +503,8 @@ static func _apply_jump_recovery_plan(
 		active_state = "jump_descent"
 		is_airborne = true
 	else:
-		current_position = landing_position.move_toward(recovery_position, speed * max(current_time - landing_time, 0.0))
+		current_position = landing_position.move_toward(recovery_position,
+			MovementModel.covered_after(athlete, recovery_distance, current_time - landing_time))
 		active_state = "recover"
 
 	state["start_position"] = start_position

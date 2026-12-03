@@ -124,9 +124,8 @@ func attack_runup_start_local(contact_local: Vector3, athlete: AthleteData, team
 func attack_approach_time(from_local: Vector3, runup_start_local: Vector3, athlete: AthleteData) -> float:
 	if athlete == null:
 		return 0.0
-	var speed: float = max(float(athlete.speed), 0.5)
 	var jump_buffer: float = 0.24 + max(float(athlete.vertical_jump), 0.0) * 0.12
-	return from_local.distance_to(runup_start_local) / speed + jump_buffer
+	return MovementModel.cover_time(athlete, from_local.distance_to(runup_start_local)) + jump_buffer
 
 ## Where a non-hitter covers once the attack is chosen: an offset from the contact
 ## point by the coverer's resolved `cover_slot` and row (M5g). A player with no cover job

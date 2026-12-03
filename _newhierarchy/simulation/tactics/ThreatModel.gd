@@ -41,11 +41,9 @@ const SCORE_PER_SKILL: float = 0.4
 const SCORE_PER_METRE_OVER: float = 0.8
 const SCORE_PER_DIFFICULTY: float = 0.25
 
-## Block reach along the net: arm reach as a share of height, plus moving along the net.
+## Block reach along the net: arm reach as a share of height, plus moving along the net
+## after reacting (MovementModel), before the jump.
 const ARM_REACH_PER_HEIGHT: float = 0.3
-const NET_MOVE_SPEED: float = 3.5
-const BLOCK_REACTION_BASE: float = 0.2
-const BLOCK_REACTION_POOR_READER: float = 0.25
 const BLOCK_JUMP_TIME: float = 0.35
 ## A committed blocker reacts this much later to anything but the option they committed to.
 const COMMIT_DELAY: float = 0.35
@@ -247,7 +245,7 @@ static func _drop_off(plan: Dictionary, blocker_plan: Dictionary) -> void:
 ## blocker committed to another hitter reacts late.
 static func lateral_reach(athlete: AthleteData, set_time: float, committed_elsewhere: bool) -> float:
 	var height: float = float(athlete.height) if athlete.height > 0.0 else 1.9
-	var read: float = clampf(float(athlete.game_read), 0.0, 1.0)
-	var reaction: float = BLOCK_REACTION_BASE + BLOCK_REACTION_POOR_READER * (1.0 - read) + (COMMIT_DELAY if committed_elsewhere else 0.0)
+	var reaction: float = MovementModel.reaction_time(athlete) + (COMMIT_DELAY if committed_elsewhere else 0.0)
 	var move_time: float = maxf(set_time - reaction - BLOCK_JUMP_TIME, 0.0)
-	return height * ARM_REACH_PER_HEIGHT + NET_MOVE_SPEED * move_time
+	# Along the net, facing it: a shuffle (MovementModel, M12).
+	return height * ARM_REACH_PER_HEIGHT + MovementModel.shuffle_distance_in(athlete, move_time)

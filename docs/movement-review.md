@@ -179,6 +179,32 @@ the ball at contact, median and 90th percentile):
   engine's reach) has to bring down: the engine lets hitters and blockers reach contacts the
   planner can't get them to. Seeded matches change (the toucher's position feeds later
   reach checks); outcomes overall are expected to move little.
+- **2 (done):** `simulation/physics/MovementModel.gd` is the one model: reaction (0.2–0.3 s
+  by game_read, more for an unreadable ball), acceleration at 10 m/s² to top speed, a
+  shuffle (55 % of top speed, facing the ball) or a turn and run, whichever is faster, and
+  a 1.6 m lunge whose use costs the touch (up to 0.15 difficulty). The planner's ground
+  moves, run-ups and recoveries use it; so do the engine's first-contact reach, the hitter's
+  adjustment to the set, the blocker's reach along the net (a shuffle only: blockers face
+  the net) and the hitter's approach time. Two changes came with it:
+  - **Only hitters who can get there are set:** from where they stand at the pass, a hitter
+    must reach the run-up start and run up (one planned move, no reaction) and rise to the
+    contact before the pass and the set have flown; a late option is dropped, and if every
+    one is late the least late stays.
+  - **The approach spans the pass and the set:** the chosen hitter's approach is planned
+    backwards from the hit in both windows, so a run-up that starts before the set shows.
+
+  | Touch | Speed needed, median (90th pct) | Over 7 m/s |
+  |---|---|---|
+  | receive | 1.2 (2.5) | 0 % |
+  | set | 1.4 (4.0) | 0 % |
+  | spike | 3.1 (5.8) | 6 % |
+  | dig | 2.6 (5.3) | 6 % |
+
+  Calibration (default run, gap 0, before → after): kills per attack 20.3 % → 20.3 %,
+  blocked 22.6 % → 24.5 %, perfect passes 47.6 % → 42.8 %, reception errors 4.2 % → 8.2 %,
+  aces 8.8 % → 11.4 % of points. Receivers reach less than the old shortcut allowed
+  (acceleration and a reaction before every move), and the lunge costs the touch; that is
+  for M10b's tuning, not changed here.
 
 ## 5. Questions for you
 

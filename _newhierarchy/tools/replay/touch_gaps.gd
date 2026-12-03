@@ -55,7 +55,9 @@ static func speeds_by_type(timeline: MatchTimeline) -> Dictionary:
 	for event in timeline.events:
 		if event.players.is_empty() or event.ball.is_empty():
 			continue
-		if previous != null and previous.rally == event.rally and event.actor != "" and event.time > previous.time:
+		# Blockers reach with their arms from where they jump; the gap shows them.
+		if previous != null and previous.rally == event.rally and event.actor != "" and event.time > previous.time \
+				and event.type != "block":
 			var before: Vector3 = Vector3.INF
 			for player in previous.players:
 				if str(player["athlete"]) == event.actor:

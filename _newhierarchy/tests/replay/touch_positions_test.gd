@@ -28,6 +28,16 @@ func test_every_toucher_is_at_the_ball() -> void:
 		list.sort()
 		check(not list.is_empty() and float(list.back()) < 0.01, "%s: at the ball (worst %.2f m)" % [type, float(list.back()) if not list.is_empty() else -1.0])
 
+func test_hitters_only_need_a_hitters_speed() -> void:
+	var speeds: Dictionary = TouchGaps.speeds_by_type(_match().timeline)
+	var spikes: Array = speeds.get("spike", [])
+	spikes.sort()
+	check(not spikes.is_empty(), "spikes measured")
+	var median: float = spikes[spikes.size() / 2]
+	check(median < 5.0, "the median hitter covers their approach at a running pace (%.2f m/s)" % median)
+	var over := spikes.filter(func(v: float) -> bool: return v > 7.0).size()
+	check(over * 5 < spikes.size(), "few need more than 7 m/s (%d of %d)" % [over, spikes.size()])
+
 func test_the_serve_shows_the_rally_start() -> void:
 	var sim := _match()
 	var serve: TimelineEvent = sim.timeline.of_type("serve")[0]

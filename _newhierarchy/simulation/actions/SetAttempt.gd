@@ -146,7 +146,6 @@ static func choose_contact(origin: Vector3, velocity: Vector3, attacker: Athlete
 		reach = maxf(reach - 0.08, 2.25)
 	var ideal: float = SpikeJump.ideal_contact_distance(attacker, back_row)
 	var minimum: float = SpikeJump.min_contact_distance(attacker, back_row)
-	var run_speed: float = float(attacker.speed) if attacker != null and attacker.speed > 0.0 else 6.0
 	var jump_time: float = SpikeJump.time_to_apex(float(attacker.vertical_jump) if attacker != null else SpikeJump.DEFAULT_JUMP)
 	var planned_local: Vector3 = CourtGeometry.to_team_relative(planned, side)
 	var apex_time: float = maxf(velocity.y / GRAVITY, 0.0)
@@ -166,7 +165,7 @@ static func choose_contact(origin: Vector3, velocity: Vector3, attacker: Athlete
 			crossed = true
 		else:
 			var shift: float = Vector2(local.x - planned_local.x, local.z - planned_local.z).length()
-			var running: float = run_speed * maxf(t - REACTION_TIME - jump_time, 0.0)
+			var running: float = MovementModel.distance_in(attacker, t - REACTION_TIME - jump_time)
 			var cost: float = maxf(reach - point.y, 0.0) * HEIGHT_LOSS_COST \
 				+ absf(local.x - ideal) * DISTANCE_COST \
 				+ maxf(shift - running, 0.0) * LATE_COST

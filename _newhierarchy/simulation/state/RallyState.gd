@@ -73,6 +73,9 @@ var phase_context: Dictionary = {}
 var phase_context_history: Array[Dictionary] = []
 var step_messages: Array[String] = []
 var last_pass_target: Vector3 = Vector3.ZERO
+## Seconds from now until the set's contact (the pass still in the air), for judging
+## which hitters can get to their approach in time (M12 change 2); 0 once it is set.
+var time_to_set_contact: float = 0.0
 var set_options: Array[Dictionary] = []
 var chosen_set_option: Dictionary = {}
 var defensive_positioning_plan: Dictionary = {}
