@@ -84,9 +84,15 @@ const READING_PER_GAME_READ: float = 90.0
 ## touch: the full lunge adds this much difficulty.
 const LUNGE_DIFFICULTY: float = 0.15
 const MIN_TOUCH_CHANCE: float = 0.03
+## The touch chance falls from certain to none as the distance goes from the first share
+## of the player's reach to the second. A served ball floats and can be met anywhere on its
+## way down; a spike has to be met where it is, so the lunge's last stretch rarely gets a
+## platform under it (M10b: one band of 0.7 to 1.5 let a lunge reach nearly every spike, so
+## defences dug 70 % of the attacks that beat the block, and aces were twice the real rate).
+const TOUCH_RATIOS := {"serve": Vector2(0.9, 1.7), "default": Vector2(0.3, 0.9)}
 const MAX_TOUCH_CHANCE: float = 0.98
 ## How readable each kind of incoming ball is, 1 = completely.
-const READABILITY := {"serve": 1.0, "attack": 0.9, "block": 0.3, "free_ball": 1.0, "net_cord": 0.0}
+const READABILITY := {"serve": 1.0, "attack": 0.6, "block": 0.3, "free_ball": 1.0, "net_cord": 0.0}
 
 ## Metres the player must move to the ball. The engine fills it in from tracking.
 var reach_distance: float = 0.0
@@ -259,7 +265,8 @@ static func touch_chance_for(athlete: AthleteData, ball: Dictionary, distance: f
 	var reach: float = MovementModel.reach_in(athlete, float(ball.get("read_time", AMPLE_READ_TIME)),
 		float(ball.get("readability", 1.0)))
 	var ratio: float = maxf(distance, 0.0) / reach
-	return clampf(1.0 - smoothstep(0.7, 1.5, ratio), MIN_TOUCH_CHANCE, MAX_TOUCH_CHANCE)
+	var band: Vector2 = TOUCH_RATIOS.get(str(ball.get("source", "")), TOUCH_RATIOS["default"])
+	return clampf(1.0 - smoothstep(band.x, band.y, ratio), MIN_TOUCH_CHANCE, MAX_TOUCH_CHANCE)
 
 ## Where the player aims, in team-relative space: the setter's spot on an easy ball,
 ## moving to "up in the middle", SAFE_AIM_DEPTH off the net, as the ball gets harder.

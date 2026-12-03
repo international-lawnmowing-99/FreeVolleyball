@@ -65,8 +65,10 @@ const MAX_ATTACKS_PER_RALLY: int = 25
 ## How well a player reads where an incoming ball will land: the standard deviation of
 ## their misjudgement, in metres, from LEAVE_READ_BEST (game_read 1) to
 ## LEAVE_READ_BEST + LEAVE_READ_SPREAD (game_read 0.2 or less).
-const LEAVE_READ_BEST: float = 0.2
-const LEAVE_READ_SPREAD: float = 0.6
+## M10b: halved from 0.2 and 0.6, at which receivers left 6 % of the serves that were in,
+## several times the real rate.
+const LEAVE_READ_BEST: float = 0.1
+const LEAVE_READ_SPREAD: float = 0.3
 ## Decision 40(b): a fallback player who needs more of a lunge than this plays the second
 ## ball over as a free ball instead of setting; a free ball goes this far into the other
 ## court, this far over the tape.

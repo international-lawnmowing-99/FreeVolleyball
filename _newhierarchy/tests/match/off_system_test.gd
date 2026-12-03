@@ -102,14 +102,18 @@ func test_only_a_front_row_setter_dumps_a_tight_pass() -> void:
 	for _i in range(50):
 		check_false(engine._setter_dumps(ctx, hitter, tight), "only a role that may dump")
 
+## Dumps are about 2 % of attacks, so a match can go without one: up to three are played.
 func test_seeded_dumps_are_the_setters_attacks() -> void:
-	var sim := _match()
 	var dumps := 0
-	for event in sim.timeline.of_type("spike"):
-		if bool(event.details.get("dump", false)):
-			dumps += 1
-			check_eq(str(event.details.get("attack_type", "")), AttackAttempt.TYPE_TIP, "a dump is a tip")
-	check(dumps > 0, "setters dump in a seeded match (%d)" % dumps)
+	for seed_value in [302, 303, 304]:
+		var sim := _match() if seed_value == 302 else _play(_sim(seed_value))
+		for event in sim.timeline.of_type("spike"):
+			if bool(event.details.get("dump", false)):
+				dumps += 1
+				check_eq(str(event.details.get("attack_type", "")), AttackAttempt.TYPE_TIP, "a dump is a tip")
+		if dumps > 0:
+			break
+	check(dumps > 0, "setters dump in seeded matches (%d)" % dumps)
 
 func test_an_attackable_overpass_is_attacked_on_the_attackers_side() -> void:
 	var sim := _sim(305)

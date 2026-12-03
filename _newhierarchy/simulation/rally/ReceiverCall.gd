@@ -30,7 +30,9 @@ const SEAM_WIDTH: float = 1.2
 const MISREAD_BEST: float = 0.15
 const MISREAD_SPREAD: float = 0.6
 ## Chance a clash is sorted out by talking, from communication and familiarity (0..1).
-const SORT_BASE: float = 0.35
+## M10b: raised from 0.35, at which about one serve in thirty dropped between two receivers
+## who both left it (real teams lose a serve in the seam perhaps one time in a hundred).
+const SORT_BASE: float = 0.55
 const SORT_PER_COMMUNICATION: float = 0.35
 const SORT_PER_FAMILIARITY: float = 0.25
 const MAX_SORT_CHANCE: float = 0.95

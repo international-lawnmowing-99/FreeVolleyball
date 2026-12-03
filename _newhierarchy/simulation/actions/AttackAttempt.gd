@@ -26,10 +26,11 @@ const ROLL_SHOT_CLEARANCE: float = 0.35
 const SPEED_STEPS: Array[float] = [1.0, 0.85, 0.7, 0.55]
 ## How far inside the end line a hard ball aimed deep lands.
 const DEEP_MARGIN: float = 1.0
-## Execution error at error factor 1 (radians, radians, fraction of speed).
-const ELEVATION_ERROR: float = 0.035
-const AZIMUTH_ERROR: float = 0.08
-const SPEED_ERROR: float = 0.07
+## Execution error at error factor 1 (radians, radians, fraction of speed). M10b: cut by a
+## fifth from 0.035, 0.08 and 0.07, at which 15 % of attacks were errors (real: about 10 %).
+const ELEVATION_ERROR: float = 0.028
+const AZIMUTH_ERROR: float = 0.064
+const SPEED_ERROR: float = 0.056
 ## Blockers' hands meet the ball this far into the blocking side.
 const BLOCK_PLANE_DEPTH: float = 0.25
 const DIG_CONTACT_HEIGHT: float = 0.8

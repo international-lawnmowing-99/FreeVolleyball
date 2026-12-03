@@ -2,9 +2,16 @@ extends Attempt
 class_name BlockAttempt
 
 ## How far the block roll must beat the attack roll for the ball to go straight down.
-## Between the deflection gradient (0.25) and this, the block sends the ball back and the
+## Between the reflection gradient and this, the block sends the ball back and the
 ## attackers can cover it (M2). M2b turns these bands into the design's outcome set.
-const KILL_BLOCK_GRADIENT: float = 0.6
+## M10b: the bands were tuned so blocks score about a tenth of points: a block that
+## merely beats the attack sends the ball soft to its own defence (a deflection), one well
+## clear of it sends it back (a reflection), and only an overwhelming one goes straight down.
+const KILL_BLOCK_GRADIENT: float = 3.0
+const REFLECT_GRADIENT: float = 1.0
+## The block's roll ceiling, as a share of its rating (after alignment and support), so a
+## square double block on an equal hitter is about an even contest (M10b).
+const BLOCK_ROLL_SCALE: float = 0.8
 ## Blocking errors come from the flight (M2c): when the hands meet the ball this close
 ## above the tape, the ball drives them into the net. A badly aligned block (reaching
 ## sideways) is caught lower down, so the band widens as squareness falls. Halved in M3b,
@@ -93,11 +100,10 @@ func resolve() -> BlockOutcome:
 		return outcome
 
 	var support_factor: float = 1.0 + max(0.0, float(available_blockers.size() - 1)) * 0.18
-	var block_roll: float = rng.randf_range(1.0, max(actor.block * block_alignment * support_factor, 1.0))
+	var block_roll: float = rng.randf_range(1.0, max(actor.block * block_alignment * support_factor * BLOCK_ROLL_SCALE, 1.0))
 	var attacking_athlete: AthleteData = actual_option.get("attacker", null)
 	var attack_skill: float = float(ctx.chosen_set_option.get("spike_skill", attacking_athlete.spike if attacking_athlete != null else 1.0))
 	var attack_roll: float = rng.randf_range(1.0, max(attack_skill, 1.0))
-	var deflect_gradient: float = 0.25
 	var lane_delta: float = 0.0
 	if not available_blocker_plans.is_empty():
 		lane_delta = float(available_blocker_plans[0].get("lane_delta", 0.0))
@@ -126,7 +132,7 @@ func resolve() -> BlockOutcome:
 		outcome.point_winner = ctx.team_with_ball
 		outcome.metadata["result"] = AttemptResults.BLOCK_ERROR
 		outcome.metadata["error_kind"] = "net_touch"
-	elif attack_roll > block_roll * (1.0 + deflect_gradient):
+	elif attack_roll > block_roll:
 		# The attack beats the block and carries on to its landing point, perhaps off the
 		# fingertips (a snick: the flight is the same, but the blockers touched it last).
 		outcome.success = false
@@ -140,7 +146,7 @@ func resolve() -> BlockOutcome:
 		outcome.success = true
 		outcome.terminal = false
 		outcome.metadata["result"] = AttemptResults.BLOCK_KILL
-	elif block_roll > attack_roll * (1.0 + deflect_gradient):
+	elif block_roll > attack_roll * (1.0 + REFLECT_GRADIENT):
 		# Blocked back, but not straight down: the attacking team can cover it.
 		outcome.success = true
 		outcome.terminal = false

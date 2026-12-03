@@ -216,7 +216,7 @@ func format_report() -> String:
 		total_matches += gap_totals.matches
 		total_rallies += gap_totals.rallies
 	var lines: Array[String] = []
-	lines.append("FreeVolleyball calibration report (M10, report only: no targets yet)")
+	lines.append("FreeVolleyball calibration report (M10; the target bands are in tests/match/calibration_bands_test.gd)")
 	lines.append("Matches: %d (%d per gap), rallies: %d, base seed %d, timeout effect %+.1f pp, %.1f s" % [
 		total_matches, matches_per_gap, total_rallies, base_seed, timeout_effect_pp, elapsed_msec / 1000.0
 	])

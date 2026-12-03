@@ -33,9 +33,11 @@ const TOP_SPEED := {"underarm": [9.0, 3.0], "float": [15.0, 6.0], "jump": [20.0,
 ## Effective gravity per serve type: topspin pulls a jump serve down; a float has none.
 const JUMP_GRAVITY_SCALE_RANGE := Vector2(2.0, 3.0)
 ## Execution error at error factor 1 (radians, radians, fraction of speed).
-const ELEVATION_ERROR: float = 0.011
-const AZIMUTH_ERROR: float = 0.035
-const SPEED_ERROR: float = 0.035
+## M10b: raised a fifth from 0.011, 0.035 and 0.035, which missed 10 % of serves (elite
+## men miss about 15 %).
+const ELEVATION_ERROR: float = 0.013
+const AZIMUTH_ERROR: float = 0.042
+const SPEED_ERROR: float = 0.042
 const AGGRESSION_ERROR := {"safety": 0.6, "moderate": 1.0, "aggressive": 1.5}
 const TYPE_ERROR := {"underarm": 0.6, "float": 1.0, "jump": 1.3}
 ## Where the receiver plays the ball.
