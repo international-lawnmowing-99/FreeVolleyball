@@ -25,13 +25,16 @@ const EVENT_KIND := "match_result"
 var revealed: Dictionary = {}
 ## competition id -> {"teams": [...], "format": CompetitionFormat} for tables.
 var competitions: Dictionary = {}
+var _listening: Calendar = null
 
 ## Schedules `outcomes` (SeasonRunner.run's) for the season starting in `year` on
 ## `calendar`, and listens for the results. `human_clubs` (ids) make stop events. Returns
 ## how many matches were scheduled.
 func schedule(calendar: Calendar, world: SimulationWorldState, outcomes: Dictionary, year: int,
 		human_clubs: Array = []) -> int:
-	calendar.on(EVENT_KIND, _on_result)
+	if _listening != calendar:
+		calendar.on(EVENT_KIND, _on_result)
+		_listening = calendar
 	var league_day := first_weekday_on_or_after(GameDate.from_ymd(year, LEAGUE_START.x, LEAGUE_START.y), LEAGUE_WEEKDAY)
 	var cup_day := first_weekday_on_or_after(GameDate.from_ymd(year, CUP_START.x, CUP_START.y), CUP_WEEKDAY)
 	var count := 0
