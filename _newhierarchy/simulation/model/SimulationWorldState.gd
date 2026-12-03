@@ -62,12 +62,12 @@ func rules_for_competition(competition: String = "") -> RulesProfile:
 		_:
 			return RulesProfile.for_gender(gender)
 
+## The whole world as a save (P1, WorldSave).
 func create_save_data() -> WorldSaveData:
-	var save := WorldSaveData.new()
-	save.gender = gender
-	save.timeout_effect = timeout_effect
-	return save
+	return WorldSave.create(self)
 
+## Takes the hidden per-save values and the gender from a save. To load the whole world,
+## use WorldSave.restore() or WorldSave.load_from(), which build a new world.
 func apply_save_data(save: WorldSaveData) -> void:
 	timeout_effect = save.timeout_effect
 	gender = save.gender

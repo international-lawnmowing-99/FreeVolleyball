@@ -164,6 +164,9 @@ godot --headless -s res://_newhierarchy/tools/world/run_international.gd -- --ye
 # competitions, Club World Championship) with the quick model and print the podiums
 godot --headless -s res://_newhierarchy/tools/world/run_club_competitions.gd -- --years=2
 
+# generate a world, save it, load it back and print times and file size (P1)
+godot --headless -s res://_newhierarchy/tools/world/save_world.gd -- --scale=0.1
+
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
 
