@@ -67,6 +67,22 @@ const MAX_ATTACKS_PER_RALLY: int = 25
 ## LEAVE_READ_BEST + LEAVE_READ_SPREAD (game_read 0.2 or less).
 const LEAVE_READ_BEST: float = 0.2
 const LEAVE_READ_SPREAD: float = 0.6
+## The dog shot (M3): the receiver attacks the serve on the first contact, a controlled
+## shot from below the top of the net (legal: 13.2.4 forbids attacking a serve only from
+## the front zone above the net). Tried only on a serve this easy or easier (PassAttempt
+## difficulty), more often the easier it is, at the team's `dog_shot_rate`. The shot is
+## judged with the mean of reception and spike; the set difficulty it is played at rises
+## from the base with the serve's difficulty.
+const DOG_SHOT_MAX_DIFFICULTY: float = 0.45
+const DOG_SHOT_SET_DIFFICULTY: float = 0.35
+const DOG_SHOT_UNDER_TAPE: float = 0.1
+const DOG_SHOT_MIN_CONTACT: float = 0.6
+## The one player who has a gift for it (the user's easter egg): a bigger window, more
+## tries and a better shot. Matched on the full name, so no other player gets it.
+const DOG_SHOT_SPECIALIST := "Kevin Rudd"
+const DOG_SHOT_SPECIALIST_DIFFICULTY: float = 0.6
+const DOG_SHOT_SPECIALIST_RATE: float = 2.0
+const DOG_SHOT_SPECIALIST_SKILL: float = 25.0
 
 func _init(_rng, _workflow_log: SimulationEventLog = null) -> void:
 	rng = _rng
@@ -195,9 +211,7 @@ func _record_net_cord(ctx: RallyState, net_cord: Dictionary) -> void:
 
 func _resolve_pass(ctx: RallyState) -> RallyState:
 
-	_log_phase(ctx, "prePass", "TODO: consult strategy to decide if attacking (dog-shotting the serve), or setting off the serve is a desirable option")
-	if true: #how do we decide this?
-		ctx.next_phase = SimEnums.Phase.Set
+	ctx.next_phase = SimEnums.Phase.Set
 
 	# The receivers the roles allow for this spot decide between them who takes it (M3c).
 	var strategy: TeamStrategy = ctx.strategy_for(ctx.team_with_ball)
@@ -220,9 +234,72 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 		_log_phase(ctx, "pass", "Both receivers left it.", ctx.team_with_ball)
 		_ball_lands(ctx, call_note)
 		return ctx
+	if _dog_shoots(ctx, call["taker"], float(call["extra_difficulty"])):
+		return _play_dog_shot(ctx, call["taker"])
 	_log_phase(ctx, "pass", "Executing pass.", ctx.team_with_ball, call["taker"])
 	_play_first_contact(ctx, call["taker"], "receive", float(call["extra_difficulty"]), call_note)
 	return ctx
+
+## Whether the receiver dog-shots this serve (M3): the team's tactic, an easy enough
+## serve and a ball the receiver means to play (not one they'd leave). The receiving
+## team's provider may call it either way (decision kind "dog_shot").
+func _dog_shoots(ctx: RallyState, receiver: AthleteData, extra_difficulty: float) -> bool:
+	var strategy: TeamStrategy = ctx.strategy_for(ctx.team_with_ball)
+	if receiver == null or strategy == null or ctx.incoming_flight.is_empty():
+		return false
+	var difficulty: float = PassAttempt.difficulty_for(PassAttempt.describe_incoming(ctx.incoming_flight, ctx.ball_velocity)) + extra_difficulty
+	var specialist: bool = is_dog_shot_specialist(receiver)
+	var window: float = DOG_SHOT_SPECIALIST_DIFFICULTY if specialist else DOG_SHOT_MAX_DIFFICULTY
+	var ai_choice := false
+	if strategy.dog_shot_rate > 0.0 and difficulty < window:
+		var chance: float = strategy.dog_shot_rate * (1.0 - difficulty / window)
+		if specialist:
+			chance *= DOG_SHOT_SPECIALIST_RATE
+		ai_choice = rng.randf() < chance
+	if not ai_choice and strategy.dog_shot_rate <= 0.0:
+		return false
+	return bool(_decide(ctx, "dog_shot", ctx.team_with_ball, [true, false], ai_choice, receiver))
+
+static func is_dog_shot_specialist(athlete: AthleteData) -> bool:
+	return athlete != null and "%s %s" % [athlete.first_name, athlete.last_name] == DOG_SHOT_SPECIALIST
+
+## The dog shot itself: an attack from where the receiver meets the serve, under the tape.
+## The serving team is still setting up its defence, so no blocker has read it.
+func _play_dog_shot(ctx: RallyState, receiver: AthleteData) -> RallyState:
+	var contact: Vector3 = ctx.ball_position
+	contact.y = clampf(contact.y, DOG_SHOT_MIN_CONTACT, ctx.rules.net_height - DOG_SHOT_UNDER_TAPE)
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, side)
+	var lane: String = "middle"
+	if contact_local.z > DUMP_LANE_EDGE:
+		lane = "left"
+	elif contact_local.z < -DUMP_LANE_EDGE:
+		lane = "right"
+	var difficulty: float = PassAttempt.difficulty_for(PassAttempt.describe_incoming(ctx.incoming_flight, ctx.ball_velocity))
+	var skill: float = (float(receiver.reception) + float(receiver.spike)) / 2.0
+	if is_dog_shot_specialist(receiver):
+		skill += DOG_SHOT_SPECIALIST_SKILL
+	var option := {
+		"attacker": receiver,
+		"contact_position": contact,
+		"attack_lane": lane,
+		"court_bucket": "back",
+		"spike_skill": skill,
+		"set_difficulty": clampf(DOG_SHOT_SET_DIFFICULTY + difficulty, 0.0, 1.0),
+		"horizontal_share": SpikeJump.BACK_HORIZONTAL_SHARE,
+		"dog_shot": true,
+	}
+	ctx.ball_position = contact
+	ctx.chosen_set_option = option
+	var options: Array[Dictionary] = [option]
+	ctx.set_options = options
+	ctx.defensive_positioning_plan = SetPlayAnalysisScript.build_defensive_positioning_plan(
+		ctx.court_side_for(ctx.team_without_ball), ctx.team_without_ball_match_data,
+		ctx.strategy_for(ctx.team_without_ball), ctx.set_options)
+	ctx.chosen_blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, option)
+	ctx.incoming_flight = {}
+	_log_phase(ctx, "attack", "Dog shot off the serve.", ctx.team_with_ball, receiver)
+	return _play_attack(ctx, receiver, AttackAttempt.TYPE_CONTROLLED, skill)
 
 ## One first contact (M2d), whoever plays it and whatever sent the ball: the player may
 ## leave a ball the other team sent; otherwise PassAttempt plays it, with its difficulty
@@ -525,6 +602,8 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 		outcome.metadata["dump"] = true
 	if bool(ctx.chosen_set_option.get("overpass_attack", false)):
 		outcome.metadata["overpass_attack"] = true
+	if bool(ctx.chosen_set_option.get("dog_shot", false)):
+		outcome.metadata["dog_shot"] = true
 	if bool(ctx.chosen_set_option.get("libero_set_noticed", false)):
 		outcome.metadata["libero_set_noticed"] = true
 	_apply_outcome(ctx, outcome)

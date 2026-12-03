@@ -137,6 +137,12 @@ Expected effects:
 
 ## 5. Questions for you
 
+*Answered 2026-12-03: yes to all four.* Players arrive early and wait; the starting values
+stand, and a lunge or dive extends reach at a cost to the touch's quality; the sim tells a
+shuffle (facing the ball) from a turn-and-run, with different speeds; the work goes in the
+suggested order (3 and 4, then 1 and 5, then 2, then 6).
+
+
 1. **Arrive early or just in time?** Players could get to their contact spot as early as
    possible and wait, as real players do (my default), or arrive just in time.
 2. **Movement values:** are acceleration about 10 m/s², reaction time 0.2–0.3 s scaled by

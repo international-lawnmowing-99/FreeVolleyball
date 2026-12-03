@@ -146,6 +146,9 @@ var block_strategy: TeamBlockStrategy
 ## G5: the manager's chosen libero (an athlete id from the bench), or "" for the best
 ## libero by role fit. LiberoReplacement.designate puts them first.
 @export var libero_choice: String = ""
+## The dog shot (M3), a team tactic: the share of easy serves the receiver sends straight
+## back over on the first contact instead of passing to the setter. 0 never.
+@export_range(0.0, 1.0) var dog_shot_rate: float = 0.0
 @export var player_to_libero_serve = []
 @export var player_to_libero_receive = []
 

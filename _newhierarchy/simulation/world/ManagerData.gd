@@ -35,6 +35,9 @@ var block_commit: float = 1.0
 var setter_opposite_double_sub: bool = false
 var libero_style: String = LiberoPlan.STYLE_AUTO
 var libero_count: int = 1
+## How often the team sends an easy serve straight back over on the first contact (the
+## dog shot, M3): 0 never, 1 whenever the serve allows it.
+var dog_shot: float = 0.0
 
 # --- Strategic preferences (E5) ------------------------------------------------------------
 ## 0 trusts youth, 1 buys stars.
@@ -73,6 +76,8 @@ static func generate(manager_id: String, nation: String, seed_value: int) -> Man
 	manager.rest_policy = rng.randf()
 	manager.contract_style = "long" if rng.randf() < 0.5 else "short"
 	manager.standing_orders = {"timeout_after_run": rng.randi_range(2, 4), "rest_tired_below": snappedf(rng.randf_range(0.88, 0.95), 0.01)}
+	# A few managers like the dog shot; most never call it.
+	manager.dog_shot = snappedf(rng.randf_range(0.05, 0.3), 0.05) if rng.randf() < 0.15 else 0.0
 	return manager
 
 ## How much a manager's preferred system counts when choosing one for a squad (E5): the
@@ -113,6 +118,7 @@ func apply_to(team: TeamData) -> void:
 	strategy.plan_setter_opposite_double_sub = setter_opposite_double_sub
 	strategy.libero_style = libero_style
 	strategy.libero_count_preference = libero_count
+	strategy.dog_shot_rate = dog_shot
 	strategy.timeout_after_run = int(standing_orders.get("timeout_after_run", strategy.timeout_after_run))
 	strategy.rest_tired_below = float(standing_orders.get("rest_tired_below", strategy.rest_tired_below))
 	strategy.coach_temperament = temperament
@@ -133,7 +139,7 @@ func current_team(role: String = "club") -> String:
 
 const FIELDS: Array[String] = ["id", "name", "nation_id", "is_human", "owner_id", "reputation", "temperament",
 	"preferred_system", "set_distribution", "front_court_sets", "back_court_sets", "middle_sets", "outside_sets",
-	"block_commit", "setter_opposite_double_sub", "libero_style", "libero_count", "youth_vs_stars", "rest_policy",
+	"block_commit", "setter_opposite_double_sub", "libero_style", "libero_count", "dog_shot", "youth_vs_stars", "rest_policy",
 	"contract_style", "standing_orders", "history"]
 
 func to_dict() -> Dictionary:

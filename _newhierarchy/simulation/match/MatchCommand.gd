@@ -31,6 +31,7 @@ enum Type {
 ## changes never reach the club's saved tactics.
 const TACTIC_RANGES := {
 	"block_commit_tendency": Vector2(0.3, 1.7),
+	"dog_shot_rate": Vector2(0.0, 1.0),
 	"set_distribution_preference": Vector2(0.0, 1.0),
 	"prefer_front_court_sets": Vector2(0.2, 2.5),
 	"prefer_back_court_sets": Vector2(0.2, 2.5),
