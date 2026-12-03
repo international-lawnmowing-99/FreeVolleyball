@@ -100,6 +100,8 @@ func show_career(career: CareerLoop, human_club: String) -> void:
 	loop = career
 	club_id = human_club
 	_tactics.show_career(career, human_club)
+	_squad.loop = career
+	_squad.club_id = human_club
 	refresh()
 
 ## G5: plays the waiting match in full and opens it in the Match tab to watch.

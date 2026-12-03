@@ -84,3 +84,29 @@ func test_match_day_play_and_watch() -> void:
 	check(teams[0].get_text(0).contains(str(result.team("a").points_won)), "showing their points (%s)" % teams[0].get_text(0))
 	check_false(loop.has_match_day(), "nothing waits any more")
 	hub.free()
+
+func test_the_starting_six_is_a_command() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 94
+	SimulationDirector.new().generate_game_world(world, rng)
+	var club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
+	var loop := CareerLoop.new()
+	loop.detailed_human_leagues = false
+	loop.start(world, [club.id], 2026, 6)
+	var hub := CareerHub.new()
+	hub.show_career(loop, club.id)
+	var bench_player: AthleteData = club.team.bench_players[0]
+	var squad := hub._squad
+	var choice: OptionButton = squad._slot_choices[1]
+	choice.select(club.team.match_players.find(bench_player))
+	squad.send_lineup()
+	check_eq(club.team.court_players[1], bench_player, "the bench player starts in slot 1")
+	check_false(club.team.bench_players.has(bench_player), "and is off the bench")
+	check_eq(club.team.court_players.size(), 6, "still six")
+	var twice := squad.lineup_command()
+	twice["six"][2] = twice["six"][1]
+	check(loop.submit(twice).contains("twice"), "nobody twice")
+	hub.free()

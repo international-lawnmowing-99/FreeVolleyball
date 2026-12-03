@@ -12,6 +12,11 @@ var _list: Tree
 var _profile: Label
 var _team: TeamData
 var _day: int = 0
+## G5's pre-match lineup: a choice per system slot, sent as a command to `loop`.
+var loop: CareerLoop
+var club_id: String = ""
+var _slot_labels: Array[Label] = []
+var _slot_choices: Array[OptionButton] = []
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -27,6 +32,23 @@ func _init() -> void:
 		_list.set_column_custom_minimum_width(i, [28, 260, 50, 170, 80, 60, 60, 60, 60, 60][i])
 	_list.item_selected.connect(_on_selected)
 	add_child(_list)
+	var lineup_row := HBoxContainer.new()
+	lineup_row.add_theme_constant_override("separation", 10)
+	add_child(lineup_row)
+	for slot in range(6):
+		var box := VBoxContainer.new()
+		var role := Label.new()
+		box.add_child(role)
+		var choice := OptionButton.new()
+		choice.custom_minimum_size = Vector2(190, 0)
+		box.add_child(choice)
+		lineup_row.add_child(box)
+		_slot_labels.append(role)
+		_slot_choices.append(choice)
+	var set_lineup := Button.new()
+	set_lineup.text = "Set starting six"
+	set_lineup.pressed.connect(send_lineup)
+	lineup_row.add_child(set_lineup)
 	_profile = Label.new()
 	_profile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_profile.custom_minimum_size = Vector2(0, 70)
@@ -50,6 +72,30 @@ func show_team(team: TeamData, day: int) -> void:
 			row.set_text(5 + i, "%.0f" % float(athlete.get(VISIBLE_SKILLS[i])))
 		row.set_metadata(0, athlete)
 	_profile.text = "%d players; ● marks the starting six. Select a player for their profile." % players.size()
+	var system := team.team_strategy.playing_system()
+	for slot in range(6):
+		_slot_labels[slot].text = system.role_for_slot(slot).display_name
+		var choice := _slot_choices[slot]
+		choice.clear()
+		for athlete in team.match_players:
+			choice.add_item("%s %s" % [athlete.first_name.left(1) + ".", athlete.last_name])
+			choice.set_item_metadata(choice.item_count - 1, athlete.athlete_id)
+		if slot < team.court_players.size():
+			choice.select(team.match_players.find(team.court_players[slot]))
+
+## The lineup chosen in the slot boxes, as the career command.
+func lineup_command() -> Dictionary:
+	var six: Array = []
+	for choice in _slot_choices:
+		six.append(str(choice.get_item_metadata(choice.selected)) if choice.selected >= 0 else "")
+	return {"type": "lineup", "club": club_id, "six": six}
+
+func send_lineup() -> void:
+	if loop == null:
+		return
+	var problem := loop.submit(lineup_command())
+	show_team(_team, _day)
+	_profile.text = "Starting six set for the next match." if problem == "" else problem
 
 ## The built-in court role the athlete fits best, by RoleFit. The libero is left out: its
 ## demands (passing and defence) suit almost anyone, so it would name most of a squad;

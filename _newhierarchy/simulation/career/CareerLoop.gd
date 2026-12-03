@@ -151,6 +151,34 @@ func submit(command: Dictionary) -> String:
 			manager.apply_to(team)
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return ""
+		"lineup":
+			# G5's pre-match: the starting six in system slot order (each plays their slot's role).
+			var club_id := str(command.get("club", ""))
+			if not human_clubs.has(club_id):
+				return "you don't manage that club"
+			var team := _club_team(club_id)
+			var keys: Array = command.get("six", [])
+			if keys.size() != 6:
+				return "a lineup has six players"
+			var six: Array[AthleteData] = []
+			for key in keys:
+				var athlete: AthleteData = null
+				for candidate in team.match_players:
+					if candidate.athlete_id == str(key):
+						athlete = candidate
+				if athlete == null:
+					return "%s is not in the squad" % str(key)
+				if six.has(athlete):
+					return "%s is in the lineup twice" % athlete.last_name
+				six.append(athlete)
+			team.court_players = six
+			team.bench_players.clear()
+			for athlete in team.match_players:
+				if not six.has(athlete):
+					team.bench_players.append(athlete)
+			team._sync_rotation_positions()
+			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			return ""
 	return "unknown command"
 
 func _manager_for(club_id: String) -> ManagerData:
