@@ -372,7 +372,7 @@ Each chunk should fit one agent session. Each one lists what "done" means, which
 
 - **G4. Tactics.** Integrate the System/Role editor into the club flow, save systems per team, and assign a system per match.
 
-- **G5. Match day.** Pre-match (lineup, starting rotation, libero), then watch (R6), quick-sim or instant result, then post-match stats.
+- **G5. Match day.** *(First part done, 2026-12-03: the career holds the human club's match on its day (`LiveSeason.hold_human_matches`, `CareerLoop.match_day()`); the hub shows it, "Play and watch" plays it in full detail and opens it in a Match tab in the 2D timeline player (checked by screenshot), and "Continue" plays it for the result without watching. **Not done:** the pre-match screen (lineup, starting rotation, libero), live watching with commands between rallies (R6), quick-sim at speed, and post-match stats.)* Pre-match (lineup, starting rotation, libero), then watch (R6), quick-sim or instant result, then post-match stats.
 
 - **G6. Competition & world browsing.** Add tables, fixtures, brackets, world rankings and historical champions.
 

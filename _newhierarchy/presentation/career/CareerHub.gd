@@ -24,6 +24,11 @@ var _tabs: TabContainer
 var _squad: SquadView
 var _competitions: CompetitionsView
 var _tactics: TacticsView
+var _match_day: Label
+var _watch: Button
+var _replay: TimelinePlayer2D
+## The last match played from the match day screen, for watching.
+var last_match: MatchSimulation
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -72,17 +77,42 @@ func _init() -> void:
 	_table.columns = 6
 	_table.add_theme_constant_override("h_separation", 14)
 	body.add_child(_panel("League table", _table, 2))
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	footer.add_theme_constant_override("separation", 12)
+	column.add_child(footer)
+	_match_day = _label("", 16, HIGHLIGHT)
+	_match_day.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(_match_day)
+	_watch = Button.new()
+	_watch.text = "Play and watch"
+	_watch.custom_minimum_size = Vector2(180, 44)
+	_watch.pressed.connect(play_and_watch)
+	footer.add_child(_watch)
 	_continue = Button.new()
 	_continue.text = "Continue"
 	_continue.custom_minimum_size = Vector2(200, 44)
-	_continue.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_continue.pressed.connect(continue_career)
-	column.add_child(_continue)
+	footer.add_child(_continue)
 
 func show_career(career: CareerLoop, human_club: String) -> void:
 	loop = career
 	club_id = human_club
 	_tactics.show_career(career, human_club)
+	refresh()
+
+## G5: plays the waiting match in full and opens it in the Match tab to watch.
+func play_and_watch() -> void:
+	if loop == null or not loop.has_match_day():
+		return
+	last_match = loop.play_match_day()
+	if last_match != null:
+		if _replay == null:
+			_replay = TimelinePlayer2D.new()
+			_replay.name = "Match"
+			_tabs.add_child(_replay)
+		_replay.set_timeline(last_match.timeline)
+		_tabs.current_tab = _replay.get_index()
 	refresh()
 
 ## The "continue" button: on to the next stop, then redraw.
@@ -99,6 +129,13 @@ func refresh() -> void:
 	_club.text = club.name if club != null else club_id
 	_date.text = GameDate.describe(loop.current_day())
 	_next.text = _next_match_text()
+	var waiting := loop.match_day()
+	_watch.visible = not waiting.is_empty()
+	_match_day.text = ""
+	if not waiting.is_empty():
+		var opponent: String = waiting["away"] if waiting["home"] == club_id else waiting["home"]
+		_match_day.text = "Match day: %s against %s (%s). Play and watch, or continue for the result." % [
+			"home" if waiting["home"] == club_id else "away", _club_name(opponent), waiting["competition"]]
 	for child in _inbox.get_children():
 		child.queue_free()
 	var shown := 0

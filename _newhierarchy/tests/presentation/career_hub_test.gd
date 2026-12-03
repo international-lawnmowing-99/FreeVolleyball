@@ -13,6 +13,7 @@ func test_the_hub_shows_the_career_and_continues_it() -> void:
 	var club_id: String = world.leagues_by_nation["ITA"][0].clubs[0].id
 	var loop := CareerLoop.new()
 	loop.detailed_human_leagues = false
+	loop.hold_match_days = false
 	loop.start(world, [club_id], 2026, 2)
 	var hub := CareerHub.new()
 	hub.show_career(loop, club_id)
@@ -44,6 +45,7 @@ func test_tactics_go_through_the_career_as_a_command() -> void:
 	var club: ClubData = world.leagues_by_nation["ITA"][0].clubs[0]
 	var loop := CareerLoop.new()
 	loop.detailed_human_leagues = false
+	loop.hold_match_days = false
 	loop.start(world, [club.id], 2026, 3)
 	var view := TacticsView.new()
 	view.show_career(loop, club.id)
@@ -56,3 +58,25 @@ func test_tactics_go_through_the_career_as_a_command() -> void:
 	check(loop.submit({"type": "tactics", "club": world.clubs[1].id, "values": {}}).contains("don't manage"), "only your own club")
 	check(loop.submit({"type": "tactics", "club": club.id, "values": {"libero_style": "goalkeeper"}}) != "", "only real choices")
 	view.free()
+
+func test_match_day_play_and_watch() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 93
+	SimulationDirector.new().generate_game_world(world, rng)
+	var club_id: String = world.leagues_by_nation["VAT"][0].clubs[0].id
+	var loop := CareerLoop.new()
+	loop.start(world, [club_id], 2026, 4)
+	var hub := CareerHub.new()
+	hub.show_career(loop, club_id)
+	check_false(hub._watch.visible, "no match to watch before the match day")
+	hub.continue_career()
+	check(loop.has_match_day() and hub._watch.visible, "on the match day the match waits, with a button to watch it")
+	check(hub._match_day.text.begins_with("Match day"), "and says so (%s)" % hub._match_day.text)
+	hub.play_and_watch()
+	check(hub.last_match != null and hub.last_match.match_over, "the match is played in full")
+	check(hub._replay != null and hub._replay.get_parent() == hub._tabs, "and opened in the Match tab to watch")
+	check_false(loop.has_match_day(), "nothing waits any more")
+	hub.free()

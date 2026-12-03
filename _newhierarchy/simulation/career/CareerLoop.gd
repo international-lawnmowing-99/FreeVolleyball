@@ -30,6 +30,9 @@ var career_seed: int = 0
 ## Plays the human clubs' leagues in full detail (decision 39); off makes every match quick,
 ## for tests and previews.
 var detailed_human_leagues: bool = true
+## G5: the human club's matches wait for the match day screen (play_match_day) instead of
+## being played when their day comes.
+var hold_match_days: bool = true
 var _rng := RandomNumberGenerator.new()
 var _club_names: Dictionary = {}
 var _start_day: int = 0
@@ -59,7 +62,7 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 ## what has been revealed, and the loop's own random state.
 func to_dict() -> Dictionary:
 	return {"calendar": calendar.to_dict(), "inbox": inbox.duplicate(true), "human_clubs": human_clubs.duplicate(),
-		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues,
+		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues, "hold_match_days": hold_match_days,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "season": season.to_dict(),
 		"previous_outcomes": _previous_outcomes.duplicate(true), "command_journal": command_journal.duplicate(true)}
 
@@ -71,6 +74,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.season_year = int(data["season_year"])
 	loop.career_seed = int(data["career_seed"])
 	loop.detailed_human_leagues = bool(data["detailed_human_leagues"])
+	loop.hold_match_days = bool(data.get("hold_match_days", true))
 	loop._rng.seed = int(data["rng_seed"])
 	loop._rng.state = int(data["rng_state"])
 	loop._start_day = int(data.get("start_day", 0))
@@ -167,11 +171,45 @@ func _club_team(club_id: String) -> TeamData:
 func current_day() -> int:
 	return maxi(calendar.today - 1, _start_day)
 
-## Advances to the next stop and returns the news that came in on the way.
+## Advances to the next stop and returns the news that came in on the way. A match day
+## waiting to be played (G5) is played first, without watching.
 func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
 	var before := inbox.size()
+	while has_match_day():
+		play_match_day()
 	calendar.advance_until_stop(max_days)
 	return inbox.slice(before)
+
+## G5: the human club's match waiting for its match day, or {}.
+func match_day() -> Dictionary:
+	return season.awaiting[0] if season != null and not season.awaiting.is_empty() else {}
+
+func has_match_day() -> bool:
+	return not match_day().is_empty()
+
+## Plays the waiting match in full detail and returns its MatchSimulation (with the
+## timeline, for watching); the result goes into the season (and the news). Without
+## detailed human leagues it is played with the quick model and returns null. The match's seed comes from
+## its game key, as every other match's does.
+func play_match_day() -> MatchSimulation:
+	var data := match_day()
+	if data.is_empty():
+		return null
+	if not detailed_human_leagues:
+		# Previews and tests: the quick model, nothing to watch.
+		season.complete_awaiting(_play_for(season_year).call(data["home"], data["away"], data["key"]))
+		return null
+	var home := _club_team(data["home"])
+	var away := _club_team(data["away"])
+	var season_seed := hash([career_seed, "season", season_year])
+	var match_seed := absi(hash("%d|%s" % [season_seed, data["key"]])) % 2147483647
+	var sim := MatchSimulation.new(home, away, match_seed, null, RulesProfile.for_gender(world.gender))
+	sim.play_match()
+	var sets: Array = []
+	for set_score in sim.score.previous_set_scores:
+		sets.append(Vector2i(int(set_score[sim.team_a]), int(set_score[sim.team_b])))
+	season.complete_awaiting(sets)
+	return sim
 
 func _start_season(year: int) -> void:
 	season_year = year
@@ -179,6 +217,7 @@ func _start_season(year: int) -> void:
 	season = LiveSeason.new()
 	season.on_result = _on_result
 	season.attach(calendar)
+	season.hold_human_matches = hold_match_days
 	season.start(calendar, world, year, _play_for(year), human_clubs)
 	# The club competitions of the coming winter qualify from the season just finished
 	# (C4), and the national teams play from May to September of the season's second year.

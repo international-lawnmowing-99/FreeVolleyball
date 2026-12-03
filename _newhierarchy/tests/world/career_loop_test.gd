@@ -13,6 +13,7 @@ func test_continue_stops_on_match_days_and_the_season_end() -> void:
 	var human: String = world.leagues_by_nation["ITA"][0].clubs[0].id
 	var loop := CareerLoop.new()
 	loop.detailed_human_leagues = false
+	loop.hold_match_days = false
 	loop.start(world, [human], 2026, 9)
 	check_eq(str(loop.inbox[0]["kind"]), "season_start", "the season is announced")
 	var news := loop.continue_to_next_stop()
@@ -42,6 +43,7 @@ func test_a_saved_career_plays_on_the_same() -> void:
 	var human: String = world.leagues_by_nation["ITA"][0].clubs[1].id
 	var loop := CareerLoop.new()
 	loop.detailed_human_leagues = false
+	loop.hold_match_days = false
 	loop.start(world, [human], 2026, 4)
 	for _i in range(3):
 		loop.continue_to_next_stop()
@@ -61,3 +63,26 @@ func test_a_saved_career_plays_on_the_same() -> void:
 	check(original_news.size() > 10, "plenty happened (%d)" % original_news.size())
 	check_eq(loaded_news, original_news, "the same news, season end and next season included")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func test_the_match_day_waits_to_be_played() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 63
+	SimulationDirector.new().generate_game_world(world, rng)
+	var human: String = world.leagues_by_nation["VAT"][0].clubs[0].id
+	var loop := CareerLoop.new()
+	loop.start(world, [human], 2026, 5)
+	loop.calendar.advance_until_stop(200)
+	check(loop.has_match_day(), "the calendar stops on the match day with the match waiting")
+	var waiting := loop.match_day()
+	check(waiting["home"] == human or waiting["away"] == human, "the human club's match")
+	check_false(loop.inbox.any(func(item: Dictionary) -> bool: return item["kind"] == "result"), "not played yet")
+	var sim := loop.play_match_day()
+	check(sim != null and sim.match_over, "played in full detail, ready to watch")
+	check(sim.timeline.size() > 50, "with its timeline")
+	check(loop.inbox.any(func(item: Dictionary) -> bool: return item["kind"] == "result"), "and the result is in the news")
+	check_false(loop.has_match_day(), "nothing waits any more")
+	var table := loop.season.table(world.leagues_by_nation["VAT"][0].id)
+	check(table.any(func(row: Dictionary) -> bool: return str(row["team"]) == human and int(row["played"]) == 1), "the table counts it")

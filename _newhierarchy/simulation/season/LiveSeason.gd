@@ -137,11 +137,31 @@ func _schedule_next(id: String) -> void:
 ## scheduled. The event's data gains the result for whoever listens after (the news).
 func _on_match(event: Dictionary, _calendar_arg: Calendar) -> void:
 	var data: Dictionary = event["data"]
+	if hold_human_matches and (human_clubs.has(data["home"]) or human_clubs.has(data["away"])):
+		# The manager's match waits for the match day (G5): played with play_awaiting().
+		awaiting.append(data)
+		return
+	_play_and_record(data, play.call(data["home"], data["away"], data["key"]))
+
+## G5: when true, a human club's match isn't played when its day comes but waits in
+## `awaiting` for the match day screen, which plays it (watched or not) and hands the result
+## to `complete_awaiting()`.
+var hold_human_matches: bool = false
+var awaiting: Array = []
+
+## Finishes the first waiting match with its result.
+func complete_awaiting(sets: Array) -> Dictionary:
+	if awaiting.is_empty():
+		return {}
+	var data: Dictionary = awaiting.pop_front()
+	_play_and_record(data, sets)
+	return data
+
+func _play_and_record(data: Dictionary, sets: Array) -> void:
 	var id := str(data["competition"])
 	var running: CompetitionProgress = progress.get(id)
 	if running == null:
 		return
-	var sets: Array = play.call(data["home"], data["away"], data["key"])
 	running.record(data["key"], sets)
 	data["sets"] = sets
 	var details: Dictionary = info[id]
@@ -158,7 +178,8 @@ func to_dict() -> Dictionary:
 		var running: CompetitionProgress = progress[id]
 		competitions[id] = {"teams": running.teams.duplicate(), "results": running.results.duplicate(true),
 			"info": (info[id] as Dictionary).duplicate()}
-	return {"year": year, "human_clubs": human_clubs.duplicate(), "competitions": competitions}
+	return {"year": year, "human_clubs": human_clubs.duplicate(), "competitions": competitions,
+		"hold_human_matches": hold_human_matches, "awaiting": awaiting.duplicate(true)}
 
 ## Rebuilds a season saved with to_dict() over `season_world` (formats come from its leagues
 ## and the cup preset), listening on `calendar` (whose events were saved with it).
@@ -169,6 +190,8 @@ static func from_dict(data: Dictionary, season_world: SimulationWorldState, cale
 	season.year = int(data["year"])
 	season.play = play_callable
 	season.human_clubs = (data["human_clubs"] as Array).duplicate()
+	season.hold_human_matches = bool(data.get("hold_human_matches", false))
+	season.awaiting = (data.get("awaiting", []) as Array).duplicate(true)
 	if register:
 		season.listen(calendar)
 	else:

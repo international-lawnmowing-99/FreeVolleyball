@@ -7,10 +7,12 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=30 --tab=2 --screenshot=/tmp/competitions.png
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --watch --screenshot=/tmp/match.png  # match day, watched
 
 var _screenshot := ""
 var _frames := 0
 var _tab := 0
+var _watch := false
 
 func _initialize() -> void:
 	var settings := WorldGenerationSettings.new()
@@ -27,6 +29,8 @@ func _initialize() -> void:
 			stops = int(arg.trim_prefix("--stops="))
 		elif arg.begins_with("--seed="):
 			seed_value = int(arg.trim_prefix("--seed="))
+		elif arg == "--watch":
+			_watch = true
 		elif arg.begins_with("--tab="):
 			_tab = int(arg.trim_prefix("--tab="))
 		elif arg.begins_with("--screenshot="):
@@ -39,7 +43,7 @@ func _initialize() -> void:
 	if club_id.is_empty():
 		club_id = world.leagues_by_nation[settings.nation_ids[0]][0].clubs[0].id
 	var loop := CareerLoop.new()
-	loop.detailed_human_leagues = false
+	loop.detailed_human_leagues = _watch
 	loop.start(world, [club_id], 2026, seed_value)
 	for _i in range(stops):
 		loop.continue_to_next_stop()
@@ -49,6 +53,10 @@ func _initialize() -> void:
 	root.add_child(hub)
 	hub.show_career(loop, club_id)
 	hub._tabs.current_tab = _tab
+	if _watch:
+		hub.play_and_watch()
+		hub._replay.controller.seek(40.0)
+		hub._replay.refresh()
 
 func _process(_delta: float) -> bool:
 	if _screenshot.is_empty():
