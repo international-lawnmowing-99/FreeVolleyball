@@ -56,6 +56,16 @@ func start(calendar: Calendar, season_world: SimulationWorldState, season_year: 
 		_add("%s-CUP" % nation_id, cup_format, seeded, {"nation": nation_id, "kind": "cup", "tier": -1,
 			"total_rounds": cup_rounds})
 
+## E6: the human managers' clubs changed mid-season (a new job): the matches already on the
+## calendar stop the advance, and wait for their match day, by the new list.
+func set_human_clubs(humans: Array) -> void:
+	human_clubs = humans.duplicate()
+	if _calendar == null:
+		return
+	for event in _calendar.pending_of(EVENT_KIND):
+		var data: Dictionary = event["data"]
+		event["stop"] = human_clubs.has(data["home"]) or human_clubs.has(data["away"])
+
 func listen(calendar: Calendar) -> void:
 	if _calendar != calendar:
 		calendar.on(EVENT_KIND, _on_match)

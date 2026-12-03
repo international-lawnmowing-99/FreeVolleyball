@@ -210,3 +210,29 @@ func test_competitions_can_be_browsed() -> void:
 	var saved := CareerLoop.from_dict(world, loop.to_dict())
 	check_eq(saved.honours.size(), loop.honours.size(), "honours are saved")
 	view.free()
+
+## E6: the board's line is shown; a sacked manager sees the offers, can't continue, and
+## the hub follows them to the club they choose.
+func test_the_hub_shows_the_board_and_the_job_offers() -> void:
+	var world := NewCareerScreen.make_world(93, RulesProfile.Gender.MEN, ["ITA", "VAT"] as Array[String], 0.3)
+	var club: ClubData = world.leagues_by_nation["ITA"][0].clubs[2]
+	var loop := CareerLoop.new()
+	loop.detailed_human_leagues = false
+	loop.start(world, [club.id], 2026, 3)
+	var hub := CareerHub.new()
+	hub.show_career(loop, club.id)
+	check(hub._board.text.begins_with("Board: "), "the board's target (%s)" % hub._board.text)
+	check_false(hub._offers.visible, "no offers yet")
+	loop.board_confidence[club.id] = 0.0
+	var year := loop.season_year
+	while loop.season_year == year:
+		loop.continue_to_next_stop()
+	hub.refresh()
+	check_eq(hub._club.text, "Out of work", "sacked")
+	check(hub._offers.visible and hub._offers.get_child_count() > 1, "with the offers shown")
+	check(hub._continue.disabled, "continue waits for a choice")
+	var offer := str(loop.job_offers[0])
+	check_eq(hub.take_job(offer), "", "takes the first offer")
+	check_eq(hub.club_id, offer, "the hub follows the manager")
+	check_false(hub._continue.disabled, "and the career can go on")
+	hub.free()

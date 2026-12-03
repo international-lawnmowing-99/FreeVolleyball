@@ -28,6 +28,9 @@ var _squad: SquadView
 var _competitions: CompetitionsView
 var _transfers: TransfersView
 var _money: Label
+## E6: the board's target and confidence, and any job offers (a button each).
+var _board: Label
+var _offers: HBoxContainer
 var _tactics: TacticsView
 var _match_day: Label
 var _watch: Button
@@ -73,6 +76,11 @@ func _init() -> void:
 	column.add_child(_next)
 	_money = _label("", 14, DIM)
 	column.add_child(_money)
+	_board = _label("", 14, DIM)
+	column.add_child(_board)
+	_offers = HBoxContainer.new()
+	_offers.add_theme_constant_override("separation", 10)
+	column.add_child(_offers)
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(tabs)
@@ -127,8 +135,9 @@ func _init() -> void:
 func show_career(career: CareerLoop, human_club: String) -> void:
 	loop = career
 	club_id = human_club
-	_tactics.show_career(career, human_club)
-	_transfers.show_career(career, human_club)
+	if human_club != "":
+		_tactics.show_career(career, human_club)
+		_transfers.show_career(career, human_club)
 	_squad.loop = career
 	_squad.club_id = human_club
 	refresh()
@@ -233,8 +242,16 @@ func _live_in_progress() -> bool:
 func refresh() -> void:
 	if loop == null:
 		return
+	if not loop.human_clubs.has(club_id):
+		# E6: sacked, or moved to a new club.
+		var now: String = str(loop.human_clubs[0]) if not loop.human_clubs.is_empty() else ""
+		if now != "":
+			show_career(loop, now)
+			return
+		club_id = ""
 	var club := _club_data()
-	_club.text = club.name if club != null else club_id
+	_club.text = club.name if club != null else "Out of work"
+	_show_board(club)
 	_date.text = GameDate.describe(loop.current_day())
 	_next.text = _next_match_text()
 	if club != null:
@@ -281,6 +298,37 @@ func refresh() -> void:
 			var colour := HIGHLIGHT if str(row["team"]) == club_id else TEXT
 			for value in [row["rank"], _club_name(str(row["team"])), row["played"], row["wins"], row["losses"], row["match_points"]]:
 				_table.add_child(_label(str(value), 14, colour))
+
+## The board's line and the job offers (E6).
+func _show_board(club: ClubData) -> void:
+	_board.text = ""
+	if club != null:
+		var expectation: Dictionary = loop.expectations.get(club.id, {})
+		var manager := loop.human_manager()
+		_board.text = "Board: %s   ·   confidence %d %%   ·   your reputation %d" % [
+			str(expectation.get("text", "no target yet")), roundi(float(loop.board_confidence.get(club.id, Board.START_CONFIDENCE)) * 100.0),
+			roundi((manager.reputation if manager != null else 0.0) * 100.0)]
+	for child in _offers.get_children():
+		child.queue_free()
+	if loop.job_offers.is_empty():
+		_offers.visible = false
+	else:
+		_offers.visible = true
+		_offers.add_child(_label("You must choose a new club:" if loop.job_offers_required else "Job offers:", 15, HIGHLIGHT))
+		for offer in loop.job_offers:
+			var button := Button.new()
+			var target: Dictionary = loop.expectations.get(offer, {})
+			button.text = "Take %s (%s)" % [_club_name(offer), str(target.get("text", "?"))]
+			button.pressed.connect(take_job.bind(str(offer)))
+			_offers.add_child(button)
+	_continue.disabled = loop.job_offers_required or busy()
+
+## Accepts a job offer (a career command) and moves the hub to the new club.
+func take_job(offer: String) -> String:
+	var problem := loop.submit({"type": "take_job", "club": offer})
+	if problem == "":
+		show_career(loop, offer)
+	return problem
 
 func _next_match_text() -> String:
 	var day := loop.calendar.today

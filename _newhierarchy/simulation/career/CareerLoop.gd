@@ -37,6 +37,16 @@ var _rng := RandomNumberGenerator.new()
 var _club_names: Dictionary = {}
 var _start_day: int = 0
 var _previous_outcomes: Dictionary = {}
+## E6: the human manager (kept when they are between jobs, with no club).
+var human_manager_id: String = ""
+## E6: club id -> the board's target for the season (Board.expectations_for), and club id
+## -> the board's confidence in its manager (0..1).
+var expectations: Dictionary = {}
+var board_confidence: Dictionary = {}
+## E6: clubs offering the human manager a job (club ids). After a sacking the manager must
+## take one before the career goes on (`job_offers_required`); otherwise they are optional.
+var job_offers: Array = []
+var job_offers_required: bool = false
 
 func start(career_world: SimulationWorldState, human_club_ids: Array, year: int, seed_value: int) -> void:
 	world = career_world
@@ -49,6 +59,7 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 		var manager := _manager_for(club.id)
 		if manager != null and human_clubs.has(club.id):
 			manager.is_human = true
+			human_manager_id = manager.id
 	_start_day = GameDate.from_ymd(year, SEASON_START.x, SEASON_START.y)
 	calendar = Calendar.new(_start_day)
 	_listen()
@@ -67,7 +78,10 @@ func to_dict() -> Dictionary:
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues, "hold_match_days": hold_match_days,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "season": season.to_dict(),
 		"previous_outcomes": _previous_outcomes.duplicate(true), "command_journal": command_journal.duplicate(true),
-		"first_servers": first_servers.duplicate(), "honours": honours.duplicate(true)}
+		"first_servers": first_servers.duplicate(), "honours": honours.duplicate(true),
+		"human_manager_id": human_manager_id, "expectations": expectations.duplicate(true),
+		"board_confidence": board_confidence.duplicate(), "job_offers": job_offers.duplicate(),
+		"job_offers_required": job_offers_required}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
 static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> CareerLoop:
@@ -86,6 +100,14 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.command_journal.assign(data.get("command_journal", []))
 	loop.first_servers = (data.get("first_servers", {}) as Dictionary).duplicate()
 	loop.honours.assign(data.get("honours", []))
+	loop.human_manager_id = str(data.get("human_manager_id", ""))
+	loop.expectations = (data.get("expectations", {}) as Dictionary).duplicate(true)
+	loop.board_confidence = (data.get("board_confidence", {}) as Dictionary).duplicate()
+	loop.job_offers = (data.get("job_offers", []) as Array).duplicate()
+	loop.job_offers_required = bool(data.get("job_offers_required", false))
+	if loop.human_manager_id == "" and not loop.human_clubs.is_empty():
+		var manager := loop._manager_for(str(loop.human_clubs[0]))
+		loop.human_manager_id = manager.id if manager != null else ""
 	for club in career_world.clubs:
 		loop._club_names[club.id] = club.name
 	loop.calendar = Calendar.from_dict(data["calendar"])
@@ -240,6 +262,13 @@ func submit(command: Dictionary) -> String:
 			team.team_strategy.libero_choice = libero
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return ""
+		"take_job":
+			var club_id := str(command.get("club", ""))
+			if not job_offers.has(club_id):
+				return "that club hasn't offered you a job"
+			_move_human_to(club_id)
+			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			return ""
 	return "unknown command"
 
 func _manager_for(club_id: String) -> ManagerData:
@@ -264,6 +293,9 @@ func current_day() -> int:
 ## waiting to be played (G5) is played first, without watching.
 func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
 	var before := inbox.size()
+	if job_offers_required:
+		# E6: a sacked manager takes a new job before the world goes on.
+		return []
 	while has_match_day():
 		play_match_day(false)
 	calendar.advance_until_stop(max_days)
@@ -399,6 +431,7 @@ func _start_season(year: int) -> void:
 	calendar.schedule(GameDate.from_ymd(year + 1, SEASON_END.x, SEASON_END.y), "season_end",
 		{"year": year}, [Calendar.FLAG_YOUTH], true)
 	_news("season_start", "The %d/%02d season starts in October." % [year, (year + 1) % 100], {"year": year})
+	_set_expectations(year)
 
 ## The season's play Callable: the play policy (human leagues in detail) or the quick model.
 func _play_for(year: int) -> Callable:
@@ -486,6 +519,7 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	# E1/E3: the season's accounts, and contracts that end now (before the athletes' year,
 	# so free agents are there for the squads to refill from).
 	var money_news := Economy.season_end(world, year, _finishes(outcomes), human_clubs, _rng)
+	_board_review(outcomes, year)
 	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs)
 	Economy.ensure_contracts(world, year + 1, _rng)
 	var emergency := Economy.emergency_signings(world, human_clubs, year + 1)
@@ -540,3 +574,176 @@ func _nation_of(club_id: String) -> String:
 		if club.id == club_id:
 			return club.nation_id
 	return ""
+
+# --- E6: the board and the job market ---------------------------------------------------
+
+## How far above their own reputation a club may be and still offer a manager a job.
+const OFFER_REACH := 0.1
+## Offers a manager gets: after a sacking (at least this many), and unasked after a season.
+const OFFERS_AFTER_SACKING := 3
+const OFFERS_UNASKED := 2
+
+## The human manager, or null.
+func human_manager() -> ManagerData:
+	for manager in world.managers:
+		if manager.id == human_manager_id:
+			return manager
+	return null
+
+## Every club's target for the season, from its squad's strength in its league.
+func _set_expectations(year: int) -> void:
+	expectations.clear()
+	for nation_id in world.leagues_by_nation:
+		var leagues: Array = world.leagues_by_nation[nation_id]
+		for league in leagues:
+			var below := 0
+			for other in leagues:
+				if other.tier == league.tier + 1:
+					below = other.promotion_places
+			expectations.merge(Board.expectations_for(league, below))
+	for club in world.clubs:
+		if not board_confidence.has(club.id):
+			board_confidence[club.id] = Board.START_CONFIDENCE
+	for club_id in human_clubs:
+		var expectation: Dictionary = expectations.get(club_id, {})
+		if not expectation.is_empty():
+			_news("board", "The board's target for %d/%02d: %s (they rank your squad %s of %d). Their confidence in you is %d %%." % [
+				year, (year + 1) % 100, expectation["text"], Board.ordinal(_strength_rank(club_id)), int(expectation["size"]),
+				roundi(float(board_confidence.get(club_id, Board.START_CONFIDENCE)) * 100.0)], {"club": club_id})
+
+## Where the board ranks the club's squad in its league (1 = strongest).
+func _strength_rank(club_id: String) -> int:
+	var club := _club(club_id)
+	var expectation: Dictionary = expectations.get(club_id, {})
+	var rank := 1
+	for league in world.leagues:
+		if league.id == str(expectation.get("league", "")):
+			for other in league.clubs:
+				if Board.strength(other.team) > Board.strength(club.team):
+					rank += 1
+	return rank
+
+## The season's verdicts: every board judges its manager, AI managers who run out of
+## confidence are replaced, the human may be sacked, and clubs with a new vacancy may make
+## the human an offer.
+func _board_review(outcomes: Dictionary, year: int) -> void:
+	var finishes := _finishes(outcomes)
+	var moved := {}
+	var champions := {}
+	for nation_id in outcomes:
+		for club_id in outcomes[nation_id]["promoted"]:
+			moved[club_id] = "promoted"
+		for club_id in outcomes[nation_id]["relegated"]:
+			moved[club_id] = "relegated"
+		for league_outcome in outcomes[nation_id]["leagues"]:
+			champions[str(league_outcome.get("champion", ""))] = true
+	var vacancies: Array = []
+	var day := current_day()
+	var sacked_human := ""
+	for club in world.clubs:
+		var expectation: Dictionary = expectations.get(club.id, {})
+		if expectation.is_empty() or not finishes.has(club.id):
+			continue
+		var verdict := Board.judge(float(board_confidence.get(club.id, Board.START_CONFIDENCE)), expectation,
+			finishes[club.id], str(moved.get(club.id, "")), club.balance)
+		board_confidence[club.id] = verdict["confidence"]
+		var manager := _manager_for(club.id)
+		if manager != null:
+			manager.reputation = Board.reputation_after(manager.reputation, expectation, finishes[club.id],
+				str(moved.get(club.id, "")), champions.has(club.id))
+		if human_clubs.has(club.id):
+			_news("board", "%s %s" % [club.name, verdict["text"]], {"club": club.id})
+			if verdict["sacked"]:
+				sacked_human = club.id
+		elif verdict["sacked"]:
+			_hire_ai_manager(club, year, day)
+			vacancies.append(club.id)
+	var manager := human_manager()
+	if manager == null:
+		return
+	if sacked_human != "":
+		var club := _club(sacked_human)
+		manager.leave_job("club", day)
+		_hire_ai_manager(club, year, day)
+		club.team.is_human = false
+		human_clubs.erase(sacked_human)
+		first_servers.erase(sacked_human)
+		job_offers = Board.offers_for(world, vacancies, manager.reputation, 0.0, OFFERS_AFTER_SACKING, sacked_human)
+		if job_offers.size() < OFFERS_AFTER_SACKING:
+			# Clubs further down will always take a manager on: the strongest of those
+			# below the manager's reputation, from their own nation first.
+			for extra in _clubs_that_would_hire(manager, sacked_human):
+				if job_offers.size() >= OFFERS_AFTER_SACKING:
+					break
+				if not job_offers.has(extra):
+					job_offers.append(extra)
+		job_offers_required = not job_offers.is_empty()
+		_news("sacked", "%s have sacked you. Choose your next club from the offers on the Home tab: %s." % [club.name,
+			", ".join(job_offers.map(func(id: String) -> String: return _name(id)))], {"club": sacked_human})
+	else:
+		var current := _club(str(human_clubs[0])) if not human_clubs.is_empty() else null
+		job_offers = Board.offers_for(world, vacancies, manager.reputation, OFFER_REACH, OFFERS_UNASKED,
+			current.id if current != null else "").filter(func(id: String) -> bool:
+				return current == null or _club(id).reputation > current.reputation)
+		job_offers_required = false
+		if not job_offers.is_empty():
+			_news("offers", "Job offers: %s want you as their manager (Home tab). Ignore them to stay." % ", ".join(
+				job_offers.map(func(id: String) -> String: return _name(id))), {})
+
+## Clubs below the manager's reputation (not `excluding`), the manager's own nation first,
+## then the strongest: they would sack their manager to hire this one.
+func _clubs_that_would_hire(manager: ManagerData, excluding: String) -> Array:
+	var candidates: Array = world.clubs.filter(func(club: ClubData) -> bool:
+		return club.id != excluding and club.reputation <= manager.reputation)
+	if candidates.is_empty():
+		candidates = world.clubs.filter(func(club: ClubData) -> bool: return club.id != excluding)
+	var home := _nation_of(excluding)
+	candidates.sort_custom(func(a: ClubData, b: ClubData) -> bool:
+		if (a.nation_id == home) != (b.nation_id == home):
+			return a.nation_id == home
+		return a.reputation > b.reputation if a.reputation != b.reputation else a.id < b.id)
+	return candidates.map(func(club: ClubData) -> String: return club.id)
+
+## A new AI manager for `club` (the old one, if any, leaves), set up for the squad.
+func _hire_ai_manager(club: ClubData, year: int, day: int) -> ManagerData:
+	var old := _manager_for(club.id)
+	if old != null and not old.is_human:
+		old.leave_job("club", day)
+	var manager := ManagerData.generate("M-%s-%d" % [club.id, year], club.nation_id, hash([career_seed, "manager", club.id, year]))
+	manager.reputation = clampf(club.reputation * 0.8 + 0.1, 0.0, 1.0)
+	manager.take_job(club.id, "club", day)
+	world.managers.append(manager)
+	world.manager_of[club.id] = manager.id
+	manager.apply_to(club.team)
+	board_confidence[club.id] = Board.START_CONFIDENCE
+	return manager
+
+## The human manager takes the job at `club_id` (E6): their old club, if any, hires an AI
+## manager; the new club's manager leaves; the season's matches follow the manager.
+func _move_human_to(club_id: String) -> void:
+	var manager := human_manager()
+	var day := current_day()
+	for old_id in human_clubs.duplicate():
+		var old := _club(old_id)
+		manager.leave_job("club", day)
+		_hire_ai_manager(old, season_year, day)
+		old.team.is_human = false
+		first_servers.erase(old_id)
+	var club := _club(club_id)
+	var previous := _manager_for(club_id)
+	if previous != null:
+		previous.leave_job("club", day)
+	manager.take_job(club_id, "club", day)
+	world.manager_of[club_id] = manager.id
+	manager.apply_to(club.team)
+	club.team.is_human = true
+	human_clubs = [club_id]
+	board_confidence[club_id] = Board.START_CONFIDENCE
+	job_offers.clear()
+	job_offers_required = false
+	if season != null:
+		season.set_human_clubs(human_clubs)
+		season.play = _play_for(season_year)
+	var expectation: Dictionary = expectations.get(club_id, {})
+	_news("new_job", "You are the new manager of %s.%s" % [club.name, "" if expectation.is_empty() else
+		" The board's target: %s." % expectation["text"]], {"club": club_id})

@@ -133,6 +133,12 @@ func take_job(team_key: String, role: String, day: int) -> void:
 			job["to_day"] = day
 	history.append({"from_day": day, "to_day": -1, "team": team_key, "role": role})
 
+## Ends the job held in `role` on `day` (sacked, or moved on).
+func leave_job(role: String, day: int) -> void:
+	for job in history:
+		if int(job["to_day"]) < 0 and str(job["role"]) == role:
+			job["to_day"] = day
+
 ## The team this manager holds in `role` now, or "".
 func current_team(role: String = "club") -> String:
 	for job in history:

@@ -115,6 +115,16 @@ func next_event_day() -> int:
 			best = int(day)
 	return best
 
+## The events still to come of one kind, as the calendar holds them (changing one changes
+## the event), in no particular order.
+func pending_of(kind: String) -> Array:
+	var found: Array = []
+	for day in _buckets:
+		for event in _buckets[day]:
+			if str(event["kind"]) == kind:
+				found.append(event)
+	return found
+
 func pending_count() -> int:
 	var count := 0
 	for day in _buckets:
