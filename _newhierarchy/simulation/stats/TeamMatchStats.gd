@@ -34,6 +34,14 @@ extends Resource
 @export var timeouts: int = 0
 @export var substitutions: int = 0
 
+@export_group("Sanctions (P6)")
+## Warnings (verbal, misconduct and delay warnings), penalties (misconduct and delay
+## penalties, each a point to the opponents), expulsions and disqualifications.
+@export var sanction_warnings: int = 0
+@export var sanction_penalties: int = 0
+@export var expulsions: int = 0
+@export var disqualifications: int = 0
+
 @export_group("Timeouts (M7c)")
 ## This team's receive rallies just before its timeouts (up to 4 per timeout,
 ## in the same set), and how many it sided out.
@@ -98,6 +106,10 @@ func add(other: TeamMatchStats) -> void:
 	points_unattributed += other.points_unattributed
 	timeouts += other.timeouts
 	substitutions += other.substitutions
+	sanction_warnings += other.sanction_warnings
+	sanction_penalties += other.sanction_penalties
+	expulsions += other.expulsions
+	disqualifications += other.disqualifications
 	timeout_pre_receive_rallies += other.timeout_pre_receive_rallies
 	timeout_pre_side_outs += other.timeout_pre_side_outs
 	timeout_next_receive_rallies += other.timeout_next_receive_rallies

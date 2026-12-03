@@ -41,6 +41,7 @@ const TEAM_FIELDS: Array[StringName] = [
 	&"timeout_pre_receive_rallies", &"timeout_pre_side_outs",
 	&"timeout_next_receive_rallies", &"timeout_next_side_outs",
 	&"run_no_timeout_receive_rallies", &"run_no_timeout_side_outs",
+	&"sanction_warnings", &"sanction_penalties", &"expulsions", &"disqualifications",
 ]
 const PLAYER_FIELDS: Array[StringName] = [
 	&"serve_attempts", &"aces", &"service_errors",
@@ -293,6 +294,9 @@ func format_report() -> String:
 		return "%.2f / %.2f" % [ratio(t.strong[&"timeouts"], t.sets), ratio(t.weak[&"timeouts"], t.sets)]))
 	lines.append(_row("Substitutions S / W", func(t: GapTotals) -> String:
 		return "%.2f / %.2f" % [ratio(t.strong[&"substitutions"], t.sets), ratio(t.weak[&"substitutions"], t.sets)]))
+	lines.append(_row("Sanctions per match (P6)", func(t: GapTotals) -> String:
+		return "%.2f" % ratio(t.both(&"sanction_warnings") + t.both(&"sanction_penalties")
+			+ t.both(&"expulsions") + t.both(&"disqualifications"), t.matches)))
 
 	lines.append("")
 	lines.append(_header("Timeouts (side-out of the calling team)"))

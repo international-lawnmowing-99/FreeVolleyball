@@ -64,6 +64,15 @@ var run_slot: String = ""
 var run_length: int = 0
 ## Commands applied at the decision point before the rally being played.
 var last_decision_events: Array[Dictionary] = []
+
+## Misconduct and delays (P6, rules 16 and 21). Their rolls use their own generator,
+## seeded from the match's, so the rallies of a seeded match are the same whether or not
+## anyone loses their temper. `sanction_scale` scales the chance of an outburst (tests
+## force them with a large value; 0 turns them off).
+var sanction_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var sanction_scale: float = 1.0
+## Per team slot: {"minor": int, "delays": int, "improper": int, "members": {key: sanction}}.
+var sanction_records: Dictionary = {"a": {}, "b": {}}
 ## The save's hidden timeout effect (M7c). Pass the world's model in
 ## (SimulationWorldState.timeout_effect); the default has no effect at all.
 var timeout_effect: TimeoutEffectModel = TimeoutEffectModel.new()
@@ -114,6 +123,7 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 		rng.seed = _seed
 	else:
 		rng.randomize()
+	sanction_rng.seed = hash([rng.seed, "sanctions"])
 
 	team_a_match_data = TeamMatchData.new(team_a)
 	team_a_match_data.team_slot = "a"
@@ -531,6 +541,7 @@ func _run_decision_point() -> void:
 			if not match_data_for_slot(slot).team.is_human:
 				command_queue.pending.append_array(point_break_stage.decide_commands(self, slot))
 			_apply_pending(slot)
+	_check_misconduct()
 	_run_libero_replacements()
 	timeline_recorder.record_decisions(self, last_decision_events)
 
@@ -604,6 +615,89 @@ func _apply_pending(slot: String, types: Array = []) -> void:
 		last_decision_events.append(event)
 		if event.get("applied", false) and command.type == MatchCommand.Type.TIMEOUT:
 			_on_timeout(slot)
+		if not event.get("applied", false) and command.type != MatchCommand.Type.FORCED_REMOVAL:
+			_on_rejected_request(slot, command)
+
+## A request the queue rejected at the decision point (P6): an illegal substitution is a
+## delay (16.1.3); any other improper request is let go the first time (15.11.2) and is a
+## delay after that.
+func _on_rejected_request(slot: String, command: MatchCommand) -> void:
+	var record: Dictionary = sanction_records[slot]
+	if command.type != MatchCommand.Type.SUBSTITUTION:
+		record["improper"] = int(record.get("improper", 0)) + 1
+		if int(record["improper"]) == 1:
+			return
+	impose_sanction(slot, "", Sanctions.DELAY, "rejected_request")
+
+## Before each rally (P6): each court player may lose their temper, more likely when
+## hot-headed, late in a close set and during a run against their team.
+func _check_misconduct() -> void:
+	if sanction_scale <= 0.0 or rally_number == 0 or match_over:
+		return
+	var deciding := is_fifth_set()
+	var target := rules.points_for_set(current_set_number())
+	for slot in ["a", "b"]:
+		var data := match_data_for_slot(slot)
+		var opponent := other_slot(slot)
+		var pressure := PressureModel.pressure(points_for_slot(slot), points_for_slot(opponent), target, deciding)
+		var run_against := run_length if run_slot == opponent else 0
+		for athlete in data.court_players.duplicate():
+			if athlete == null or not data.is_available(athlete):
+				continue
+			var chance := Sanctions.outburst_chance(float(athlete.temperament), pressure, run_against) * sanction_scale
+			if sanction_rng.randf() < chance:
+				impose_sanction(slot, MatchStatsRecorder.athlete_key(athlete),
+					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "temper")
+			if match_over:
+				return
+
+## Records a conduct by a team member (`member` is an athlete key, or "" for the team)
+## and applies the sanction the scale gives: a point and service to the opponents for a
+## penalty, a removal (through M7d's chain) for an expulsion or disqualification. Public
+## so tests and, later, managers' outbursts (E4) can use it. Returns the event.
+func impose_sanction(slot: String, member: String, conduct: String, cause: String) -> Dictionary:
+	var sanction := Sanctions.sanction_for(conduct, member, sanction_records[slot])
+	var event := {"type": "sanction", "team": slot, "member": member, "conduct": conduct, "sanction": sanction,
+		"rule": Sanctions.RULES[sanction], "reason": cause, "set": current_set_number(),
+		"before_rally": rally_number + 1, "applied": true,
+		"score": [int(score.points[team_a]), int(score.points[team_b])]}
+	command_queue.events.append(event)
+	stats_recorder.record_sanction(event)
+	last_decision_events.append(event)
+	if Sanctions.costs_a_point(sanction):
+		_award_penalty_point(other_slot(slot))
+	var removal := Sanctions.removal_for(sanction)
+	if not removal.is_empty() and not member.is_empty():
+		var data := match_data_for_slot(slot)
+		var player := data.find_athlete(member)
+		if player != null and data.is_available(player):
+			command_queue.pending.append(MatchCommand.forced_removal(slot, member, removal))
+			_apply_pending(slot, [MatchCommand.Type.FORCED_REMOVAL])
+		elif player != null and removal == Sanctions.DISQUALIFICATION:
+			# Already off (expelled for this set): now out for the match as well.
+			data.out_for_set.erase(member)
+			data.out_for_match[member] = removal
+	return event
+
+## A penalty (21.3, 16.2): a point and the service to `slot`, outside any rally. It can
+## end a set or the match like any other point.
+func _award_penalty_point(slot: String) -> void:
+	if match_over:
+		return
+	var winner := match_data_for_slot(slot).team
+	if serving_team != winner:
+		match_data_for_slot(slot).rotate_on_sideout()
+	serving_team = winner
+	if slot == run_slot:
+		run_length += 1
+	else:
+		run_slot = slot
+		run_length = 1
+	last_point_winner_slot = slot
+	stats_recorder.record_penalty_point(slot)
+	var score_event: Dictionary = score.award_point(winner)
+	timeline_recorder.record_penalty_point(self, slot, score_event)
+	_handle_score_event(score_event)
 
 ## A timeout's hidden effect on the next rally (M7c), scaled by the run it
 ## stopped and the score. Its other real effect, the chance to change tactics,

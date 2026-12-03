@@ -85,6 +85,11 @@ func describe(event: TimelineEvent) -> String:
 			return head + "REMOVAL %s: %s (%s) -> %s%s" % [_team(event.team), _name(removed[0] if not removed.is_empty() else ""),
 				str(event.details.get("removal", "")), str(event.details.get("outcome", "")),
 				(", %s on" % _name(event.details["player_in"])) if event.details.has("player_in") else ""]
+		"sanction":
+			var member := str(event.details.get("member", ""))
+			return head + "SANCTION %s%s: %s -> %s (rule %s)" % [_team(event.team),
+				(" " + _name(member)) if not member.is_empty() else "", str(event.details.get("conduct", "")).replace("_", " "),
+				str(event.details.get("sanction", "")).replace("_", " "), str(event.details.get("rule", ""))]
 		"incomplete_set", "incomplete_match", "default":
 			return head + "%s: %s" % [event.type.to_upper().replace("_", " "), _team(event.team)]
 	# A touch.

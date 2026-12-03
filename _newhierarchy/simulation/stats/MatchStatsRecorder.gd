@@ -128,6 +128,25 @@ func record_rally(record: Dictionary) -> void:
 		_count_attempt(events, index)
 	_credit_point(events, winner)
 
+## Counts a sanction (P6) on the sanctioned team's line.
+func record_sanction(event: Dictionary) -> void:
+	var stats := result.team(str(event.get("team", "a")))
+	match str(event.get("sanction", "")):
+		Sanctions.VERBAL_WARNING, Sanctions.MISCONDUCT_WARNING, Sanctions.DELAY_WARNING:
+			stats.sanction_warnings += 1
+		Sanctions.PENALTY, Sanctions.DELAY_PENALTY:
+			stats.sanction_penalties += 1
+		Sanctions.EXPULSION:
+			stats.expulsions += 1
+		Sanctions.DISQUALIFICATION:
+			stats.disqualifications += 1
+
+## A point from the opponents' penalty (P6): the opponents' error, outside any rally.
+func record_penalty_point(winner: String) -> void:
+	var stats := result.team(winner)
+	stats.points_won += 1
+	stats.points_from_opponent_errors += 1
+
 ## Counts an applied between-rally command (a MatchCommandQueue event, M7).
 func record_command_event(event: Dictionary) -> void:
 	if not event.get("applied", false):

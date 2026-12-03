@@ -1,0 +1,147 @@
+extends "res://_newhierarchy/tests/framework/TestCase.gd"
+
+## P6: temperament and sanctions (rules 16 and 21). The scale, each sanction forced in a
+## match with its point, removal and record, delays from rejected requests, and how rarely
+## seeded matches see any of it.
+
+const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
+const MatchFixtures = preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
+
+func test_the_scale() -> void:
+	var record := {}
+	check_eq(Sanctions.sanction_for(Sanctions.MINOR, "p1", record), Sanctions.VERBAL_WARNING, "first minor misconduct")
+	check_eq(Sanctions.sanction_for(Sanctions.MINOR, "p2", record), Sanctions.MISCONDUCT_WARNING, "any later one: yellow")
+	check_eq(Sanctions.sanction_for(Sanctions.RUDE, "p1", record), Sanctions.PENALTY, "rude conduct: penalty")
+	check_eq(Sanctions.sanction_for(Sanctions.RUDE, "p1", record), Sanctions.EXPULSION, "again by the same member: expulsion")
+	check_eq(Sanctions.sanction_for(Sanctions.RUDE, "p2", record), Sanctions.PENALTY, "another member starts over")
+	check_eq(Sanctions.sanction_for(Sanctions.OFFENSIVE, "p3", record), Sanctions.EXPULSION, "offensive conduct: expulsion")
+	check_eq(Sanctions.sanction_for(Sanctions.OFFENSIVE, "p3", record), Sanctions.DISQUALIFICATION, "again: disqualification")
+	check_eq(Sanctions.sanction_for(Sanctions.AGGRESSION, "p4", record), Sanctions.DISQUALIFICATION, "aggression: disqualification")
+	check_eq(Sanctions.sanction_for(Sanctions.DELAY, "", record), Sanctions.DELAY_WARNING, "first delay: warning")
+	check_eq(Sanctions.sanction_for(Sanctions.DELAY, "", record), Sanctions.DELAY_PENALTY, "later delays: penalty")
+	check(Sanctions.costs_a_point(Sanctions.PENALTY) and Sanctions.costs_a_point(Sanctions.DELAY_PENALTY), "penalties cost a point")
+	check_false(Sanctions.costs_a_point(Sanctions.MISCONDUCT_WARNING), "warnings don't")
+
+func test_outbursts_follow_temperament_pressure_and_runs() -> void:
+	var calm := Sanctions.outburst_chance(0.2, 0.0, 0)
+	var hot := Sanctions.outburst_chance(0.9, 0.0, 0)
+	check(hot > 20.0 * calm, "a hot head blows up far more often")
+	check(Sanctions.outburst_chance(0.5, 1.0, 0) > Sanctions.outburst_chance(0.5, 0.0, 0), "under pressure")
+	check(Sanctions.outburst_chance(0.5, 0.0, 5) > Sanctions.outburst_chance(0.5, 0.0, 0), "during a run against")
+	check(Sanctions.outburst_chance(0.5, 0.0, 0) < 0.001, "rare at an even temper")
+
+func test_a_penalty_is_a_point_and_service_to_the_opponents() -> void:
+	var sim := _sim(501)
+	sim.play_point()
+	var receiving := MatchSimulation.other_slot(sim.slot_for_team(sim.serving_team))
+	var member := _court_key(sim, receiving)
+	var before := sim.points_for_slot(MatchSimulation.other_slot(receiving))
+	var event := sim.impose_sanction(receiving, member, Sanctions.RUDE, "test")
+	check_eq(event["sanction"], Sanctions.PENALTY, "rude conduct is a penalty")
+	check_eq(sim.points_for_slot(MatchSimulation.other_slot(receiving)), before + 1, "the opponents get a point")
+	check_eq(sim.slot_for_team(sim.serving_team), MatchSimulation.other_slot(receiving), "and the service")
+	var points := sim.timeline.of_type("point")
+	check_eq(str(points.back().cause), "penalty", "the point is on the timeline")
+	sim.timeline_recorder.record_decisions(sim, [event])
+	check(sim.timeline.of_type("sanction").size() >= 1, "so is the sanction")
+	var result := sim.build_match_result()
+	check_eq(result.team(receiving).sanction_penalties, 1, "box score line")
+	for slot in ["a", "b"]:
+		var team := result.team(slot)
+		check_eq(team.points_from_kills + team.points_from_aces + team.points_from_blocks
+			+ team.points_from_opponent_errors + team.points_unattributed, team.points_won, "%s: the box score adds up" % slot)
+
+func test_expulsion_and_disqualification_remove_the_player() -> void:
+	var sim := _sim(502)
+	sim.play_point()
+	var member := _court_key(sim, "a")
+	var event := sim.impose_sanction("a", member, Sanctions.OFFENSIVE, "test")
+	check_eq(event["sanction"], Sanctions.EXPULSION, "offensive conduct is an expulsion")
+	var data := sim.match_data_for_slot("a")
+	check(data.out_for_set.has(member), "out for the set")
+	check_false(data.court_players.has(data.find_athlete(member)), "and off the court")
+	check_eq(sim.build_match_result().team("a").expulsions, 1, "box score line")
+	sim.impose_sanction("a", member, Sanctions.OFFENSIVE, "test")
+	check(data.out_for_match.has(member), "a second offence disqualifies: out for the match")
+	check_false(data.out_for_set.has(member), "no longer only for the set")
+
+func test_aggression_disqualifies_at_once() -> void:
+	var sim := _sim(503)
+	sim.play_point()
+	var member := _court_key(sim, "b")
+	sim.impose_sanction("b", member, Sanctions.AGGRESSION, "test")
+	check(sim.match_data_for_slot("b").out_for_match.has(member), "disqualified for the match")
+	var removals := sim.match_events().filter(func(e: Dictionary) -> bool: return e.get("type") == "forced_removal")
+	check_eq(removals.size(), 1, "through the removal chain")
+	check_eq(str(removals[0].get("removal", "")), Sanctions.DISQUALIFICATION, "for disqualification")
+
+func test_a_rejected_substitution_is_a_delay() -> void:
+	var sim := _sim(504)
+	sim.play_point()
+	var illegal := MatchCommand.substitution("a", "nobody", "nobody-else")
+	sim._on_rejected_request("a", illegal)
+	var sanctions := sim.match_events().filter(func(e: Dictionary) -> bool: return e.get("type") == "sanction")
+	check_eq(str(sanctions.back()["sanction"]), Sanctions.DELAY_WARNING, "the first delay is a warning")
+	var before := sim.points_for_slot("b")
+	sim._on_rejected_request("a", illegal)
+	check_eq(sim.points_for_slot("b"), before + 1, "the next is a delay penalty")
+	var timeout := MatchCommand.timeout("b")
+	sim._on_rejected_request("b", timeout)
+	check_eq(sim.match_events().filter(func(e: Dictionary) -> bool: return e.get("type") == "sanction" and e.get("team") == "b").size(), 0,
+		"a first improper request is let go")
+
+func test_forced_outbursts_keep_the_match_whole_and_seeded() -> void:
+	var first := _forced_match(505)
+	var second := _forced_match(505)
+	check(first.match_over, "the match finishes")
+	var sanctions := first.timeline.of_type("sanction")
+	check(sanctions.size() >= 5, "plenty of sanctions when forced (%d)" % sanctions.size())
+	check_eq(first.timeline.content_hash(), second.timeline.content_hash(), "the same seed gives the same match")
+	var result := first.build_match_result()
+	for slot in ["a", "b"]:
+		var team := result.team(slot)
+		check_eq(team.points_from_kills + team.points_from_aces + team.points_from_blocks
+			+ team.points_from_opponent_errors + team.points_unattributed, team.points_won, "%s: the box score adds up" % slot)
+
+func test_seeded_matches_see_sanctions_rarely() -> void:
+	var total := 0
+	var costly := 0
+	for seed_value in range(510, 520):
+		var sim := _sim(seed_value)
+		sim.record_detail = false
+		while not sim.match_over:
+			sim.play_point()
+		for event in sim.timeline.of_type("sanction"):
+			total += 1
+			if not str(event.details.get("sanction", "")).ends_with("warning"):
+				costly += 1
+	check(total <= 10, "at most about one sanction a match over ten short matches (%d)" % total)
+	check(costly <= 4, "penalties or worse are rarer still (%d)" % costly)
+
+func _forced_match(seed_value: int) -> MatchSimulation:
+	var sim := _sim(seed_value)
+	sim.record_detail = false
+	sim.sanction_scale = 300.0
+	var rallies := 0
+	while not sim.match_over and rallies < 300:
+		sim.play_point()
+		rallies += 1
+	return sim
+
+func _court_key(sim: MatchSimulation, slot: String) -> String:
+	var data := sim.match_data_for_slot(slot)
+	for athlete in data.court_players:
+		if not data.is_libero(athlete):
+			return MatchStatsRecorder.athlete_key(athlete)
+	return ""
+
+func _sim(seed_value: int) -> MatchSimulation:
+	var a := TeamData.new()
+	a.team_name = "Alpha"
+	var b := TeamData.new()
+	b.team_name = "Bravo"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	a.populate_squad(rng, NAMES, NAMES)
+	b.populate_squad(rng, NAMES, NAMES)
+	return MatchSimulation.new(a, b, seed_value, null, MatchFixtures.short_rules(2, 11, 7))

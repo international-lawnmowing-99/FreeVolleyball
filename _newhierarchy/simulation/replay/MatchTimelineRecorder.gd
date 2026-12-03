@@ -133,6 +133,14 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 	_record_score_event(sim, score_event)
 	clock += BETWEEN_RALLIES
 
+## A point from a penalty (P6), outside any rally: the point, then any set or match end.
+func record_penalty_point(sim: MatchSimulation, slot: String, score_event: Dictionary) -> void:
+	var point := _event(sim, "point", "penalty")
+	point.team = slot
+	point.details = {"score_after": [int(sim.score.points[sim.team_a]), int(sim.score.points[sim.team_b])]}
+	timeline.append(point)
+	_record_score_event(sim, score_event)
+
 ## Set and match ends from a score event (also used when a team is incomplete).
 func _record_score_event(sim: MatchSimulation, score_event: Dictionary) -> void:
 	var kind := str(score_event.get("type", ""))
