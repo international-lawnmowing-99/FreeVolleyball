@@ -82,8 +82,11 @@ func test_seeded_rallies_record_each_call() -> void:
 	for _i in range(100):
 		if sim.match_over:
 			break
-		var serving_name: String = sim.serving_team.team_name
 		var point: Dictionary = sim.play_point()
+		# Who served this rally: read after play_point, since a set break inside it can
+		# change the first server.
+		var rally_starts: Array = sim.timeline.of_type("rally_start")
+		var serving_name: String = (team_a if str(rally_starts.back().team) == "a" else team_b).team_name
 		var events: Array = point["replay"].get("events", [])
 		for event in events:
 			var call := str(event.get("metadata", {}).get("receive_call", ""))

@@ -45,6 +45,40 @@ const BLOCK_HALF_WIDTH: float = 0.45
 const OVER_BLOCK_MARGIN: float = 0.15
 const AIM_JITTER: float = 0.8
 
+## Attack types (M3). The hitter picks one by weight, shaped by the set and by the block
+## they see; the frequencies are first guesses for M10b calibration (decision 40).
+const TYPE_SPIKE := "spike"
+## A slower, safer swing: less pace, much less execution error. More likely off a bad set.
+const TYPE_CONTROLLED := "controlled"
+## A soft ball over or around the block into the short zone behind it.
+const TYPE_TIP := "tip"
+## A hard ball aimed off the block's outside hand and out (tooling): a touch makes it the
+## attackers' point, no touch leaves it going out.
+const TYPE_TOOL := "tool"
+## A soft ball into the block on purpose, to cover it and attack again (recycling).
+const TYPE_RECYCLE := "recycle"
+const TYPES: Array[String] = [TYPE_SPIKE, TYPE_CONTROLLED, TYPE_TIP, TYPE_TOOL, TYPE_RECYCLE]
+## Weights: the spike's is fixed at 1; the others are a base plus terms for a hard set
+## and a block the hitter can't go over.
+const CONTROLLED_WEIGHT := Vector2(0.05, 0.25)  ## base, per unit of set difficulty
+const TIP_WEIGHT := Vector2(0.06, 0.08)         ## base, extra when the block is up
+const TOOL_WEIGHT: float = 0.1                  ## only with a block the hitter can't clear
+const RECYCLE_WEIGHT := Vector2(0.02, 0.2)      ## with a block: base, per unit of set difficulty over 0.5
+const CONTROLLED_SPEED: float = 0.72
+const CONTROLLED_ERROR: float = 0.6
+## Tip: pace, where it lands (metres behind the net) and how far above the hands it passes.
+const TIP_SPEED := Vector2(6.0, 8.5)
+const TIP_DEPTH := Vector2(0.8, 2.5)
+const TIP_OVER_HANDS: float = 0.2
+const TIP_ERROR: float = 0.5
+## Tool: how far in from the outside edge of the hands the hitter aims, how far out the
+## line is followed, and the depth used when there is no block to aim at.
+const TOOL_EDGE: float = 0.85
+const TOOL_OUT: float = 1.0
+const TOOL_DEPTH: float = 5.0
+## Recycle: a soft ball at the hands.
+const RECYCLE_SPEED := Vector2(7.0, 9.0)
+
 func resolve() -> AttackOutcome:
 	var outcome := AttackOutcome.new()
 	var chosen_option: Dictionary = ctx.chosen_set_option
@@ -55,7 +89,30 @@ func resolve() -> AttackOutcome:
 	var contact: Vector3 = chosen_option.get("contact_position", Vector3.ZERO)
 	if contact == Vector3.ZERO:
 		contact = CourtGeometry.to_world(Vector3(1.0, ctx.rules.net_height + 0.35, 0.0), attacking_side)
-	var target: Vector3 = _landing_target(contact, defending_side)
+	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, defending_side)
+	var misread: float = ThreatModel.misread_for(float(actor.game_read) if actor != null else 0.5) * READ_ERROR_METRES
+	var blockers: Array = _seen_blockers(defending_side, misread)
+	var defenders: Array = _seen_defenders(defending_side, misread)
+	var aim: Dictionary = _best_spot(contact_local, contact.y, blockers, defenders)
+	var attack_type: String = _choose_attack_type(contact_local, contact.y, set_difficulty, blockers, bool(aim["shadowed"]))
+	var target: Vector3 = CourtGeometry.to_world(aim["spot"], defending_side)
+	var gravity_scale: float = SPIKE_GRAVITY_SCALE
+	var speed_scale: float = 1.0
+	var error_scale: float = 1.0
+	match attack_type:
+		TYPE_CONTROLLED:
+			speed_scale = CONTROLLED_SPEED
+			error_scale = CONTROLLED_ERROR
+		TYPE_TOOL:
+			target = CourtGeometry.to_world(_tool_spot(contact_local, blockers), defending_side)
+		TYPE_TIP:
+			target = CourtGeometry.to_world(_tip_spot(contact_local, blockers), defending_side)
+			gravity_scale = 1.0
+			error_scale = TIP_ERROR
+		TYPE_RECYCLE:
+			target = CourtGeometry.to_world(_recycle_spot(contact_local, blockers), defending_side)
+			gravity_scale = 1.0
+			error_scale = TIP_ERROR
 	if ctx.decide.is_valid():
 		# M7b: the attacking team's provider may aim elsewhere (in the defenders' frame).
 		var ai_spot := CourtGeometry.to_team_relative(target, defending_side)
@@ -66,24 +123,32 @@ func resolve() -> AttackOutcome:
 	var share: float = float(chosen_option.get("horizontal_share", SpikeJump.FRONT_HORIZONTAL_SHARE))
 	var speed: float = (BASE_SPEED + SPEED_PER_SKILL * clampf(spike_skill / 100.0, 0.0, 1.2)) * rng.randf_range(0.9, 1.0) \
 		+ SpikeJump.momentum_speed_bonus(actor, share)
-	var intended: Vector3 = intended_velocity(contact, target, speed, SPIKE_GRAVITY_SCALE, ctx.rules.net_height)
-	var error_factor: float = error_factor_for(spike_skill, set_difficulty)
+	var intended: Vector3
+	match attack_type:
+		TYPE_TIP:
+			intended = _soft_velocity(contact, target, rng.randf_range(TIP_SPEED.x, TIP_SPEED.y), blockers)
+		TYPE_RECYCLE:
+			intended = _soft_velocity(contact, target, rng.randf_range(RECYCLE_SPEED.x, RECYCLE_SPEED.y), [])
+		_:
+			intended = intended_velocity(contact, target, speed * speed_scale, gravity_scale, ctx.rules.net_height)
+	var error_factor: float = error_factor_for(spike_skill, set_difficulty) * error_scale
 	var actual: Vector3 = BallFlight.perturbed(
 		intended,
 		rng.randfn(0.0, ELEVATION_ERROR * error_factor),
 		rng.randfn(0.0, AZIMUTH_ERROR * error_factor),
 		1.0 + rng.randfn(0.0, SPEED_ERROR * error_factor)
 	)
-	var flight: Dictionary = BallFlight.judge(contact, actual, SPIKE_GRAVITY_SCALE, ctx.rules.net_height, DIG_CONTACT_HEIGHT)
+	var flight: Dictionary = BallFlight.judge(contact, actual, gravity_scale, ctx.rules.net_height, DIG_CONTACT_HEIGHT)
 
 	outcome.actor = actor
 	outcome.metadata["action"] = "spike"
+	outcome.metadata["attack_type"] = attack_type
 	outcome.metadata["set_difficulty"] = set_difficulty
 	outcome.metadata["error_factor"] = error_factor
 	outcome.metadata["attack_lane"] = str(chosen_option.get("attack_lane", ""))
 	outcome.metadata["flight_origin"] = _serialise_vector3(contact)
-	outcome.metadata["gravity_scale"] = SPIKE_GRAVITY_SCALE
-	outcome.metadata["projected_topspin"] = SPIKE_GRAVITY_SCALE
+	outcome.metadata["gravity_scale"] = gravity_scale
+	outcome.metadata["projected_topspin"] = gravity_scale
 	outcome.metadata["intended_velocity"] = _serialise_vector3(intended)
 	outcome.metadata["attack_target"] = _serialise_vector3(target)
 	outcome.metadata["spike_speed_kmh"] = actual.length() * 3.6
@@ -107,13 +172,14 @@ func resolve() -> AttackOutcome:
 	var block_plane_x: float = CourtGeometry.to_world(Vector3(BLOCK_PLANE_DEPTH, 0.0, 0.0), defending_side).x
 	var time_to_block: float = maxf(BallFlight.time_to_plane_x(contact, actual, block_plane_x), 0.0)
 	var time_to_dig: float = maxf(float(flight["end_time"]), time_to_block)
-	var block_point: Vector3 = BallFlight.position_at(contact, actual, time_to_block, SPIKE_GRAVITY_SCALE)
+	var block_point: Vector3 = BallFlight.position_at(contact, actual, time_to_block, gravity_scale)
 	outcome.metadata["lands_in"] = bool(flight["lands_in"])
 	outcome.metadata["out_kind"] = str(flight["out_kind"])
 	ctx.attack_flight = {
 		"origin": contact,
 		"velocity": actual,
-		"gravity_scale": SPIKE_GRAVITY_SCALE,
+		"gravity_scale": gravity_scale,
+		"attack_type": attack_type,
 		"time_to_block": time_to_block,
 		"block_point": block_point,
 		"time_to_dig": time_to_dig,
@@ -168,27 +234,128 @@ static func _deeper_target(contact: Vector3, target: Vector3) -> Vector3:
 static func error_factor_for(spike_skill: float, set_difficulty: float) -> float:
 	return clampf(1.25 - spike_skill / 100.0, 0.3, 1.25) + clampf(set_difficulty, 0.0, 1.0) * 0.8
 
-## Where the attacker aims, on the floor of the defending half (M3b). They read the block
-## and the defence, imperfectly (the read is off by an amount that shrinks with game_read),
-## and pick the spot that is furthest from the defenders they see, avoiding the shadow of
-## the block unless they can hit over it. Spots are a grid between the 3 m line and the
-## end line, in the defending team's frame so both ends of the court behave alike.
-func _landing_target(contact: Vector3, defending_side: float) -> Vector3:
-	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, defending_side)
-	var misread: float = ThreatModel.misread_for(float(actor.game_read) if actor != null else 0.5) * READ_ERROR_METRES
-	var blockers: Array = _seen_blockers(defending_side, misread)
-	var defenders: Array = _seen_defenders(defending_side, misread)
+## Where the attacker aims a hard ball, on the floor of the defending half (M3b). They
+## read the block and the defence, imperfectly (the read is off by an amount that shrinks
+## with game_read), and pick the spot that is furthest from the defenders they see,
+## avoiding the shadow of the block unless they can hit over it. Spots are a grid between
+## the 3 m line and the end line, in the defending team's frame so both ends of the court
+## behave alike. Returns {"spot" (defending frame), "shadowed": whether even the best spot
+## is behind the block}.
+func _best_spot(contact_local: Vector3, contact_height: float, blockers: Array, defenders: Array) -> Dictionary:
 	var best := Vector3(CourtGeometry.HALF_LENGTH - 2.0, 0.0, -contact_local.z)
 	var best_score: float = -INF
+	var best_shadowed: bool = false
 	for depth in TARGET_DEPTHS:
 		for across in TARGET_ACROSS:
 			var spot := Vector3(depth, 0.0, across)
-			var score: float = _open_space(spot, defenders) - (BLOCK_SHADOW_PENALTY if _in_block_shadow(contact_local, spot, blockers, contact.y) else 0.0)
+			var shadowed: bool = _in_block_shadow(contact_local, spot, blockers, contact_height)
+			var score: float = _open_space(spot, defenders) - (BLOCK_SHADOW_PENALTY if shadowed else 0.0)
 			score += rng.randf_range(0.0, AIM_JITTER)
 			if score > best_score:
 				best_score = score
 				best = spot
-	return CourtGeometry.to_world(best, defending_side)
+				best_shadowed = shadowed
+	return {"spot": best, "shadowed": best_shadowed}
+
+## Which attack the hitter goes for (M3): a weighted draw. A hard set pushes towards the
+## controlled swing and, with a block up, the recycle; a block the hitter can't go over
+## makes tooling and tipping worth more, and more so when even the best hard line is
+## behind the hands. The spike's weight is 1.
+func _choose_attack_type(contact_local: Vector3, contact_height: float, set_difficulty: float,
+		blockers: Array, shadowed: bool) -> String:
+	var difficulty: float = clampf(set_difficulty, 0.0, 1.0)
+	var blocked: bool = false
+	for blocker in blockers:
+		if contact_height <= float(blocker["reach"]) + OVER_BLOCK_MARGIN \
+				and absf(float(blocker["z"]) - contact_local.z) < 2.5:
+			blocked = true
+	var weights := {
+		TYPE_SPIKE: 1.0,
+		TYPE_CONTROLLED: CONTROLLED_WEIGHT.x + CONTROLLED_WEIGHT.y * difficulty,
+		TYPE_TIP: TIP_WEIGHT.x + (TIP_WEIGHT.y if blocked else 0.0),
+		TYPE_TOOL: (TOOL_WEIGHT * (2.0 if shadowed else 1.0)) if blocked else 0.0,
+		TYPE_RECYCLE: (RECYCLE_WEIGHT.x + RECYCLE_WEIGHT.y * maxf(difficulty - 0.5, 0.0)) if blocked else 0.0,
+	}
+	var total: float = 0.0
+	for attack_type in TYPES:
+		total += float(weights[attack_type])
+	var roll: float = rng.randf() * total
+	for attack_type in TYPES:
+		roll -= float(weights[attack_type])
+		if roll < 0.0:
+			return attack_type
+	return TYPE_SPIKE
+
+## The blocker the hitter is attacking around: the one nearest the contact, across the net.
+static func _nearest_blocker(contact_local: Vector3, blockers: Array) -> Dictionary:
+	var nearest: Dictionary = {}
+	for blocker in blockers:
+		if nearest.is_empty() or absf(float(blocker["z"]) - contact_local.z) < absf(float(nearest["z"]) - contact_local.z):
+			nearest = blocker
+	return nearest
+
+## Tooling: the line from the contact through the outside edge of the nearest blocker's
+## hands (towards the nearer sideline), followed until it is TOOL_OUT beyond the sideline
+## or the end line. It lands out on purpose: off the hands, out is the attackers' point.
+static func _tool_spot(contact_local: Vector3, blockers: Array) -> Vector3:
+	var blocker: Dictionary = _nearest_blocker(contact_local, blockers)
+	var outside: float = signf(contact_local.z) if absf(contact_local.z) > 0.01 else 1.0
+	var edge_z: float = contact_local.z
+	if not blocker.is_empty():
+		var blocker_z: float = float(blocker["z"])
+		outside = signf(blocker_z) if absf(blocker_z) > 0.01 else outside
+		edge_z = blocker_z + outside * BLOCK_HALF_WIDTH * TOOL_EDGE
+	var direction := Vector2(BLOCK_PLANE_DEPTH - contact_local.x, edge_z - contact_local.z)
+	if direction.x < 0.01:
+		return Vector3(TOOL_DEPTH, 0.0, outside * (CourtGeometry.HALF_WIDTH + TOOL_OUT))
+	# How far along the line until it is out over the end line or the sideline.
+	var to_end: float = (CourtGeometry.HALF_LENGTH + TOOL_OUT - contact_local.x) / direction.x
+	var to_side: float = INF
+	if absf(direction.y) > 1e-4:
+		to_side = (signf(direction.y) * (CourtGeometry.HALF_WIDTH + TOOL_OUT) - contact_local.z) / direction.y
+		if to_side <= 0.0:
+			to_side = INF
+	var along: float = minf(to_end, to_side)
+	return Vector3(contact_local.x + direction.x * along, 0.0, contact_local.z + direction.y * along)
+
+## Tip: just behind the block, on the side of the nearest blocker away from the hitter's
+## usual line, short of the back-court defence.
+func _tip_spot(contact_local: Vector3, blockers: Array) -> Vector3:
+	var depth: float = rng.randf_range(TIP_DEPTH.x, TIP_DEPTH.y)
+	var blocker: Dictionary = _nearest_blocker(contact_local, blockers)
+	var z: float = contact_local.z + rng.randf_range(-1.5, 1.5)
+	if not blocker.is_empty():
+		var away: float = -signf(float(blocker["z"])) if absf(float(blocker["z"])) > 0.01 else 1.0
+		z = float(blocker["z"]) + away * rng.randf_range(0.8, 2.0)
+	return Vector3(depth, 0.0, clampf(z, -(CourtGeometry.HALF_WIDTH - 0.5), CourtGeometry.HALF_WIDTH - 0.5))
+
+## Recycle: at the hands of the nearest blocker, landing just behind them if the block
+## isn't there.
+static func _recycle_spot(contact_local: Vector3, blockers: Array) -> Vector3:
+	var blocker: Dictionary = _nearest_blocker(contact_local, blockers)
+	var z: float = float(blocker["z"]) if not blocker.is_empty() else contact_local.z
+	return Vector3(1.5, 0.0, clampf(z, -(CourtGeometry.HALF_WIDTH - 0.5), CourtGeometry.HALF_WIDTH - 0.5))
+
+## A soft ball at about `speed`: the high solution to the target, else one through a point
+## above the hands (or the tape) at the net, else the slowest ball that gets there.
+func _soft_velocity(contact: Vector3, target: Vector3, speed: float, blockers: Array) -> Vector3:
+	var clear: float = ctx.rules.net_height + BallFlight.BALL_RADIUS + ROLL_SHOT_CLEARANCE
+	for blocker in blockers:
+		clear = maxf(clear, float(blocker["reach"]) + TIP_OVER_HANDS)
+	var to_net: float = (BallFlight.NET_X - contact.x) / (target.x - contact.x) if absf(target.x - contact.x) > 1e-4 else 0.5
+	var over: Vector3 = contact.lerp(target, clampf(to_net, 0.05, 0.95))
+	over.y = maxf(clear, contact.y + 0.05)
+	var through: Vector3 = BallFlight.velocity_through(contact, over, target, 1.0)
+	if through != Vector3.ZERO and through.length() <= speed * 1.5:
+		return through
+	var high: Vector3 = BallFlight.velocity_for_speed(contact, target, speed, true, 1.0)
+	if high != Vector3.ZERO:
+		var crossing: Dictionary = BallFlight.net_crossing(contact, high, ctx.rules.net_height, 1.0)
+		if not crossing.is_empty() and float(crossing["clearance"]) >= 0.0:
+			return high
+	if through != Vector3.ZERO:
+		return through
+	return BallFlight.velocity_for_speed(contact, target, BallFlight.minimum_speed(contact, target, 1.0) * 1.05, true, 1.0)
 
 ## The block as the hitter sees it: {"z", "reach"} per blocker in the defending frame.
 func _seen_blockers(defending_side: float, misread: float) -> Array:

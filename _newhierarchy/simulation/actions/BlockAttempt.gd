@@ -17,6 +17,13 @@ const KILL_REBOUND := Vector2(0.35, 0.6)
 const REFLECTION_REBOUND := Vector2(0.15, 0.3)
 const DEFLECTION_REBOUND := Vector2(0.45, 0.2)
 const DIG_CONTACT_HEIGHT: float = 0.8
+## Chance that a ball that beat the block brushed the fingers on its way (a snick, M3):
+## the touch is imperceptible, so the flight is unchanged. A hitter tooling the block aims
+## at the hands' outside edge, which makes a touch far more likely.
+const SNICK_CHANCE: float = 0.06
+const TOOL_SNICK_CHANCE: float = 0.55
+## A recycle is the hitter's own soft touch on the hands: the block rarely kills it.
+const RECYCLE_CONTROL: float = 0.5
 ## Flight times used when no launch at the rebound speed reaches the chosen spot.
 const FALLBACK_TIMES := {"kill_block": 0.35, "reflection": 0.8, "deflection": 0.9}
 
@@ -103,7 +110,16 @@ func resolve() -> BlockOutcome:
 
 	var net_touch_band: float = NET_TOUCH_BAND * (1.5 - squareness)
 	outcome.metadata["net_touch_band"] = net_touch_band
-	if height_over_tape < net_touch_band and attack_roll > block_roll:
+	var attack_type: String = str(ctx.attack_flight.get("attack_type", ""))
+	outcome.metadata["attack_type"] = attack_type
+	if attack_type == AttackAttempt.TYPE_RECYCLE:
+		# Played softly into the hands on purpose: it comes back for the attackers to cover,
+		# unless the block is so much better that it goes straight down.
+		outcome.success = true
+		outcome.terminal = false
+		outcome.metadata["result"] = AttemptResults.BLOCK_KILL if block_roll * RECYCLE_CONTROL > attack_roll * (1.0 + KILL_BLOCK_GRADIENT) \
+			else AttemptResults.BLOCK_REFLECTION
+	elif height_over_tape < net_touch_band and attack_roll > block_roll:
 		# Caught at the tape by a stronger hit: the hands go into the net.
 		outcome.success = false
 		outcome.terminal = true
@@ -111,10 +127,13 @@ func resolve() -> BlockOutcome:
 		outcome.metadata["result"] = AttemptResults.BLOCK_ERROR
 		outcome.metadata["error_kind"] = "net_touch"
 	elif attack_roll > block_roll * (1.0 + deflect_gradient):
-		# The attack beats the block cleanly and carries on to its landing point.
+		# The attack beats the block and carries on to its landing point, perhaps off the
+		# fingertips (a snick: the flight is the same, but the blockers touched it last).
 		outcome.success = false
 		outcome.terminal = false
-		outcome.metadata["result"] = AttemptResults.BLOCK_NO_TOUCH
+		var tooled: bool = str(ctx.attack_flight.get("attack_type", "")) == AttackAttempt.TYPE_TOOL
+		var snick: bool = rng.randf() < (TOOL_SNICK_CHANCE if tooled else SNICK_CHANCE)
+		outcome.metadata["result"] = AttemptResults.BLOCK_SNICK if snick else AttemptResults.BLOCK_NO_TOUCH
 	elif block_roll > attack_roll * (1.0 + KILL_BLOCK_GRADIENT):
 		# Straight back down into the attackers' court. The point is scored when it lands
 		# (the engine records the landing), not at the touch.

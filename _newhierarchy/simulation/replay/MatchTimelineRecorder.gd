@@ -242,7 +242,8 @@ static func _players_from_context(context: Dictionary, ball_target: Vector3) -> 
 static func _touch_details(outcome: AttemptOutcome) -> Dictionary:
 	var details := {"success": outcome.success, "terminal": outcome.terminal}
 	for key in ["serve_type", "serve_aggression", "set_quality", "set_lane", "technique", "fault", "rule",
-			"fault_kind", "reception_grade", "block_result", "lands_in", "out_kind", "serve_speed_kmh"]:
+			"fault_kind", "reception_grade", "block_result", "lands_in", "out_kind", "serve_speed_kmh",
+			"attack_type"]:
 		if outcome.metadata.has(key):
 			details[key] = outcome.metadata[key]
 	return details

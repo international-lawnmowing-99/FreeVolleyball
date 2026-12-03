@@ -90,7 +90,7 @@ func describe(event: TimelineEvent) -> String:
 	# A touch.
 	var line := head + "  %-7s %s (%s) -> %s" % [event.type.to_upper(), _name(event.actor), event.team, event.cause]
 	var extras: Array = []
-	for key in ["serve_type", "set_quality", "technique", "fault", "rule", "fault_kind"]:
+	for key in ["serve_type", "set_quality", "attack_type", "technique", "fault", "rule", "fault_kind"]:
 		if event.details.has(key) and str(event.details[key]) != "":
 			extras.append("%s=%s" % [key, str(event.details[key])])
 	if not event.ball.is_empty():

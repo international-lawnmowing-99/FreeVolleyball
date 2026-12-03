@@ -270,7 +270,10 @@ func _flight_from_record(origin: Vector3, outcome: AttemptOutcome, sender_team: 
 ## ball it touched last: if that lands, in or out, it loses the point.
 func _leaves_ball(ctx: RallyState, player: AthleteData) -> bool:
 	var flight: Dictionary = ctx.incoming_flight
-	if flight.is_empty() or player == null or flight.get("sender_team") == ctx.team_with_ball:
+	# A snick is the exception: the blockers don't know they touched it, so they judge it
+	# like any attack, and pay for leaving it if it lands out.
+	if flight.is_empty() or player == null \
+			or (flight.get("sender_team") == ctx.team_with_ball and not bool(flight.get("snick", false))):
 		return false
 	var landing: Dictionary = _flight_landing(flight)
 	var read: float = clampf(float(player.game_read), 0.2, 1.0)
@@ -445,24 +448,28 @@ func _resolve_defence_phase(ctx:RallyState) -> RallyState:
 		"set_difficulty": float(ctx.chosen_set_option.get("set_difficulty", 0.45)),
 		"block_result": block_result,
 	}
-	# Who sent the ball on: the hitter if the block didn't touch it, else the blocker.
+	# Who sent the ball on: the hitter if the block didn't touch it, else the blocker (a
+	# snick too, though nobody on court saw it).
+	var snick: bool = block_result == AttemptResults.BLOCK_SNICK
 	var touched: bool = block_result != AttemptResults.BLOCK_NO_TOUCH
 	var sender: AthleteData = block_outcome.actor if touched else ctx.incoming_attack.get("attacker")
 	var sender_team: TeamData = ctx.team_without_ball if touched else ctx.team_with_ball
 	# A ball past the block is read from the hitter's arm, the whole flight; one off the
-	# block's hands changed path at the block, so only the time since then counts.
+	# block's hands changed path at the block, so only the time since then counts. A
+	# snick didn't change the path, so it reads like a ball past the block.
 	var now: float = float(block_outcome.metadata.get("projected_flight_time", 0.0))
-	var source: String = "block" if touched else "attack"
+	var source: String = "block" if touched and not snick else "attack"
 	ctx.incoming_flight = {
 		"origin": _vector3_from_metadata(block_outcome.metadata.get("flight_origin", {}), ctx.ball_position),
 		"velocity": _vector3_from_metadata(block_outcome.metadata.get("projected_velocity", {}), Vector3.ZERO),
 		"gravity_scale": float(block_outcome.metadata.get("gravity_scale", 1.0)),
 		"now": now,
-		"read_time": now if touched else float(ctx.attack_flight.get("time_to_dig", now)),
+		"read_time": now if source == "block" else float(ctx.attack_flight.get("time_to_dig", now)),
 		"source": source,
 		"readability": PassAttempt.READABILITY[source],
 		"sender": sender,
 		"sender_team": sender_team,
+		"snick": snick,
 	}
 	ctx.dig_is_cover = block_result == AttemptResults.BLOCK_REFLECTION
 	if not ctx.dig_is_cover:

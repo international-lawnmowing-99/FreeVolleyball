@@ -43,6 +43,10 @@ const BLOCK_DEFLECTION := "deflection"
 const BLOCK_REFLECTION := "reflection"
 const BLOCK_KILL := "kill_block"
 const BLOCK_ERROR := "blocking_error"
+## A touch so light it leaves the attack's flight as it was (decision 19, M3), but the
+## blockers touched it last: a ball that then lands out is the attackers' point, and the
+## defence, which can't see it, may leave such a ball.
+const BLOCK_SNICK := "snick"
 
 # A ball that nobody played comes down (engine record). The team on whose side it lands
 # in court loses the point; a ball landing out loses it for whoever touched it last.
@@ -87,7 +91,7 @@ const BY_ACTION := {
 	"dig": FIRST_CONTACT_RESULTS,
 	"set": [SET_PERFECT, SET_IMPERFECT_OWN_SIDE, SET_IMPERFECT_OVER_NET, SET_FAULT],
 	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY],
-	"block": [BLOCK_NO_TOUCH, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
+	"block": [BLOCK_NO_TOUCH, BLOCK_SNICK, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
 	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT, FAULT_POSITIONAL, FAULT_BACK_ROW_ATTACK, FAULT_LIBERO_SET_ATTACK, FAULT_SERVE_DELAY,
 		FAULT_NET_TOUCH, FAULT_CENTRE_LINE, FAULT_ILLEGAL_BLOCK],
 	"landing": [LANDING_IN, LANDING_OUT],
