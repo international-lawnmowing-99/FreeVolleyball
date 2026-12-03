@@ -11,6 +11,7 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
 | `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim (to move to `presentation/` in R3). |
 | `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2). |
+| `_newhierarchy/server/` | The dedicated server (N1+): message layer, rooms, loopback clients. Drives the sim through commands and decision answers only. |
 | `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness, A1 ageing curves). Not sim code. |
 | `_newhierarchy/tests/` | Headless tests and the runner. |
 | `Scripts/`, `Scenes/` | **Legacy** code: the 3D match scene with its own state machines, old world model, management UI. Reuse assets from it; don't add sim logic to it. |
@@ -166,6 +167,9 @@ godot --headless -s res://_newhierarchy/tools/world/run_club_competitions.gd -- 
 
 # generate a world, save it, load it back and print times and file size (P1)
 godot --headless -s res://_newhierarchy/tools/world/save_world.gd -- --scale=0.1
+
+# the dedicated server (N1): plays a head-to-head match between two loopback clients
+godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
