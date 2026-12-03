@@ -900,7 +900,7 @@ Seams (10.3) are folded into the chunks they name and need no chunk of their own
 
 - **N13. Server list, official server and server guide.** Optional registration with a public list, join by address or invite code, a guide for running a community server (TLS, backups, updates), and the official server's operations.
 
-- **N14. Chat & moderation.** Preset phrases, free-text chat as an admin option, reporting, kick and ban.
+- **N14. Chat & moderation.** *(Done as server logic, 2026-12-03. `server/ChatModeration.gd`: a catalogue of preset phrases (ids, so clients can translate them), free text only when the admin turns it on (200 characters at most), delivery that skips anyone who muted or blocked the sender (N3's lists), reports kept for the admin, admins named in the server's config who can kick (the transport closes the account's connections) and ban for a time or for ever (no login while banned; admins can't ban admins). `RoomManager` handles `chat` (to the other seat of the room), `report`, `kick` and `ban`. **Not done:** chat outside rooms (lobbies, N4), the shout catalogue (N5), a word filter for free text, and admin tools to read reports. Tests: `tests/server/chat_moderation_test.gd`.)* Preset phrases, free-text chat as an admin option, reporting, kick and ban.
 
 - **N15. Web & mobile clients.** Web export (single-threaded build, `wss://` only), mobile layouts for the management and match screens, and reconnect behaviour when a phone sleeps or changes network.
 

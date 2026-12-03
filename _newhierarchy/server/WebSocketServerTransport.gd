@@ -40,6 +40,10 @@ func connections() -> int:
 	return _peers.size()
 
 func poll() -> void:
+	for connection in rooms.take_kicks():
+		var kicked: WebSocketPeer = _peers.get(connection)
+		if kicked != null:
+			kicked.close(4000, "kicked")
 	while _tcp.is_connection_available():
 		var peer := WebSocketPeer.new()
 		peer.inbound_buffer_size = ServerMessages.MAX_BYTES

@@ -26,6 +26,10 @@ var _crypto := Crypto.new()
 ## The server's accounts (N3), or null for a server that doesn't use them.
 var accounts: AccountStore = null
 var _account_of: Dictionary = {}
+## Chat and moderation (N14).
+var chat := ChatModeration.new()
+## Connections the transport should close (kicked), taken by `take_kicks()`.
+var _kicks: Array[String] = []
 
 func _init(teams_for_seed: Callable, room_rules: RulesProfile = null, account_store: AccountStore = null) -> void:
 	team_source = teams_for_seed
@@ -84,13 +88,53 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 				var name := accounts.account_for_token(str(message["account_token"]), now)
 				if name == "":
 					return [_reply(client, "error", {"reason": "the login has expired"})]
+				if chat.is_banned(name, now):
+					return [_reply(client, "error", {"reason": "this account is banned"})]
 				_account_of[client] = name
 				return [_reply(client, "logged_in", {"name": name, "token": str(message["account_token"])})]
+			if chat.is_banned(str(message.get("name", "")), now):
+				return [_reply(client, "error", {"reason": "this account is banned"})]
 			var login := accounts.login(str(message.get("name", "")), str(message.get("password", "")), now)
 			if login.has("error"):
 				return [_reply(client, "error", {"reason": login["error"]})]
 			_account_of[client] = str(login["name"])
 			return [_reply(client, "logged_in", login)]
+		"chat":
+			var room: MatchRoom = rooms.get(str(message.get("room", "")))
+			if room == null or room.slot_of(client) == "":
+				return [_reply(client, "error", {"reason": "you are not seated in this room"})]
+			var sender := _speaker(client)
+			var line := chat.compose(sender, message)
+			if line.has("error"):
+				return [_reply(client, "error", {"reason": line["error"]})]
+			line["room"] = room.code
+			var replies: Array = []
+			var by_name := {}
+			for seat in room.seats.values():
+				if seat != "" and seat != client:
+					by_name[_speaker(seat)] = seat
+			for listener in chat.recipients(sender, by_name.keys(), accounts):
+				replies.append(_reply(by_name[listener], "chat", line))
+			return replies
+		"report":
+			var problem := chat.report(_speaker(client), str(message.get("about", "")), str(message.get("reason", "")),
+				{"room": str(message.get("room", ""))}, Time.get_unix_time_from_system())
+			return [_reply(client, "error", {"reason": problem})] if problem != "" else [_reply(client, "reported", {})]
+		"kick", "ban":
+			var admin := account_of(client)
+			var target := str(message.get("account", ""))
+			if not chat.is_admin(admin):
+				return [_reply(client, "error", {"reason": "only an admin can do that"})]
+			if type == "ban":
+				var problem := chat.ban(admin, target, float(message.get("seconds", INF)), Time.get_unix_time_from_system())
+				if problem != "":
+					return [_reply(client, "error", {"reason": problem})]
+			for session in _account_of.keys():
+				if str(_account_of[session]).to_lower() == target.to_lower():
+					var target_connection := connection_for(session)
+					if target_connection != "":
+						_kicks.append(target_connection)
+			return [_reply(client, "done", {"action": type, "account": target})]
 		"create_room":
 			var room := create_room(int(message.get("seed", 1)))
 			return [_reply(client, "room", {"room": room.code, "slot": ""})]
@@ -137,6 +181,17 @@ func connection_closed(connection: String) -> void:
 		_connection_of.erase(client)
 	for code in rooms:
 		(rooms[code] as MatchRoom).leave(client)
+
+## Connections to close now (kicked or banned); the transport takes them each poll.
+func take_kicks() -> Array[String]:
+	var kicks := _kicks.duplicate()
+	_kicks.clear()
+	return kicks
+
+## Who a session speaks as in chat: its account, else its session id.
+func _speaker(client: String) -> String:
+	var account := account_of(client)
+	return account if account != "" else client
 
 ## Where a session is connected now, or "" if nowhere.
 func connection_for(client: String) -> String:
