@@ -168,7 +168,9 @@ godot --headless -s res://_newhierarchy/tools/world/run_club_competitions.gd -- 
 # generate a world, save it, load it back and print times and file size (P1)
 godot --headless -s res://_newhierarchy/tools/world/save_world.gd -- --scale=0.1
 
-# the dedicated server (N1): plays a head-to-head match between two loopback clients
+# the dedicated server (N1, N2): serve rooms over WebSocket, or play a head-to-head match
+# between two loopback clients
+godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)

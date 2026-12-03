@@ -59,7 +59,7 @@ func _handle(message: Dictionary, inbox: Array) -> void:
 			var request: Dictionary = message["request"]
 			var answer: Dictionary = answer_with.call(request) if answer_with.is_valid() \
 				else {"choice": request.get("ai_choice")}
-			send("answer", {"answer": answer})
+			send("answer", {"answer": answer, "key": str(message.get("key", ""))})
 			inbox.append_array(take_outbox())
 		"command_result":
 			last_command_problem = str(message.get("problem", ""))

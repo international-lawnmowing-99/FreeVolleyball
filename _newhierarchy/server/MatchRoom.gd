@@ -18,8 +18,12 @@ var sim: MatchSimulation
 ## slot ("a"/"b") -> client id, "" while the seat is empty.
 var seats: Dictionary = {"a": "", "b": ""}
 var points_per_advance: int = 1
-var _sent_events: int = 0
-var _requested: Dictionary = {}
+## Seated clients who have dropped out (N2): their seat is played by the AI until they
+## come back.
+var away: Dictionary = {}
+## client id -> how many timeline events they have been sent.
+var _sent_events: Dictionary = {}
+var _answered: Dictionary = {}
 
 func _init(room_code: String, simulation: MatchSimulation) -> void:
 	code = room_code
@@ -32,9 +36,30 @@ func join(client: String, slot: String) -> String:
 	if seats[slot] != "" and seats[slot] != client:
 		return "seat %s is taken" % slot
 	seats[slot] = client
+	away.erase(client)
 	var kinds: Array[String] = ANSWERED_KINDS.duplicate()
 	sim.set_decision_provider(slot, ScriptedDecisionProvider.new(kinds))
+	if not _sent_events.has(client):
+		_sent_events[client] = 0
 	return ""
+
+## A seated client dropped out: the AI covers their seat (seam 7's standing orders will
+## shape it once managers have them), so the match can go on without them.
+func leave(client: String) -> void:
+	var slot := slot_of(client)
+	if slot == "":
+		return
+	away[client] = true
+	sim.set_decision_provider(slot, DecisionProvider.new())
+
+## A client who dropped out is back, holding `have` timeline events: they take their seat
+## back from the next decision on, and get the events they missed with the next messages.
+func rejoin(client: String, have: int) -> String:
+	var slot := slot_of(client)
+	if slot == "":
+		return "you have no seat in this room"
+	_sent_events[client] = clampi(have, 0, sim.timeline.size())
+	return join(client, slot)
 
 func slot_of(client: String) -> String:
 	for slot in seats:
@@ -51,30 +76,47 @@ func submit(client: String, command_data: Dictionary) -> String:
 		return "you can only give commands for your own team"
 	return sim.submit_command(command)
 
+## Answers carry the key of the request they answer; one for any other request (a repeat,
+## or one overtaken by events) is stale and ignored.
+const STALE := "stale"
+
 ## An answer to the pending decision, from the client whose decision it is.
-func answer(client: String, answer_data: Dictionary) -> String:
+func answer(client: String, answer_data: Dictionary, for_key: String = "") -> String:
 	if sim.awaiting_decision.is_empty():
-		return "no decision is pending"
+		return STALE
+	var key := request_key(sim.awaiting_decision)
+	if (for_key != "" and for_key != key) or _answered.has(key):
+		return STALE
 	if str(sim.awaiting_decision.get("team", "")) != slot_of(client):
 		return "it is not your decision"
-	_requested.clear()
+	_answered[key] = true
 	return sim.answer_decision(answer_data)
+
+static func request_key(request: Dictionary) -> String:
+	return "%d|%d" % [int(request.get("rally", 0)), int(request.get("index", 0))]
+
+## The events each present client is missing, without playing on.
+func catch_up() -> Array:
+	var out: Array = []
+	_stream(out)
+	return out
 
 ## Plays on and returns [[client id, message], …] to send.
 func advance() -> Array:
 	var out: Array = []
+	_stream(out)
 	var played := 0
 	while not sim.match_over and played < points_per_advance:
 		var point: Dictionary = sim.play_point()
 		_stream(out)
 		if str(point.get("type", "")) == "awaiting_decision":
+			# Asked again on every advance until answered, so a lost message can't stall
+			# the room; repeated answers are stale and ignored.
 			var request: Dictionary = sim.awaiting_decision
-			var key := "%d|%d" % [int(request.get("rally", 0)), int(request.get("index", 0))]
-			if not _requested.has(key):
-				_requested[key] = true
-				var client: String = seats.get(str(request.get("team", "")), "")
-				if client != "":
-					out.append([client, ServerMessages.make("decision", {"room": code, "request": request.duplicate(true)})])
+			var client: String = seats.get(str(request.get("team", "")), "")
+			if client != "" and not away.has(client) and not _answered.has(request_key(request)):
+				out.append([client, ServerMessages.make("decision", {"room": code, "request": request.duplicate(true),
+					"key": request_key(request)})])
 			return out
 		played += 1
 	if sim.match_over:
@@ -83,20 +125,23 @@ func advance() -> Array:
 			out.append([client, ServerMessages.make("match_end", {"room": code, "sets": sets})])
 	return out
 
+## Sends each present client the timeline events they don't have yet.
 func _stream(out: Array) -> void:
 	var events := sim.timeline.events
-	if _sent_events >= events.size():
-		return
-	var batch: Array = []
-	for i in range(_sent_events, events.size()):
-		batch.append(events[i].to_dict())
-	_sent_events = events.size()
 	for client in _clients():
+		var sent := int(_sent_events.get(client, 0))
+		if sent >= events.size():
+			continue
+		var batch: Array = []
+		for i in range(sent, events.size()):
+			batch.append(events[i].to_dict())
+		_sent_events[client] = events.size()
 		out.append([client, ServerMessages.make("events", {"room": code, "events": batch})])
 
+## The seated clients who are here.
 func _clients() -> Array:
 	var clients: Array = []
 	for slot in ["a", "b"]:
-		if seats[slot] != "" and not clients.has(seats[slot]):
+		if seats[slot] != "" and not clients.has(seats[slot]) and not away.has(seats[slot]):
 			clients.append(seats[slot])
 	return clients
