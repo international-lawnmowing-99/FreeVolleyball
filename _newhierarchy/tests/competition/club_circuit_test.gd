@@ -1,7 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
 ## C4: continental club competitions and the Club World Championship, qualified from a
-## domestic season played with the quick model.
+## domestic season played with the quick model; C6: the club and association coefficients
+## they earn.
 
 const NATIONS: Array[String] = [
 	"ITA", "POL", "FRA", "SVN", "SRB", "GER", "TUR",
@@ -89,3 +90,31 @@ func test_same_seed_same_history_and_round_trip() -> void:
 	var holder := _circuit.champion_of(2026, "club_CEV")
 	var competition: Dictionary = ClubCircuit.competitions_in(2027)[2]
 	check(next_year.entrants(_world, competition, 2027, _domestic).has(holder), "the holder is back the next year")
+
+func test_coefficients_follow_continental_results() -> void:
+	var points: Dictionary = _circuit.coefficient_points.get("2026", {})
+	var entry: Dictionary = _circuit.history["2026|club_CEV"]
+	for club_id in entry["entrants"]:
+		check(points.has(club_id), "every entrant has a coefficient line")
+	var champion := str(entry["champion"])
+	for club_id in entry["entrants"]:
+		check(float(points[champion]) >= float(points[club_id]), "the champion earned the most")
+	check_eq(_circuit.club_coefficient(champion, 2027), float(points[champion]), "it counts the next year")
+	check_eq(_circuit.club_coefficient(champion, 2026 + ClubCircuit.COEFFICIENT_YEARS + 1), 0.0, "and drops out after five")
+	var world_cup: Dictionary = _circuit.history["2026|club_world_championship"]
+	var only_world := (world_cup["entrants"] as Array).filter(func(c: String) -> bool: return not points.has(c))
+	for club_id in only_world:
+		check_eq(_circuit.club_coefficient(club_id, 2027), 0.0, "the Club World Championship earns none")
+
+func test_the_next_year_ranks_associations_by_coefficient() -> void:
+	var ranking := _circuit.association_ranking(_world, "CEV", _domestic, 2027)
+	var nation_of := ClubCircuit._club_nations(_world)
+	var last := INF
+	for nation_id in ranking:
+		var coefficient := _circuit.association_coefficient(nation_id, 2027, nation_of)
+		check(coefficient <= last, "in coefficient order (%s %.1f)" % [nation_id, coefficient])
+		last = coefficient
+	var entrants := _circuit.entrants(_world, ClubCircuit.competitions_in(2027)[2], 2027, _domestic)
+	for i in range(1, entrants.size()):
+		check(_circuit.club_coefficient(entrants[i - 1], 2027) >= _circuit.club_coefficient(entrants[i], 2027),
+			"seeded by club coefficient")

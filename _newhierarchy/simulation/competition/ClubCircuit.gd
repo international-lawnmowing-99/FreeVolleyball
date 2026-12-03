@@ -15,10 +15,15 @@ extends RefCounted
 ## - **Club World Championship**, in mid-December: the host nation's champion, the five
 ##   continental champions, then the best runners-up by squad strength, CLUB_WORLD_SIZE in all.
 ##
-## Association strength (for places and seeding) is a placeholder until C6 builds club
-## coefficients: the mean strength of the nation's top-tier clubs. The sizes, places and
-## dates are first guesses for the user to confirm. Every random roll (the Club World
-## Championship's host) uses the RNG passed in.
+## Club coefficients (C6): every continental match a club plays earns it points
+## (WIN_POINTS a win, KNOCKOUT_POINTS for each knockout match played, CHAMPION_POINTS for
+## the title), kept per year. A club's coefficient is its points over the last
+## COEFFICIENT_YEARS years; an association's is, per year, its clubs' points divided by
+## how many it entered, summed over the same years. Places and seeding follow them; before
+## anyone has points (the first year) and to break ties, squad strength stands in (the
+## mean strength of the nation's top-tier clubs). The sizes, places, dates and points are
+## first guesses for the user to confirm. Every random roll (the Club World Championship's
+## host) uses the RNG passed in.
 
 const CONTINENTAL_MAX := 20
 const CLUB_WORLD_SIZE := 8
@@ -32,8 +37,16 @@ const NAMES := {
 	"NORCECA": "NORCECA Club Championship", "CSV": "CSV South American Club Championship",
 }
 
+const WIN_POINTS := 2.0
+const KNOCKOUT_POINTS := 1.0
+const CHAMPION_POINTS := 2.0
+const COEFFICIENT_YEARS := 5
+
 ## "year|id" -> {"year", "id", "name", "entrants", "host", "ranking", "champion", "start_day"}.
 var history: Dictionary = {}
+## Year (as a string, for saving) -> {club id: coefficient points earned that year in its
+## continental competition}. The Club World Championship earns none.
+var coefficient_points: Dictionary = {}
 
 ## The competitions of `year`, in date order.
 static func competitions_in(year: int) -> Array[Dictionary]:
@@ -69,6 +82,8 @@ func run_year(world: SimulationWorldState, year: int, domestic: Dictionary, play
 		var keyed := func(home: String, away: String, game_key: String) -> Array:
 			return play.call(home, away, prefix + game_key)
 		var outcome := CompetitionRunner.run(format, teams, keyed)
+		if str(competition["kind"]) == "continental_club":
+			_earn_points(year, teams, outcome)
 		var entry := {"year": year, "id": id, "name": competition["name"], "entrants": teams, "host": host,
 			"ranking": outcome["ranking"], "champion": outcome["champion"], "start_day": competition["start_day"]}
 		history["%d|%s" % [year, id]] = entry
@@ -99,10 +114,10 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, d
 			if chosen.size() >= CLUB_WORLD_SIZE:
 				break
 			chosen.append(club_id)
-		_seed_by_strength(chosen, strengths)
+		_seed(chosen, year, strengths)
 		return chosen
 	var confederation := str(competition["confederation"])
-	var associations := association_ranking(world, confederation, domestic)
+	var associations := association_ranking(world, confederation, domestic, year)
 	if confederation == "AVC":
 		var ranked_nations: Array = associations
 		if world.international_circuit != null and not world.international_circuit.ranking.points.is_empty():
@@ -129,15 +144,17 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, d
 					chosen.append(club_id)
 				taken += 1
 	chosen = chosen.slice(0, _competition_size(chosen.size()))
-	_seed_by_strength(chosen, _club_strengths(world))
+	_seed(chosen, year, _club_strengths(world))
 	return chosen
 
 func champion_of(year: int, id: String) -> String:
 	return str(history.get("%d|%s" % [year, id], {}).get("champion", ""))
 
-## A confederation's nations that played a domestic season, strongest league first.
-func association_ranking(world: SimulationWorldState, confederation: String, domestic: Dictionary) -> Array:
+## A confederation's nations that played a domestic season, strongest association
+## first: by association coefficient for the years before `year`, then squad strength.
+func association_ranking(world: SimulationWorldState, confederation: String, domestic: Dictionary, year: int = 0) -> Array:
 	var strengths := _club_strengths(world)
+	var nation_of := _club_nations(world)
 	var scored: Array = []
 	for nation_id in domestic:
 		if _confederation_of(world, nation_id) != confederation:
@@ -148,17 +165,43 @@ func association_ranking(world: SimulationWorldState, confederation: String, dom
 		var total := 0.0
 		for club_id in top:
 			total += float(strengths.get(club_id, 0.0))
-		scored.append([nation_id, total / top.size()])
+		scored.append([nation_id, association_coefficient(nation_id, year, nation_of), total / top.size()])
 	scored.sort_custom(func(a: Array, b: Array) -> bool:
-		return a[1] > b[1] or (a[1] == b[1] and str(a[0]) < str(b[0])))
-	return scored.map(func(pair: Array) -> String: return str(pair[0]))
+		if a[1] != b[1]:
+			return a[1] > b[1]
+		return a[2] > b[2] or (a[2] == b[2] and str(a[0]) < str(b[0])))
+	return scored.map(func(row: Array) -> String: return str(row[0]))
+
+## A club's coefficient for seeding in `year`: its points over the COEFFICIENT_YEARS before.
+func club_coefficient(club_id: String, year: int) -> float:
+	var total := 0.0
+	for past in range(year - COEFFICIENT_YEARS, year):
+		total += float(coefficient_points.get(str(past), {}).get(club_id, 0.0))
+	return total
+
+## An association's coefficient for `year`: per year before it, its clubs' points over
+## how many clubs it entered, summed. `nation_of` maps club ids to nations.
+func association_coefficient(nation_id: String, year: int, nation_of: Dictionary) -> float:
+	var total := 0.0
+	for past in range(year - COEFFICIENT_YEARS, year):
+		var points: Dictionary = coefficient_points.get(str(past), {})
+		var sum := 0.0
+		var entered := 0
+		for club_id in points:
+			if str(nation_of.get(club_id, "")) == nation_id:
+				sum += float(points[club_id])
+				entered += 1
+		if entered > 0:
+			total += sum / entered
+	return total
 
 func to_dict() -> Dictionary:
-	return {"history": history.duplicate(true)}
+	return {"history": history.duplicate(true), "coefficient_points": coefficient_points.duplicate(true)}
 
 static func from_dict(data: Dictionary) -> ClubCircuit:
 	var circuit := ClubCircuit.new()
 	circuit.history = (data.get("history", {}) as Dictionary).duplicate(true)
+	circuit.coefficient_points = (data.get("coefficient_points", {}) as Dictionary).duplicate(true)
 	return circuit
 
 # --- internals ---------------------------------------------------------------
@@ -209,10 +252,45 @@ static func _club_nation(world: SimulationWorldState, club_id: String) -> String
 			return club.nation_id
 	return ""
 
-static func _seed_by_strength(chosen: Array[String], strengths: Dictionary) -> void:
+## Seeding: club coefficient first, then squad strength.
+func _seed(chosen: Array[String], year: int, strengths: Dictionary) -> void:
+	var coefficients := {}
+	for club_id in chosen:
+		coefficients[club_id] = club_coefficient(club_id, year)
 	chosen.sort_custom(func(a: String, b: String) -> bool:
+		if float(coefficients[a]) != float(coefficients[b]):
+			return float(coefficients[a]) > float(coefficients[b])
 		return float(strengths.get(a, 0.0)) > float(strengths.get(b, 0.0)) or \
 			(float(strengths.get(a, 0.0)) == float(strengths.get(b, 0.0)) and a < b))
+
+## Coefficient points from one continental competition's results.
+func _earn_points(year: int, teams: Array, outcome: Dictionary) -> void:
+	var points: Dictionary = coefficient_points.get(str(year), {})
+	coefficient_points[str(year)] = points
+	for club_id in teams:
+		points[club_id] = float(points.get(club_id, 0.0))
+	for result in outcome["results"]:
+		var home_sets := 0
+		var away_sets := 0
+		for set_score in result["sets"]:
+			if set_score.x > set_score.y:
+				home_sets += 1
+			else:
+				away_sets += 1
+		var winner: String = result["home"] if home_sets > away_sets else result["away"]
+		points[winner] = float(points.get(winner, 0.0)) + WIN_POINTS
+		if int(result.get("stage", 0)) > 0:
+			for club_id in [result["home"], result["away"]]:
+				points[club_id] = float(points.get(club_id, 0.0)) + KNOCKOUT_POINTS
+	var champion := str(outcome["champion"])
+	if champion != "":
+		points[champion] = float(points.get(champion, 0.0)) + CHAMPION_POINTS
+
+static func _club_nations(world: SimulationWorldState) -> Dictionary:
+	var nations := {}
+	for club in world.clubs:
+		nations[club.id] = club.nation_id
+	return nations
 
 static func _confederation_of(world: SimulationWorldState, nation_id: String) -> String:
 	return InternationalCircuit._confederation_of(world, nation_id)
