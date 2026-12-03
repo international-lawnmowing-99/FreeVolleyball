@@ -44,6 +44,26 @@ func generate(world: SimulationWorldState, settings: WorldGenerationSettings, se
 		var team := select_national_team(nation, athletes_by_nation[nation.id], settings.national_squad_size)
 		world.national_teams.append(team)
 		world.national_team_by_nation[nation.id] = team
+	assign_managers(world, seed_value)
+
+## E4: an AI manager for every club and national team, who sets how the team plays.
+static func assign_managers(world: SimulationWorldState, seed_value: int) -> void:
+	var start := GameDate.from_ymd(AthleteGenerator.REFERENCE_YEAR, 7, 1)
+	for club in world.clubs:
+		var manager := ManagerData.generate("M-%s" % club.id, club.nation_id, seed_value)
+		manager.take_job(club.id, "club", start)
+		manager.apply_to(club.team)
+		world.managers.append(manager)
+		world.manager_of[club.id] = manager.id
+	var nation_ids: Array = world.national_team_by_nation.keys()
+	nation_ids.sort()
+	for nation_id in nation_ids:
+		var key := "national:%s" % nation_id
+		var manager := ManagerData.generate("M-NT-%s" % nation_id, nation_id, seed_value)
+		manager.take_job(key, "national", start)
+		manager.apply_to(world.national_team_by_nation[nation_id])
+		world.managers.append(manager)
+		world.manager_of[key] = manager.id
 
 ## How good an athlete is now (`AthleteData.overall()`), for ranking.
 static func overall(athlete: AthleteData) -> float:

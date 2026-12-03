@@ -1,0 +1,125 @@
+class_name ManagerData
+extends RefCounted
+
+## A manager as a world entity (E4, decision 5): AI or human, with tactical and strategic
+## preferences, a reputation and a career history. A team plays the way its manager
+## wants: `apply_to(team)` writes the tactical preferences into the team's TeamStrategy,
+## which is where the match engine reads them, whenever the manager takes over a team (and
+## at world creation). Any number of managers can be human (seam 2); each human manager has
+## an owner id (an account or local profile). Standing orders (seam 7) are plain data the
+## AI assistant will read (E5, N11).
+##
+## Strategic preferences (youth vs stars, rest, contract style) and standing orders are
+## kept for E5's AI manager decisions; nothing reads them yet.
+
+var id: String = ""
+var name: String = ""
+var nation_id: String = ""
+var is_human: bool = false
+var owner_id: String = ""
+## 0–1: what the world thinks of them; rises with success (E6).
+var reputation: float = 0.5
+## Hidden, 0–1, as for athletes (P6): drives a coach's outbursts later.
+var temperament: float = 0.5
+
+# --- Tactical preferences (read by the match engine through TeamStrategy) ----------------
+## "five_one" or "six_two".
+var preferred_system: String = "five_one"
+## 0 spreads the sets around, 1 feeds the best hitter (M3b).
+var set_distribution: float = 0.55
+var front_court_sets: float = 1.15
+var back_court_sets: float = 0.9
+var middle_sets: float = 1.0
+var outside_sets: float = 1.0
+var block_commit: float = 1.0
+var setter_opposite_double_sub: bool = false
+var libero_style: String = LiberoPlan.STYLE_AUTO
+var libero_count: int = 1
+
+# --- Strategic preferences (E5) ------------------------------------------------------------
+## 0 trusts youth, 1 buys stars.
+var youth_vs_stars: float = 0.5
+## 0 plays the best six always, 1 rests players often.
+var rest_policy: float = 0.5
+## "short" or "long" contracts.
+var contract_style: String = "short"
+
+## Seam 7: what the AI assistant does for them when they aren't there, as plain data.
+var standing_orders: Dictionary = {}
+## [{"from_day", "to_day" (-1 while there), "team" (club id or "national:<nation>"), "role"}]
+var history: Array = []
+
+## A generated AI manager: preferences spread around today's defaults.
+static func generate(manager_id: String, nation: String, seed_value: int) -> ManagerData:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "manager", manager_id])
+	var manager := ManagerData.new()
+	manager.id = manager_id
+	manager.nation_id = nation
+	manager.name = "Coach %s" % manager_id
+	manager.reputation = rng.randf_range(0.2, 0.8)
+	manager.temperament = clampf(rng.randfn(0.5, 0.15), 0.0, 1.0)
+	manager.preferred_system = "six_two" if rng.randf() < 0.1 else "five_one"
+	manager.set_distribution = clampf(rng.randfn(0.55, 0.12), 0.0, 1.0)
+	manager.front_court_sets = clampf(rng.randfn(1.15, 0.15), 0.2, 2.5)
+	manager.back_court_sets = clampf(rng.randfn(0.9, 0.15), 0.2, 2.5)
+	manager.middle_sets = clampf(rng.randfn(1.0, 0.15), 0.2, 2.5)
+	manager.outside_sets = clampf(rng.randfn(1.0, 0.15), 0.2, 2.5)
+	manager.block_commit = clampf(rng.randfn(1.0, 0.15), 0.3, 1.7)
+	manager.setter_opposite_double_sub = rng.randf() < 0.3
+	manager.libero_style = LiberoPlan.STYLES[rng.randi_range(0, LiberoPlan.STYLES.size() - 1)]
+	manager.libero_count = 2 if manager.libero_style == LiberoPlan.STYLE_DUAL else 1
+	manager.youth_vs_stars = rng.randf()
+	manager.rest_policy = rng.randf()
+	manager.contract_style = "long" if rng.randf() < 0.5 else "short"
+	manager.standing_orders = {"timeout_after_run": rng.randi_range(2, 4), "rest_tired_below": snappedf(rng.randf_range(0.88, 0.95), 0.01)}
+	return manager
+
+## Writes the tactical preferences into `team`'s strategy.
+func apply_to(team: TeamData) -> void:
+	var strategy := team.team_strategy
+	strategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER if preferred_system == "six_two" \
+		else TeamStrategy.SetterSystem.ONE_SETTER
+	strategy.set_distribution_preference = set_distribution
+	strategy.prefer_front_court_sets = front_court_sets
+	strategy.prefer_back_court_sets = back_court_sets
+	strategy.prefer_middle_sets = middle_sets
+	strategy.prefer_outside_sets = outside_sets
+	strategy.block_commit_tendency = block_commit
+	strategy.plan_setter_opposite_double_sub = setter_opposite_double_sub
+	strategy.libero_style = libero_style
+	strategy.libero_count_preference = libero_count
+
+## Starts a job on `day`; `team_key` is a club id or "national:<nation>".
+func take_job(team_key: String, role: String, day: int) -> void:
+	for job in history:
+		if int(job["to_day"]) < 0 and str(job["role"]) == role:
+			job["to_day"] = day
+	history.append({"from_day": day, "to_day": -1, "team": team_key, "role": role})
+
+## The team this manager holds in `role` now, or "".
+func current_team(role: String = "club") -> String:
+	for job in history:
+		if int(job["to_day"]) < 0 and str(job["role"]) == role:
+			return str(job["team"])
+	return ""
+
+const FIELDS: Array[String] = ["id", "name", "nation_id", "is_human", "owner_id", "reputation", "temperament",
+	"preferred_system", "set_distribution", "front_court_sets", "back_court_sets", "middle_sets", "outside_sets",
+	"block_commit", "setter_opposite_double_sub", "libero_style", "libero_count", "youth_vs_stars", "rest_policy",
+	"contract_style", "standing_orders", "history"]
+
+func to_dict() -> Dictionary:
+	var data := {}
+	for field in FIELDS:
+		var value: Variant = get(field)
+		data[field] = value.duplicate(true) if value is Dictionary or value is Array else value
+	return data
+
+static func from_dict(data: Dictionary) -> ManagerData:
+	var manager := ManagerData.new()
+	for field in FIELDS:
+		if data.has(field):
+			var value: Variant = data[field]
+			manager.set(field, value.duplicate(true) if value is Dictionary or value is Array else value)
+	return manager

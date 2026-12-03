@@ -69,6 +69,8 @@ static func create(world: SimulationWorldState) -> WorldSaveData:
 		"international_circuit": world.international_circuit.to_dict() if world.international_circuit != null else {},
 		"club_circuit": world.club_circuit.to_dict() if world.club_circuit != null else {},
 		"sponsors": world.sponsors.duplicate(true),
+		"managers": world.managers.map(func(manager: ManagerData) -> Dictionary: return manager.to_dict()),
+		"manager_of": world.manager_of.duplicate(),
 	}
 	return save
 
@@ -129,6 +131,9 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 		world.club_circuit = ClubCircuit.from_dict(data["club_circuit"])
 	for sponsor in data.get("sponsors", []):
 		world.sponsors.append((sponsor as Dictionary).duplicate(true))
+	for manager in data.get("managers", []):
+		world.managers.append(ManagerData.from_dict(manager))
+	world.manager_of = (data.get("manager_of", {}) as Dictionary).duplicate()
 	return world
 
 static func save_to(world: SimulationWorldState, path: String) -> Error:

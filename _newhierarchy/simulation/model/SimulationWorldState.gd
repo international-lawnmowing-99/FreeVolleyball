@@ -29,6 +29,10 @@ var national_team_by_nation: Dictionary = {}
 var international_circuit: InternationalCircuit = null
 ## Continental club competitions and the Club World Championship (C4).
 var club_circuit: ClubCircuit = null
+## Managers (E4): every club's and national team's, plus any without a job.
+var managers: Array[ManagerData] = []
+## club id or "national:<nation>" -> manager id.
+var manager_of: Dictionary = {}
 ## Hand-authored sponsors from the injections file (W4b), as plain data, for E3; the one
 ## marked "default" sponsors clubs that have no other.
 var sponsors: Array[Dictionary] = []
