@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## M10: smoke test of the calibration harness. The real report is run by
 ## tools/calibration/run_calibration.gd; this plays one match only.
 
+## Each test builds its own world or matches, so the runner may run them in parallel.
+const PARALLEL_TESTS := true
+
 func test_strength_gap_is_set_exactly() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5

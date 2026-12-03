@@ -136,7 +136,10 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 	var team_b := TeamData.new()
 	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
+	# Background mode (about 3x faster): the timeline's touch events carry each touch's
+	# action, result, terminal flag and team, the same as the detailed replay's events.
 	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
+	sim.record_detail = false
 	var seen := {}
 	var disallowed: Array[String] = []
 	var events_total := 0
@@ -146,30 +149,36 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 	for _i in range(rally_count):
 		if sim.match_over:
 			break
-		var point: Dictionary = sim.play_point()
-		var events: Array = point["replay"].get("events", [])
-		var touches: Array = point["replay"].get("ball_touches", [])
+		sim.play_point()
+	var rallies := {}
+	for timeline_event in sim.timeline.events:
+		if timeline_event.details.has("terminal"):
+			if not rallies.has(timeline_event.rally):
+				rallies[timeline_event.rally] = []
+			rallies[timeline_event.rally].append(timeline_event)
+	for rally in rallies:
+		var events: Array = rallies[rally]
 		for index in range(events.size()):
-			var event: Dictionary = events[index]
-			var action := str(event.get("action", ""))
-			var result := str(event.get("result", ""))
+			var event: TimelineEvent = events[index]
+			var action := event.type
+			var result := event.cause
 			events_total += 1
 			seen["%s/%s" % [action, result]] = true
 			if not AttemptResults.is_allowed(action, result):
 				disallowed.append("%s/%s" % [action, result])
 			var is_last := index == events.size() - 1
-			if bool(event.get("terminal", false)) != is_last:
+			if bool(event.details.get("terminal", false)) != is_last:
 				bad_terminal += 1
 			var crossed: bool = (action in ["receive", "dig"] and result in AttemptResults.OVERPASS_IN_PLAY) \
 				or (action == "set" and result == AttemptResults.SET_IMPERFECT_OVER_NET)
-			if crossed and index + 1 < events.size() and index + 1 < touches.size():
+			if crossed and index + 1 < events.size():
 				over_net_checked += 1
-				var next: Dictionary = events[index + 1]
-				var same_team: bool = str(touches[index + 1].get("team_name", "")) == str(touches[index].get("team_name", ""))
+				var next: TimelineEvent = events[index + 1]
+				var same_team: bool = next.team == event.team
 				# The other team plays it (a dig) or leaves it to land.
-				if str(next.get("action", "")) == "dig" and same_team:
+				if next.type == "dig" and same_team:
 					over_net_wrong += 1
-				elif not str(next.get("action", "")) in ["dig", "landing"]:
+				elif not next.type in ["dig", "landing"]:
 					over_net_wrong += 1
 	return {
 		"seen": seen,

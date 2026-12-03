@@ -20,27 +20,31 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 60
 const SEEDS: Array[int] = [11, 2024]
+## Each test plays its own matches, so the runner may run them in parallel.
+const PARALLEL_TESTS := true
 
 func test_same_seed_gives_identical_rallies() -> void:
-	var hashes: Array[String] = []
-	for seed_value in SEEDS:
-		var first := _play(seed_value, -1.0)
-		var second := _play(seed_value, -1.0)
-		check_eq(second.score, first.score, "seed %d: score differs between runs" % seed_value)
-		check_eq(second.hash, first.hash, "seed %d: replay hash differs between runs" % seed_value)
-		if second.hash != first.hash:
-			_report_first_difference(first.rallies, second.rallies, seed_value)
-		hashes.append(first.hash)
-	# Guards against a hash that ignores the replay (it would trivially match).
-	check(hashes[0] != hashes[1], "different seeds should not give identical replays")
+	_check_repeatable(SEEDS[0], -1.0)
+
+func test_another_seed_gives_identical_rallies() -> void:
+	_check_repeatable(SEEDS[1], -1.0)
 
 func test_same_seed_gives_identical_rallies_on_the_other_side() -> void:
 	# Starting ends are part of the input; the court symmetry test checks that the
 	# two sides mirror, this checks each is repeatable on its own.
-	var first := _play(SEEDS[0], 1.0)
-	var second := _play(SEEDS[0], 1.0)
-	check_eq(second.score, first.score, "score differs between runs")
-	check_eq(second.hash, first.hash, "replay hash differs between runs")
+	_check_repeatable(SEEDS[0], 1.0)
+
+func test_different_seeds_give_different_rallies() -> void:
+	# Guards against a hash that ignores the replay (it would trivially match).
+	check(_play(SEEDS[0], -1.0).hash != _play(SEEDS[1], -1.0).hash, "different seeds should not give identical replays")
+
+func _check_repeatable(seed_value: int, team_a_side: float) -> void:
+	var first := _play(seed_value, team_a_side)
+	var second := _play(seed_value, team_a_side)
+	check_eq(second.score, first.score, "seed %d: score differs between runs" % seed_value)
+	check_eq(second.hash, first.hash, "seed %d: replay hash differs between runs" % seed_value)
+	if second.hash != first.hash:
+		_report_first_difference(first.rallies, second.rallies, seed_value)
 
 func _play(seed_value: int, team_a_side: float) -> Dictionary:
 	var rng := RandomNumberGenerator.new()

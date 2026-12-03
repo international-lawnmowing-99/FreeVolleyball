@@ -1,5 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
+# Matches here run in background mode (record_detail = false, about 3x faster): these
+# tests read scores, stats, commands and timeline events, never per-touch player snapshots.
+
 ## M8: in-match fatigue (JumpDecayModel), recovery, score pressure, momentum,
 ## and AI substitutions that use them. All of it is match-local.
 
@@ -49,6 +52,7 @@ func test_load_lowers_effective_ratings_on_the_match_copy_only() -> void:
 	var team_a := _team("A", 1)
 	var club_spikes := _spikes(team_a)
 	var sim := MatchSimulation.new(team_a, _team("B", 2), 3)
+	sim.record_detail = false
 	var tired := sim.match_data_for_slot("a").court_players[2]
 	var fresh := sim.match_data_for_slot("a").court_players[3]
 	var base_spike := tired.spike
@@ -67,6 +71,7 @@ func test_load_lowers_effective_ratings_on_the_match_copy_only() -> void:
 
 func test_pressure_reaches_court_players_late_in_a_close_set() -> void:
 	var sim := MatchSimulation.new(_team("A", 4), _team("B", 5), 6)
+	sim.record_detail = false
 	sim.play_point()
 	var nervous: AthleteData = null
 	for athlete in sim.match_data_for_slot("a").court_players:
@@ -84,6 +89,7 @@ func test_pressure_reaches_court_players_late_in_a_close_set() -> void:
 
 func test_box_score_reports_jumps_and_end_load() -> void:
 	var sim := MatchSimulation.new(_team("A", 7), _team("B", 8), 9)
+	sim.record_detail = false
 	for _i in range(40):
 		sim.play_point()
 	var result := sim.build_match_result()
@@ -98,6 +104,7 @@ func test_ai_substitutes_a_tired_starter() -> void:
 	var team_a := _team("A", 11)
 	_equalise(team_a)
 	var sim := MatchSimulation.new(team_a, _team("B", 12), 13)
+	sim.record_detail = false
 	var data := sim.match_data_for_slot("a")
 	var tired := data.court_players[1]
 	sim.condition_tracker.set_starting_load({MatchStatsRecorder.athlete_key(tired): 300.0})
@@ -116,6 +123,7 @@ func test_ai_brings_a_rested_starter_back() -> void:
 	var team_a := _team("A", 14)
 	_equalise(team_a)
 	var sim := MatchSimulation.new(team_a, _team("B", 15), 16)
+	sim.record_detail = false
 	var data := sim.match_data_for_slot("a")
 	var starter := data.court_players[1]
 	var key := MatchStatsRecorder.athlete_key(starter)

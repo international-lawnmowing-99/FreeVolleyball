@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## A4: youth intake and retirement. A 20-season soak must keep the population size and
 ## age pyramid stable; the pyramid maths must be self-consistent; squads stay legal.
 
+## Each test builds its own world or matches, so the runner may run them in parallel.
+const PARALLEL_TESTS := true
+
 const NATIONS: Array[String] = ["ITA", "NZL", "VAT"]
 const BANDS: Array[int] = [17, 21, 25, 29, 33]
 

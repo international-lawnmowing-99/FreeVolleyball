@@ -1,5 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
+# Matches here run in background mode (record_detail = false, about 3x faster): these
+# tests read scores, stats, commands and timeline events, never per-touch player snapshots.
+
 ## M9: the box score is read from rally records and always reconciles with the score.
 
 const FIRST_NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran", "Gia", "Hana"]
@@ -126,6 +129,7 @@ func test_seeded_match_box_score_reconciles() -> void:
 	var team_a := _team("Alpha", 11)
 	var team_b := _team("Bravo", 22)
 	var sim := MatchSimulation.new(team_a, team_b, 1234)
+	sim.record_detail = false
 	var summary: Dictionary = sim.play_match()
 	var result: MatchResult = summary.get("match_result")
 	if not check_not_null(result, "play_match returns a MatchResult"):

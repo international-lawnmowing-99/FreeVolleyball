@@ -1,5 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
+# Matches here run in background mode (record_detail = false, about 3x faster): these
+# tests read scores, stats, commands and timeline events, never per-touch player snapshots.
+
 ## M7c: the hidden per-save timeout effect (ROADMAP 8.4).
 
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
@@ -47,6 +50,7 @@ func test_drawn_value_is_stored_in_the_save_and_reused() -> void:
 	check_eq(resumed.timeout_effect.effect_pp, drawn, "the loaded save keeps its draw")
 
 	var sim := MatchSimulation.new(_team("A", 1), _team("B", 2), 3)
+	sim.record_detail = false
 	sim.timeout_effect = resumed.timeout_effect
 	check_eq(sim.create_save_data().timeout_effect.effect_pp, drawn, "the match uses and saves the same value")
 
@@ -61,6 +65,7 @@ func test_effect_fades_with_long_runs_and_blowouts() -> void:
 func test_effect_applies_to_the_next_rally_only() -> void:
 	for sign in [1.0, -1.0]:
 		var sim := MatchSimulation.new(_team("A", 11), _team("B", 12), 13)
+		sim.record_detail = false
 		sim.timeout_effect = TimeoutEffectModel.with_effect(1000.0 * sign)
 		var trials := 0
 		while trials < 4 and not sim.match_over:
@@ -77,7 +82,9 @@ func test_effect_applies_to_the_next_rally_only() -> void:
 
 func test_zero_effect_changes_nothing() -> void:
 	var plain := MatchSimulation.new(_team("A", 21), _team("B", 22), 23)
+	plain.record_detail = false
 	var with_timeout := MatchSimulation.new(_team("A", 21), _team("B", 22), 23)
+	with_timeout.record_detail = false
 	for i in range(30):
 		if i == 5:
 			with_timeout.submit_command(MatchCommand.timeout("a"))

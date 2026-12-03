@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## P2: background matches (no replay detail) play exactly like watched ones, and games
 ## played in parallel give the same results as played one after another.
 
+## Each test builds its own world or matches, so the runner may run them in parallel.
+const PARALLEL_TESTS := true
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 func test_background_matches_play_the_same() -> void:

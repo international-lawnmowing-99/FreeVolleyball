@@ -3,6 +3,7 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## F3: the match simulation must build teams and play a full match headless,
 ## with no autoloads or legacy UI state.
 
+const Fixtures := preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
 const FIRST_NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran", "Gia", "Hana"]
 const LAST_NAMES: Array[String] = ["Alves", "Brandt", "Costa", "Dubois", "Egonu", "Fujii", "Gray"]
 
@@ -23,22 +24,25 @@ func test_populate_squad_selects_six_starters() -> void:
 func test_full_match_completes_with_valid_score() -> void:
 	var team_a := _team("Alpha", 11)
 	var team_b := _team("Bravo", 22)
-	var sim := MatchSimulation.new(team_a, team_b, 1234)
+	# Best of three short sets: the whole flow to a winner, in a fraction of the time.
+	var rules := Fixtures.short_rules(3, 7, 5)
+	var sim := MatchSimulation.new(team_a, team_b, 1234, null, rules)
 	var result: Dictionary = sim.play_match()
 
 	if not check(result.has("winner"), "result should name a winner"):
 		return
 	var sets_a: int = sim.score.sets_won[team_a]
 	var sets_b: int = sim.score.sets_won[team_b]
-	check_eq(maxi(sets_a, sets_b), 3, "winner's set count")
-	check(mini(sets_a, sets_b) <= 2, "loser should have at most 2 sets")
+	check_eq(maxi(sets_a, sets_b), rules.sets_to_win, "winner's set count")
+	check(mini(sets_a, sets_b) < rules.sets_to_win, "loser has fewer sets")
 	check_eq(result["winner"], team_a.team_name if sets_a == 3 else team_b.team_name, "winner name")
 	check_eq(sim.score.previous_set_scores.size(), sets_a + sets_b, "recorded set count")
-	check(result["total_rallies"] >= 75, "a three-set match needs at least 75 rallies, got %d" % result["total_rallies"])
+	check(result["total_rallies"] >= rules.sets_to_win * rules.points_per_set,
+		"a %d-set match needs at least %d rallies, got %d" % [rules.sets_to_win, rules.sets_to_win * rules.points_per_set, result["total_rallies"]])
 	check_eq(sim.rally_replays.size(), result["total_rallies"], "one replay per rally")
 
 func test_next_rally_step_reaches_match_end() -> void:
-	var sim := MatchSimulation.new(_team("Alpha", 3), _team("Bravo", 4), 99)
+	var sim := MatchSimulation.new(_team("Alpha", 3), _team("Bravo", 4), 99, null, Fixtures.short_rules())
 	var steps := 0
 	var last: Dictionary = {}
 	while steps < 100000:
@@ -52,6 +56,7 @@ func test_create_save_data_serialises_score() -> void:
 	var team_a := _team("Alpha", 5)
 	var team_b := _team("Bravo", 6)
 	var sim := MatchSimulation.new(team_a, team_b, 42)
+	sim.record_detail = false  # the score is all this reads
 	for _i in range(30):
 		sim.play_point()
 	var save := sim.create_save_data()

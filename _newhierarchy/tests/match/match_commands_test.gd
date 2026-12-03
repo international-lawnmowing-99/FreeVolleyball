@@ -1,5 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
+# Matches here run in background mode (record_detail = false, about 3x faster): these
+# tests read scores, stats, commands and timeline events, never per-touch player snapshots.
+
 ## M7: between-rally commands. Substitution and timeout legality, the decision
 ## point order, set breaks, AI timeouts and the planned double substitution.
 
@@ -119,6 +122,7 @@ func test_full_match_leaves_the_club_team_untouched() -> void:
 	team_a.team_strategy.plan_setter_opposite_double_sub = true
 	var before := _world_state(team_a)
 	var sim := MatchSimulation.new(team_a, team_b, 2101)
+	sim.record_detail = false
 	sim.play_point()
 	check_eq(sim.submit_command(MatchCommand.tactic_change("a", "block_commit_tendency", 1.5)), "", "tactic accepted")
 	sim.play_point()
@@ -158,6 +162,7 @@ func test_human_lineup_at_set_break() -> void:
 	var team_b := _team("Bravo", 32)
 	team_b.is_human = true
 	var sim := MatchSimulation.new(team_a, team_b, 3101)
+	sim.record_detail = false
 	while sim.current_set_number() == 1:
 		sim.play_point()
 	# Between sets: the human picks a new six from the squad, in a new order.
@@ -229,7 +234,9 @@ func _match_data(seed_value: int) -> TeamMatchData:
 	return TeamMatchData.new(_team("T%d" % seed_value, seed_value))
 
 func _sim(seed_value: int) -> MatchSimulation:
-	return MatchSimulation.new(_team("Alpha", seed_value), _team("Bravo", seed_value + 100), seed_value)
+	var background_sim := MatchSimulation.new(_team("Alpha", seed_value), _team("Bravo", seed_value + 100), seed_value)
+	background_sim.record_detail = false
+	return background_sim
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()

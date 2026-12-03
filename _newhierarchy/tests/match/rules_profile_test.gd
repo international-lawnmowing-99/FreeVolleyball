@@ -1,5 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
+# Matches here run in background mode (record_detail = false, about 3x faster): these
+# tests read scores, stats, commands and timeline events, never per-touch player snapshots.
+
 ## F8: the RulesProfile. Every number the rulebook fixes comes from the match's profile:
 ## net height by gender, the match format, per-set limits and the squad size.
 
@@ -23,6 +26,7 @@ func test_women_play_under_a_lower_net() -> void:
 	check_eq(world.rules_for_competition("fivb_senior_event").max_squad_size, 14, "senior events dress 14")
 
 	var sim := MatchSimulation.new(_team("Alpha", 31), _team("Bravo", 131), 31, null, world.rules_for_competition())
+	sim.record_detail = false
 	check_eq(sim._create_rally_context().rules.net_height, 2.24, "the rally reads the match's net")
 
 	# A serve aimed at the same clearance crosses lower over the women's net.
@@ -51,6 +55,7 @@ func test_best_of_three_from_a_non_default_profile() -> void:
 	var team_a := _team("Alpha", 7, 14)
 	var team_b := _team("Bravo", 107, 14)
 	var sim := MatchSimulation.new(team_a, team_b, 7, null, rules)
+	sim.record_detail = false
 	check_eq(sim.team_a_match_data.squad_size(), 14, "all fourteen dress")
 	check_eq(sim.team_b_match_data.squad_size(), 14, "all fourteen dress")
 
@@ -77,6 +82,7 @@ func test_best_of_three_from_a_non_default_profile() -> void:
 
 func test_default_profile_dresses_twelve_of_a_bigger_squad() -> void:
 	var sim := MatchSimulation.new(_team("Alpha", 9, 14), _team("Bravo", 109, 14), 9)
+	sim.record_detail = false
 	check_eq(sim.team_a_match_data.squad_size(), 12, "twelve on the score sheet")
 
 func test_unlimited_substitutions_without_re_entry_rules() -> void:

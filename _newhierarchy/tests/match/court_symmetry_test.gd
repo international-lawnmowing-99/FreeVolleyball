@@ -9,16 +9,23 @@ const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 40
 const SEEDS: Array[int] = [2024, 7]
 const TOLERANCE := 0.0005
+## Each test plays its own matches, so the runner may run them in parallel.
+const PARALLEL_TESTS := true
 
 func test_rallies_mirror_when_sides_swap() -> void:
+	_check_mirror(SEEDS[0])
+
+func test_rallies_mirror_for_another_seed() -> void:
+	_check_mirror(SEEDS[1])
+
+func _check_mirror(seed_value: int) -> void:
 	var mismatches: Array[String] = []
-	for seed_value in SEEDS:
-		var left := _play(-1.0, seed_value)
-		var right := _play(1.0, seed_value)
-		for i in range(RALLIES):
-			_compare(left[i], right[i], "seed %d rally %d" % [seed_value, i + 1], mismatches)
-			if mismatches.size() >= 8:
-				break
+	var left := _play(-1.0, seed_value)
+	var right := _play(1.0, seed_value)
+	for i in range(RALLIES):
+		_compare(left[i], right[i], "seed %d rally %d" % [seed_value, i + 1], mismatches)
+		if mismatches.size() >= 8:
+			break
 	for mismatch in mismatches:
 		fail(mismatch)
 

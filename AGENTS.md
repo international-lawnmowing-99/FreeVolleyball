@@ -111,11 +111,18 @@ godot-builds GitHub releases) if it's missing, imports the project and runs the 
 (`--no-tests` to skip them).
 
 ```bash
-# all tests (exit code 0 = pass, 1 = fail)
+# all tests (exit code 0 = pass, 1 = fail); files run in parallel worker processes, one
+# per core, longest first (~27 s on 12 threads); --jobs=N sets how many at once
 godot --headless -s res://_newhierarchy/tests/run_all.gd
 
 # only tests whose file or name contains "match"
 godot --headless -s res://_newhierarchy/tests/run_all.gd -- match
+
+# one process, in file order (to see the output of a worker that crashed)
+godot --headless -s res://_newhierarchy/tests/run_all.gd -- --serial match
+
+# time seeded matches in detail and in background mode, before and after a speed change (P2)
+godot --headless -s res://_newhierarchy/tools/perf/bench_match.gd
 
 # M10 calibration report: seeded matches by strength gap (~110 s; report only, nothing fails)
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd
@@ -160,8 +167,15 @@ godot --headless --editor --quit
   `res://_newhierarchy/tests/framework/TestCase.gd`, and write `test_*` methods. Use `check`,
   `check_eq` and friends instead of `assert()`: a failed `assert` silently aborts the method in
   debug builds. Script errors and `push_error` during a test are reported as failures.
-- A full detailed match currently takes about 4–8 s headless (about 18 ms per rally), so keep
-  match-level tests few and seeded.
+- **Keep tests quick.** A full detailed match takes about 4 s headless (about 23 ms a rally;
+  10 ms in background mode), so:
+  - set `sim.record_detail = false` unless the test reads per-touch player snapshots, replay
+    payloads or step output (the timeline still records every touch, result and command);
+  - play a short format (`tests/framework/MatchFixtures.gd`, `short_rules()`) when a test
+    only needs a complete match, not 25-point sets;
+  - share a seeded match between a file's tests by caching it in a member variable;
+  - a file whose tests share nothing and each take seconds can declare
+    `const PARALLEL_TESTS := true`, so each test runs in its own worker.
 - The main scene is `_newhierarchy/simulation/SimulationScene.tscn` (the debug harness).
 
 ## Working in this repo

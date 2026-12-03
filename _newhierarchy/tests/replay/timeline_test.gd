@@ -4,6 +4,7 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## lineup, coin toss and between-rally decision, the same timeline for the same seed, and
 ## the text printer prints all of it.
 
+const Fixtures := preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 var _first: MatchSimulation
@@ -76,7 +77,8 @@ static func _positional_faults(timeline: MatchTimeline) -> int:
 func _play(seed_value: int) -> MatchSimulation:
 	var a := _team("Alpha", seed_value)
 	var b := _team("Bravo", seed_value + 100)
-	var sim := MatchSimulation.new(a, b, seed_value)
+	# A short format: every kind of event still happens, in a third of the time.
+	var sim := MatchSimulation.new(a, b, seed_value, null, Fixtures.short_rules())
 	sim.play_match()
 	return sim
 

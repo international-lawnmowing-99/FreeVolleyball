@@ -97,6 +97,9 @@ func _sim() -> MatchSimulation:
 	team_a.is_human = true
 	var sim := MatchSimulation.new(team_a, _team("Bravo", 141), 41, null, rules)
 	sim.team_a_initial_side = -1.0
+	# Background mode (about 3x faster): the timeline still records every touch, result,
+	# point and command, and its hash goes into the summary.
+	sim.record_detail = false
 	return sim
 
 func _hashing() -> HashingContext:
@@ -118,7 +121,7 @@ func _record(point: Dictionary) -> Dictionary:
 func _summary(sim: MatchSimulation, hashing: HashingContext) -> Dictionary:
 	return {
 		"score": var_to_str(sim.score.serialise()),
-		"hash": hashing.finish().hex_encode(),
+		"hash": hashing.finish().hex_encode() + sim.timeline.content_hash(),
 		"journal": sim.command_journal.duplicate(true),
 		"applied": _applied_types(sim),
 	}

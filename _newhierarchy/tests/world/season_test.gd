@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## C3: a domestic season for every nation of a small world: tables, league and cup
 ## champions, and promotion and relegation.
 
+## Each test builds its own world or matches, so the runner may run them in parallel.
+const PARALLEL_TESTS := true
+
 const NATIONS: Array[String] = ["USA", "VAT", "NZL"]
 
 func test_a_season_for_every_nation() -> void:

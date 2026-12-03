@@ -1,5 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
+# Matches here run in background mode (record_detail = false, about 3x faster): these
+# tests read scores, stats, commands and timeline events, never per-touch player snapshots.
+
 ## M7d: forced removals down the rules' chain (legal substitution, exceptional
 ## substitution, recovery, incomplete for the set, incomplete for the match) and default
 ## at match start, with the score following rule 6.4.
@@ -86,6 +89,7 @@ func test_a_submitted_removal_applies_at_the_next_decision_point() -> void:
 func test_libero_removed_hands_over_to_the_other_libero() -> void:
 	var rules := RulesProfile.fivb_senior_event(RulesProfile.Gender.MEN)
 	var sim := MatchSimulation.new(_team("Alpha", 35, 14), _team("Bravo", 135, 14), 35, null, rules)
+	sim.record_detail = false
 	sim.play_point()
 	var data := sim.team_a_match_data
 	var first := data.acting_libero
@@ -96,6 +100,7 @@ func test_libero_removed_hands_over_to_the_other_libero() -> void:
 
 func test_default_at_match_start() -> void:
 	var sim := MatchSimulation.new(_team("Alpha", 36), _team("Bravo", 136), 36)
+	sim.record_detail = false
 	var data := sim.team_a_match_data
 	var eligible := data.eligible_players()
 	for i in range(eligible.size() - 5):
@@ -114,6 +119,7 @@ func test_default_at_match_start() -> void:
 
 func _started(seed_value: int) -> MatchSimulation:
 	var sim := MatchSimulation.new(_team("Alpha", seed_value), _team("Bravo", seed_value + 100), seed_value)
+	sim.record_detail = false
 	sim.play_point()
 	return sim
 

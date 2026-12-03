@@ -1,5 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
+# Matches here run in background mode (record_detail = false, about 3x faster): these
+# tests read scores, stats, commands and timeline events, never per-touch player snapshots.
+
 ## M7b: every in-rally choice goes through the team's DecisionProvider. The AI provider
 ## changes nothing, a scripted provider can override each kind of choice, a pending answer
 ## stops the match and resuming gives the same match as answering straight away, and the
@@ -132,6 +135,7 @@ func _play(sim: MatchSimulation, rallies: int, answer: Callable = Callable()) ->
 
 func _sim(seed_value: int) -> MatchSimulation:
 	var sim := MatchSimulation.new(_team("Alpha", seed_value), _team("Bravo", seed_value + 100), seed_value)
+	sim.record_detail = false
 	sim.team_a_initial_side = -1.0
 	return sim
 
