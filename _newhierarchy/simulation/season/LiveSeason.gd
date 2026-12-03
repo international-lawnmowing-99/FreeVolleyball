@@ -21,7 +21,8 @@ var play: Callable
 var human_clubs: Array = []
 ## competition id -> CompetitionProgress
 var progress: Dictionary = {}
-## competition id -> {"nation", "kind" ("league"/"cup"), "tier", "days_between", "pending", "last_day"}
+## competition id -> {"nation", "kind" ("league"/"cup"), "tier", "pending", "last_day", "last_stage",
+## and "regular_left" (a league's regular rounds still to schedule) or "total_rounds" (a cup's)}
 var info: Dictionary = {}
 ## Called with each match's event data (now with "sets") once it has been played, for the
 ## career's news.
@@ -36,10 +37,6 @@ func start(calendar: Calendar, season_world: SimulationWorldState, season_year: 
 	play = play_callable
 	human_clubs = humans.duplicate()
 	listen(calendar)
-	var league_day := SeasonSchedule.first_weekday_on_or_after(GameDate.from_ymd(year, SeasonSchedule.LEAGUE_START.x,
-		SeasonSchedule.LEAGUE_START.y), SeasonSchedule.LEAGUE_WEEKDAY)
-	var cup_day := SeasonSchedule.first_weekday_on_or_after(GameDate.from_ymd(year, SeasonSchedule.CUP_START.x,
-		SeasonSchedule.CUP_START.y), SeasonSchedule.CUP_WEEKDAY)
 	var nation_ids: Array = world.leagues_by_nation.keys()
 	nation_ids.sort()
 	for nation_id in nation_ids:
@@ -48,12 +45,16 @@ func start(calendar: Calendar, season_world: SimulationWorldState, season_year: 
 		for league in leagues:
 			var ids: Array = league.clubs.map(func(club: ClubData) -> String: return club.id)
 			seeded.append_array(ids)
+			var double := bool(league.format.stages[0].get("double", true)) if not league.format.stages.is_empty() else true
 			_add(league.id, league.format, ids, {"nation": nation_id, "kind": "league", "tier": league.tier,
-				"days_between": SeasonSchedule.LEAGUE_DAYS_BETWEEN}, league_day)
+				"regular_left": Fixtures.round_robin(ids, double).size()})
 		var cup_format := CompetitionFormat.cup(leagues[0].format.rules_profile.gender)
 		cup_format.rules_profile = leagues[0].format.rules_profile
+		var cup_rounds := 0
+		while (1 << cup_rounds) < seeded.size():
+			cup_rounds += 1
 		_add("%s-CUP" % nation_id, cup_format, seeded, {"nation": nation_id, "kind": "cup", "tier": -1,
-			"days_between": SeasonSchedule.CUP_DAYS_BETWEEN}, cup_day)
+			"total_rounds": cup_rounds})
 
 func listen(calendar: Calendar) -> void:
 	if _calendar != calendar:
@@ -111,21 +112,33 @@ func finish() -> Dictionary:
 		outcomes[nation_id] = outcome
 	return outcomes
 
-func _add(id: String, format: CompetitionFormat, teams: Array, details: Dictionary, first_day: int) -> void:
+func _add(id: String, format: CompetitionFormat, teams: Array, details: Dictionary) -> void:
 	progress[id] = CompetitionProgress.new(format, teams)
 	details["pending"] = 0
-	details["last_day"] = first_day - int(details["days_between"])
+	details["last_day"] = -1
+	details["last_stage"] = -1
 	info[id] = details
 	_schedule_next(id)
 
-## Puts the competition's next round slot on the calendar, a round interval after the last.
+## Puts the competition's next round slot on the calendar, on its date (SeasonSchedule's
+## SuperLega-shaped season), never before today.
 func _schedule_next(id: String) -> void:
 	var fixtures: Array = (progress[id] as CompetitionProgress).next_fixtures()
 	if fixtures.is_empty():
 		return
 	var details: Dictionary = info[id]
-	var day: int = maxi(int(details["last_day"]) + int(details["days_between"]), _calendar.today)
+	var stage := int(fixtures[0].get("stage", 0))
+	var day: int
+	if str(details["kind"]) == "cup":
+		day = SeasonSchedule.cup_slot_day(year, SeasonSchedule.round_number(fixtures[0]), int(details.get("total_rounds", 1)))
+	else:
+		day = SeasonSchedule.league_slot_day(year, stage, int(details.get("last_day", -1)), int(details.get("last_stage", -1)),
+			int(details.get("regular_left", 0)))
+		if stage == 0:
+			details["regular_left"] = int(details.get("regular_left", 0)) - 1
+	day = maxi(day, _calendar.today)
 	details["last_day"] = day
+	details["last_stage"] = stage
 	details["pending"] = fixtures.size()
 	for fixture in fixtures:
 		var data: Dictionary = fixture.duplicate()

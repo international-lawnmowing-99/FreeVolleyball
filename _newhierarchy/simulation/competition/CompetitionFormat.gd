@@ -5,7 +5,8 @@ extends Resource
 ## broken, and the RulesProfile every match is played under (F8; squad size included).
 ##
 ## Stages run in order, each taking the teams the last one sent through:
-##   {"type": "round_robin", "double": bool, "advance": n (0: everyone)}
+##   {"type": "round_robin", "double": bool, "advance": n (0: everyone),
+##    "rounds": r (optional: only the first r rounds, a partial round robin)}
 ##   {"type": "pools", "pools": n, "double": bool, "advance_per_pool": k,
 ##    "best_of_rank": r, "best_count": m}   (the best m teams placed r-th also go through)
 ##   {"type": "knockout", "best_of": [games per round, first round first],
@@ -18,8 +19,8 @@ extends Resource
 @export var tiebreakers: Array[String] = Standings.TIEBREAKERS_FIVB.duplicate()
 @export var rules_profile: RulesProfile = RulesProfile.new()
 
-## A league: a single or double round robin, then play-offs for the top `playoff_teams`
-## (best of 3 until the final, which is best of 5).
+## A league: a single or double round robin, then play-offs for the top `playoff_teams`,
+## every round best of five, as in the Italian SuperLega (real-world data, 2026-12-03).
 static func league(double: bool = true, playoff_teams: int = 8, gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
 	var format := CompetitionFormat.new()
 	format.id = "league"
@@ -35,7 +36,7 @@ static func league(double: bool = true, playoff_teams: int = 8, gender: RulesPro
 			rounds += 1
 		var best_of: Array = []
 		for i in range(rounds):
-			best_of.append(5 if i == rounds - 1 else 3)
+			best_of.append(5)
 		format.stages.append({"type": "knockout", "best_of": best_of, "third_place": false})
 	return format
 
@@ -76,10 +77,10 @@ static func world_championship(gender: RulesProfile.Gender = RulesProfile.Gender
 	]
 	return format
 
-## The Volleyball Nations League (C5): every team plays every other once, then the top
-## eight play single-match quarter-finals, semi-finals and medal matches. A placeholder:
-## the real VNL plays twelve matches each over three weeks of pools, which needs dates
-## per week (section 6).
+## The Volleyball Nations League (C5), as since 2025: eighteen teams play twelve matches
+## each in the preliminary round (the real one in three weeks of pools of six; here twelve
+## rounds of a round robin, so everyone meets twelve different opponents), then the top
+## eight play single-match quarter-finals (1 v 8, …), semi-finals and medal matches.
 static func nations_league(gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
 	var format := CompetitionFormat.new()
 	format.id = "nations_league"
@@ -87,7 +88,28 @@ static func nations_league(gender: RulesProfile.Gender = RulesProfile.Gender.MEN
 	format.rules_profile = RulesProfile.fivb_senior_event(gender)
 	format.rules_profile.profile_id = "nations_league"
 	format.stages = [
-		{"type": "round_robin", "double": false, "advance": 8},
+		{"type": "round_robin", "double": false, "advance": 8, "rounds": VNL_MATCHES},
+		{"type": "knockout", "best_of": 1, "third_place": true},
+	]
+	return format
+
+const VNL_MATCHES := 12
+
+## Pools of round robins, then a single-match knockout with a bronze-medal match: the shape
+## of every continental championship and multi-sport tournament (C5). `pools` and
+## `advance_per_pool` shrink to fit fewer teams than planned (a small world), at least
+## three to a pool. 14 on the score sheet.
+static func pools_then_knockout(id: String, name: String, teams: int, pools: int, advance_per_pool: int,
+		gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
+	var format := CompetitionFormat.new()
+	format.id = id
+	format.display_name = name
+	format.rules_profile = RulesProfile.fivb_senior_event(gender)
+	format.rules_profile.profile_id = id
+	var pool_count := clampi(pools, 1, maxi(teams / 3, 1))
+	var advance := clampi(advance_per_pool, 1, maxi(teams / pool_count, 1))
+	format.stages = [
+		{"type": "pools", "pools": pool_count, "double": false, "advance_per_pool": advance},
 		{"type": "knockout", "best_of": 1, "third_place": true},
 	]
 	return format
@@ -107,15 +129,20 @@ static func continental_championship(teams: int, gender: RulesProfile.Gender = R
 	]
 	return format
 
-## A continental club competition or the Club World Championship (C4): the continental
-## championship's pools of four and knockout, played by clubs under the club game's rules
-## (12 on the score sheet, not a senior event's 14).
-static func club_championship(teams: int, gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
-	var format := continental_championship(teams, gender)
-	format.id = "club_championship"
-	format.display_name = "Club Championship"
+## A continental club competition or the Club World Championship (C4): pools, then a
+## knockout with a bronze-medal match, played by clubs under the club game's rules (12 on
+## the score sheet, not a senior event's 14). `best_third` more go through as the best
+## third-placed clubs; `best_of` is the knockout's series lengths (a number, or one per
+## round, first round first). Pools shrink to fit fewer clubs, at least three to a pool.
+static func club_competition(id: String, name: String, teams: int, pools: int, advance_per_pool: int,
+		best_third: int = 0, best_of: Variant = 1, gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
+	var format := pools_then_knockout(id, name, teams, pools, advance_per_pool, gender)
 	format.rules_profile = RulesProfile.for_gender(gender)
 	format.rules_profile.profile_id = "club_championship"
+	if best_third > 0 and teams > int(format.stages[0]["pools"]) * 3 - 1:
+		format.stages[0]["best_of_rank"] = 3
+		format.stages[0]["best_count"] = best_third
+	format.stages[1]["best_of"] = best_of
 	return format
 
 ## The Pan American Games: two pools, semi-finals and medal matches, 14 on the score sheet.

@@ -91,6 +91,10 @@ static var parallel_round_robins: bool = false
 static func _round_robin(format: CompetitionFormat, stage: Dictionary, stage_index: int, teams: Array, play: Callable) -> Dictionary:
 	var results: Array = []
 	var rounds := Fixtures.round_robin(teams, bool(stage.get("double", false)))
+	# A partial round robin (the VNL's twelve matches each of seventeen opponents): the
+	# first `rounds` rounds, in which every team still plays once a round.
+	if int(stage.get("rounds", 0)) > 0:
+		rounds = rounds.slice(0, int(stage["rounds"]))
 	if parallel_round_robins:
 		var games: Array = []
 		for round_index in range(rounds.size()):

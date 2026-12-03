@@ -1,7 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
-## C3 on the calendar: a domestic season's matches get dates (league Saturdays, cup
-## Wednesdays) and are revealed as the calendar advances; a human club's matches stop it.
+## C3 on the calendar: a domestic season's matches get dates (SuperLega's shape: league
+## Sundays with the odd Wednesday, cup Wednesdays and a Final Four weekend) and are revealed
+## as the calendar advances; a human club's matches stop it.
 
 var _world: SimulationWorldState
 var _outcomes: Dictionary
@@ -29,7 +30,9 @@ func test_matches_get_dates_in_order() -> void:
 	check_eq(count, expected, "every match of the season is on the calendar")
 	var league_id: String = _outcomes["ITA"]["leagues"][0]["league"]
 	var last_day := 0
-	var days := {}
+	var regular_last := 0
+	var playoff_first := 0
+	var cup_days := {}
 	var day := calendar.today
 	while calendar.pending_count() > 0 and day < calendar.today + 400:
 		for event in calendar.events_on(day):
@@ -37,13 +40,34 @@ func test_matches_get_dates_in_order() -> void:
 			if str(data["competition"]) == league_id:
 				check(day >= last_day, "in the order they were played")
 				last_day = day
-				days[GameDate.weekday(day)] = true
+				check(GameDate.weekday(day) in [SeasonSchedule.LEAGUE_WEEKDAY, SeasonSchedule.MIDWEEK_WEEKDAY],
+					"league matches on Sundays and Wednesdays")
+				if int(data.get("stage", 0)) == 0:
+					regular_last = day
+				elif playoff_first == 0:
+					playoff_first = day
 			elif str(data["competition"]).ends_with("-CUP"):
-				check_eq(GameDate.weekday(day), SeasonSchedule.CUP_WEEKDAY, "cup matches on Wednesdays")
+				cup_days[GameDate.weekday(day)] = true
 		day += 1
-	check_eq(days.keys(), [SeasonSchedule.LEAGUE_WEEKDAY], "league matches on Saturdays")
-	check_eq(GameDate.to_ymd(SeasonSchedule.first_weekday_on_or_after(GameDate.from_ymd(2026, 10, 1), 5)), {"year": 2026, "month": 10, "day": 3},
-		"the first Saturday of October 2026 is the 3rd")
+	var start := GameDate.to_ymd(SeasonSchedule.league_slot_day(2026, 0, -1, -1))
+	check_eq(start, {"year": 2026, "month": 10, "day": 18}, "the season opens on the third Sunday of October")
+	check(regular_last < GameDate.from_ymd(2027, 3, 1), "the regular season is over by March (%s)" % str(GameDate.to_ymd(regular_last)))
+	if playoff_first > 0:
+		check(playoff_first >= regular_last + SeasonSchedule.PLAYOFF_BREAK, "then a break before the play-offs")
+	# The play-offs on their own: a break after the last round, then Sundays and Wednesdays.
+	var last_round := GameDate.from_ymd(2027, 2, 21)
+	var first_game := SeasonSchedule.league_slot_day(2026, 1, last_round, 0)
+	check(first_game >= last_round + SeasonSchedule.PLAYOFF_BREAK and GameDate.weekday(first_game) == SeasonSchedule.LEAGUE_WEEKDAY,
+		"the play-offs start on a Sunday after a break")
+	var second_game := SeasonSchedule.league_slot_day(2026, 1, first_game, 1)
+	check_eq(second_game - first_game, 3, "and the next game is the Wednesday after")
+	check(last_day < GameDate.from_ymd(2027, 6, 1), "which finish in May at the latest (%s)" % str(GameDate.to_ymd(last_day)))
+	for weekday in cup_days:
+		check(weekday in [SeasonSchedule.CUP_WEEKDAY, SeasonSchedule.CUP_FINALS_WEEKDAY, SeasonSchedule.LEAGUE_WEEKDAY],
+			"cup rounds on Wednesdays and the Final Four weekend")
+	var finals := SeasonSchedule.cup_slot_day(2026, 4, 4)
+	check_eq(GameDate.to_ymd(finals), {"year": 2027, "month": 2, "day": 7}, "the cup final on the first Sunday of February")
+	check_eq(SeasonSchedule.cup_slot_day(2026, 3, 4), finals - 1, "the semi-finals the day before")
 
 func test_results_are_revealed_day_by_day() -> void:
 	var calendar := Calendar.new(GameDate.from_ymd(2026, 7, 1))

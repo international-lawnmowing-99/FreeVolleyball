@@ -27,11 +27,16 @@ func before_each() -> void:
 func test_the_cycle_of_years() -> void:
 	check(InternationalCircuit.is_olympic_year(2028) and InternationalCircuit.is_olympic_year(2024), "Olympics every four years")
 	check(not InternationalCircuit.is_olympic_year(2026), "not in between")
-	check_eq(_ids(2028), ["vnl", "olympics", "continental_CAVB", "continental_AVC", "continental_CEV",
-		"continental_NORCECA", "continental_CSV"], "an Olympic year: VNL, Olympics, continental championships")
-	check_eq(_ids(2027), ["vnl", "world_championship"], "an odd year: VNL and the World Championship")
-	check_eq(_ids(2026), ["vnl", "continental_CAVB", "continental_AVC", "continental_CEV",
-		"continental_NORCECA", "continental_CSV"], "an even year between Olympics")
+	check_eq(_ids(2028), ["vnl", "olympics", "continental_AVC", "continental_CEV", "continental_NORCECA",
+		"continental_CAVB", "continental_CSV"], "an Olympic year: VNL, Olympics, continental championships")
+	check_eq(_ids(2027), ["vnl", "pan_american_games", "world_championship"],
+		"the year before: VNL, the Pan American Games and the World Championship")
+	check_eq(_ids(2026), ["vnl", "continental_AVC", "continental_CEV", "continental_NORCECA",
+		"continental_CAVB", "continental_CSV", "asian_games"], "two years before: continental championships, then the Asian Games")
+	check_eq(GameDate.to_ymd(int(InternationalCircuit.competitions_in(2026)[0]["start_day"])), {"year": 2026, "month": 6, "day": 10},
+		"the VNL from 10 June")
+	check_eq(GameDate.to_ymd(int(InternationalCircuit.competitions_in(2028)[1]["start_day"])), {"year": 2028, "month": 7, "day": 15},
+		"LA28 from 15 July")
 	for year in [2026, 2027, 2028]:
 		var last := 0
 		for competition in InternationalCircuit.competitions_in(year):
@@ -71,7 +76,8 @@ func test_world_championship_qualification_follows_the_gdd() -> void:
 	for confederation in podiums:
 		circuit.history["2026|continental_%s" % confederation] = {"champion": podiums[confederation][0], "ranking": podiums[confederation]}
 	circuit.history["2025|world_championship"] = {"champion": "CMR", "ranking": ["CMR"]}
-	var championship := InternationalCircuit.competitions_in(2027)[1]
+	var championship: Dictionary = InternationalCircuit.competitions_in(2027).filter(func(c: Dictionary) -> bool:
+		return c["id"] == "world_championship")[0]
 	var teams := circuit.entrants(_world, championship, 2027, "EGY")
 	check_eq(teams.size(), InternationalCircuit.WORLD_CHAMPIONSHIP_SIZE, "32 teams")
 	for team in ["EGY", "CMR"]:
@@ -81,10 +87,43 @@ func test_world_championship_qualification_follows_the_gdd() -> void:
 			check(teams.has(team), "%s qualifies from the %s podium" % [team, confederation])
 	_check_unique_and_seeded(teams, ranked)
 
-func test_continental_sizes() -> void:
-	check_eq(InternationalCircuit._continental_size(57), 24, "at most 24")
-	check_eq(InternationalCircuit._continental_size(10), 8, "pools of four")
-	check_eq(InternationalCircuit._continental_size(3), 3, "everyone when fewer than four")
+func test_continental_shapes_follow_the_2026_editions() -> void:
+	var europe := InternationalCircuit._format_for({"id": "continental_CEV", "kind": "continental_championship",
+		"confederation": "CEV"}, 24, RulesProfile.Gender.MEN)
+	check_eq(europe.stages[0]["pools"], 4, "EuroVolley: four pools")
+	check_eq(europe.stages[0]["advance_per_pool"], 4, "of six, the top four to a round of 16")
+	var small := InternationalCircuit._format_for({"id": "continental_CEV", "kind": "continental_championship",
+		"confederation": "CEV"}, 7, RulesProfile.Gender.MEN)
+	check_eq(small.stages[0]["pools"], 2, "fewer teams, fewer pools (at least three a pool)")
+	var circuit := InternationalCircuit.new()
+	circuit.seed_ranking(_world)
+	var pan_am: Dictionary = InternationalCircuit.competitions_in(2027).filter(func(c: Dictionary) -> bool:
+		return c["id"] == "pan_american_games")[0]
+	var teams := circuit.entrants(_world, pan_am, 2027, "")
+	check_eq(teams.size(), 8, "the Pan American Games: eight")
+	for team in teams:
+		check(InternationalCircuit._confederation_of(_world, team) in ["NORCECA", "CSV"], "%s is from the Americas" % team)
+
+func test_the_vnl_plays_twelve_each() -> void:
+	var circuit := InternationalCircuit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var entry := circuit.play_competition(_world, 2026, InternationalCircuit.competitions_in(2026)[0],
+		InternationalCircuit.quick_play(_world, 3), rng)
+	check_eq((entry["entrants"] as Array).size(), InternationalCircuit.VNL_SIZE, "eighteen teams")
+	var played := {}
+	for team in entry["entrants"]:
+		played[team] = 0
+	var preliminary := 0
+	var format := CompetitionFormat.nations_league()
+	var outcome := CompetitionRunner.run(format, entry["entrants"], InternationalCircuit.quick_play(_world, 3))
+	for result in outcome["results"]:
+		if int(result.get("stage", 0)) == 0:
+			preliminary += 1
+			played[result["home"]] += 1
+			played[result["away"]] += 1
+	check_eq(preliminary, 108, "108 preliminary matches, as in the real VNL")
+	check(played.values().all(func(n: int) -> bool: return n == 12), "twelve each")
 
 func test_seasons_play_out_and_the_vnl_moves() -> void:
 	var circuit := _played(4)

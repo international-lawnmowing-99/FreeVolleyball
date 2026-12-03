@@ -4,21 +4,30 @@ extends RefCounted
 ## Puts a domestic season on the calendar (C3 with C1). The season's matches are played
 ## ahead with SeasonRunner (each has its own seed, so the result is the same whenever it is
 ## worked out) and *revealed* on their day, as ROADMAP 8.1 plans for background
-## simulation: league rounds on Saturdays from the first Saturday of October, cup rounds on
-## Wednesdays every three weeks from mid-October. Advancing the calendar reveals each day's
-## results; `table()` gives a league's table so far. A match of a human manager's club is
-## a stop event, so "continue" (G2) halts on its day.
+## simulation. A match of a human manager's club is a stop event, so "continue" (G2) halts
+## on its day. LiveSeason plays the season day by day on the same dates.
 ##
-## The dates are placeholders until the user settles a season's shape. Not yet: playing a
-## human club's match on its day rather than ahead (needs the match-day flow, G5), and
-## clash checks with the international and club calendars.
+## The dates follow the Italian SuperLega (2025/26; user, 2026-12-03: real-world data):
+## - **League:** rounds on Sundays from the third Sunday of October, with a midweek round on a
+##   Wednesday whenever the rounds left wouldn't otherwise fit before the end of February.
+##   The play-offs start the second Sunday after the last round, with a game every three or
+##   four days (Sundays and Wednesdays), as SuperLega's best-of-five series do (March to May).
+## - **Cup:** early rounds on Wednesdays every three weeks from November; the last four
+##   meet at a Final Four weekend, the first weekend of February (semi-finals on Saturday,
+##   the final on Sunday), like the Coppa Italia.
+## Not yet: clash checks with the international and club calendars.
 
-const LEAGUE_START := Vector2i(10, 1)       # month, day: from the first Saturday on or after
-const LEAGUE_WEEKDAY := 5                   # Saturday (GameDate.weekday)
-const LEAGUE_DAYS_BETWEEN := 7
-const CUP_START := Vector2i(10, 15)
+const LEAGUE_START := Vector2i(10, 15)      # month, day: the first Sunday on or after
+const LEAGUE_WEEKDAY := 6                   # Sunday (GameDate.weekday)
+const MIDWEEK_WEEKDAY := 2                  # Wednesday
+const REGULAR_SEASON_END := Vector2i(3, 1)  # the regular season is over before this day
+const PLAYOFF_BREAK := 10                   # days at least from the last round to the play-offs
+const PLAYOFF_GAP := 3                      # days at least between play-off games
+const CUP_START := Vector2i(11, 1)
 const CUP_WEEKDAY := 2                      # Wednesday
 const CUP_DAYS_BETWEEN := 21
+const CUP_FINALS := Vector2i(2, 1)          # the Final Four: the first Saturday on or after
+const CUP_FINALS_WEEKDAY := 5               # Saturday
 const EVENT_KIND := "match_result"
 
 ## competition id -> results revealed so far, in date order.
@@ -35,8 +44,6 @@ func schedule(calendar: Calendar, world: SimulationWorldState, outcomes: Diction
 	if _listening != calendar:
 		calendar.on(EVENT_KIND, _on_result)
 		_listening = calendar
-	var league_day := first_weekday_on_or_after(GameDate.from_ymd(year, LEAGUE_START.x, LEAGUE_START.y), LEAGUE_WEEKDAY)
-	var cup_day := first_weekday_on_or_after(GameDate.from_ymd(year, CUP_START.x, CUP_START.y), CUP_WEEKDAY)
 	var count := 0
 	var nation_ids: Array = outcomes.keys()
 	nation_ids.sort()
@@ -51,10 +58,10 @@ func schedule(calendar: Calendar, world: SimulationWorldState, outcomes: Diction
 				if league.id == id:
 					format = league.format
 			competitions[id] = {"teams": teams, "format": format}
-			count += _schedule_results(calendar, id, league_outcome["results"], league_day, LEAGUE_DAYS_BETWEEN, human_clubs)
+			count += _schedule_results(calendar, id, date_results(league_outcome["results"], "league", year), human_clubs)
 		if outcome.has("cup"):
 			var cup_id := "%s-CUP" % nation_id
-			count += _schedule_results(calendar, cup_id, outcome["cup"]["results"], cup_day, CUP_DAYS_BETWEEN, human_clubs)
+			count += _schedule_results(calendar, cup_id, date_results(outcome["cup"]["results"], "cup", year), human_clubs)
 	return count
 
 ## A league's table from the results revealed so far (regular season only).
@@ -67,18 +74,92 @@ func table(competition_id: String) -> Array:
 	return Standings.compute(entry["teams"], regular, format.points_rule, format.tiebreakers)
 
 ## Gives each result a match day: one per round slot, in the order the runner played them
-## (a stage's rounds, a series' games, the bronze match with the final).
-static func date_results(results: Array, first_day: int, days_between: int) -> Array:
-	var slots := {}
-	var dated: Array = []
+## (a stage's rounds, a series' games, the bronze match with the final), on the dates of a
+## `kind` ("league" or "cup") of the season starting in `year`.
+static func date_results(results: Array, kind: String, year: int) -> Array:
+	var slots: Array = []
+	var slot_of := {}
 	for result in results:
 		var key := slot_key(result)
-		if not slots.has(key):
-			slots[key] = slots.size()
+		if not slot_of.has(key):
+			slot_of[key] = slots.size()
+			slots.append(result)
+	var regular_total := slots.filter(func(r: Dictionary) -> bool: return int(r.get("stage", 0)) == 0).size()
+	var total_rounds := 0
+	for result in slots:
+		total_rounds = maxi(total_rounds, round_number(result))
+	var days: Array[int] = []
+	var last_day := -1
+	var last_stage := -1
+	var regular_played := 0
+	for result in slots:
+		var stage := int(result.get("stage", 0))
+		var day: int
+		if kind == "cup":
+			day = cup_slot_day(year, round_number(result), total_rounds)
+		else:
+			day = league_slot_day(year, stage, last_day, last_stage, regular_total - regular_played)
+		if stage == 0:
+			regular_played += 1
+		days.append(day)
+		last_day = day
+		last_stage = stage
+	var dated: Array = []
+	for result in results:
 		var copy: Dictionary = (result as Dictionary).duplicate(true)
-		copy["day"] = first_day + int(slots[key]) * days_between
+		copy["day"] = days[int(slot_of[slot_key(result)])]
 		dated.append(copy)
 	return dated
+
+## The day of a league's next round slot: `stage` 0 is the regular season, with
+## `regular_left` rounds still to play (this one included); later stages are the play-offs.
+## `last_day` and `last_stage` are the previous slot's (-1 for none).
+static func league_slot_day(year: int, stage: int, last_day: int, last_stage: int, regular_left: int = 0) -> int:
+	if stage == 0:
+		if last_day < 0:
+			return first_weekday_on_or_after(GameDate.from_ymd(year, LEAGUE_START.x, LEAGUE_START.y), LEAGUE_WEEKDAY)
+		var sunday := first_weekday_on_or_after(last_day + 1, LEAGUE_WEEKDAY)
+		var deadline := GameDate.from_ymd(year + 1, REGULAR_SEASON_END.x, REGULAR_SEASON_END.y) - 1
+		var sundays_left := 0 if sunday > deadline else (deadline - sunday) / 7 + 1
+		if regular_left > sundays_left:
+			var wednesday := first_weekday_on_or_after(last_day + PLAYOFF_GAP, MIDWEEK_WEEKDAY)
+			while is_cup_midweek(year, wednesday):
+				wednesday += 7
+			if wednesday < sunday:
+				return wednesday
+		return sunday
+	if last_day < 0:
+		return first_weekday_on_or_after(GameDate.from_ymd(year + 1, REGULAR_SEASON_END.x, REGULAR_SEASON_END.y), LEAGUE_WEEKDAY)
+	if last_stage == 0:
+		return first_weekday_on_or_after(last_day + PLAYOFF_BREAK, LEAGUE_WEEKDAY)
+	return mini(first_weekday_on_or_after(last_day + PLAYOFF_GAP, LEAGUE_WEEKDAY),
+		first_weekday_on_or_after(last_day + PLAYOFF_GAP, MIDWEEK_WEEKDAY))
+
+## The day of a cup round (1 first) of `total_rounds`: Wednesdays three weeks apart, then
+## the Final Four weekend for the semi-finals (Saturday) and the final (Sunday).
+static func cup_slot_day(year: int, round: int, total_rounds: int) -> int:
+	var finals := first_weekday_on_or_after(GameDate.from_ymd(year + 1, CUP_FINALS.x, CUP_FINALS.y), CUP_FINALS_WEEKDAY)
+	if round >= total_rounds:
+		return finals + 1
+	if round == total_rounds - 1:
+		return finals
+	return mini(_cup_first_day(year) + (round - 1) * CUP_DAYS_BETWEEN, finals - 3)
+
+## Whether `day` is one of the cup's early-round Wednesdays (the league keeps off them).
+static func is_cup_midweek(year: int, day: int) -> bool:
+	var first := _cup_first_day(year)
+	return day >= first and (day - first) % CUP_DAYS_BETWEEN == 0
+
+static func _cup_first_day(year: int) -> int:
+	return first_weekday_on_or_after(GameDate.from_ymd(year, CUP_START.x, CUP_START.y), CUP_WEEKDAY)
+
+## A result's round number within its stage (its "round N"), 1 when it has none.
+static func round_number(result: Dictionary) -> int:
+	var parts := str(result.get("round", "")).split(" ")
+	var index := parts.find("round")
+	if index >= 0 and index + 1 < parts.size() and parts[index + 1].is_valid_int():
+		return int(parts[index + 1])
+	return 1
 
 ## Which round slot a result belongs to: its stage and round, and for a series its game.
 ## Pools share their round numbers; the third-place match goes with the final.
@@ -97,11 +178,8 @@ static func slot_key(result: Dictionary) -> String:
 static func first_weekday_on_or_after(day: int, weekday: int) -> int:
 	return day + posmod(weekday - GameDate.weekday(day), 7)
 
-func _schedule_results(calendar: Calendar, competition_id: String, results: Array, first_day: int,
-		days_between: int, human_clubs: Array) -> int:
+func _schedule_results(calendar: Calendar, competition_id: String, dated: Array, human_clubs: Array) -> int:
 	revealed[competition_id] = []
-	var dated := date_results(results, first_day, days_between)
-	# The final is played as the last slot; a third-place match shares it.
 	for result in dated:
 		var stop := human_clubs.has(result["home"]) or human_clubs.has(result["away"])
 		var data: Dictionary = result.duplicate(true)

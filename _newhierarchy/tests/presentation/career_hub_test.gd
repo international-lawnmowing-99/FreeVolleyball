@@ -18,11 +18,11 @@ func test_the_hub_shows_the_career_and_continues_it() -> void:
 	var hub := CareerHub.new()
 	hub.show_career(loop, club_id)
 	check(hub._date.text.contains("1 July 2026"), "starts on 1 July (%s)" % hub._date.text)
-	check(hub._next.text.begins_with("Next: Saturday"), "shows the next match (%s)" % hub._next.text)
+	check(hub._next.text.begins_with("Next: Sunday"), "shows the next match (%s)" % hub._next.text)
 	var inbox_before := loop.inbox.size()
 	hub.continue_career()
 	check(loop.inbox.size() > inbox_before, "continue brings news")
-	check(GameDate.weekday(loop.current_day()) in [SeasonSchedule.LEAGUE_WEEKDAY, SeasonSchedule.CUP_WEEKDAY], "and stops on a match day")
+	check(GameDate.weekday(loop.current_day()) in [SeasonSchedule.LEAGUE_WEEKDAY, SeasonSchedule.MIDWEEK_WEEKDAY, SeasonSchedule.CUP_FINALS_WEEKDAY], "and stops on a match day")
 	check(hub._date.text == GameDate.describe(loop.current_day()), "which the hub shows")
 	check(hub._table.get_child_count() > 6, "with the league table filled in")
 	var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]

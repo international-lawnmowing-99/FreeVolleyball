@@ -130,7 +130,7 @@ func test_league_with_playoff_series() -> void:
 	var format := CompetitionFormat.league(true, 8)
 	var run := CompetitionRunner.run(format, teams, _stronger_seed_wins(teams))
 	check_eq(run["champion"], "C01", "the strongest wins")
-	check_eq(run["results"].size(), 90 + 4 * 2 + 2 * 2 + 3, "double round robin, then best of 3, 3 and 5")
+	check_eq(run["results"].size(), 90 + 4 * 3 + 2 * 3 + 3, "double round robin, then best of five throughout (SuperLega)")
 	var table: Array = run["stages"][0]["tables"][0]
 	check_eq(int(table[0]["match_points"]), 54, "18 wins, 3 points each")
 	check_eq(run["ranking"].slice(8), ["C09", "C10"], "teams out of the play-offs rank last")

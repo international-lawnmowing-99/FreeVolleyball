@@ -37,7 +37,8 @@ func _initialize() -> void:
 		var domestic := SeasonRunner.new().run(world, SeasonRunner.quick_play(world, seed_value * 10000 + year)).duplicate(true)
 		var played := world.club_circuit.run_year(world, year, domestic,
 			SeasonRunner.quick_play(world, seed_value * 10000 + year + 5000), rng)
-		print("\n=== season %d/%d, club competitions %d (%.1f s) ===" % [year - 1, year % 100, year, (Time.get_ticks_msec() - started) / 1000.0])
+		print("\n=== from season %d/%02d: club competitions of %d/%02d (%.1f s) ===" % [year - 1, year % 100, year, (year + 1) % 100,
+			(Time.get_ticks_msec() - started) / 1000.0])
 		for entry in played:
 			var podium: Array = []
 			for club_id in (entry["ranking"] as Array).slice(0, 3):

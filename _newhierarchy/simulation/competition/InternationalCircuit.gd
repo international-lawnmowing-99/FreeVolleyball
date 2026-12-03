@@ -5,41 +5,60 @@ extends RefCounted
 ## when, who qualifies (the GDD's rules), playing them, and the world ranking and
 ## history they leave behind. Plain data in, plain data out, so a save can keep it (P1).
 ##
-## The cycle:
-## - **Nations League (VNL)** every year from late May: VNL_SIZE members. The last is
-##   relegated and the highest-ranked nation not in it comes in.
-## - **Olympic Games** every four years (OLYMPIC_YEAR_ANCHOR, +4, …) from late July: the
-##   host, the continental champions from two years before, the top three of the
-##   previous year's World Championship and the top three in the ranking not already in,
-##   then the next best ranked up to twelve.
-## - **Continental championships** every two years, in even years (so an Olympic year's
-##   "two years before" has them), from late August: up to CONTINENTAL_MAX of each
-##   confederation's nations by ranking, the host always in.
-## - **World Championship** in odd years (so an Olympics has "the previous year's"), from
-##   mid-September: the host, the holder, the top three of each continental championship of
-##   the year before, the rest by ranking, 32 in all.
-##
-## The years, dates, sizes and the way hosts are picked are placeholders for the user to
-## confirm (ROADMAP section 6). Multi-sport games and qualification tournaments come later.
-## Every random roll (hosts) uses the RNG passed in.
+## The cycle follows FIVB's 2025–2028 calendar and the 2025/26 editions (real-world data,
+## user 2026-12-03):
+## - **Nations League (VNL)** every year: VNL_SIZE members, twelve matches each, then a Final
+##   Eight (from 10 June; from 20 May in an Olympic year, as in 2024). The last is replaced
+##   by the highest-ranked nation not in it.
+## - **Olympic Games** every four years (OLYMPIC_YEAR_ANCHOR, +4, …), from mid-July (LA28:
+##   15–30 July): the host, the continental champions from two years before, the top three
+##   of the previous year's World Championship not already in, then the top three of the
+##   ranking, twelve in all.
+## - **Continental championships** in even years, in late August and September, each with
+##   its own size and shape (CONTINENTAL, from the 2026 men's editions): Europe 24 in four
+##   pools of six with a round of 16; Asia 12; Africa 16, seeded in pools and all into a
+##   round of 16; NORCECA 8; South America 6.
+## - **World Championship** in odd years (FIVB now calls it the World Cup), from
+##   10 September: the host, the holder, the top three of each continental championship
+##   of the year before, the rest by ranking, 32 in eight pools of four and a round of 16.
+## - **Multi-sport games** (MULTI_SPORT): the Asian Games two years before an Olympics
+##   (2026: from 27 September) and the Pan American Games the year before (2027: from
+##   24 July), weighted in the ranking as continental cups.
+## Not yet: the VNL's guaranteed Final Eight place for its host, the African Games and the
+## continental Olympic qualifiers (NORCECA's in 2026). Every random roll (hosts) uses the
+## RNG passed in.
 
 const OLYMPIC_YEAR_ANCHOR := 2028
-const VNL_SIZE := 16
-const CONTINENTAL_MAX := 24
+const VNL_SIZE := 18
 const WORLD_CHAMPIONSHIP_SIZE := 32
 const OLYMPICS_SIZE := 12
 ## Start dates (month, day). Club seasons (C3) run from autumn to spring around these.
-const VNL_START := Vector2i(5, 27)
-const OLYMPICS_START := Vector2i(7, 27)
-const CONTINENTAL_START := Vector2i(8, 26)
-const WORLD_CHAMPIONSHIP_START := Vector2i(9, 12)
+const VNL_START := Vector2i(6, 10)
+const VNL_START_OLYMPIC := Vector2i(5, 20)
+const OLYMPICS_START := Vector2i(7, 15)
+const WORLD_CHAMPIONSHIP_START := Vector2i(9, 10)
+## Each confederation's championship: start, size, pools and how many go through per pool.
+const CONTINENTAL := {
+	"CEV": {"start": Vector2i(9, 9), "size": 24, "pools": 4, "advance": 4},
+	"AVC": {"start": Vector2i(9, 4), "size": 12, "pools": 4, "advance": 2},
+	"CAVB": {"start": Vector2i(9, 15), "size": 16, "pools": 4, "advance": 4},
+	"NORCECA": {"start": Vector2i(9, 11), "size": 8, "pools": 2, "advance": 4},
+	"CSV": {"start": Vector2i(9, 15), "size": 6, "pools": 1, "advance": 4},
+}
+## Multi-sport games: the years before an Olympics they fall in (Olympic year minus
+## "before"), the confederations that enter, start, size and shape.
+const MULTI_SPORT := {
+	"asian_games": {"name": "Asian Games", "before": 2, "confederations": ["AVC"], "start": Vector2i(9, 27),
+		"size": 16, "pools": 4, "advance": 2},
+	"pan_american_games": {"name": "Pan American Games", "before": 1, "confederations": ["NORCECA", "CSV"],
+		"start": Vector2i(7, 24), "size": 8, "pools": 2, "advance": 2},
+}
 ## Ranking points a national team starts with: BASE + PER_RATING × (its starting six's
 ## mean overall − the world's mean), at least 0. Only used when the ranking is empty.
 const STARTING_POINTS_BASE := 200.0
 const STARTING_POINTS_PER_RATING := 10.0
 ## Hosts are drawn from the best-ranked share of the eligible nations.
 const HOST_POOL_SHARE := 0.4
-
 var ranking := WorldRanking.new()
 var vnl_members: Array[String] = []
 ## "year|competition id" -> {"entrants" (seeding order), "host", "ranking" (final order),
@@ -56,19 +75,38 @@ static func has_world_championship(year: int) -> bool:
 	return posmod(year, 2) == 1
 
 ## The competitions of `year` in the order they start: [{"id", "kind" (WorldRanking
-## match weight), "start_day", "confederation" ("" for worldwide)}].
+## match weight), "start_day", "confederation" ("" for worldwide), "confederations"}].
 static func competitions_in(year: int) -> Array[Dictionary]:
-	var list: Array[Dictionary] = [_competition("vnl", "nations_league", year, VNL_START)]
+	var list: Array[Dictionary] = [_competition("vnl", "nations_league", year,
+		VNL_START_OLYMPIC if is_olympic_year(year) else VNL_START)]
 	if is_olympic_year(year):
 		list.append(_competition("olympics", "olympics", year, OLYMPICS_START))
 	if has_continental_championships(year):
 		for confederation in NationCatalogue.CONFEDERATIONS:
-			var entry := _competition("continental_%s" % confederation, "continental_championship", year, CONTINENTAL_START)
+			var entry := _competition("continental_%s" % confederation, "continental_championship", year,
+				CONTINENTAL[confederation]["start"])
 			entry["confederation"] = confederation
 			list.append(entry)
 	if has_world_championship(year):
 		list.append(_competition("world_championship", "world_championship", year, WORLD_CHAMPIONSHIP_START))
-	return list
+	for id in MULTI_SPORT:
+		var games: Dictionary = MULTI_SPORT[id]
+		if posmod(year - OLYMPIC_YEAR_ANCHOR, 4) == 4 - int(games["before"]):
+			var entry := _competition(id, "continental_cup", year, games["start"])
+			entry["confederations"] = (games["confederations"] as Array).duplicate()
+			list.append(entry)
+	# In date order; on the same day, as listed (stable).
+	var indexed: Array = []
+	for i in range(list.size()):
+		indexed.append([list[i], i])
+	indexed.sort_custom(func(a: Array, b: Array) -> bool:
+		var day_a := int(a[0]["start_day"])
+		var day_b := int(b[0]["start_day"])
+		return day_a < day_b or (day_a == day_b and int(a[1]) < int(b[1])))
+	var sorted: Array[Dictionary] = []
+	for pair in indexed:
+		sorted.append(pair[0])
+	return sorted
 
 ## Puts `year`'s competitions on the calendar as "international_competition" events.
 static func schedule(calendar: Calendar, year: int) -> void:
@@ -97,7 +135,7 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 		vnl_members.assign(_ranked_nations(world).slice(0, VNL_SIZE))
 	var id := str(competition["id"])
 	# The VNL tours several countries, so it has no single host.
-	var host := "" if id == "vnl" else _pick_host(world, str(competition["confederation"]), rng)
+	var host := "" if id == "vnl" else _pick_host(world, _confederations(competition), rng)
 	var teams := entrants(world, competition, year, host)
 	if teams.size() < 2:
 		return {}
@@ -145,10 +183,11 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, h
 					_add(chosen, team, ranked)
 			_fill(chosen, ranked, WORLD_CHAMPIONSHIP_SIZE)
 		_:
+			var confederations := _confederations(competition)
 			var members := ranked.filter(func(id: String) -> bool:
-				return _confederation_of(world, id) == str(competition["confederation"]))
+				return confederations.has(_confederation_of(world, id)))
 			_add(chosen, host, members)
-			_fill(chosen, members, _continental_size(members.size()))
+			_fill(chosen, members, _shape(competition).get("size", members.size()))
 	chosen = chosen.slice(0, _size_cap(str(competition["id"]), chosen.size()))
 	# Seeding follows the ranking.
 	chosen.sort_custom(func(a: String, b: String) -> bool: return ranked.find(a) < ranked.find(b))
@@ -215,9 +254,9 @@ func _ranked_nations(world: SimulationWorldState) -> Array[String]:
 		return a < b)
 	return nations
 
-func _pick_host(world: SimulationWorldState, confederation: String, rng: RandomNumberGenerator) -> String:
+func _pick_host(world: SimulationWorldState, confederations: Array, rng: RandomNumberGenerator) -> String:
 	var eligible := _ranked_nations(world).filter(func(id: String) -> bool:
-		return confederation == "" or _confederation_of(world, id) == confederation)
+		return confederations.is_empty() or confederations.has(_confederation_of(world, id)))
 	if eligible.is_empty():
 		return ""
 	var pool := eligible.slice(0, maxi(ceili(eligible.size() * HOST_POOL_SHARE), 1))
@@ -242,15 +281,25 @@ static func _format_for(competition: Dictionary, teams: int, gender: RulesProfil
 			return CompetitionFormat.olympics(gender)
 		"world_championship":
 			return CompetitionFormat.world_championship(gender)
-		_:
-			return CompetitionFormat.continental_championship(teams, gender)
+	var shape := _shape(competition)
+	var id := str(competition["id"])
+	var name: String = str(MULTI_SPORT[id]["name"]) if MULTI_SPORT.has(id) else "Continental Championship"
+	return CompetitionFormat.pools_then_knockout(id if MULTI_SPORT.has(id) else "continental_championship", name,
+		teams, int(shape.get("pools", 1)), int(shape.get("advance", 2)), gender)
 
-## The largest multiple of four up to CONTINENTAL_MAX the confederation can fill (pools of
-## four), or everyone when it has fewer than four.
-static func _continental_size(available: int) -> int:
-	if available < 4:
-		return available
-	return mini(available, CONTINENTAL_MAX) / 4 * 4
+## The size and shape of a continental championship or multi-sport games.
+static func _shape(competition: Dictionary) -> Dictionary:
+	var id := str(competition["id"])
+	if MULTI_SPORT.has(id):
+		return MULTI_SPORT[id]
+	return CONTINENTAL.get(str(competition.get("confederation", "")), {})
+
+## The confederations whose nations may enter (and host) `competition`; [] for worldwide.
+static func _confederations(competition: Dictionary) -> Array:
+	if competition.has("confederations"):
+		return competition["confederations"]
+	var confederation := str(competition.get("confederation", ""))
+	return [] if confederation == "" else [confederation]
 
 func _size_cap(id: String, current: int) -> int:
 	match id:
