@@ -11,7 +11,7 @@ and those files in step.
 - **Before this change**, front-row contact came from a fixed role table: 0.9–1.3 m from the
   net, the same for every hitter. Back-row contact was 5.5–5.9 m, which is too far: real
   back-row attacks are hit around 2–3 m from the net.
-- **Legacy `Athlete.CreateSpikes`** used `spikeHeight / 2 + 0.15` for the front row, about
+- **Legacy `Athlete.CreateSpikes`** used `spike_height / 2 + 0.15` for the front row, about
   1.75 m. That ties distance to reach, which isn't the physical reason. It began as a
   half-the-vertical-jump simplification and was never derived.
 - **After an imperfect set**, the attack contact became wherever the ball happened to pass the
@@ -26,7 +26,7 @@ and those files in step.
    vertical speed. The non-hitting-side leg does much of this braking. How hard the hitter
    brakes sets the split between height and forward travel.
 3. **Takeoff.** Vertical speed is `vz = sqrt(2 g J)`, where `J` is the centre-of-mass rise
-   (`verticalJump`). For J = 0.6–1.0 m, vz is about 3.4–4.4 m/s. Whatever horizontal speed
+   (`vertical_jump`). For J = 0.6–1.0 m, vz is about 3.4–4.4 m/s. Whatever horizontal speed
    `vx` remains carries the body forward through the whole flight. Gravity doesn't act
    horizontally, and air resistance on the body is negligible over 0.8 s.
 4. **Flight to the apex.** Time to the top is `t = vz / g`, about 0.35–0.45 s. In that time the
@@ -66,7 +66,7 @@ horizontal speed than two-foot jumps. They are also consistent with landings typ
 
 ## The formulas
 
-With `h` = standing height and `J` = `verticalJump`:
+With `h` = standing height and `J` = `vertical_jump`:
 
 - **Front row, closest safe contact for share s:**
   `d_front(s) = drift(J, s) + 0.13 h + 0.05 − 0.12 h`
@@ -81,7 +81,7 @@ With `h` = standing height and `J` = `verticalJump`:
   `3.0 − drift(J, 0.35) − 0.12 h`, about 1.5 m.
 
 Legacy used `3.1 − J / 2` for the back row, about 2.65 m, which is close to this. Using `J`
-rather than `spikeHeight` for the front row matches the physics above, because the drift
+rather than `spike_height` for the front row matches the physics above, because the drift
 scales with `J`.
 
 ## Adjusting to the set
@@ -90,10 +90,10 @@ The hitter starts towards the planned contact. When the set leaves the setter's 
 hitter reads its actual path and picks where to meet it (`SetAttempt.choose_contact`):
 
 1. **Sample the set's path** every 0.02 s from its apex down to 1.5 m.
-2. **Keep a point only if** the ball is descending, the hand can reach it (`spikeHeight`), and
+2. **Keep a point only if** the ball is descending, the hand can reach it (`spike_height`), and
    it is no closer to the net than the minimum contact distance. A back-row hitter must also
    meet the ball where a takeoff behind the 3 m line can reach.
-3. **Score each point.** Height lost below `spikeHeight` costs the most. Distance from the
+3. **Score each point.** Height lost below `spike_height` costs the most. Distance from the
    ideal contact costs less. Running further than the hitter can before jumping costs more:
    speed × (time to that point − 0.3 s reaction − time to the apex).
 4. **The cheapest point becomes the contact.** For a front-row hitter, the horizontal share the

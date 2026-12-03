@@ -75,7 +75,7 @@ func test_queued_commands_apply_before_the_next_rally() -> void:
 	check_eq(applied.size(), 2, "both applied before the rally")
 	check(not data.court_players.has(outgoing) and data.court_players.has(incoming), "swapped")
 	check_eq(RoleResolver.slot_for(data, incoming), outgoing_slot, "the substitute plays the outgoing slot's role")
-	check_eq(incoming.rotationPosition, data.court_players.find(incoming) + 1, "rotation position kept in sync")
+	check_eq(incoming.rotation_position, data.court_players.find(incoming) + 1, "rotation position kept in sync")
 	var result := sim.build_match_result()
 	check_eq(result.team_a.substitutions, 1, "substitution counted in the box score")
 	check_eq(result.team_a.timeouts, 1, "timeout counted in the box score")
@@ -104,7 +104,7 @@ func test_invalid_commands_are_refused() -> void:
 	for athlete in data.court_players:
 		six.append(MatchStatsRecorder.athlete_key(athlete))
 	check(sim.submit_command(MatchCommand.set_lineup("b", six)).contains("between sets"), "no new lineup mid-set")
-	check(sim.submit_command(MatchCommand.tactic_change("b", "teamName", 1.0)) != "", "only whitelisted tactics")
+	check(sim.submit_command(MatchCommand.tactic_change("b", "team_name", 1.0)) != "", "only whitelisted tactics")
 	check(sim.submit_command(MatchCommand.tactic_change("b", "block_commit_tendency", 9.0)) != "", "range checked")
 	# A double sub whose second swap is illegal is refused as a whole.
 	var bad := MatchCommand.multi_substitution("b") \
@@ -116,16 +116,16 @@ func test_invalid_commands_are_refused() -> void:
 func test_full_match_leaves_the_club_team_untouched() -> void:
 	var team_a := _team("Alpha", 21)
 	var team_b := _team("Bravo", 22)
-	team_a.teamStrategy.plan_setter_opposite_double_sub = true
+	team_a.team_strategy.plan_setter_opposite_double_sub = true
 	var before := _world_state(team_a)
 	var sim := MatchSimulation.new(team_a, team_b, 2101)
 	sim.play_point()
 	check_eq(sim.submit_command(MatchCommand.tactic_change("a", "block_commit_tendency", 1.5)), "", "tactic accepted")
 	sim.play_point()
 	check(is_equal_approx(sim.match_data_for_slot("a").strategy.block_commit_tendency, 1.5), "applied to the match copy")
-	check(is_equal_approx(team_a.teamStrategy.block_commit_tendency, 1.0), "the club's strategy is untouched")
+	check(is_equal_approx(team_a.team_strategy.block_commit_tendency, 1.0), "the club's strategy is untouched")
 	for athlete in sim.match_data_for_slot("a").court_players:
-		check(not team_a.matchPlayers.has(athlete), "the match plays with athlete copies")
+		check(not team_a.match_players.has(athlete), "the match plays with athlete copies")
 
 	var first_servers: Array[TeamData] = [sim.first_server_of_set]
 	var set_number := sim.current_set_number()
@@ -136,7 +136,7 @@ func test_full_match_leaves_the_club_team_untouched() -> void:
 			sim.play_point()
 			first_servers.append(sim.first_server_of_set)
 
-	check(is_equal_approx(team_a.teamStrategy.block_commit_tendency, 1.0), "club strategy untouched after the match")
+	check(is_equal_approx(team_a.team_strategy.block_commit_tendency, 1.0), "club strategy untouched after the match")
 	check_eq(_world_state(team_a), before, "club athletes' roles and rotation spots untouched")
 	for i in range(1, mini(first_servers.size(), 4)):
 		check(first_servers[i] != first_servers[i - 1], "first serve alternates (set %d)" % (i + 1))
@@ -156,7 +156,7 @@ func test_full_match_leaves_the_club_team_untouched() -> void:
 func test_human_lineup_at_set_break() -> void:
 	var team_a := _team("Alpha", 31)
 	var team_b := _team("Bravo", 32)
-	team_b.isHuman = true
+	team_b.is_human = true
 	var sim := MatchSimulation.new(team_a, team_b, 3101)
 	while sim.current_set_number() == 1:
 		sim.play_point()
@@ -202,8 +202,8 @@ func test_ai_timeout_on_a_run() -> void:
 ## Rotation spots of the club's own athletes, which a match must not write.
 func _world_state(team: TeamData) -> Array:
 	var state: Array = []
-	for athlete in team.matchPlayers:
-		state.append(athlete.rotationPosition)
+	for athlete in team.match_players:
+		state.append(athlete.rotation_position)
 	return state
 
 func _try(ledger: TeamSetLedger, data: TeamMatchData, liberos: Array[AthleteData],
@@ -233,7 +233,7 @@ func _sim(seed_value: int) -> MatchSimulation:
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES)

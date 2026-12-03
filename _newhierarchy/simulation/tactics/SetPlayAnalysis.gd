@@ -36,7 +36,7 @@ static func evaluate_attacking_options(
 			flight_time,
 			attacker,
 			team_side,
-			max(float(setter.jumpSetHeight), 2.4)
+			max(float(setter.jump_set_height), 2.4)
 		)
 		var tendency_weight: float = 1.0
 		if team_strategy != null:
@@ -211,7 +211,7 @@ static func identify_reachable_blockers(positioning_plan: Dictionary, actual_opt
 		# Square hands when there was time to spare; reaching at full stretch, not.
 		var arm: float = maxf(float(athlete.height) * ThreatModel.ARM_REACH_PER_HEIGHT, 0.1)
 		enriched_plan["squareness"] = clampf((lateral_reach - lane_delta) / arm, 0.0, 1.0)
-		enriched_plan["height_margin"] = float(athlete.blockHeight) - contact_position.y
+		enriched_plan["height_margin"] = float(athlete.block_height) - contact_position.y
 		reachable.append(enriched_plan)
 
 	return reachable
@@ -241,8 +241,8 @@ static func _attack_contact_position(team_match_data: TeamMatchData, attacker: A
 		team_match_data.get_phase_position_for_player(attacker, "attack", team_side, attacker, true),
 		team_side
 	)
-	var back_row: bool = attacker.rotationPosition < 2 or attacker.rotationPosition > 4
-	var attack_height: float = max(float(attacker.spikeHeight), 2.2)
+	var back_row: bool = attacker.rotation_position < 2 or attacker.rotation_position > 4
+	var attack_height: float = max(float(attacker.spike_height), 2.2)
 	if back_row:
 		# A broad jump from behind the 3 m line reaches slightly lower.
 		attack_height = max(attack_height - 0.08, 2.25)
@@ -259,7 +259,7 @@ static func _set_difficulty(
 ) -> float:
 	var time_cost: float = clamp((flight_time - 0.28) / 0.95, 0.0, 1.0)
 	var angle_cost := 0.0
-	if attacker.rotationPosition >= 2 and attacker.rotationPosition <= 4:
+	if attacker.rotation_position >= 2 and attacker.rotation_position <= 4:
 		angle_cost = _front_court_angle_cost(set_origin, contact_position)
 	else:
 		angle_cost = _back_court_angle_cost(set_origin, contact_position, setter_reference_height, team_side)
@@ -417,7 +417,7 @@ static func _compact_blocker_group(candidates: Array) -> Array[Dictionary]:
 	return compacted
 
 static func _court_bucket(attacker: AthleteData) -> String:
-	if attacker.rotationPosition >= 2 and attacker.rotationPosition <= 4:
+	if attacker.rotation_position >= 2 and attacker.rotation_position <= 4:
 		return "front"
 	return "back"
 
@@ -436,4 +436,4 @@ static func _attack_lane(team_match_data: TeamMatchData, attacker: AthleteData, 
 static func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return ""
-	return "%s %s" % [athlete.firstName, athlete.lastName]
+	return "%s %s" % [athlete.first_name, athlete.last_name]

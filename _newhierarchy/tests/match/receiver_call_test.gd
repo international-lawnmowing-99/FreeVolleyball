@@ -53,13 +53,13 @@ func test_a_collision_makes_the_pass_harder_and_one_of_them_plays_it() -> void:
 
 func test_candidates_come_from_the_resolved_receivers() -> void:
 	var match_data := F.match_data(F.team())
-	var strategy: TeamStrategy = match_data.strategy if match_data.strategy != null else match_data.team.teamStrategy
+	var strategy: TeamStrategy = match_data.strategy if match_data.strategy != null else match_data.team.team_strategy
 	var allowed := match_data.get_serve_receive_candidates()
 	var ball := CourtGeometry.to_world(Vector3(6.0, 0.9, 0.0), 1.0)
 	var candidates: Array = strategy.receive_strategy.receiver_candidates_for_ball(match_data, ball, 1.0)
 	check(not candidates.is_empty(), "someone may take it")
 	for candidate in candidates:
-		check(allowed.has(candidate["athlete"]), "only resolved receivers: %s" % candidate["athlete"].lastName)
+		check(allowed.has(candidate["athlete"]), "only resolved receivers: %s" % candidate["athlete"].last_name)
 	var nearest: Dictionary = candidates[0]
 	for candidate in candidates:
 		if float(candidate["distance"]) < float(nearest["distance"]):
@@ -71,10 +71,10 @@ func test_candidates_come_from_the_resolved_receivers() -> void:
 func test_seeded_rallies_record_each_call() -> void:
 	var rng := _rng(17)
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	var sim := MatchSimulation.new(team_a, team_b, 18)
 	var calls := {}
@@ -82,7 +82,7 @@ func test_seeded_rallies_record_each_call() -> void:
 	for _i in range(100):
 		if sim.match_over:
 			break
-		var serving_name: String = sim.serving_team.teamName
+		var serving_name: String = sim.serving_team.team_name
 		var point: Dictionary = sim.play_point()
 		var events: Array = point["replay"].get("events", [])
 		for event in events:
@@ -114,7 +114,7 @@ func _seam_counts(game_read: float, communication: float, familiarity: float) ->
 
 func _receiver(game_read: float) -> AthleteData:
 	var athlete := AthleteData.new()
-	athlete.gameRead = game_read
+	athlete.game_read = game_read
 	return athlete
 
 func _c(athlete: AthleteData, distance: float) -> Dictionary:

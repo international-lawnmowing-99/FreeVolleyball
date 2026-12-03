@@ -48,8 +48,8 @@ func test_custom_athlete_class_through_the_factory() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
 	team.populate_squad(rng, NAMES, NAMES, 12, func() -> AthleteData: return _MarkedAthlete.new())
-	check_eq(team.matchPlayers.size(), 12, "a full squad")
-	for athlete in team.matchPlayers:
+	check_eq(team.match_players.size(), 12, "a full squad")
+	for athlete in team.match_players:
 		check(athlete is _MarkedAthlete, "built by the factory")
 
 func test_a_match_leaves_the_world_athletes_untouched() -> void:
@@ -59,14 +59,14 @@ func test_a_match_leaves_the_world_athletes_untouched() -> void:
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
 	team_b.populate_squad(rng, NAMES, NAMES)
-	var before := _saved_fields(team_a.matchPlayers + team_b.matchPlayers)
+	var before := _saved_fields(team_a.match_players + team_b.match_players)
 	var sim := MatchSimulation.new(team_a, team_b, 22)
 	sim.record_detail = false
 	for _i in range(40):
 		if sim.match_over:
 			break
 		sim.play_point()
-	check_eq(_saved_fields(team_a.matchPlayers + team_b.matchPlayers), before, "no exported field changed")
+	check_eq(_saved_fields(team_a.match_players + team_b.match_players), before, "no exported field changed")
 
 func _squad(seed_value: int) -> Array[AthleteData]:
 	var rng := RandomNumberGenerator.new()

@@ -10,11 +10,11 @@ var athlete:Athlete
 
 func DisplayAthlete(_athlete:Athlete):
 	athlete = _athlete
-	playerLabel.text = athlete.stats.lastName + " (" + Enums.Role.keys()[athlete.stats.role] + ")"
+	playerLabel.text = athlete.stats.last_name + " (" + Enums.Role.keys()[athlete.stats.role] + ")"
 	receiveStatusLabel.text = "On court for receive"
 	serveStatusLabel.text = "On court for serve"
 
 func CardAthleteWillBeLiberoedOnReceive(libero:Athlete):
-	receiveStatusLabel.text = libero.stats.lastName + " will substitute on receive"
+	receiveStatusLabel.text = libero.stats.last_name + " will substitute on receive"
 func CardAthleteWillBeLiberoedOnServe(libero:Athlete):
-	serveStatusLabel.text = libero.stats.lastName + " will substitute on serve"
+	serveStatusLabel.text = libero.stats.last_name + " will substitute on serve"

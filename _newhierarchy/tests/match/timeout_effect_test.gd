@@ -104,7 +104,7 @@ func test_box_score_tracks_side_out_around_timeouts() -> void:
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES)

@@ -27,7 +27,7 @@ enum SetterSystem {
 	FIXED_POSITION_SETTER
 }
 
-var teamData: TeamData
+var team_data: TeamData
 var active_system: TeamSystem
 
 var lineup_strategy: TeamLineupStrategy
@@ -60,7 +60,7 @@ var block_strategy: TeamBlockStrategy
 ## setter is in the front row, so three hitters stay up front (M7, PointBreakStage).
 @export var plan_setter_opposite_double_sub: bool = false
 
-@export var defaultReceiveRotations =  [
+@export var default_receive_rotations =  [
 	[#setter in 1
 		Vector3(5.5, 0, -4), # pos 1
 		Vector3(5.0, 0, -2.8), # pos 2
@@ -111,22 +111,22 @@ var block_strategy: TeamBlockStrategy
 	]
 ]
 
-@export var teamLineupWeightProfile = TeamLineupWeightProfile.new()
-@export var freeBallTarget:Vector3 = Vector3(4.5, 0, 0)
-@export var preferredSettingWeights:Array
-@export var preferredReceptionWeights:Array
-@export var receiveRotations = {
-	"default" : defaultReceiveRotations
+@export var team_lineup_weight_profile = TeamLineupWeightProfile.new()
+@export var free_ball_target:Vector3 = Vector3(4.5, 0, 0)
+@export var preferred_setting_weights:Array
+@export var preferred_reception_weights:Array
+@export var receive_rotations = {
+	"default" : default_receive_rotations
 }
-@export var servingTargets:Array
-@export var substitutionTirednessThresholds:Array
+@export var serving_targets:Array
+@export var substitution_tiredness_thresholds:Array
 
-@export var setOptionWeights:Array
+@export var set_option_weights:Array
 
-@export var scheduledSubstitutions:Array
+@export var scheduled_substitutions:Array
 
 # Blocking options
-@export var maxCommitDistanceFromNet = 2
+@export var max_commit_distance_from_net = 2
 
 ## How the team uses its liberos (M6): which libero plays when receiving and when
 ## serving, and whom they replace. Null: the AI picks one for the liberos it names.
@@ -137,17 +137,17 @@ var block_strategy: TeamBlockStrategy
 ## The libero style the AI builds a plan from when `libero_plan` is null
 ## (LiberoPlan.STYLES). A manager preference: E4 moves it onto the manager.
 @export var libero_style: String = LiberoPlan.STYLE_AUTO
-@export var playerToLiberoServe = []
-@export var playerToLiberoReceive = []
+@export var player_to_libero_serve = []
+@export var player_to_libero_receive = []
 
 # need to store each player, each of their strategies against each known opposition, and a default, and whether this overrides all others
-@export var servingStrategies:Dictionary = {}
+@export var serving_strategies:Dictionary = {}
 
 ## Where the team aims its serve-receive pass (and where the setter releases to).
 @export var reception_target_local: Vector3 = Vector3(1.7, 0.0, 0.0)
 
 func _init(_teamData: TeamData = null) -> void:
-	teamData = _teamData
+	team_data = _teamData
 	lineup_strategy = TeamLineupStrategy.new(self)
 	serve_strategy = TeamServeStrategy.new(self)
 	receive_strategy = TeamReceiveStrategy.new(self)
@@ -164,8 +164,8 @@ func configure_system(system: TeamSystem) -> void:
 ## must agree on it, so both ask here.
 func playing_system() -> TeamSystem:
 	var system: TeamSystem = active_system
-	if system == null and teamData != null:
-		system = teamData.active_system
+	if system == null and team_data != null:
+		system = team_data.active_system
 	if system == null:
 		system = _builtin("five_one")
 	if preferred_setter_system == SetterSystem.TWO_SETTER and system.id == RoleTemplates.FIVE_ONE_ID:
@@ -185,7 +185,7 @@ func _builtin(name: String) -> TeamSystem:
 func players_for(team_match_data: TeamMatchData) -> Array[AthleteData]:
 	if team_match_data != null and not team_match_data.court_players.is_empty():
 		return team_match_data.court_players
-	return teamData.courtPlayers
+	return team_data.court_players
 
 ## Where a player stands in a rally phase, in team-relative space. Each phase asks the
 ## module that owns it. `highlighted_player` is the one playing the ball in that phase
@@ -222,7 +222,7 @@ func phase_local_target(
 			return attack_strategy.attack_cover_base_local(athlete, team_match_data)
 		"block":
 			return block_strategy.block_phase_local(athlete, team_match_data)
-	return CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+	return CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotation_position, 1, 6)), Vector3(6.0, 0.0, 0.0))
 
 ## Whether the player's role makes them a primary setter, who heads for the setting
 ## window while the ball is set (both setters in a 6-2, as before M5e).

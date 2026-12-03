@@ -182,7 +182,7 @@ func _use_selected() -> void:
 	if team == null or selected_system == null:
 		return
 	team.active_system = selected_system.duplicate_system()
-	team.teamStrategy.active_system = team.active_system
+	team.team_strategy.active_system = team.active_system
 	if career != null:
 		career.SaveGame()
 	status.text = "System selected for this team."
@@ -195,7 +195,7 @@ func _save_system() -> void:
 	selected_system = draft
 	if team != null and team.active_system != null and editing_original != null and team.active_system.id == editing_original.id:
 		team.active_system = draft
-		team.teamStrategy.active_system = team.active_system
+		team.team_strategy.active_system = team.active_system
 		if career != null:
 			career.SaveGame()
 	_save_library()

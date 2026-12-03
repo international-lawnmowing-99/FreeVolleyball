@@ -12,7 +12,7 @@ func _match_for(system: TeamSystem) -> TeamMatchData:
 		kinds.append(system.role_for_slot(slot).id)
 	var team_data := F.team(kinds)
 	team_data.active_system = system
-	team_data.teamStrategy.configure_system(system)
+	team_data.team_strategy.configure_system(system)
 	return F.match_data(team_data)
 
 ## Per rotation: [the setter's court position, front-row attack options besides them].
@@ -23,10 +23,10 @@ func _signature(system: TeamSystem) -> Array:
 		var setter := RoleResolver.setter_for(tmd)
 		var hitters := 0
 		for player in tmd.court_players:
-			if player != setter and CourtCoordinateSystem.is_front_court(player.rotationPosition) \
+			if player != setter and CourtCoordinateSystem.is_front_court(player.rotation_position) \
 					and TeamAttackStrategy.can_attack(player, tmd):
 				hitters += 1
-		rotations.append([setter.rotationPosition, hitters])
+		rotations.append([setter.rotation_position, hitters])
 		tmd.rotate_on_sideout()
 	return rotations
 

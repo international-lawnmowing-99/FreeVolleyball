@@ -58,7 +58,7 @@ var acceleration = 10
 
 var rotationSpeed = 8
 
-#var rotationPosition:int
+#var rotation_position:int
 var pseudoRotationPosition:int
 
 var digAngle = 0
@@ -78,24 +78,24 @@ var distanceHack
 #var uiSelected:bool = false
 
 func CreateSpikes():
-	var targetXFrontcourt = stats.spikeHeight/2 + 0.15
-	middleSpikes = [ Set.new(targetXFrontcourt, stats.spikeHeight, 0.5, stats.spikeHeight + 0.05),
-Set.new(targetXFrontcourt, stats.spikeHeight, 1.5, stats.spikeHeight+ 0.05),
-Set.new(targetXFrontcourt, stats.spikeHeight, -0.5, stats.spikeHeight+ 0.05)]
+	var targetXFrontcourt = stats.spike_height/2 + 0.15
+	middleSpikes = [ Set.new(targetXFrontcourt, stats.spike_height, 0.5, stats.spike_height + 0.05),
+Set.new(targetXFrontcourt, stats.spike_height, 1.5, stats.spike_height+ 0.05),
+Set.new(targetXFrontcourt, stats.spike_height, -0.5, stats.spike_height+ 0.05)]
 
-	outsideFrontSpikes = [ Set.new(targetXFrontcourt, stats.spikeHeight, 4.2, max(6, stats.spikeHeight + 1)),
-Set.new(targetXFrontcourt, stats.spikeHeight, -2.75, 3.5),
-Set.new(targetXFrontcourt, stats.spikeHeight, -1, 3.43)]
+	outsideFrontSpikes = [ Set.new(targetXFrontcourt, stats.spike_height, 4.2, max(6, stats.spike_height + 1)),
+Set.new(targetXFrontcourt, stats.spike_height, -2.75, 3.5),
+Set.new(targetXFrontcourt, stats.spike_height, -1, 3.43)]
 
-	outsideBackSpikes = [ Set.new(max(0.1 + stats.verticalJump/2, 3.1-stats.verticalJump/2), stats.spikeHeight, 1, max(3, stats.spikeHeight + .5)),
-Set.new(max(0.1 + stats.verticalJump/2, 3.1-stats.verticalJump/2), stats.spikeHeight, -1, max(3, stats.spikeHeight + .5))]
+	outsideBackSpikes = [ Set.new(max(0.1 + stats.vertical_jump/2, 3.1-stats.vertical_jump/2), stats.spike_height, 1, max(3, stats.spike_height + .5)),
+Set.new(max(0.1 + stats.vertical_jump/2, 3.1-stats.vertical_jump/2), stats.spike_height, -1, max(3, stats.spike_height + .5))]
 
-	oppositeFrontSpikes = [ Set.new(targetXFrontcourt, stats.spikeHeight, -4.2, max(6, stats.spikeHeight + 1)),
-Set.new(targetXFrontcourt, stats.spikeHeight, 1, 13.43),
-Set.new(targetXFrontcourt, stats.spikeHeight, 4.2, 13.8)]
+	oppositeFrontSpikes = [ Set.new(targetXFrontcourt, stats.spike_height, -4.2, max(6, stats.spike_height + 1)),
+Set.new(targetXFrontcourt, stats.spike_height, 1, 13.43),
+Set.new(targetXFrontcourt, stats.spike_height, 4.2, 13.8)]
 
-	oppositeBackSpikes = [ Set.new(max(0.1 + stats.verticalJump/2, 3.1-stats.verticalJump/2), stats.spikeHeight, -4.2, max(3, stats.spikeHeight + 1)),
-Set.new(max(0.1 + stats.verticalJump/2, 3.1-stats.verticalJump/2), stats.spikeHeight, 1, max(3, stats.spikeHeight + 1))]
+	oppositeBackSpikes = [ Set.new(max(0.1 + stats.vertical_jump/2, 3.1-stats.vertical_jump/2), stats.spike_height, -4.2, max(3, stats.spike_height + 1)),
+Set.new(max(0.1 + stats.vertical_jump/2, 3.1-stats.vertical_jump/2), stats.spike_height, 1, max(3, stats.spike_height + 1))]
 
 	for _set in middleSpikes:
 		_set.CheckFlipped(team)
@@ -128,7 +128,7 @@ func _ready():
 	customPoseNeck01 = skel.get_bone_global_pose(neckBone01Id)
 	customPoseNeck02 = skel.get_bone_global_pose(neckBone02Id)
 
-	blockDebug.position.y = stats.blockHeight - stats.verticalJump - 0.5
+	blockDebug.position.y = stats.block_height - stats.vertical_jump - 0.5
 	var mesh:BoxMesh = blockDebug.mesh
 	mesh.size.x = stats.height/3 * 2
 
@@ -138,7 +138,7 @@ func _process(_delta):
 	myDelta = _delta
 #	if _delta <= 0.0:
 #		print("quick frame!")
-#	print(stats.lastName + " :: " + str(rotationPosition))
+#	print(stats.last_name + " :: " + str(rotation_position))
 	if stateMachine.currentState:
 		stateMachine.currentState.Update(self)
 	BaseMove(_delta)
@@ -158,7 +158,7 @@ func DontFallThroughFloor():
 		position.y = 0
 		#athlete.rotation = Vector3.ZERO
 		rb.angular_velocity = Vector3.ZERO
-#		Console.AddNewLine("Don't fall through floor " + stats.lastName)
+#		Console.AddNewLine("Don't fall through floor " + stats.last_name)
 
 func Move(delta):
 	# For the future - measure the length, use it to discrimine if you should strafe or turn
@@ -208,11 +208,11 @@ static func SortDistance(a,b):
 	return false
 
 func FrontCourt()->bool:
-	if stats.rotationPosition < 1 || stats.rotationPosition > 6:
-		#Console.AddNewLine("WARNING: attempting to check rotationPosition of player not in positions 1 to 6! " + name, Color.YELLOW)
+	if stats.rotation_position < 1 || stats.rotation_position > 6:
+		#Console.AddNewLine("WARNING: attempting to check rotation_position of player not in positions 1 to 6! " + name, Color.YELLOW)
 		return false
 
-	if (stats.rotationPosition == 1 || stats.rotationPosition>4):
+	if (stats.rotation_position == 1 || stats.rotation_position>4):
 		return false
 
 	else:
@@ -229,7 +229,7 @@ func CalculateTimeTillJumpPeak(takeOffXZ):
 		runupDist = Vector3(position.x, 0, position.z).distance_to(takeOffXZ)
 		runupTime = runupDist / stats.speed
 
-		var jumpYVel = sqrt(2 * g * stats.verticalJump)
+		var jumpYVel = sqrt(2 * g * stats.vertical_jump)
 		jumpTime = jumpYVel / g
 
 		timeTillJumpPeak = runupTime + jumpTime
@@ -292,7 +292,7 @@ func ReEvaluateState():
 			rb.freeze = true
 			position.y = 0
 			ReEvaluateState()
-			Console.AddNewLine("recursive reevaluate: " + stats.lastName, Color.BLACK)
+			Console.AddNewLine("recursive reevaluate: " + stats.last_name, Color.BLACK)
 
 func WaitThenTransition(passAdmirationTime:float):
 	await get_tree().create_timer(passAdmirationTime).timeout

@@ -9,9 +9,9 @@ var middleBlocker:Athlete
 func Enter(team:TeamNode):
 	nameOfState = "Defend"
 	for athlete:Athlete in team.courtPlayerNodes:
-#		print(player.stats.lastName)
+#		print(player.stats.last_name)
 #		if player.rb.freeze:
-#			print(player.stats.lastName + "Changing")
+#			print(player.stats.last_name + "Changing")
 		if athlete.FrontCourt():
 			if athlete.stateMachine.currentState != athlete.blockState:
 				athlete.stateMachine.SetCurrentState(athlete.blockState)
@@ -38,7 +38,7 @@ func Enter(team:TeamNode):
 #		team.oppositeHitter.moveTarget = team.CheckIfFlipped(Vector3(5.5, 0, -2.2))
 		team.outsideFront.moveTarget = team.CheckIfFlipped(Vector3(0.5, 0, 3))
 	else:
-		if team.data.markUndoChangesToRoles:
+		if team.data.mark_undo_changes_to_roles:
 			team.oppositeHitter.moveTarget = team.CheckIfFlipped(Vector3(0.5, 0, 3))
 			team.outsideFront.moveTarget = team.CheckIfFlipped(Vector3(0.5, 0, -3))
 		else:
@@ -49,7 +49,7 @@ func Enter(team:TeamNode):
 
 
 
-	if otherTeam.data.markUndoChangesToRoles:
+	if otherTeam.data.mark_undo_changes_to_roles:
 		leftSideBlocker.blockState.blockingTarget = otherTeam.outsideFront
 		rightSideBlocker.blockState.blockingTarget = otherTeam.oppositeHitter
 	else:
@@ -60,7 +60,7 @@ func Enter(team:TeamNode):
 	team.middleFront.blockState.blockingTarget = otherTeam.middleFront
 
 func Update(team:TeamNode):
-	if team.data.isHuman:
+	if team.data.is_human:
 
 		#print("defend" + str(randf()))
 		if Input.is_key_pressed(KEY_LEFT):
@@ -87,7 +87,7 @@ func CacheBlockers(team:TeamNode):
 		rightSideBlocker = team.setter
 		leftSideBlocker = team.outsideFront
 	else:
-		if team.data.markUndoChangesToRoles:
+		if team.data.mark_undo_changes_to_roles:
 			rightSideBlocker = team.outsideFront
 			leftSideBlocker = team.oppositeHitter
 		else:
@@ -148,7 +148,7 @@ func ReactToSet(team:TeamNode):
 		leftSideBlocker.blockState.internalBlockState = leftSideBlocker.blockState.InternalBlockState.Preparing
 		leftSideBlocker.blockState.blockingTarget = otherTeam.chosenSpiker
 
-		if team.data.isHuman:
+		if team.data.is_human:
 			if otherTeam.setTarget.target.z >= 0:
 				leftSideBlocker.moveTarget = Vector3(0.5, 0, min(4.25, otherTeam.chosenSpiker.setRequest.target.z))
 			else:
@@ -171,7 +171,7 @@ func ReactToSet(team:TeamNode):
 		rightSideBlocker.blockState.blockingTarget = otherTeam.chosenSpiker
 		rightSideBlocker.blockState.internalBlockState = rightSideBlocker.blockState.InternalBlockState.Preparing
 
-		if team.data.isHuman:
+		if team.data.is_human:
 			if otherTeam.setTarget.target.z <= 0:
 				rightSideBlocker.moveTarget = Vector3(0.5, 0, max(-4.25, otherTeam.chosenSpiker.setRequest.target.z))
 			else:
@@ -195,7 +195,7 @@ func ReactToSet(team:TeamNode):
 		team.middleFront.blockState.blockingTarget = otherTeam.chosenSpiker
 		team.middleFront.blockState.internalBlockState = team.middleFront.blockState.InternalBlockState.Preparing
 
-		if team.data.isHuman:
+		if team.data.is_human:
 			team.middleFront.moveTarget = Vector3(0.5, 0, clamp(otherTeam.setTarget.target.z, rightSideBlocker.moveTarget.z + 0.75, leftSideBlocker.moveTarget.z - 0.75))
 		else:
 			team.middleFront.moveTarget = Vector3(-0.5, 0, clamp(otherTeam.setTarget.target.z, leftSideBlocker.moveTarget.z + 0.75, rightSideBlocker.moveTarget.z - 0.75))

@@ -34,7 +34,7 @@ func choose_setter(team_match_data: TeamMatchData = null, _rng: RandomNumberGene
 func setter_rotation_position(team_match_data: TeamMatchData) -> int:
 	var setter: AthleteData = choose_setter(team_match_data)
 	if setter != null:
-		return int(clamp(setter.rotationPosition, 1, 6))
+		return int(clamp(setter.rotation_position, 1, 6))
 	return 1
 
 ## The spot the setter releases to. It sits at the reception target, shaded towards
@@ -47,7 +47,7 @@ func setter_window_local(team_match_data: TeamMatchData, athlete: AthleteData) -
 		z_bias = -0.55
 	elif setter_rotation in [4, 5]:
 		z_bias = 0.55
-	elif athlete != null and int(athlete.rotationPosition) <= 3:
+	elif athlete != null and int(athlete.rotation_position) <= 3:
 		z_bias = -0.25
 	else:
 		z_bias = 0.25
@@ -61,7 +61,7 @@ func setting_preference_weight_for_attacker(attacker: AthleteData, team_match_da
 		return 1.0
 
 	var weight: float = 1.0
-	var is_front_row := CourtCoordinateSystem.is_front_court(attacker.rotationPosition)
+	var is_front_row := CourtCoordinateSystem.is_front_court(attacker.rotation_position)
 	weight *= team_strategy.prefer_front_court_sets if is_front_row else team_strategy.prefer_back_court_sets
 
 	# The kind of attacker the role makes them (M5f): middles, pins, or neither.

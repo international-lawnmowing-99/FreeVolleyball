@@ -17,7 +17,7 @@ var block: TeamBlockStrategy
 var setter: AthleteData
 
 func before_each() -> void:
-	team_data = F.team(F.FIVE_ONE, {0: {"block": 90.0, "blockHeight": 3.3}})
+	team_data = F.team(F.FIVE_ONE, {0: {"block": 90.0, "block_height": 3.3}})
 	var system := team_data.active_system
 	var setter_role := system.role_for_slot(0)
 	setter_role.block_lane = Role.Lane.MIDDLE
@@ -47,34 +47,34 @@ func _plan() -> Dictionary:
 func test_setter_blocks_middle_whenever_in_the_front_row() -> void:
 	var front_rotations := 0
 	for _rotation in range(6):
-		if CourtCoordinateSystem.is_front_court(setter.rotationPosition):
+		if CourtCoordinateSystem.is_front_court(setter.rotation_position):
 			front_rotations += 1
 			check_eq(block.block_phase_local(setter, tmd), block.BLOCK_START_BY_ROLE["middle_front"],
-				"setter in %d starts at the middle of the net" % setter.rotationPosition)
+				"setter in %d starts at the middle of the net" % setter.rotation_position)
 			check_eq(tmd.strategy.phase_local_target(setter, tmd, "block"), block.BLOCK_START_BY_ROLE["middle_front"])
 			var plan := _plan()
 			var middle_lane: Array = plan.lane_assignments["middle"]
-			check_eq(middle_lane[0].athlete, setter, "the setter is first in line for the middle (setter in %d)" % setter.rotationPosition)
+			check_eq(middle_lane[0].athlete, setter, "the setter is first in line for the middle (setter in %d)" % setter.rotation_position)
 			# Whoever stands in 3 blocks on the setter's own side.
-			var setter_side: String = {4: "left_front", 3: "middle_front", 2: "right_front"}[setter.rotationPosition]
+			var setter_side: String = {4: "left_front", 3: "middle_front", 2: "right_front"}[setter.rotation_position]
 			var in_three := F.at(tmd, 3)
 			if in_three != setter:
 				check_eq(block.block_phase_local(in_three, tmd), block.BLOCK_START_BY_ROLE[setter_side],
-					"the player in 3 swaps with the setter (setter in %d)" % setter.rotationPosition)
+					"the player in 3 swaps with the setter (setter in %d)" % setter.rotation_position)
 			# Three different block spots, one per lane.
 			var spots := {}
 			for player in tmd.court_players:
-				if CourtCoordinateSystem.is_front_court(player.rotationPosition):
+				if CourtCoordinateSystem.is_front_court(player.rotation_position):
 					spots[block.block_phase_local(player, tmd)] = true
-			check_eq(spots.size(), 3, "no two blockers share a spot (setter in %d)" % setter.rotationPosition)
+			check_eq(spots.size(), 3, "no two blockers share a spot (setter in %d)" % setter.rotation_position)
 		tmd.rotate_on_sideout()
 	check_eq(front_rotations, 3)
 
 func test_setter_defends_left_back_whenever_in_the_back_row() -> void:
 	for _rotation in range(6):
-		if not CourtCoordinateSystem.is_front_court(setter.rotationPosition):
+		if not CourtCoordinateSystem.is_front_court(setter.rotation_position):
 			check_eq(block.block_phase_local(setter, tmd), block.BACKCOURT_DEFENCE_BY_ROTATION[5],
-				"setter in %d digs left back" % setter.rotationPosition)
+				"setter in %d digs left back" % setter.rotation_position)
 			var plan := _plan()
 			check(plan.backcourt.map(func(entry): return entry.athlete).has(setter))
 			check_eq(block.defensive_plan_local_target(setter, -1.0, plan, tmd), block.BACKCOURT_DEFENCE_BY_ROTATION[5])
@@ -82,7 +82,7 @@ func test_setter_defends_left_back_whenever_in_the_back_row() -> void:
 
 func test_the_setter_is_the_blocker_chosen_against_a_middle_attack() -> void:
 	# Setter in 2, blocking the middle by role.
-	while setter.rotationPosition != 2:
+	while setter.rotation_position != 2:
 		tmd.rotate_on_sideout()
 	# A quick attack at the middle of the net, from the other side.
 	var attack := {"contact_position": Vector3(0.5, 3.0, 0.0), "attack_lane": "middle"}
@@ -92,7 +92,7 @@ func test_default_setter_is_unchanged() -> void:
 	var plain := F.match_data(F.team())
 	var plain_block := plain.strategy.block_strategy
 	var plain_setter := plain.court_players[0]
-	while plain_setter.rotationPosition != 2:
+	while plain_setter.rotation_position != 2:
 		plain.rotate_on_sideout()
 	check_eq(plain_block.block_phase_local(plain_setter, plain), plain_block.BLOCK_START_BY_ROLE["right_front"])
 
@@ -101,13 +101,13 @@ func test_a_match_plays_with_the_flexible_setter() -> void:
 	rng.seed = 5
 	var names: Array[String] = ["Ana", "Bea"]
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, names, names)
 	team_a.active_system.role_for_slot(0).block_lane = Role.Lane.MIDDLE
 	team_a.active_system.role_for_slot(0).defensive_slot = Role.DefensiveSlot.LEFT
-	team_a.teamStrategy.configure_system(team_a.active_system)
+	team_a.team_strategy.configure_system(team_a.active_system)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, names, names)
 	var sim := MatchSimulation.new(team_a, team_b, 6)
 	for _i in range(40):

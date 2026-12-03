@@ -52,12 +52,12 @@ func test_load_lowers_effective_ratings_on_the_match_copy_only() -> void:
 	var tired := sim.match_data_for_slot("a").court_players[2]
 	var fresh := sim.match_data_for_slot("a").court_players[3]
 	var base_spike := tired.spike
-	var base_reach := tired.spikeHeight
+	var base_reach := tired.spike_height
 	var fresh_spike := fresh.spike
 	sim.condition_tracker.set_starting_load({MatchStatsRecorder.athlete_key(tired): 250.0})
 	sim.condition_tracker.apply_before_rally(sim)
 	check(tired.spike < base_spike * 0.95, "a heavily loaded athlete jumps and hits worse")
-	check(tired.spikeHeight < base_reach and tired.spikeHeight > base_reach - 1.0, "reach shrinks with the jump, not to nothing")
+	check(tired.spike_height < base_reach and tired.spike_height > base_reach - 1.0, "reach shrinks with the jump, not to nothing")
 	check(is_equal_approx(fresh.spike, fresh_spike), "a fresh athlete at 0-0 plays at base")
 	check_eq(_spikes(team_a), club_spikes, "the club's athletes are untouched")
 
@@ -140,21 +140,21 @@ func test_ai_brings_a_rested_starter_back() -> void:
 
 func _spikes(team: TeamData) -> Array[float]:
 	var values: Array[float] = []
-	for athlete in team.matchPlayers:
+	for athlete in team.match_players:
 		values.append(athlete.spike)
 	return values
 
 ## Every player the same, so a tired starter is clearly worse than the bench.
 func _equalise(team: TeamData) -> void:
-	for athlete in team.matchPlayers:
+	for athlete in team.match_players:
 		for field in [&"serve", &"reception", &"block", &"set", &"spike", &"dump"]:
 			athlete[field] = 60.0
 		athlete.stamina = 0.5
-		athlete.gameRead = 0.8
+		athlete.game_read = 0.8
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES)

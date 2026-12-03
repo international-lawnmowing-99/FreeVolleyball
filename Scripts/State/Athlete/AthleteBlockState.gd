@@ -32,7 +32,7 @@ func Enter(athlete:Athlete):
 	#athlete.debug2.visible = true
 	nameOfState="Block"
 	athlete.animTree.set("parameters/state/transition_request", "moving")
-	var jumpYVel = sqrt(2 * athlete.g * athlete.stats.verticalJump)
+	var jumpYVel = sqrt(2 * athlete.g * athlete.stats.vertical_jump)
 	jumpTime =  jumpYVel / athlete.g
 	internalBlockState = InternalBlockState.Watching
 
@@ -61,8 +61,8 @@ func Update(athlete:Athlete):
 		athlete.leftIKTarget.global_transform.origin = athlete.model.position + athlete.model.transform.basis.x/4.0 + Vector3.UP * 2 + athlete.model.transform.basis.z * 2
 		athlete.rightIKTarget.global_transform.origin = athlete.model.position + - athlete.model.transform.basis.x/4.0 + Vector3.UP * 2 + athlete.model.transform.basis.z * 2
 
-#		if athlete.team.data.isHuman && athlete == athlete.team.middleFront:
-#			Console.AddNewLine(blockingTarget.stats.lastName + " blocking target")
+#		if athlete.team.data.is_human && athlete == athlete.team.middleFront:
+#			Console.AddNewLine(blockingTarget.stats.last_name + " blocking target")
 
 #		athlete.leftIK.interpolation = lerp(athlete.leftIK.interpolation, 1.0, athlete.myDelta)
 #		athlete.rightIK.interpolation = lerp(athlete.rightIK.interpolation, 1.0, athlete.myDelta)
@@ -83,12 +83,12 @@ func Update(athlete:Athlete):
 				#Perhaps adding a random offset would make this look less choreographed...
 				var timeFromSpikeToNet =  blockingTarget.setRequest.target.distance_to(athlete.moveTarget + Vector3.UP * blockingTarget.setRequest.target.y)/(100.0/3.6)
 				if athlete.rb.freeze && blockingTarget.spikeState.CalculateTimeTillSpike(blockingTarget) + timeFromSpikeToNet <= jumpTime:
-					Console.AddNewLine(athlete.stats.lastName + " jumps to block (commit)")
+					Console.AddNewLine(athlete.stats.last_name + " jumps to block (commit)")
 					internalBlockState = InternalBlockState.Jump
 
 					athlete.rb.freeze = false
 					athlete.rb.gravity_scale = 1
-					athlete.rb.linear_velocity = Maths.FindWellBehavedParabola(athlete.position, athlete.position, athlete.stats.verticalJump)
+					athlete.rb.linear_velocity = Maths.FindWellBehavedParabola(athlete.position, athlete.position, athlete.stats.vertical_jump)
 					athlete.stats.freshness -= 1/athlete.stats.stamina/300
 
 			InternalBlockState.Jump:
@@ -142,7 +142,7 @@ func Exit(athlete:Athlete):
 	pass
 
 func ConfirmCommitBlock(athlete:Athlete, otherTeam:TeamNode):
-	#	Console.AddNewLine(athlete.stats.lastName + " reconsidering whether to commit block, along with several other life choices")
+	#	Console.AddNewLine(athlete.stats.last_name + " reconsidering whether to commit block, along with several other life choices")
 	# If I'm commit blocking and the ball is passed, check the following to
 	# see if I can ignore my commit target:
 	# Is the ball too far from the net?
@@ -151,7 +151,7 @@ func ConfirmCommitBlock(athlete:Athlete, otherTeam:TeamNode):
 	# Balance personal embarassment at leaving the net undefended against maximising
 	# defensive expected value of reacting to the other options that are now more likely
 
-	if otherTeam.receptionTarget.x * otherTeam.flip > athlete.team.data.teamStrategy.maxCommitDistanceFromNet:
+	if otherTeam.receptionTarget.x * otherTeam.flip > athlete.team.data.team_strategy.max_commit_distance_from_net:
 		isCommitBlocking = false
 		Console.AddNewLine("The set will take place too far from the net for our tastes")
 		return

@@ -94,7 +94,7 @@ func _submit_planned(sim: MatchSimulation) -> void:
 func _sim() -> MatchSimulation:
 	var rules := RulesProfile.fivb_senior_event(RulesProfile.Gender.MEN)
 	var team_a := _team("Alpha", 41)
-	team_a.isHuman = true
+	team_a.is_human = true
 	var sim := MatchSimulation.new(team_a, _team("Bravo", 141), 41, null, rules)
 	sim.team_a_initial_side = -1.0
 	return sim
@@ -107,7 +107,7 @@ func _hashing() -> HashingContext:
 func _record(point: Dictionary) -> Dictionary:
 	var event: Dictionary = point.get("score_event", {}).duplicate()
 	if event.get("winner") is TeamData:
-		event["winner"] = event["winner"].teamName
+		event["winner"] = event["winner"].team_name
 	return {
 		"rally": point.get("rally_number", 0),
 		"winner": point.get("point_winner_name", ""),
@@ -132,7 +132,7 @@ func _applied_types(sim: MatchSimulation) -> Dictionary:
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES, 14)

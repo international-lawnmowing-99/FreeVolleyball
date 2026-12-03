@@ -20,7 +20,7 @@ func _ready():
 func _on_accept_button_pressed():
 	if teamChoice.ValidChoice():
 		var team:TeamData = gameWorld.GetTeam(teamChoice.choiceState, teamChoice.clubOrInternationalMode)
-		$ColourRect/Popup/VSplitContainer/PopupLabel.text = "You have chosen " + team.teamName + ". Do you accept this binding choice that will haunt your destiny forever?"
+		$ColourRect/Popup/VSplitContainer/PopupLabel.text = "You have chosen " + team.team_name + ". Do you accept this binding choice that will haunt your destiny forever?"
 		$ColourRect/Popup.popup()
 		pass
 
@@ -55,8 +55,8 @@ func _on_cancel_button_pressed():
 func _on_random_button_pressed():
 	GlobalVariables.savedGam.isClubOrInternational = (randi()%2 + 1) as Enums.ClubOrInternational
 
-	var playerChoiceState:PlayerChoiceState = PlayerChoiceState.new(gameWorld)
-	playerChoiceState = playerChoiceState.ChooseRandom(gameWorld, GlobalVariables.savedGam.isClubOrInternational)
-	GlobalVariables.savedGam.myTeamChoiceState = playerChoiceState
+	var player_choice_state:PlayerChoiceState = PlayerChoiceState.new(gameWorld)
+	player_choice_state = player_choice_state.ChooseRandom(gameWorld, GlobalVariables.savedGam.isClubOrInternational)
+	GlobalVariables.savedGam.myTeamChoiceState = player_choice_state
 
-	teamChoice.DisplayNewChoiceState(playerChoiceState, GlobalVariables.savedGam.isClubOrInternational)
+	teamChoice.DisplayNewChoiceState(player_choice_state, GlobalVariables.savedGam.isClubOrInternational)

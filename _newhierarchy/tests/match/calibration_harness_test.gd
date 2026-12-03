@@ -8,11 +8,11 @@ func test_strength_gap_is_set_exactly() -> void:
 	rng.seed = 5
 	var strong := CalibrationHarness._make_team("S", rng)
 	var weak := CalibrationHarness._make_team("W", rng)
-	var lineup_before := strong.courtPlayers.duplicate()
+	var lineup_before := strong.court_players.duplicate()
 	CalibrationHarness.set_strength_gap(strong, weak, 12.0)
 	check(is_equal_approx(CalibrationHarness.team_strength(strong) - CalibrationHarness.team_strength(weak), 12.0),
 		"gap is exact")
-	check_eq(strong.courtPlayers, lineup_before, "shift leaves the lineup alone")
+	check_eq(strong.court_players, lineup_before, "shift leaves the lineup alone")
 
 func test_configure_parses_flags() -> void:
 	var harness := CalibrationHarness.new()

@@ -13,7 +13,7 @@ class_name PassingStatsRow
 
 func UpdateRowDisplay(rowNumber, athlete:Athlete, setsExamined:Array[int] = [1,1,1,1,1]):
 	recordNumberLabel.text = str(rowNumber)
-	playerNameLabel.text = athlete.stats.firstName + " " + athlete.stats.lastName
+	playerNameLabel.text = athlete.stats.first_name + " " + athlete.stats.last_name
 
 	var attempts:int = 0
 	var perfect:int = 0

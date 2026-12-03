@@ -20,7 +20,7 @@ var _last_team_a_side: float = 0.0
 
 func _init(sim: MatchSimulation = null) -> void:
 	if sim != null:
-		timeline.team_names = {"a": sim.team_a.teamName, "b": sim.team_b.teamName}
+		timeline.team_names = {"a": sim.team_a.team_name, "b": sim.team_b.team_name}
 
 ## The start of a set: the coin toss (first set and deciding set), the change of ends
 ## otherwise, and both lineups. Called at the end of the set break.
@@ -46,7 +46,7 @@ func record_set_start(sim: MatchSimulation) -> void:
 		var six: Array = []
 		var names := {}
 		for athlete in match_data.court_players + match_data.bench_players:
-			names[MatchStatsRecorder.athlete_key(athlete)] = "%s %s" % [athlete.firstName, athlete.lastName]
+			names[MatchStatsRecorder.athlete_key(athlete)] = "%s %s" % [athlete.first_name, athlete.last_name]
 		for athlete in match_data.court_players:
 			six.append(MatchStatsRecorder.athlete_key(athlete))
 		var liberos: Array = []
@@ -248,9 +248,9 @@ static func _touch_details(outcome: AttemptOutcome) -> Dictionary:
 	return details
 
 static func _slot_of_name(sim: MatchSimulation, team_name: String) -> String:
-	if team_name == sim.team_a.teamName:
+	if team_name == sim.team_a.team_name:
 		return "a"
-	if team_name == sim.team_b.teamName:
+	if team_name == sim.team_b.team_name:
 		return "b"
 	return ""
 

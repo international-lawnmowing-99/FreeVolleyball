@@ -54,7 +54,7 @@ static func serve_positions(team_match_data: TeamMatchData, team_side: float, se
 		var world: Vector3 = team_match_data.get_phase_position_for_player(
 			athlete, "serve_hit" if serving else "receive", team_side,
 			athlete if serving and athlete == server else null, serving and athlete == server)
-		positions[int(athlete.rotationPosition)] = CourtGeometry.to_team_relative(world, team_side)
+		positions[int(athlete.rotation_position)] = CourtGeometry.to_team_relative(world, team_side)
 	return positions
 
 ## The faults of a team as it lines up for this serve (the server exempt).

@@ -1,10 +1,10 @@
 extends Control
 class_name PlayerStatsRow
 
-@onready var firstName:Label = $AllItems/FirstName
-@onready var lastName:Label = $AllItems/LastName
-@onready var spikeHeight:Label = $AllItems/SpikeHeight
-@onready var blockHeight:Label = $AllItems/BlockHeight
+@onready var first_name:Label = $AllItems/FirstName
+@onready var last_name:Label = $AllItems/LastName
+@onready var spike_height:Label = $AllItems/SpikeHeight
+@onready var block_height:Label = $AllItems/BlockHeight
 @onready var serve:Label = $AllItems/Serve
 @onready var spike:Label = $AllItems/Spike
 @onready var receive:Label = $AllItems/Receive
@@ -19,10 +19,10 @@ var clubOrInternational:Enums.ClubOrInternational = Enums.ClubOrInternational.No
 
 func DisplayPlayer(_athlete:AthleteStats):
 	athlete = _athlete
-	firstName.text = athlete.firstName
-	lastName.text = athlete.lastName
-	spikeHeight.text = str(int(athlete.spikeHeight * 100))
-	blockHeight.text = str(int(athlete.blockHeight * 100))
+	first_name.text = athlete.first_name
+	last_name.text = athlete.last_name
+	spike_height.text = str(int(athlete.spike_height * 100))
+	block_height.text = str(int(athlete.block_height * 100))
 	serve.text = str(int(athlete.serve))
 	spike.text = str(int(athlete.spike))
 	receive.text = str(int(athlete.reception))

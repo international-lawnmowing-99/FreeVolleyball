@@ -46,10 +46,10 @@ func _play(seed_value: int, team_a_side: float) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
 	sim.team_a_initial_side = team_a_side
@@ -87,7 +87,7 @@ func _play(seed_value: int, team_a_side: float) -> Dictionary:
 func _plain_score_event(score_event: Dictionary) -> Dictionary:
 	var plain := score_event.duplicate()
 	if plain.get("winner") is TeamData:
-		plain["winner"] = (plain["winner"] as TeamData).teamName
+		plain["winner"] = (plain["winner"] as TeamData).team_name
 	return plain
 
 ## Readable text for a rally record, used only to point at the first difference
@@ -120,11 +120,11 @@ func _serialise(value: Variant) -> String:
 func _object_label(obj: Object) -> String:
 	if obj == null:
 		return "null"
-	for property in ["teamName", "display_name", "name"]:
+	for property in ["team_name", "display_name", "name"]:
 		if property in obj:
 			return "<%s %s>" % [obj.get_class(), str(obj.get(property))]
-	if "firstName" in obj:
-		return "<athlete %s %s>" % [obj.get("firstName"), obj.get("lastName")]
+	if "first_name" in obj:
+		return "<athlete %s %s>" % [obj.get("first_name"), obj.get("last_name")]
 	return "<%s>" % obj.get_class()
 
 func _report_first_difference(first: Array[Dictionary], second: Array[Dictionary], seed_value: int) -> void:

@@ -11,9 +11,9 @@ static func build(ctx: RallyState) -> Dictionary:
 	replay["keyframes"] = keyframes
 	replay["summary"] = {
 		"rally_number": ctx.rally_number,
-		"serving_team_name": ctx.serving_team.teamName if ctx.serving_team != null else "",
-		"receiving_team_name": ctx.receiving_team.teamName if ctx.receiving_team != null else "",
-		"point_winner_name": ctx.point_winner.teamName if ctx.point_winner != null else "",
+		"serving_team_name": ctx.serving_team.team_name if ctx.serving_team != null else "",
+		"receiving_team_name": ctx.receiving_team.team_name if ctx.receiving_team != null else "",
+		"point_winner_name": ctx.point_winner.team_name if ctx.point_winner != null else "",
 		"keyframe_count": keyframes.size(),
 		"touch_count": ctx.touch_count,
 		"has_stub_data": true
@@ -73,7 +73,7 @@ static func _build_setup_keyframe(ctx: RallyState) -> Dictionary:
 	var ball_position := Vector3(serving_side * (CourtGeometry.HALF_LENGTH + 0.8), DEFAULT_BALL_CONTACT_HEIGHT, 0.0)
 	if highlighted_server != null and ctx.serving_team_match_data != null:
 		var tracking_key := "%s::%s" % [
-			ctx.serving_team.teamName if ctx.serving_team != null else "",
+			ctx.serving_team.team_name if ctx.serving_team != null else "",
 			ctx.serving_team_match_data.player_key_for_athlete(highlighted_server)
 		]
 		var server_tracking: Dictionary = ctx.initial_player_tracking_states.get(tracking_key, {})
@@ -153,7 +153,7 @@ static func _build_terminal_stub_keyframe(ctx: RallyState) -> Dictionary:
 		"focus": {
 			"actor_name": "",
 			"action": "point_end",
-			"result": ctx.point_winner.teamName if ctx.point_winner != null else ""
+			"result": ctx.point_winner.team_name if ctx.point_winner != null else ""
 		},
 		"stub_flags": [
 			"terminal_replay_stub"
@@ -170,7 +170,7 @@ static func _select_animation(previous_animation: Dictionary, target_animation: 
 static func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return "Unknown Athlete"
-	return "%s %s" % [athlete.firstName, athlete.lastName]
+	return "%s %s" % [athlete.first_name, athlete.last_name]
 
 static func _vector3_to_dict(value: Vector3) -> Dictionary:
 	return {

@@ -9,13 +9,13 @@ func Enter(athlete:Athlete):
 
 		athlete.moveTarget = (athlete.team.setTarget.target + athlete.position) /2
 		athlete.moveTarget.y = 0
-		if athlete.team.data.isHuman:
+		if athlete.team.data.is_human:
 			athlete.moveTarget.x = max(athlete.moveTarget.x, 0.5)
 		else:
 			athlete.moveTarget.x = min(athlete.moveTarget.x, -0.5)
 
 		if athlete == athlete.team.chosenSpiker:
-			Console.AddNewLine(athlete.stats.lastName)
+			Console.AddNewLine(athlete.stats.last_name)
 	else:
 		pass
 #		print("no set target")

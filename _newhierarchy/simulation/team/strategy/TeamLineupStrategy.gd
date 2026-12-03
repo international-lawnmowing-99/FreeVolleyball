@@ -81,8 +81,8 @@ func _primary_setters(six: Array[AthleteData], team_match_data: TeamMatchData) -
 	return setters
 
 func _default_six() -> Array[AthleteData]:
-	var team_data: TeamData = team_strategy.teamData
-	return team_data.courtPlayers if not team_data.courtPlayers.is_empty() else team_data.matchPlayers.slice(0, 6)
+	var team_data: TeamData = team_strategy.team_data
+	return team_data.court_players if not team_data.court_players.is_empty() else team_data.match_players.slice(0, 6)
 
 ## The six from `players` who together fit the team's system best, in slot order.
 ## Fewer than six players are returned unchanged.

@@ -24,17 +24,17 @@ var isTeamBSelected = false
 
 
 func Init():
-	teamAButton.text = mm.teamA.data.teamName
-	teamBButton.text = mm.teamB.data.teamName
+	teamAButton.text = mm.teamA.data.team_name
+	teamBButton.text = mm.teamB.data.team_name
 
-	teamAPlayersCount = mm.teamA.data.matchPlayers.size()
-	teamBPlayersCount = mm.teamB.data.matchPlayers.size()
+	teamAPlayersCount = mm.teamA.data.match_players.size()
+	teamBPlayersCount = mm.teamB.data.match_players.size()
 
-	for lad in mm.teamA.data.matchPlayers:
+	for lad in mm.teamA.data.match_players:
 		var newRow = statsRow.instantiate()
 		rowHolder.add_child(newRow)
 
-	for lad in mm.teamB.data.matchPlayers:
+	for lad in mm.teamB.data.match_players:
 		var newRow = statsRow.instantiate()
 		rowHolder.add_child(newRow)
 

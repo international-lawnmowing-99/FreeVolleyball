@@ -63,14 +63,14 @@ func _on_generate_world_button_pressed() -> void:
 	director.generate_game_world(simulation_world)
 
 	var team_a := TeamData.new()
-	team_a.teamName = "Alpha"
-	team_a.Populate(PlayerChoiceState.new(), ["Cameron"], ["Borgas"])
+	team_a.team_name = "Alpha"
+	team_a.populate(PlayerChoiceState.new(), ["Cameron"], ["Borgas"])
 	_prefix_generated_player_names(team_a)
 	team_a.select_starting_lineup()
 
 	var team_b := TeamData.new()
-	team_b.teamName = "Bravo"
-	team_b.Populate(PlayerChoiceState.new(), ["Tiglath-Pileser"], ["III"])
+	team_b.team_name = "Bravo"
+	team_b.populate(PlayerChoiceState.new(), ["Tiglath-Pileser"], ["III"])
 	_prefix_generated_player_names(team_b)
 	team_b.select_starting_lineup()
 
@@ -102,9 +102,9 @@ func _on_play_point_button_pressed() -> void:
 	var score_event: Dictionary = result["score_event"]
 	var summary := "Point played"
 	if score_event["type"] == "set_over":
-		summary = "Set over: %s" % score_event["winner"].teamName
+		summary = "Set over: %s" % score_event["winner"].team_name
 	elif score_event["type"] == "match_over":
-		summary = "Match over: %s" % score_event["winner"].teamName
+		summary = "Match over: %s" % score_event["winner"].team_name
 
 	_refresh_status_text(summary)
 
@@ -126,9 +126,9 @@ func _on_play_set_button_pressed() -> void:
 	var ending_event: Dictionary = result["ending_event"]
 	var summary := "Set %d completed (%d rallies)" % [result["set_number"], result["rallies_played"]]
 	if ending_event["type"] == "match_over":
-		summary = "Match over: %s" % ending_event["winner"].teamName
+		summary = "Match over: %s" % ending_event["winner"].team_name
 	elif ending_event["type"] == "set_over":
-		summary = "Set %d over: %s" % [result["set_number"], ending_event["winner"].teamName]
+		summary = "Set %d over: %s" % [result["set_number"], ending_event["winner"].team_name]
 
 	_refresh_status_text(summary)
 
@@ -155,9 +155,9 @@ func _on_next_rally_step_button_pressed() -> void:
 		var score_event: Dictionary = point_result["score_event"]
 		var summary := "Rally step complete"
 		if score_event["type"] == "set_over":
-			summary = "Set over: %s" % score_event["winner"].teamName
+			summary = "Set over: %s" % score_event["winner"].team_name
 		elif score_event["type"] == "match_over":
-			summary = "Match over: %s" % score_event["winner"].teamName
+			summary = "Match over: %s" % score_event["winner"].team_name
 		else:
 			summary = "Point played"
 		_refresh_status_text(summary)
@@ -195,15 +195,15 @@ func _refresh_status_text(prefix: String) -> void:
 
 
 	if sim.serving_team != null:
-		serving_team_name = sim.serving_team.teamName
+		serving_team_name = sim.serving_team.team_name
 		var server: AthleteData = sim.get_current_server()
 		if server != null:
-			server_name = "%s %s" % [server.firstName, server.lastName]
+			server_name = "%s %s" % [server.first_name, server.last_name]
 
 	status_label.text = "%s\nSets %s %d - %s %d\nPoints %s %d - %s %d\nServing: %s\nServer: %s\nRallies: %d" % [
 		prefix,
-		sim.team_a.teamName, sets_a, sim.team_b.teamName, sets_b,
-		sim.team_a.teamName, points_a, sim.team_b.teamName, points_b,
+		sim.team_a.team_name, sets_a, sim.team_b.team_name, sets_b,
+		sim.team_a.team_name, points_a, sim.team_b.team_name, points_b,
 		serving_team_name, server_name,
 		sim.rally_number
 	]
@@ -492,7 +492,7 @@ func _select_option_for_value(button: OptionButton, entries: Array, value: Varia
 func _alpha_strategy():
 	if sim == null or sim.team_a == null:
 		return null
-	return sim.team_a.teamStrategy
+	return sim.team_a.team_strategy
 
 func _describe_alpha_strategy(strategy) -> String:
 	var setter_system_name := "One Setter"
@@ -572,6 +572,6 @@ func _on_block_commit_selected(index: int) -> void:
 	_refresh_strategy_ui()
 
 func _prefix_generated_player_names(team: TeamData) -> void:
-	for i in range(team.matchPlayers.size()):
-		var athlete: AthleteData = team.matchPlayers[i]
-		athlete.firstName = "[%d] %s" % [i + 1, athlete.firstName]
+	for i in range(team.match_players.size()):
+		var athlete: AthleteData = team.match_players[i]
+		athlete.first_name = "[%d] %s" % [i + 1, athlete.first_name]

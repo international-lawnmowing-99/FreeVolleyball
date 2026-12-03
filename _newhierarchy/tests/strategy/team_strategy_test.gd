@@ -11,7 +11,7 @@ var strategy: TeamStrategy
 func before_each() -> void:
 	team_data = F.team()
 	tmd = F.match_data(team_data)
-	strategy = team_data.teamStrategy
+	strategy = team_data.team_strategy
 
 func test_each_module_is_wired_to_its_team_strategy() -> void:
 	for module in [strategy.lineup_strategy, strategy.serve_strategy, strategy.receive_strategy,
@@ -21,7 +21,7 @@ func test_each_module_is_wired_to_its_team_strategy() -> void:
 func test_players_come_from_the_match_data_when_given() -> void:
 	tmd.rotate_on_sideout()
 	check_eq(strategy.players_for(tmd), tmd.court_players)
-	check_eq(strategy.players_for(null), team_data.courtPlayers)
+	check_eq(strategy.players_for(null), team_data.court_players)
 
 func test_phase_targets_come_from_the_owning_module() -> void:
 	var server := F.at(tmd, 1)

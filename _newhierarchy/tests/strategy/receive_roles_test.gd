@@ -15,7 +15,7 @@ var receive: TeamReceiveStrategy
 func before_each() -> void:
 	team_data = F.team(F.FIVE_ONE)
 	tmd = F.match_data(team_data)
-	receive = team_data.teamStrategy.receive_strategy
+	receive = team_data.team_strategy.receive_strategy
 
 ## A match-only change to the role of whoever stands in `rotation_position`.
 func _change(rotation_position: int, changes: Dictionary) -> AthleteData:
@@ -70,7 +70,7 @@ func test_non_receivers_prepare_as_their_role_says() -> void:
 	# stays back like a libero.
 	var middle := _change(3, {"receive_preparation": Role.Preparation.SET_SECOND_BALL})
 	var opposite := _change(4, {"receive_preparation": Role.Preparation.NONE})
-	var strategy := team_data.teamStrategy
+	var strategy := team_data.team_strategy
 	check_eq(strategy.receive_transition_local(tmd, middle, 1.0), strategy.setting_strategy.setter_window_local(tmd, middle))
 	check_eq(strategy.receive_transition_local(tmd, opposite, 1.0), strategy.block_strategy.backcourt_defence_local(opposite))
 	check_eq(PlayerMovementPlanner._receive_preparation(tmd, middle), Role.Preparation.SET_SECOND_BALL)

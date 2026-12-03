@@ -54,7 +54,7 @@ func test_server_contacts_near_the_end_line() -> void:
 	# check who served.
 	var sim := _sim(32)
 	for _i in range(20):
-		var serving_team_name: String = sim.serving_team.teamName
+		var serving_team_name: String = sim.serving_team.team_name
 		var point: Dictionary = sim.play_point()
 		var snapshots: Array = point.get("replay", {}).get("context_snapshots", [])
 		if snapshots.is_empty():
@@ -75,9 +75,9 @@ func _sim(seed_value: int) -> MatchSimulation:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	return MatchSimulation.new(team_a, team_b, seed_value)

@@ -139,7 +139,7 @@ func test_a_round_robin_with_the_match_engine() -> void:
 	var teams_by_id := {}
 	for i in range(3):
 		var team := TeamData.new()
-		team.teamName = "Club %d" % i
+		team.team_name = "Club %d" % i
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 700 + i
 		team.populate_squad(rng, NAMES, NAMES)

@@ -56,21 +56,21 @@ func _init(team_a: TeamData = null, team_b: TeamData = null) -> void:
 		register_team("b", team_b)
 
 func register_team(slot: String, team_data: TeamData) -> void:
-	result.team(slot).team_name = team_data.teamName
-	for roster in [team_data.matchPlayers, team_data.courtPlayers, team_data.benchPlayers]:
+	result.team(slot).team_name = team_data.team_name
+	for roster in [team_data.match_players, team_data.court_players, team_data.bench_players]:
 		for athlete in roster:
 			if athlete == null:
 				continue
 			var key := athlete_key(athlete)
 			_slot_by_athlete[key] = slot
-			_name_by_athlete[key] = "%s %s" % [athlete.firstName, athlete.lastName]
+			_name_by_athlete[key] = "%s %s" % [athlete.first_name, athlete.last_name]
 
 static func athlete_key(athlete: AthleteData) -> String:
 	if athlete == null:
 		return ""
 	if not athlete.athlete_id.is_empty():
 		return athlete.athlete_id
-	return "%s %s" % [athlete.firstName, athlete.lastName]
+	return "%s %s" % [athlete.first_name, athlete.last_name]
 
 ## Turns a resolved rally into a plain record. Read-only on the rally.
 func record_from_rally_state(state: RallyState) -> Dictionary:

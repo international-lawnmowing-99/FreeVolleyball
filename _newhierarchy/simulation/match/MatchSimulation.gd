@@ -135,8 +135,8 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 	serving_team = team_a if rng.randf() < 0.5 else team_b
 
 
-	#team_a.set_starting_rotation(team_a.teamStrategy.choose_starting_rotation())
-	#team_b.set_starting_rotation(team_b.teamStrategy.choose_starting_rotation())
+	#team_a.set_starting_rotation(team_a.team_strategy.choose_starting_rotation())
+	#team_b.set_starting_rotation(team_b.team_strategy.choose_starting_rotation())
 
 
 func play_match() -> Dictionary:
@@ -146,7 +146,7 @@ func play_match() -> Dictionary:
 			return {"type": "awaiting_decision", "request": awaiting_decision.duplicate(true)}
 
 	return {
-		"winner": score.get_match_winner().teamName,
+		"winner": score.get_match_winner().team_name,
 		"sets_won": score.sets_won,
 		"set_history": score.previous_set_scores,
 		"total_rallies": rally_number,
@@ -212,7 +212,7 @@ func play_point() -> Dictionary:
 		return {
 			"type": "match_over",
 			"winner": winner,
-			"winner_name": winner.teamName
+			"winner_name": winner.team_name
 		}
 
 	return _play_rally()
@@ -223,7 +223,7 @@ func play_set() -> Dictionary:
 		return {
 			"type": "match_over",
 			"winner": winner,
-			"winner_name": winner.teamName
+			"winner_name": winner.team_name
 		}
 
 	var set_index_before: int = score.previous_set_scores.size()
@@ -258,7 +258,7 @@ func next_rally_step() -> Dictionary:
 			"type": "match_over",
 			"message": "Match complete",
 			"winner": winner,
-			"winner_name": winner.teamName if winner != null else ""
+			"winner_name": winner.team_name if winner != null else ""
 		}
 
 	if pending_rally_steps.is_empty():
@@ -268,7 +268,7 @@ func next_rally_step() -> Dictionary:
 				"type": "match_over",
 				"message": "Match complete",
 				"winner": winner,
-				"winner_name": winner.teamName if winner != null else ""
+				"winner_name": winner.team_name if winner != null else ""
 			}
 
 	var message: String = pending_rally_steps.pop_front()
@@ -380,10 +380,10 @@ func _handle_score_event(score_attempt):
 		_set_break_pending = true
 		command_queue.at_set_break = true
 	if score_attempt["type"] == "set_over":
-		_echo("[Match] Set won by %s. Sets: %d-%d" % [score_attempt["winner"].teamName, score.sets_won[team_a], score.sets_won[team_b]])
+		_echo("[Match] Set won by %s. Sets: %d-%d" % [score_attempt["winner"].team_name, score.sets_won[team_a], score.sets_won[team_b]])
 	if score_attempt["type"] == "match_over":
 		match_over = true
-		_echo("[Match] Match won by %s" % score_attempt["winner"].teamName)
+		_echo("[Match] Match won by %s" % score_attempt["winner"].team_name)
 	return {}
 
 func _prepare_pending_rally() -> bool:
@@ -418,10 +418,10 @@ func _prepare_pending_rally() -> bool:
 			"b": team_b_match_data.set_lane_history.duplicate()}
 	var start_message := ""
 	if workflow_log != null:
-		var team_name := serving_team.teamName if serving_team != null else "N/A"
+		var team_name := serving_team.team_name if serving_team != null else "N/A"
 		var athlete_name := "N/A"
 		if rally_ctx.server != null:
-			athlete_name = "%s %s" % [rally_ctx.server.firstName, rally_ctx.server.lastName]
+			athlete_name = "%s %s" % [rally_ctx.server.first_name, rally_ctx.server.last_name]
 		start_message = "[Sim][rally] Starting rally simulation. | Team=%s | Player=%s" % [team_name, athlete_name]
 		workflow_log.log("rally", "Starting rally simulation.", serving_team, rally_ctx.server)
 
@@ -471,7 +471,7 @@ func _commit_pending_rally() -> Dictionary:
 	if record_detail:
 		rally_replays.append({
 			"rally_number": rally_result.rally_number,
-			"point_winner_name": rally_result.point_winner.teamName,
+			"point_winner_name": rally_result.point_winner.team_name,
 			"replay": replay_payload
 		})
 	if rally_result.point_winner != previous_serving_team:
@@ -492,8 +492,8 @@ func _commit_pending_rally() -> Dictionary:
 	timeline_recorder.record_rally(self, rally_result, score_before, score_event)
 	if workflow_log != null:
 		workflow_log.log("rally", "Rally completed.", rally_result.point_winner)
-	_echo("[Match] Rally %d winner: %s" % [rally_result.rally_number, rally_result.point_winner.teamName])
-	_echo("[Match] Current score: %s %d - %s %d" % [team_a.teamName, score.points[team_a], team_b.teamName, score.points[team_b]])
+	_echo("[Match] Rally %d winner: %s" % [rally_result.rally_number, rally_result.point_winner.team_name])
+	_echo("[Match] Current score: %s %d - %s %d" % [team_a.team_name, score.points[team_a], team_b.team_name, score.points[team_b]])
 	_echo("=============================")
 
 	_handle_score_event(score_event)
@@ -503,7 +503,7 @@ func _commit_pending_rally() -> Dictionary:
 		"rally_number": rally_result.rally_number,
 		"rally_time": rally_result.ball_time,
 		"point_winner": rally_result.point_winner,
-		"point_winner_name": rally_result.point_winner.teamName,
+		"point_winner_name": rally_result.point_winner.team_name,
 		"score_event": score_event,
 		"commands_before_rally": last_decision_events.duplicate(true),
 		"replay": replay_payload
@@ -528,7 +528,7 @@ func _run_decision_point() -> void:
 			_apply_pending(slot)
 	else:
 		for slot in _decision_order():
-			if not match_data_for_slot(slot).team.isHuman:
+			if not match_data_for_slot(slot).team.is_human:
 				command_queue.pending.append_array(point_break_stage.decide_commands(self, slot))
 			_apply_pending(slot)
 	_run_libero_replacements()
@@ -622,7 +622,7 @@ func _on_timeout(slot: String) -> void:
 ## where q is its estimated chance anyway. Every rally shown is a real simulated
 ## rally, and a zero effect draws no extra random numbers, so it changes nothing.
 func _resolve_rally(rally_ctx: RallyState) -> RallyState:
-	var result: RallyState = rally_engine.Resolve(rally_ctx)
+	var result: RallyState = rally_engine.resolve(rally_ctx)
 	if not result.awaiting_decision.is_empty():
 		return result
 	var net := float(_timeout_effect_by_slot.get("a", 0.0)) - float(_timeout_effect_by_slot.get("b", 0.0))
@@ -635,7 +635,7 @@ func _resolve_rally(rally_ctx: RallyState) -> RallyState:
 		return result
 	var tries := 0
 	while slot_for_team(result.point_winner) != favoured and tries < MAX_TIMEOUT_RESIMULATIONS:
-		result = rally_engine.Resolve(_create_rally_context())
+		result = rally_engine.resolve(_create_rally_context())
 		if not result.awaiting_decision.is_empty():
 			return result
 		tries += 1
@@ -670,7 +670,7 @@ func _run_set_break() -> void:
 		if previous_six.is_empty():
 			previous_six = match_data.court_players.duplicate()
 		match_data.set_lineup(previous_six)
-		if not match_data.team.isHuman:
+		if not match_data.team.is_human:
 			command_queue.pending.append_array(set_review_stage.decide_set_commands(self, slot, previous_six))
 		_apply_pending(slot, set_types)
 		_replace_unavailable_starters(slot)
@@ -764,7 +764,7 @@ func create_save_data() -> MatchSaveData:
 	save.team_b = team_b
 	save.score_data = score.serialise()
 	save.rally_number = rally_number
-	save.serving_team_name = serving_team.teamName
+	save.serving_team_name = serving_team.team_name
 	save.rally_replays = rally_replays.duplicate(true)
 	save.match_events = match_events().duplicate(true)
 	save.timeout_effect = timeout_effect

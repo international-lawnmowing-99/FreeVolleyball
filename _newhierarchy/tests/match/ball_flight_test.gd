@@ -89,7 +89,7 @@ func test_flight_maths_mirrors_with_the_court() -> void:
 func test_serve_contact_height_and_speed_by_type() -> void:
 	var athlete := AthleteData.new()
 	athlete.height = 1.9
-	athlete.verticalJump = 0.85
+	athlete.vertical_jump = 0.85
 	check(ServeAttempt.contact_height_for(athlete, "jump") > ServeAttempt.contact_height_for(athlete, "float"), "a jump serve is hit higher")
 	check(ServeAttempt.contact_height_for(athlete, "float") > ServeAttempt.contact_height_for(athlete, "underarm"), "a float is hit above the head")
 	check(ServeAttempt.top_speed_for("jump", 80.0) > ServeAttempt.top_speed_for("float", 80.0), "jump serves are faster")
@@ -144,10 +144,10 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
 	var flights_checked := 0

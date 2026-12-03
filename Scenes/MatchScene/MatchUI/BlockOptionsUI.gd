@@ -40,7 +40,7 @@ func _on_rot_6_button_pressed():
 	displayedRotationLabel.text = "Rotation 6"
 
 func DisplayRotation(positionOfOriginalRot1Player:int):
-	var rotationDifference = teamA.originalRotation1Player.stats.rotationPosition - positionOfOriginalRot1Player
+	var rotationDifference = teamA.originalRotation1Player.stats.rotation_position - positionOfOriginalRot1Player
 	if rotationDifference < 0:
 		rotationDifference = 6 + rotationDifference
 
@@ -58,8 +58,8 @@ func DisplayRotation(positionOfOriginalRot1Player:int):
 
 
 func _on_current_rotation_button_pressed():
-	DisplayRotation(teamA.originalRotation1Player.stats.rotationPosition)
-	displayedRotationLabel.text = "Rotation " + str(teamA.originalRotation1Player.stats.rotationPosition)
+	DisplayRotation(teamA.originalRotation1Player.stats.rotation_position)
+	displayedRotationLabel.text = "Rotation " + str(teamA.originalRotation1Player.stats.rotation_position)
 
 
 func _on_serve_receive_option_button_item_selected(index):

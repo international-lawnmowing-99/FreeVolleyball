@@ -45,7 +45,7 @@ func test_the_policy_details_only_the_human_league() -> void:
 	rng.seed = 12
 	SimulationDirector.new().generate_game_world(world, rng)
 	var human_club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
-	human_club.team.isHuman = true
+	human_club.team.is_human = true
 	var policy := SeasonRunner.policy_play(world, 4)
 	var quick := SeasonRunner.quick_play(world, 4)
 	var detailed := SeasonRunner.detailed_play(world, 4)
@@ -59,7 +59,7 @@ func _team(seed_value: int, mean_skill: float) -> TeamData:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var team := TeamData.new()
-	team.teamName = "T%d" % seed_value
-	team.matchPlayers.assign(AthleteGenerator.generate_for_nation(rng, "", 12, mean_skill, 4.0, NAMES, NAMES))
+	team.team_name = "T%d" % seed_value
+	team.match_players.assign(AthleteGenerator.generate_for_nation(rng, "", 12, mean_skill, 4.0, NAMES, NAMES))
 	team.select_starting_lineup()
 	return team

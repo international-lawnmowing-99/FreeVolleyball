@@ -147,4 +147,4 @@ func copy() -> TeamSetLedger:
 	return other
 
 static func _name(athlete: AthleteData) -> String:
-	return "%s %s" % [athlete.firstName, athlete.lastName]
+	return "%s %s" % [athlete.first_name, athlete.last_name]

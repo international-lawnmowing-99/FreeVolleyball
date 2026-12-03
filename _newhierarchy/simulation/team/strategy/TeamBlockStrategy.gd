@@ -62,7 +62,7 @@ func choose_blocker(team_match_data: TeamMatchData = null, _rng: RandomNumberGen
 			return player
 	for rotation_position in FALLBACK_BLOCK_ORDER:
 		for player in blockers:
-			if int(player.rotationPosition) == rotation_position:
+			if int(player.rotation_position) == rotation_position:
 				return player
 	return null
 
@@ -130,7 +130,7 @@ func backcourt_defence_local(athlete: AthleteData, team_match_data: TeamMatchDat
 
 ## The spot of the player's own court position when nothing more specific applies.
 func defensive_home_local(athlete: AthleteData) -> Vector3:
-	return DEFENSIVE_HOME_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.4, 0.0, 0.0))
+	return DEFENSIVE_HOME_BY_ROTATION.get(int(clamp(athlete.rotation_position, 1, 6)), Vector3(6.4, 0.0, 0.0))
 
 func _block_spot(lane: int, athlete: AthleteData) -> Vector3:
 	match PlayerRoleDefinition.position_for_lane(true, lane):

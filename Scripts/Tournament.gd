@@ -26,7 +26,7 @@ func CreateRoundRobin(teams:Array[TeamData], maxRounds:int, daysBetweenRounds:in
 
 	if (teams.size()%2): # ie there are odd teams
 		var bye = TeamData.new()
-		bye.teamName = "Bye"
+		bye.team_name = "Bye"
 		amendedTeams.append(bye)
 
 
@@ -40,7 +40,7 @@ func CreateRoundRobin(teams:Array[TeamData], maxRounds:int, daysBetweenRounds:in
 		grid2D.append([])
 		for j in range(numberOfTeams/2):
 			grid2D[i].append(amendedTeams[i*numberOfTeams/2 + j])
-			print(amendedTeams[i*numberOfTeams/2 + j].teamName)
+			print(amendedTeams[i*numberOfTeams/2 + j].team_name)
 		print("\n")
 
 
@@ -57,7 +57,7 @@ func CreateRoundRobin(teams:Array[TeamData], maxRounds:int, daysBetweenRounds:in
 			scheduledMatch.unixDate = dateOfCurrentRoundUnix
 			scheduledMatch.toBeSimulated = true
 			listOfMatches.append(scheduledMatch)
-			print("Creating new game, " + teamA.teamName + " vs " + teamB.teamName)
+			print("Creating new game, " + teamA.team_name + " vs " + teamB.team_name)
 		# Rotate the grid clockwise, holding the top left
 		if numberOfTeams < 4:
 			print("WARNING: This probably shouldn't appear, but we're not shuffling the teams while making a round robin because there aren't enough")
@@ -73,7 +73,7 @@ func CreateRoundRobin(teams:Array[TeamData], maxRounds:int, daysBetweenRounds:in
 			for q in range(2):
 				for w in range(numberOfTeams/2):
 
-					print(str(q) + ", " + str(w) + ": " + grid2D[q][w].teamName)
+					print(str(q) + ", " + str(w) + ": " + grid2D[q][w].team_name)
 				print("\n")
 
 		dateOfCurrentRoundUnix += 24*60*60 * daysBetweenRounds

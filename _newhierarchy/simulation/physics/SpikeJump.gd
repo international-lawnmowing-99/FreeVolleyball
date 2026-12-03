@@ -107,4 +107,4 @@ static func _height(athlete: AthleteData) -> float:
 	return float(athlete.height) if athlete != null and athlete.height > 0.0 else DEFAULT_HEIGHT
 
 static func _jump(athlete: AthleteData) -> float:
-	return float(athlete.verticalJump) if athlete != null and athlete.verticalJump > 0.0 else DEFAULT_JUMP
+	return float(athlete.vertical_jump) if athlete != null and athlete.vertical_jump > 0.0 else DEFAULT_JUMP

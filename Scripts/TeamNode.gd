@@ -27,7 +27,7 @@ var chosenSetter:Athlete
 var chosenSpiker:Athlete
 var chosenReceiver:Athlete
 
-var receiveRotations
+var receive_rotations
 # who will be subbed for the libero in each rotation ie rot [will be subbed bool, player, libero to use if we have two (or more!)]
 var playerToBeLiberoedOnServe:Array = [[false,null,null],[false,null,null],[false,null,null],[false,null,null],[false,null,null], [false,null,null]]
 var playerToBeLiberoedOnReceive:Array = [[false,null,null],[false,null,null],[false,null,null],[false,null,null],[false,null,null], [false,null,null]]
@@ -84,7 +84,7 @@ func _init():
 
 
 #func CopyGameWorldPlayers(gameWorld:GameWorld, choiceState:PlayerChoiceState, clubOrInternational:Enums.ClubOrInternational):
-	#if matchPlayers.size() > 0:
+	#if match_players.size() > 0:
 		#Console.AddNewLine("ERROR! Couldn't add more players to local team from world equivalent")
 		#return
 #
@@ -93,19 +93,19 @@ func _init():
 		#if team.nationalPlayers.size() == 0:
 			#gameWorld.PopulateTeam(team)
 	#else:
-		#if team.matchPlayers.size() == 0:
+		#if team.match_players.size() == 0:
 			#gameWorld.PopulateTeam(team)
 #
 	#if data is NationalTeam:
 		#(data as NationalTeam).nationalPlayers = team.nationalPlayers.duplicate(true)
 	#else:
-		#matchPlayers = team.matchPlayers.duplicate(true)
+		#match_players = team.match_players.duplicate(true)
 
 func Init(matchManager):
 	mManager = matchManager
 	ball = mManager.ball
 
-	receiveRotations = data.teamStrategy.receiveRotations["default"].duplicate(true)
+	receive_rotations = data.team_strategy.receive_rotations["default"].duplicate(true)
 
 	stateMachine._init(self)
 	stateMachine.SetCurrentState(chillState)
@@ -124,16 +124,16 @@ func PlaceTeam():
 	if data == defendState.otherTeam.data:
 		Console.AddNewLine("The teams are the same, duplicating objects to avoid conflict")
 
-	Console.AddNewLine(str(data.matchPlayers.size()) + " players for us and " + str(defendState.otherTeam.data.matchPlayers.size()) + " players for them")
-	if defendState.otherTeam.data.matchPlayers.size() != data.matchPlayers.size():
+	Console.AddNewLine(str(data.match_players.size()) + " players for us and " + str(defendState.otherTeam.data.match_players.size()) + " players for them")
+	if defendState.otherTeam.data.match_players.size() != data.match_players.size():
 		Console.AddNewLine("! The teams are the same but not with the same number of players!")
 
-	for i in range(data.matchPlayers.size()):
-		if data.matchPlayers[i] in defendState.otherTeam.data.matchPlayers:
-			data.matchPlayers[i] = data.matchPlayers[i].duplicate(false)
-			Console.AddNewLine("Duplicating " + data.matchPlayers[i].lastName)
+	for i in range(data.match_players.size()):
+		if data.match_players[i] in defendState.otherTeam.data.match_players:
+			data.match_players[i] = data.match_players[i].duplicate(false)
+			Console.AddNewLine("Duplicating " + data.match_players[i].last_name)
 
-	for i in range(data.matchPlayers.size()):
+	for i in range(data.match_players.size()):
 		var pos:Vector3
 		var rot:Vector3
 
@@ -147,10 +147,10 @@ func PlaceTeam():
 			pos = Vector3(flip * (i + 3), 0, 10)
 			rot = Vector3(0,flip * PI,0)
 
-		data.matchPlayers[i].freshness = 100.0
+		data.match_players[i].freshness = 100.0
 		var lad:Athlete = AthleteScene.instantiate()
 		lad._ready()
-		lad.stats = data.matchPlayers[i]
+		lad.stats = data.match_players[i]
 		add_child(lad)
 		#TODO - eventually there will be a set of blendshapes that will make the people look different
 		# when applied to their models
@@ -159,7 +159,7 @@ func PlaceTeam():
 
 		lad.model.scale = Vector3(ladscale, ladscale, ladscale)
 
-		lad.name = lad.stats.firstName + " " + lad.stats.lastName
+		lad.name = lad.stats.first_name + " " + lad.stats.last_name
 		lad.position = pos
 		lad.model.rotation = rot
 		lad.team = self
@@ -167,12 +167,12 @@ func PlaceTeam():
 		lad.CreateSpikes()
 		lad.moveTarget = Vector3(pos.x,0,pos.z)
 
-		if !data.isHuman:
+		if !data.is_human:
 			#TODO~ this creates multiple materials that are the same colour -
 			# would be much better to just have the one shared material
 			lad.model.ChangeShirtColour(Color(0,3,0))
 		if i  < 6 :
-			lad.stats.rotationPosition = i + 1
+			lad.stats.rotation_position = i + 1
 			courtPlayerNodes.append(lad)
 		else:
 			benchPlayerNodes.append(lad)
@@ -188,7 +188,7 @@ func PlaceTeam():
 
 		lad.ball = ball
 
-		if data.isHuman:
+		if data.is_human:
 			lad.serveState = load("res://Scripts/State/Athlete/AthleteHuman/AthleteHumanServeState.gd").new()
 		else:
 			lad.serveState = load("res://Scripts/State/Athlete/AthleteComputer/AthleteComputerServeState.gd").new()
@@ -231,194 +231,194 @@ func UpdateTimeTillDigTarget():
 
 func _process(_delta):
 	stateMachine.Update()
-	if !data.isHuman && mManager && mManager.TESTteamRepresentation.courtPlayers:
+	if !data.is_human && mManager && mManager.TESTteamRepresentation.court_players:
 		mManager.TESTteamRepresentation.UpdateRepresentation(get_process_delta_time())
 
 func Rotate():
-#	if isHuman:
-#		print(teamName + "  ROTATING")
+#	if is_human:
+#		print(team_name + "  ROTATING")
 #
-#		for i in courtPlayers.size():
-#			print(courtPlayers[i].stats.lastName + "  |  " + str(Enums.Role.keys()[courtPlayers[i].stats.role]) + " " + str(courtPlayers[i].rotationPosition))
+#		for i in court_players.size():
+#			print(court_players[i].stats.last_name + "  |  " + str(Enums.Role.keys()[court_players[i].stats.role]) + " " + str(court_players[i].rotation_position))
 
-	if data.markUndoChangesToRoles:
+	if data.mark_undo_changes_to_roles:
 		outsideFront.stats.role = Enums.Role.Outside
 		oppositeHitter.stats.role = Enums.Role.Opposite
-		data.markUndoChangesToRoles = false
+		data.mark_undo_changes_to_roles = false
 
 	server += 1
 	if server >= 6:
 		server = 0
 
 	for athlete in courtPlayerNodes:
-		if athlete.stats.rotationPosition < 1:
-			Console.AddNewLine("Court Player in odd rotationPosition: " + athlete.stats.lastName + " is in rotation: " + str(athlete.stats.rotationPosition), Color.YELLOW)
-		elif athlete.stats.rotationPosition == 1:
-			athlete.stats.rotationPosition = 6
+		if athlete.stats.rotation_position < 1:
+			Console.AddNewLine("Court Player in odd rotation_position: " + athlete.stats.last_name + " is in rotation: " + str(athlete.stats.rotation_position), Color.YELLOW)
+		elif athlete.stats.rotation_position == 1:
+			athlete.stats.rotation_position = 6
 		else:
-			athlete.stats.rotationPosition -= 1
+			athlete.stats.rotation_position -= 1
 
 	CachePlayers()
 	CheckForLiberoChange()
 	CachePlayers()
 
 func CheckForLiberoChange():
-	if data.isHuman:
-		Console.AddNewLine("Checking for libero change, are we serving? " + str(mManager.isTeamAServing == data.isHuman), Color.GREEN_YELLOW)
+	if data.is_human:
+		Console.AddNewLine("Checking for libero change, are we serving? " + str(mManager.isTeamAServing == data.is_human), Color.GREEN_YELLOW)
 		if playerCurrentlyLiberoedOff:
 			Console.AddNewLine("Player off for lib: " + playerCurrentlyLiberoedOff.name)
 		else:
 			Console.AddNewLine("Libero(s) not on court")
 
-	#if mManager.isTeamAServing == isHuman:
+	#if mManager.isTeamAServing == is_human:
 		## we are serving
-		#if playerToBeLiberoedOnServe[originalRotation1Player.rotationPosition - 1][0]:
-			#var playerToBeLiberoed = playerToBeLiberoedOnServe[originalRotation1Player.rotationPosition - 1][1]
-			#var liberoToUse = playerToBeLiberoedOnServe[originalRotation1Player.rotationPosition - 1][2]
-			#if isHuman:
-				#if playerToBeLiberoed in courtPlayers:
+		#if playerToBeLiberoedOnServe[originalRotation1Player.rotation_position - 1][0]:
+			#var playerToBeLiberoed = playerToBeLiberoedOnServe[originalRotation1Player.rotation_position - 1][1]
+			#var liberoToUse = playerToBeLiberoedOnServe[originalRotation1Player.rotation_position - 1][2]
+			#if is_human:
+				#if playerToBeLiberoed in court_players:
 					#Console.AddNewLine("We need to make a libero change", Color.DEEP_PINK)
-				#elif playerToBeLiberoed in benchPlayers:
+				#elif playerToBeLiberoed in bench_players:
 					#Console.AddNewLine("We (probably) don't need to make a libero change", Color.DEEP_PINK)
 				#else:
 					#Console.AddNewLine("Error, player to be liberoed not in bench or court players", Color.DEEP_PINK)
 				#
 	#else:
-		#if playerToBeLiberoedOnReceive[originalRotation1Player.rotationPosition - 1][0]:
-			#var playerToBeLiberoed = playerToBeLiberoedOnReceive[originalRotation1Player.rotationPosition - 1][1]
-			#var liberoToUse = playerToBeLiberoedOnReceive[originalRotation1Player.rotationPosition - 1][2]
-			#if isHuman:
-				#if playerToBeLiberoed in courtPlayers:
+		#if playerToBeLiberoedOnReceive[originalRotation1Player.rotation_position - 1][0]:
+			#var playerToBeLiberoed = playerToBeLiberoedOnReceive[originalRotation1Player.rotation_position - 1][1]
+			#var liberoToUse = playerToBeLiberoedOnReceive[originalRotation1Player.rotation_position - 1][2]
+			#if is_human:
+				#if playerToBeLiberoed in court_players:
 					#Console.AddNewLine("We need to make a libero change", Color.DEEP_PINK)
-				#elif playerToBeLiberoed in benchPlayers:
+				#elif playerToBeLiberoed in bench_players:
 					#Console.AddNewLine("We (probably) don't need to make a libero change", Color.DEEP_PINK)
 				#else:
 					#Console.AddNewLine("Error, player to be liberoed not in bench or court players", Color.DEEP_PINK)
 
 
-	if data.isLiberoOnCourt:
+	if data.is_libero_on_court:
 		var inactiveLibero:Athlete
 
 		if libero in courtPlayerNodes:
-			if data.isHuman:
+			if data.is_human:
 				Console.AddNewLine("Active libero is: " + libero.name + " (Libero 1)")
 			if libero2:
 				inactiveLibero = libero2
-				if data.isHuman:
+				if data.is_human:
 					Console.AddNewLine("Inactive libero is: " + libero2.name)
 
 		elif libero2 in courtPlayerNodes:
-			if data.isHuman:
+			if data.is_human:
 				Console.AddNewLine("Active libero is: " + libero2.name + " (Libero 2)")
 				Console.AddNewLine("Inactive libero is: " + libero.name)
 			inactiveLibero = libero
 
 		if !activeLibero:
-			Console.AddNewLine("ERROR! isLiberoOnCourt true, but lib not found", Color.RED)
-			data.isLiberoOnCourt = false
+			Console.AddNewLine("ERROR! is_libero_on_court true, but lib not found", Color.RED)
+			data.is_libero_on_court = false
 			return
 
 		if activeLibero.FrontCourt():
-			if data.isHuman:
+			if data.is_human:
 				Console.AddNewLine("Swapping active libero for player liberoed off, active libero enters front court")
 			InstantaneouslySwapPlayers(activeLibero, playerCurrentlyLiberoedOff)
 			playerCurrentlyLiberoedOff = null
-			data.isLiberoOnCourt = false
+			data.is_libero_on_court = false
 
-		elif mManager.isTeamAServing != data.isHuman: # We receive
-			if !playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotationPosition - 1][0]:
-				if data.isHuman:
+		elif mManager.isTeamAServing != data.is_human: # We receive
+			if !playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotation_position - 1][0]:
+				if data.is_human:
 					Console.AddNewLine("Taking off the libero, no replacement")
 				InstantaneouslySwapPlayers(activeLibero, playerCurrentlyLiberoedOff)
 				playerCurrentlyLiberoedOff = null
-				data.isLiberoOnCourt = false
+				data.is_libero_on_court = false
 
 			else:
-				if playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotationPosition - 1][2] != activeLibero:
-					if data.isHuman:
+				if playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotation_position - 1][2] != activeLibero:
+					if data.is_human:
 						Console.AddNewLine("Changing liberos on receive")
 					InstantaneouslySwapPlayers(activeLibero, inactiveLibero)
 					var temp = inactiveLibero
 					inactiveLibero = activeLibero
 					activeLibero = temp
 
-				if playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotationPosition - 1][1] != playerCurrentlyLiberoedOff:
-					if data.isHuman:
+				if playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotation_position - 1][1] != playerCurrentlyLiberoedOff:
+					if data.is_human:
 						Console.AddNewLine("Changed the player the libero is used for on receive, step 1 - player off comes back on for libero")
 					InstantaneouslySwapPlayers(activeLibero, playerCurrentlyLiberoedOff)
 					playerCurrentlyLiberoedOff = null
-					data.isLiberoOnCourt = false
+					data.is_libero_on_court = false
 
 
-		elif mManager.isTeamAServing == data.isHuman: # We serve
-			if !playerToBeLiberoedOnServe[originalRotation1Player.stats.rotationPosition - 1][0]:
-				if data.isHuman:
+		elif mManager.isTeamAServing == data.is_human: # We serve
+			if !playerToBeLiberoedOnServe[originalRotation1Player.stats.rotation_position - 1][0]:
+				if data.is_human:
 					Console.AddNewLine("Taking off the libero, no replacement")
 				InstantaneouslySwapPlayers(activeLibero, playerCurrentlyLiberoedOff)
 				playerCurrentlyLiberoedOff = null
-				data.isLiberoOnCourt = false
+				data.is_libero_on_court = false
 
 			else:
-				if playerToBeLiberoedOnServe[originalRotation1Player.stats.rotationPosition - 1][2] != activeLibero:
-					if data.isHuman:
+				if playerToBeLiberoedOnServe[originalRotation1Player.stats.rotation_position - 1][2] != activeLibero:
+					if data.is_human:
 						Console.AddNewLine("Changing liberos on serve")
 					InstantaneouslySwapPlayers(activeLibero, inactiveLibero)
 					var temp = inactiveLibero
 					inactiveLibero = activeLibero
 					activeLibero = temp
 
-				if playerToBeLiberoedOnServe[originalRotation1Player.stats.rotationPosition - 1][1] != playerCurrentlyLiberoedOff:
-					if data.isHuman:
+				if playerToBeLiberoedOnServe[originalRotation1Player.stats.rotation_position - 1][1] != playerCurrentlyLiberoedOff:
+					if data.is_human:
 						Console.AddNewLine("Changed the player the libero is used for on serve, step 1 - player comes back on for libero")
 					InstantaneouslySwapPlayers(activeLibero, playerCurrentlyLiberoedOff)
 					playerCurrentlyLiberoedOff = null
-					data.isLiberoOnCourt = false
+					data.is_libero_on_court = false
 
 
-	elif !data.isLiberoOnCourt:
-		if mManager.isTeamAServing != data.isHuman: # i.e. we're receiving
-			if playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotationPosition - 1][0]:
-				var outgoingPlayer = playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotationPosition - 1][1]
-				var incomingLibero = playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotationPosition - 1][2]
+	elif !data.is_libero_on_court:
+		if mManager.isTeamAServing != data.is_human: # i.e. we're receiving
+			if playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotation_position - 1][0]:
+				var outgoingPlayer = playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotation_position - 1][1]
+				var incomingLibero = playerToBeLiberoedOnReceive[originalRotation1Player.stats.rotation_position - 1][2]
 
 				InstantaneouslySwapPlayers(outgoingPlayer, incomingLibero)
-				data.isLiberoOnCourt = true
+				data.is_libero_on_court = true
 				playerCurrentlyLiberoedOff = outgoingPlayer
 				activeLibero = incomingLibero
-				if data.isHuman:
+				if data.is_human:
 					Console.AddNewLine("Swapping " + outgoingPlayer.name + " for " + incomingLibero.name + " on receive")
 		else: #serving
-			if playerToBeLiberoedOnServe[originalRotation1Player.stats.rotationPosition - 1][0]:
-				var outgoingPlayer = playerToBeLiberoedOnServe[originalRotation1Player.stats.rotationPosition - 1][1]
-				var incomingLibero = playerToBeLiberoedOnServe[originalRotation1Player.stats.rotationPosition - 1][2]
+			if playerToBeLiberoedOnServe[originalRotation1Player.stats.rotation_position - 1][0]:
+				var outgoingPlayer = playerToBeLiberoedOnServe[originalRotation1Player.stats.rotation_position - 1][1]
+				var incomingLibero = playerToBeLiberoedOnServe[originalRotation1Player.stats.rotation_position - 1][2]
 				InstantaneouslySwapPlayers(outgoingPlayer, incomingLibero)
-				data.isLiberoOnCourt = true
+				data.is_libero_on_court = true
 				playerCurrentlyLiberoedOff = outgoingPlayer
 				activeLibero = incomingLibero
-				if data.isHuman:
+				if data.is_human:
 					Console.AddNewLine("Swapping " + outgoingPlayer.name + " for " + incomingLibero.name + " on serve")
-	if data.isHuman:
+	if data.is_human:
 		Console.AddNewLine("End check for libero change", Color.BLUE)
 		if playerCurrentlyLiberoedOff:
 			Console.AddNewLine("playerCurrentlyLiberoedOff = " + playerCurrentlyLiberoedOff.name, Color.DARK_KHAKI)
 		else:
 			Console.AddNewLine("No player Currently Liberoed Off", Color.DARK_KHAKI)
-	#if !isLiberoOnCourt && middleBack:
+	#if !is_libero_on_court && middleBack:
 #
-		#if !isNextToSpike:
-##			print(teamName + " current server: " + courtPlayers[server].stats.lastName)
-			#if middleBack != courtPlayers[server]:
-##				print("\nMiddleBack: " + middleBack.stats.lastName)
-##				print("courtPlayers[server]: " + courtPlayers[server].stats.lastName + "\n")
+		#if !is_next_to_spike:
+##			print(team_name + " current server: " + court_players[server].stats.last_name)
+			#if middleBack != court_players[server]:
+##				print("\nMiddleBack: " + middleBack.stats.last_name)
+##				print("court_players[server]: " + court_players[server].stats.last_name + "\n")
 				#InstantaneouslySwapPlayers(middleBack, libero)
-				#isLiberoOnCourt = true
+				#is_libero_on_court = true
 #
 		#else:
 			#InstantaneouslySwapPlayers(middleBack, libero)
-			#isLiberoOnCourt = true
+			#is_libero_on_court = true
 
 func InstantaneouslySwapPlayers(outgoing:Athlete, incoming:Athlete):
-	if data.isHuman:
+	if data.is_human:
 		Console.AddNewLine("Swapping " + outgoing.name + " for " + incoming.name)
 	if !outgoing:
 		Console.AddNewLine("ERROR, outgoing player does not exist", Color.RED)
@@ -431,29 +431,29 @@ func InstantaneouslySwapPlayers(outgoing:Athlete, incoming:Athlete):
 	if outgoing == originalRotation1Player:
 		originalRotation1Player = incoming
 
-	if outgoing.stats.rotationPosition == -1:
+	if outgoing.stats.rotation_position == -1:
 		if outgoing == playerCurrentlyLiberoedOff:
 			InstantaneouslySwapPlayers(activeLibero, playerCurrentlyLiberoedOff)
 			playerCurrentlyLiberoedOff = null
-			data.isLiberoOnCourt = false
+			data.is_libero_on_court = false
 		else:
 			for athlete:Athlete in courtPlayerNodes:
-				Console.AddNewLine("Position " + str(athlete.stats.rotationPosition) + ": " + athlete.stats.lastName)
+				Console.AddNewLine("Position " + str(athlete.stats.rotation_position) + ": " + athlete.stats.last_name)
 
-	incoming.stats.rotationPosition = outgoing.stats.rotationPosition
-	outgoing.stats.rotationPosition = -1
+	incoming.stats.rotation_position = outgoing.stats.rotation_position
+	outgoing.stats.rotation_position = -1
 
 	var outgoingIndex = courtPlayerNodes.find(outgoing)
 	if outgoingIndex == -1:
 		# maybe the player is liberoed off at the time
-		if data.isHuman:
-			Console.AddNewLine("Outgoing player not found in courtPlayers", Color.LIME)
+		if data.is_human:
+			Console.AddNewLine("Outgoing player not found in court_players", Color.LIME)
 		outgoingIndex = benchPlayerNodes.find(outgoing)
 		if outgoingIndex == -1:
 			Console.AddNewLine("Player not found for substitution: " + outgoing.name)
 			print("Not found outgoing player: " + outgoing.name)
 			for lad in courtPlayerNodes:
-				print ("court: " + lad.name + " " + str(lad.stats.rotationPosition))
+				print ("court: " + lad.name + " " + str(lad.stats.rotation_position))
 			for lad in benchPlayerNodes:
 				print ("bench: " + lad.name)
 			assert(false)
@@ -466,21 +466,21 @@ func InstantaneouslySwapPlayers(outgoing:Athlete, incoming:Athlete):
 			else:
 				playerCurrentlyLiberoedOff = incoming
 
-				#benchPlayers.erase(incoming)
-				#benchPlayers.erase(outgoing)
+				#bench_players.erase(incoming)
+				#bench_players.erase(outgoing)
 #
-				#incoming.stats.rotationPosition = outgoing.stats.rotationPosition
-				#outgoing.stats.rotationPosition = -1
+				#incoming.stats.rotation_position = outgoing.stats.rotation_position
+				#outgoing.stats.rotation_position = -1
 				#
 				#Console.AddNewLine("Outgoing index: " + str(outgoingIndex))
 				#Console.AddNewLine("Incoming index: " + str(_incomingIndex))
 				#
 				#if outgoingIndex > _incomingIndex:
-					#benchPlayers.insert(_incomingIndex, outgoing)
-					#benchPlayers.insert(outgoingIndex, incoming)
+					#bench_players.insert(_incomingIndex, outgoing)
+					#bench_players.insert(outgoingIndex, incoming)
 				#else:
-					#benchPlayers.insert(outgoingIndex, incoming)
-					#benchPlayers.insert(_incomingIndex, outgoing)
+					#bench_players.insert(outgoingIndex, incoming)
+					#bench_players.insert(_incomingIndex, outgoing)
 
 				# if a player is being liberoed, do we want to keep the new player liberoed in the same circumstances as their predecessor?
 				Console.AddNewLine("Show libero options for newly subbed player here", Color.BLUE_VIOLET)
@@ -500,7 +500,7 @@ func InstantaneouslySwapPlayers(outgoing:Athlete, incoming:Athlete):
 				outgoing.stateMachine.SetCurrentState(outgoing.chillState)
 				incoming.stateMachine.SetCurrentState(incoming.chillState)
 
-			assert(incoming.stats.rotationPosition != -1)
+			assert(incoming.stats.rotation_position != -1)
 			return
 
 
@@ -520,13 +520,13 @@ func InstantaneouslySwapPlayers(outgoing:Athlete, incoming:Athlete):
 	outgoing.position = tempPos
 	outgoing.moveTarget = outgoing.position
 #
-	#incoming.stats.rotationPosition = outgoing.stats.rotationPosition
-	#outgoing.stats.rotationPosition = -1
+	#incoming.stats.rotation_position = outgoing.stats.rotation_position
+	#outgoing.stats.rotation_position = -1
 
 	courtPlayerNodes.insert(outgoingIndex, incoming)
 	benchPlayerNodes.insert(incomingIndex, outgoing)
 
-	assert(incoming.stats.rotationPosition != -1)
+	assert(incoming.stats.rotation_position != -1)
 
 	if (incoming.stats.role != Enums.Role.Libero && outgoing.stats.role != Enums.Role.Libero):
 		incoming.stats.role = outgoing.stats.role
@@ -538,12 +538,12 @@ func InstantaneouslySwapPlayers(outgoing:Athlete, incoming:Athlete):
 	incoming.model.rotation = outgoing.model.rotation
 	outgoing.model.rotation = tempRot
 
-	#if incoming.rotationPosition == 1 && mManager.isTeamAServing == isHuman && (stateMachine.currentState == serveState || stateMachine.currentState == prereceiveState):
+	#if incoming.rotation_position == 1 && mManager.isTeamAServing == is_human && (stateMachine.currentState == serveState || stateMachine.currentState == prereceiveState):
 		#incoming.stateMachine.SetCurrentState(incoming.serveState)
 
 	outgoing.stateMachine.SetCurrentState(outgoing.chillState)
 	incoming.ReEvaluateState()
-	assert(incoming.stats.rotationPosition != -1)
+	assert(incoming.stats.rotation_position != -1)
 
 	#mManager.teamInfoUI.InitialiseOnCourtPlayerUI()
 
@@ -565,23 +565,23 @@ func CachePlayers():
 	if setter == null || middleFront == null || middleBack == null \
 	|| outsideFront == null || !outsideBack || !oppositeHitter:
 		for athlete:Athlete in courtPlayerNodes:
-			Console.AddNewLine(athlete.stats.lastName + " " + Enums.Role.keys()[athlete.stats.role] + " " + str(athlete.stats.rotationPosition), Color.ORANGE_RED)
+			Console.AddNewLine(athlete.stats.last_name + " " + Enums.Role.keys()[athlete.stats.role] + " " + str(athlete.stats.rotation_position), Color.ORANGE_RED)
 
 func AutoSelectTeamLineup():
-	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortSet"))
-	var orderedSetterList:Array[AthleteData] = data.matchPlayers.duplicate(false)
+	data.match_players.sort_custom(Callable(AthleteStats,"SortSet"))
+	var orderedSetterList:Array[AthleteData] = data.match_players.duplicate(false)
 
-	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortOutside"))
-	var orderedOutsideList:Array[AthleteData] = data.matchPlayers.duplicate(false)
+	data.match_players.sort_custom(Callable(AthleteStats,"SortOutside"))
+	var orderedOutsideList:Array[AthleteData] = data.match_players.duplicate(false)
 
-	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortLibero"))
-	var orderedLiberoList:Array[AthleteData] = data.matchPlayers.duplicate(false)
+	data.match_players.sort_custom(Callable(AthleteStats,"SortLibero"))
+	var orderedLiberoList:Array[AthleteData] = data.match_players.duplicate(false)
 
-	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortOpposite"))
-	var orderedOppositeList:Array[AthleteData] = data.matchPlayers.duplicate(false)
+	data.match_players.sort_custom(Callable(AthleteStats,"SortOpposite"))
+	var orderedOppositeList:Array[AthleteData] = data.match_players.duplicate(false)
 
-	data.matchPlayers.sort_custom(Callable(AthleteStats,"SortMiddle"))
-	var orderedMiddleList:Array[AthleteData] = data.matchPlayers.duplicate(false)
+	data.match_players.sort_custom(Callable(AthleteStats,"SortMiddle"))
+	var orderedMiddleList:Array[AthleteData] = data.match_players.duplicate(false)
 
 	var aptitudeLists:Array[Array] = [orderedSetterList,orderedLiberoList,orderedOutsideList,orderedOppositeList,orderedMiddleList]
 
@@ -617,7 +617,7 @@ func AutoSelectTeamLineup():
 	for list in aptitudeLists:
 		list.erase(nopposite)
 
-	if data.matchPlayers.size() > 6:
+	if data.match_players.size() > 6:
 		var nlibero:AthleteStats = orderedLiberoList[0]
 		nlibero.role = Enums.Role.Libero
 
@@ -626,7 +626,7 @@ func AutoSelectTeamLineup():
 			list.erase(nlibero)
 		#libero = nlibero
 
-	if data.matchPlayers.size() > 7:
+	if data.match_players.size() > 7:
 		var backupSetter:AthleteStats = orderedSetterList[0]
 		SwapPlayer(backupSetter, 7)
 		backupSetter.role = Enums.Role.Setter
@@ -636,36 +636,36 @@ func AutoSelectTeamLineup():
 		for athlete in orderedLiberoList:
 			athlete.role = Enums.Role.UNDEFINED
 
-	if data.matchPlayers.size() > 12:
+	if data.match_players.size() > 12:
 		var nlibero2:AthleteStats = orderedLiberoList[0]
 		nlibero2.role = Enums.Role.Libero
-		SwapPlayer(nlibero2, data.matchPlayers.size() - 1)
+		SwapPlayer(nlibero2, data.match_players.size() - 1)
 		for list in aptitudeLists:
 			list.erase(nlibero2)
 		#libero2 = nlibero2
-	#nsetter.verticalJump += 6.5
-	#nsetter.jumpSetHeight += 6.5
-	#nsetter.spikeHeight += 6.5
+	#nsetter.vertical_jump += 6.5
+	#nsetter.jump_set_height += 6.5
+	#nsetter.spike_height += 6.5
 
 func SwapPlayer(player:AthleteStats,newPostion:int):
 	#print("-----------")
 	#print("")
 	var index = -1
-	for i in range(data.matchPlayers.size()):
-		if (data.matchPlayers[i] == player):
+	for i in range(data.match_players.size()):
+		if (data.match_players[i] == player):
 			index = i
 			break
 
-	#for i in range(matchPlayers.size()):
-	#	print(str(matchPlayers[i].stats.role) + " " + str(i))
+	#for i in range(match_players.size()):
+	#	print(str(match_players[i].stats.role) + " " + str(i))
 
 	#print ("")
-	var temp = data.matchPlayers[newPostion]
-	data.matchPlayers[newPostion] = player
-	data.matchPlayers[index] = temp
+	var temp = data.match_players[newPostion]
+	data.match_players[newPostion] = player
+	data.match_players[index] = temp
 
-	#for i in range(matchPlayers.size()):
-	#	print(str(matchPlayers[i].stats.role) + " " + str(i))
+	#for i in range(match_players.size()):
+	#	print(str(match_players[i].stats.role) + " " + str(i))
 	#mManager.teamInfoUI.InitialiseOnCourtPlayerUI()
 
 func GetTransitionPosition(athlete):
@@ -679,7 +679,7 @@ func GetTransitionPosition(athlete):
 		else:
 			return CheckUnchangingTransitionPositions(athlete)
 	else:
-		if data.markUndoChangesToRoles:
+		if data.mark_undo_changes_to_roles:
 			if athlete == outsideFront:
 				return CheckIfFlipped(transitionPositionsSetterBack[1])
 			if athlete == oppositeHitter:
@@ -729,15 +729,15 @@ func AttemptBlock(spiker:Athlete):
 
 	#No block
 	if len(blockers) == 0:
-		mManager.BallOverNet(!data.isHuman)
+		mManager.BallOverNet(!data.is_human)
 		return
 
 	# Is the spiker just too tall?
 
 	var highestBlockHeight = 0
 	for blocker in blockers:
-		if blocker.stats.blockHeight > highestBlockHeight:
-			highestBlockHeight = blocker.stats.blockHeight
+		if blocker.stats.block_height > highestBlockHeight:
+			highestBlockHeight = blocker.stats.block_height
 
 	#the height of the ball over the net
 
@@ -745,12 +745,12 @@ func AttemptBlock(spiker:Athlete):
 
 	if netPass.y - highestBlockHeight > 0.3:
 		Console.AddNewLine("OTT!!!", Color.AZURE)
-		Console.AddNewLine("Spike height: " + str(spiker.stats.spikeHeight), Color.AZURE)
+		Console.AddNewLine("Spike height: " + str(spiker.stats.spike_height), Color.AZURE)
 		Console.AddNewLine("Block height: " + str(highestBlockHeight), Color.AZURE)
-		mManager.BallOverNet(!data.isHuman)
+		mManager.BallOverNet(!data.is_human)
 		return
 
-	ball.blockResolver.AddUpcomingBlock(!data.isHuman, blockers, spiker)
+	ball.blockResolver.AddUpcomingBlock(!data.is_human, blockers, spiker)
 
 
 
@@ -759,7 +759,7 @@ func AttemptBlock(spiker:Athlete):
 		#stats.image = images[j];
 		#var athlete = Athlete.new()
 		#athlete.stats = stats
-		#matchPlayers.append(athlete)
+		#match_players.append(athlete)
 
 		#DateTime oldest = new DateTime(1975, 1, 1);
 

@@ -121,4 +121,4 @@ func strategy_for(team: TeamData) -> TeamStrategy:
 	for match_data in [serving_team_match_data, receiving_team_match_data, team_with_ball_match_data, team_without_ball_match_data]:
 		if match_data != null and match_data.team == team and match_data.strategy != null:
 			return match_data.strategy
-	return team.teamStrategy
+	return team.team_strategy

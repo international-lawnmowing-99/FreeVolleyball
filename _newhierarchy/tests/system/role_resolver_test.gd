@@ -30,7 +30,7 @@ func test_a_court_athlete_without_a_slot_takes_the_free_slot_they_fit_best() -> 
 	var hands := F.at(tmd, 3)
 	var other := F.at(tmd, 1)
 	_set_rating(hands, 95.0)
-	hands.gameRead = 1.4
+	hands.game_read = 1.4
 	_set_rating(other, 10.0)
 	tmd.role_slots.erase(hands)
 	tmd.role_slots.erase(other)
@@ -42,7 +42,7 @@ func test_slots_survive_rotation_and_substitutes_take_the_free_slot() -> void:
 	tmd.rotate_on_sideout()
 	for index in range(6):
 		var athlete: AthleteData = tmd.court_players[index]
-		check_eq(RoleResolver.slot_for(tmd, athlete), before[(index + 1) % 6], athlete.firstName)
+		check_eq(RoleResolver.slot_for(tmd, athlete), before[(index + 1) % 6], athlete.first_name)
 	var outgoing := F.at(tmd, 3)
 	var outgoing_slot := RoleResolver.slot_for(tmd, outgoing)
 	var incoming := F.athlete("Sub", 1)
@@ -107,7 +107,7 @@ func test_match_exception_layer_stays_in_the_match() -> void:
 	for _i in range(3):
 		tmd.rotate_on_sideout()
 	var setter := tmd.court_players.filter(func(a): return F.kind(tmd, a) == F.S)[0] as AthleteData
-	check_eq(setter.rotationPosition, 4)
+	check_eq(setter.rotation_position, 4)
 	check_eq(RoleResolver.behaviours_for(tmd, setter, Phase.DEFENCE).block_lane, Role.Lane.MIDDLE)
 	check_eq(RoleResolver.behaviours_for(tmd, setter, Phase.RECEIVE).block_lane, Role.Lane.LEFT, "only in defence")
 	var exceptions_before := team_data.active_system.exceptions.size()
@@ -186,18 +186,18 @@ func test_switch_happens_only_if_the_player_can_get_there() -> void:
 func test_reach_callback_sees_the_field_and_lane() -> void:
 	var asked: Array = []
 	var record := func(athlete, field, lane):
-		asked.append([athlete.firstName, field, lane])
+		asked.append([athlete.first_name, field, lane])
 		return true
 	RoleResolver.behaviours_for(tmd, F.at(tmd, 4), Phase.TRANSITION, {"can_reach": record})
 	# The opposite in 4 attacks right (a switch from the left) and blocks left (their own lane).
-	check(asked.has([F.at(tmd, 4).firstName, "front_attack_lane", Role.Lane.RIGHT]), str(asked))
+	check(asked.has([F.at(tmd, 4).first_name, "front_attack_lane", Role.Lane.RIGHT]), str(asked))
 	check(not asked.any(func(entry): return entry[1] == "block_lane"), "own lane isn't asked about")
 
 # Second ball
 
 func test_setter_for_matches_todays_setter_in_every_rotation() -> void:
 	for _rotation in range(6):
-		check_eq(RoleResolver.setter_for(tmd), team_data.teamStrategy.choose_setter(tmd))
+		check_eq(RoleResolver.setter_for(tmd), team_data.team_strategy.choose_setter(tmd))
 		tmd.rotate_on_sideout()
 
 func test_setter_for_prefers_the_back_row_primary() -> void:
@@ -205,7 +205,7 @@ func test_setter_for_prefers_the_back_row_primary() -> void:
 	for _rotation in range(6):
 		var setter := RoleResolver.setter_for(six_two)
 		check_eq(F.kind(six_two, setter), F.S)
-		check(not CourtCoordinateSystem.is_front_court(setter.rotationPosition))
+		check(not CourtCoordinateSystem.is_front_court(setter.rotation_position))
 		six_two.rotate_on_sideout()
 
 func test_when_the_setter_played_the_first_ball() -> void:

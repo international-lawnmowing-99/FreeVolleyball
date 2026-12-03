@@ -4,7 +4,7 @@ class_name TeamServeStrategy
 ## Serving: what the server aims at, which serve they use and how hard they go, plus
 ## where the serving team stands while the serve is in the air.
 ##
-## Reads the manager's settings from `TeamStrategy` (`servingStrategies`,
+## Reads the manager's settings from `TeamStrategy` (`serving_strategies`,
 ## `lineup_component_weights["serve_pressure"]`). Every roll uses the injected RNG.
 
 const SERVE_TARGET_BOUNDS := {
@@ -97,7 +97,7 @@ func serve_defence_setup_local(athlete: AthleteData, team_match_data: TeamMatchD
 	var lane := int(defence.block_lane if defence.is_front_row else defence.defensive_slot)
 	var position := PlayerRoleDefinition.position_for_lane(defence.is_front_row, lane)
 	if position == 0:
-		position = int(clamp(athlete.rotationPosition, 1, 6))
+		position = int(clamp(athlete.rotation_position, 1, 6))
 	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(position, Vector3(6.0, 0.0, 0.0))
 
 ## Where a player on the serving team stands as the serve is hit: their own rotation
@@ -105,14 +105,14 @@ func serve_defence_setup_local(athlete: AthleteData, team_match_data: TeamMatchD
 ## at the switched spot only once the ball is in the air (serve_defence_setup_local);
 ## standing there at the hit would be a positional fault (rule 7.5).
 func serve_hit_local(athlete: AthleteData) -> Vector3:
-	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(int(clamp(athlete.rotation_position, 1, 6)), Vector3(6.0, 0.0, 0.0))
 
 ## Where the server stands: behind the end line, in line with their rotation spot.
 func server_local(athlete: AthleteData) -> Vector3:
-	var base_local: Vector3 = CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+	var base_local: Vector3 = CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotation_position, 1, 6)), Vector3(6.0, 0.0, 0.0))
 	return Vector3(9.9, 0.0, clamp(base_local.z, -3.6, 3.6))
 
-## Serve-pressure style shifts the defaults; explicit `servingStrategies` entries win.
+## Serve-pressure style shifts the defaults; explicit `serving_strategies` entries win.
 func serve_target_weights() -> Dictionary:
 	var weights: Dictionary = DEFAULT_SERVE_TARGET_WEIGHTS.duplicate(true)
 	var pressure: float = float(team_strategy.lineup_component_weights.get("serve_pressure", 1.0))
@@ -127,8 +127,8 @@ func serve_target_weights() -> Dictionary:
 		weights["target_short_zone"] *= 1.15
 
 	for key in weights.keys():
-		if team_strategy.servingStrategies.has(key):
-			weights[key] = float(team_strategy.servingStrategies[key])
+		if team_strategy.serving_strategies.has(key):
+			weights[key] = float(team_strategy.serving_strategies[key])
 
 	return weights
 
@@ -147,7 +147,7 @@ func serve_type_weights_for_server(server: AthleteData) -> Dictionary:
 		weights["underarm"] *= 1.45
 		weights["jump"] *= 0.55
 
-	var configured: Dictionary = team_strategy.servingStrategies.get("serve_types", {})
+	var configured: Dictionary = team_strategy.serving_strategies.get("serve_types", {})
 	for key in weights.keys():
 		if configured.has(key):
 			weights[key] = float(configured[key])
@@ -175,7 +175,7 @@ func serve_aggression_weights_for_server(server: AthleteData, serve_type: String
 		"float":
 			weights["moderate"] *= 1.1
 
-	var configured: Dictionary = team_strategy.servingStrategies.get("aggression", {})
+	var configured: Dictionary = team_strategy.serving_strategies.get("aggression", {})
 	for key in weights.keys():
 		if configured.has(key):
 			weights[key] = float(configured[key])
@@ -265,4 +265,4 @@ func _resolve_serve_target(strategy: String, opponent_match_data: TeamMatchData,
 static func _athlete_name(player: AthleteData) -> String:
 	if player == null:
 		return ""
-	return "%s %s" % [player.firstName, player.lastName]
+	return "%s %s" % [player.first_name, player.last_name]

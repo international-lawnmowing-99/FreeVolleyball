@@ -7,12 +7,12 @@ extends RefCounted
 ## The setting team's options (SetPlayAnalysis) are judged three ways:
 ## - The setter weighs each option by its chance to score against the block the hitter
 ##   would face (going over it counts most), read imperfectly: the read is off by an
-##   amount that shrinks with the setter's gameRead. Options needing a set faster than
+##   amount that shrinks with the setter's game_read. Options needing a set faster than
 ##   MAX_SET_SPEED are out of reach, and a hitter who just played the first ball can't
 ##   be set fast before they are back in their run-up.
 ## - The blocking team estimates each option's threat as P(being set) x P(score). Their
 ##   read of P(being set) is the setter's real distribution seen through noise (their
-##   gameRead), blended with what this setter has done so far in the match (they adapt
+##   game_read), blended with what this setter has done so far in the match (they adapt
 ##   to a spread or a feed-the-best setter). The threat moves the block: blockers shade
 ##   towards threats in their lanes (stacking), the blocker on a big quick threat commits
 ##   to it, and a blocker with nothing worth blocking in their lanes drops off to defend.
@@ -28,7 +28,7 @@ const RECOVERING_HITTER_WEIGHT: float = 0.2
 ## How strongly the setter's choice follows the read chance to score.
 const SCORE_WEIGHT_EXPONENT: float = 1.5
 ## Misjudgement (as a log-scale noise on a read probability) for the worst reader;
-## the best reader (gameRead 2+) reads with MIN_MISREAD.
+## the best reader (game_read 2+) reads with MIN_MISREAD.
 const MAX_MISREAD: float = 0.8
 const MIN_MISREAD: float = 0.1
 ## The blockers' history of this setter counts as this many rallies of prior belief.
@@ -65,12 +65,12 @@ static func misread_for(game_read: float) -> float:
 	var read: float = clampf(game_read / 2.0, 0.0, 1.0)
 	return lerpf(MAX_MISREAD, MIN_MISREAD, read)
 
-## The best block reach (blockHeight) among `blockers`, or 0 with none.
+## The best block reach (block_height) among `blockers`, or 0 with none.
 static func best_reach(blockers: Array) -> float:
 	var best: float = 0.0
 	for blocker in blockers:
 		if blocker != null:
-			best = maxf(best, float(blocker.blockHeight))
+			best = maxf(best, float(blocker.block_height))
 	return best
 
 ## Chance this option scores, from the attacking team's and the defenders' point of view
@@ -101,7 +101,7 @@ static func blockers_by_lane(plan: Dictionary) -> Dictionary:
 static func setter_view(options: Array[Dictionary], setter: AthleteData, last_toucher: AthleteData,
 		lane_blockers: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var viewed: Array[Dictionary] = []
-	var setter_read: float = float(setter.gameRead) if setter != null else 1.0
+	var setter_read: float = float(setter.game_read) if setter != null else 1.0
 	for option_variant in options:
 		var option: Dictionary = option_variant.duplicate(true)
 		if float(option.get("set_speed", 0.0)) > MAX_SET_SPEED:
@@ -247,7 +247,7 @@ static func _drop_off(plan: Dictionary, blocker_plan: Dictionary) -> void:
 ## blocker committed to another hitter reacts late.
 static func lateral_reach(athlete: AthleteData, set_time: float, committed_elsewhere: bool) -> float:
 	var height: float = float(athlete.height) if athlete.height > 0.0 else 1.9
-	var read: float = clampf(float(athlete.gameRead) / 2.0, 0.0, 1.0)
+	var read: float = clampf(float(athlete.game_read) / 2.0, 0.0, 1.0)
 	var reaction: float = BLOCK_REACTION_BASE + BLOCK_REACTION_POOR_READER * (1.0 - read) + (COMMIT_DELAY if committed_elsewhere else 0.0)
 	var move_time: float = maxf(set_time - reaction - BLOCK_JUMP_TIME, 0.0)
 	return height * ARM_REACH_PER_HEIGHT + NET_MOVE_SPEED * move_time

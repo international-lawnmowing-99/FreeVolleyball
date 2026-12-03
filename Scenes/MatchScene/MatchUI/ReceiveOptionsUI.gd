@@ -80,16 +80,16 @@ func DisplayRotation(positionOfOriginalRot1Player:int):
 		pseudoTeam.PseudoRotate()
 
 	var i = 0
-	for athlete in pseudoTeam.courtPlayers:
+	for athlete in pseudoTeam.court_players:
 		var rect = $HalfCourtRepresentationUI/ValuedTeamMembers.get_child(i)
-		var pos = teamA.receiveRotations[pseudoTeam.server][athlete.pseudoRotationPosition - 1]
-		rect.get_node("Name").text = athlete.stats.lastName + ": " + str(athlete.pseudoRotationPosition)
+		var pos = teamA.receive_rotations[pseudoTeam.server][athlete.pseudoRotationPosition - 1]
+		rect.get_node("Name").text = athlete.stats.last_name + ": " + str(athlete.pseudoRotationPosition)
 		rect.position.x = scalingFactor * -pos.z - offsetX
 		rect.position.y = scalingFactor * pos.x - offsetY
 		i += 1
 		rect.athlete = athlete
 
-	currentRotationPositions = teamA.receiveRotations[pseudoTeam.server]
+	currentRotationPositions = teamA.receive_rotations[pseudoTeam.server]
 
 func UpdateDebugInfoUI(selectedReceiver:ReceiverRepresentationUI):
 	xPosLabel.text = str("%.1f" % ((selectedReceiver.position.y + offsetY) / scalingFactor)) + " metres from net"
@@ -97,7 +97,7 @@ func UpdateDebugInfoUI(selectedReceiver:ReceiverRepresentationUI):
 
 func LockReceiverUI(selectedReceiver:ReceiverRepresentationUI):
 	boundsUI.visible = true
-	selectedPlayerLabel.text = selectedReceiver.athlete.stats.lastName + " selected"
+	selectedPlayerLabel.text = selectedReceiver.athlete.stats.last_name + " selected"
 
 
 	for lad in receiverUIArray:
@@ -144,8 +144,8 @@ func UnlockReceiverUI(selectedReceiver:ReceiverRepresentationUI):
 	#Console.AddNewLine(str(currentRotationPositions[selectedReceiver.athlete.pseudoRotationPosition - 1].x))
 
 func _on_current_rotation_button_pressed():
-	DisplayRotation(teamA.originalRotation1Player.stats.rotationPosition)
-	displayedRotationLabel.text = "Rotation " + str(teamA.originalRotation1Player.stats.rotationPosition)
+	DisplayRotation(teamA.originalRotation1Player.stats.rotation_position)
+	displayedRotationLabel.text = "Rotation " + str(teamA.originalRotation1Player.stats.rotation_position)
 
 func UpdateBounds():
 	position1Bounds[0] = currentRotationPositions[1].x
@@ -179,5 +179,5 @@ func UpdateBounds():
 	position6Bounds[3] = -currentRotationPositions[0].z
 
 func _on_revert_button_pressed():
-	teamA.receiveRotations[pseudoTeam.server] = teamA.teamStrategy.defaultReceiveRotations[pseudoTeam.server].duplicate(true)
+	teamA.receive_rotations[pseudoTeam.server] = teamA.team_strategy.default_receive_rotations[pseudoTeam.server].duplicate(true)
 	DisplayRotation(currentRotation)

@@ -88,13 +88,13 @@ func _on_continent_left_button_pressed():
 		nationLabel.text = "Nation"
 		clubTeamLabel.text = "Club Team"
 	else:
-		nationLabel.text = gameWorld.continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]].nationalTeam.teamName
+		nationLabel.text = gameWorld.continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]].nationalTeam.team_name
 		if choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]] < 0:
 			clubTeamLabel.text = "Club Team"
 		else:
 			clubTeamLabel.text = gameWorld.continents[choiceState.continentIndex].\
 			nations[choiceState.nationIndices[choiceState.continentIndex]].\
-			league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].teamName
+			league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].team_name
 	if clubOrInternationalMode == Enums.ClubOrInternational.Club:
 		clubTeamLabel.show()
 
@@ -111,13 +111,13 @@ func _on_continent_right_button_pressed():
 		nationLabel.text = "Nation"
 		clubTeamLabel.text = "Club Team"
 	else:
-		nationLabel.text = gameWorld.continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]].nationalTeam.teamName
+		nationLabel.text = gameWorld.continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]].nationalTeam.team_name
 		if choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]] < 0:
 			clubTeamLabel.text = "Club Team"
 		else:
 			clubTeamLabel.text = gameWorld.continents[choiceState.continentIndex].\
 			nations[choiceState.nationIndices[choiceState.continentIndex]].\
-			league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].teamName
+			league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].team_name
 	if clubOrInternationalMode == Enums.ClubOrInternational.Club:
 		clubTeamLabel.show()
 
@@ -126,27 +126,27 @@ func _on_nation_left_button_pressed():
 	if choiceState.nationIndices[choiceState.continentIndex] < 0:
 		choiceState.nationIndices[choiceState.continentIndex] = gameWorld.continents[choiceState.continentIndex].nations.size() - 1
 
-	nationLabel.text = gameWorld.continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]].nationalTeam.teamName
+	nationLabel.text = gameWorld.continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]].nationalTeam.team_name
 
 	if choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]] < 0:
 		clubTeamLabel.text = "Club Team"
 	else:
 		clubTeamLabel.text = gameWorld.continents[choiceState.continentIndex].\
 		nations[choiceState.nationIndices[choiceState.continentIndex]].\
-		league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].teamName
+		league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].team_name
 
 func _on_nation_right_button_pressed():
 	choiceState.nationIndices[choiceState.continentIndex] += 1
 	if choiceState.nationIndices[choiceState.continentIndex] > gameWorld.continents[choiceState.continentIndex].nations.size() - 1:
 		choiceState.nationIndices[choiceState.continentIndex] = 0
 
-	nationLabel.text = gameWorld.continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]].nationalTeam.teamName
+	nationLabel.text = gameWorld.continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]].nationalTeam.team_name
 	if choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]] < 0:
 		clubTeamLabel.text = "Club Team"
 	else:
 		clubTeamLabel.text = gameWorld.continents[choiceState.continentIndex].\
 		nations[choiceState.nationIndices[choiceState.continentIndex]].\
-		league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].teamName
+		league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].team_name
 
 func _on_club_team_left_button_pressed():
 	if choiceState.nationIndices[choiceState.continentIndex] < 0:
@@ -158,7 +158,7 @@ func _on_club_team_left_button_pressed():
 
 	clubTeamLabel.text = gameWorld.continents[choiceState.continentIndex].\
 				nations[choiceState.nationIndices[choiceState.continentIndex]].\
-				league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].teamName
+				league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].team_name
 
 
 func _on_club_team_right_button_pressed():
@@ -171,7 +171,7 @@ func _on_club_team_right_button_pressed():
 
 	clubTeamLabel.text = gameWorld.continents[choiceState.continentIndex].\
 				nations[choiceState.nationIndices[choiceState.continentIndex]].\
-				league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].teamName
+				league[choiceState.clubTeamIndices[choiceState.continentIndex][choiceState.nationIndices[choiceState.continentIndex]]].team_name
 
 func DisplayNewChoiceState(newChoiceState:PlayerChoiceState, isClubOrInternational:Enums.ClubOrInternational):
 	clubOrInternationalMode = isClubOrInternational

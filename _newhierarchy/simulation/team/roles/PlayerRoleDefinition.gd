@@ -147,14 +147,14 @@ func attribute_demands() -> Dictionary:
 	_demand(demands, {"serve": 0.3, "stamina": 0.1})
 	match receive_priority:
 		ReceivePriority.PRIMARY:
-			_demand(demands, {"reception": 1.0, "gameRead": 0.3})
+			_demand(demands, {"reception": 1.0, "game_read": 0.3})
 		ReceivePriority.SECONDARY:
 			_demand(demands, {"reception": 0.4})
 	if receive_preparation == Preparation.SET_SECOND_BALL:
 		_demand(demands, {"speed": 0.2})
 	match set_priority:
 		SetPriority.PRIMARY:
-			_demand(demands, {"set": 2.0, "gameRead": 0.6, "speed": 0.2})
+			_demand(demands, {"set": 2.0, "game_read": 0.6, "speed": 0.2})
 		SetPriority.BACKUP:
 			_demand(demands, {"set": 0.6})
 		SetPriority.EMERGENCY:
@@ -164,17 +164,17 @@ func attribute_demands() -> Dictionary:
 	# A primary setter attacks only when someone else sets.
 	var attack_share := 0.25 if set_priority == SetPriority.PRIMARY else 1.0
 	if front_attack_lane != Lane.NONE:
-		_demand(demands, {"spike": 1.0 * attack_share, "spikeHeight": 0.6 * attack_share})
+		_demand(demands, {"spike": 1.0 * attack_share, "spike_height": 0.6 * attack_share})
 		if front_attack_lane == Lane.MIDDLE:
 			_demand(demands, {"speed": 0.2 * attack_share})
 	if back_attack_lane != Lane.NONE:
-		_demand(demands, {"spike": 0.3 * attack_share, "verticalJump": 0.2 * attack_share})
+		_demand(demands, {"spike": 0.3 * attack_share, "vertical_jump": 0.2 * attack_share})
 	if block_lane != Lane.NONE:
-		_demand(demands, {"block": 0.8, "blockHeight": 0.8})
+		_demand(demands, {"block": 0.8, "block_height": 0.8})
 		if not block_can_shift_to.is_empty():
-			_demand(demands, {"block": 0.6, "blockHeight": 0.3, "speed": 0.2})
+			_demand(demands, {"block": 0.6, "block_height": 0.3, "speed": 0.2})
 	if defensive_slot != DefensiveSlot.NONE:
-		_demand(demands, {"reception": 0.3, "gameRead": 0.3, "speed": 0.1})
+		_demand(demands, {"reception": 0.3, "game_read": 0.3, "speed": 0.1})
 	return demands
 
 static func _demand(demands: Dictionary, extra: Dictionary) -> void:

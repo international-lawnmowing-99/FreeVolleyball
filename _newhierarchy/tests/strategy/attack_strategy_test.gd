@@ -11,7 +11,7 @@ var attack: TeamAttackStrategy
 func before_each() -> void:
 	team_data = F.team()
 	tmd = F.match_data(team_data)
-	attack = team_data.teamStrategy.attack_strategy
+	attack = team_data.team_strategy.attack_strategy
 
 func test_bail_out_goes_to_position_four() -> void:
 	check_eq(attack.choose_attacker(tmd), F.at(tmd, 4))
@@ -20,7 +20,7 @@ func test_bail_out_never_goes_to_the_setter_or_a_libero() -> void:
 	# Setter in 4 and a libero in 2: the next outlet in order is position 3.
 	var other := F.team([F.OH, F.L, F.MB, F.S, F.OH, F.MB])
 	var other_tmd := F.match_data(other)
-	check_eq(other.teamStrategy.attack_strategy.choose_attacker(other_tmd), F.at(other_tmd, 3))
+	check_eq(other.team_strategy.attack_strategy.choose_attacker(other_tmd), F.at(other_tmd, 3))
 
 ## The attack spot of a player of `kind` standing in `position` of a 5-1.
 func _bucket(kind: String, position: int) -> String:
@@ -71,8 +71,8 @@ func test_cover_surrounds_the_hitter_and_front_row_stays_off_the_net() -> void:
 	var option := {"contact_position": CourtGeometry.to_world(contact_local, -1.0)}
 	for player in tmd.court_players:
 		var cover := attack.attack_cover_local(player, -1.0, option)
-		check(cover.x > contact_local.x, "%s covers behind the hitter" % player.firstName)
-		if CourtCoordinateSystem.is_front_court(player.rotationPosition):
+		check(cover.x > contact_local.x, "%s covers behind the hitter" % player.first_name)
+		if CourtCoordinateSystem.is_front_court(player.rotation_position):
 			check(cover.x >= 2.7, "front-row cover at %s" % cover)
 
 func test_cover_mirrors_between_sides() -> void:

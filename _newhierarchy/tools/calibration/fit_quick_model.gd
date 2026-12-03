@@ -48,9 +48,9 @@ static func teams(seed_value: int) -> Array:
 	var pair: Array = []
 	for side in range(2):
 		var team := TeamData.new()
-		team.teamName = "Team %d" % side
+		team.team_name = "Team %d" % side
 		var mean := rng.randf_range(15.0, 35.0)
-		team.matchPlayers.assign(AthleteGenerator.generate_for_nation(rng, "", 12, mean, 5.0, NAMES, NAMES))
+		team.match_players.assign(AthleteGenerator.generate_for_nation(rng, "", 12, mean, 5.0, NAMES, NAMES))
 		team.select_starting_lineup()
 		pair.append(team)
 	return pair

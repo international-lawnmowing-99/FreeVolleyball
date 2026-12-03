@@ -33,7 +33,7 @@ func test_going_over_the_block_and_skill_raise_the_chance_to_score() -> void:
 	check(ThreatModel.score_chance(option, []) >= ThreatModel.score_chance(option, [short_blocker]), "no block at all is best")
 
 func test_better_readers_misread_less() -> void:
-	check(ThreatModel.misread_for(2.0) < ThreatModel.misread_for(0.5), "gameRead narrows the read")
+	check(ThreatModel.misread_for(2.0) < ThreatModel.misread_for(0.5), "game_read narrows the read")
 
 # --- the blockers' view ---
 
@@ -105,10 +105,10 @@ func test_the_hitter_avoids_the_block_unless_going_over_it() -> void:
 func test_seeded_rallies_block_far_more_often_and_track_the_setter() -> void:
 	var rng := _rng(31)
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	var sim := MatchSimulation.new(team_a, team_b, 32)
 	var blocks := 0
@@ -135,8 +135,8 @@ func test_seeded_rallies_block_far_more_often_and_track_the_setter() -> void:
 
 func _athlete(game_read: float, block_height: float = 3.1) -> AthleteData:
 	var athlete := AthleteData.new()
-	athlete.gameRead = game_read
-	athlete.blockHeight = block_height
+	athlete.game_read = game_read
+	athlete.block_height = block_height
 	athlete.height = 1.9
 	athlete.spike = 60.0
 	return athlete

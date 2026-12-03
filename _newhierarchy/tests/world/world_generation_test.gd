@@ -42,9 +42,9 @@ func test_every_nation_has_a_league_and_a_national_team() -> void:
 		if not leagues.is_empty():
 			check(leagues[0].clubs.size() >= 6, "%s's top tier has six clubs or more" % nation_id)
 		var team: TeamData = _world.national_team_by_nation.get(nation_id)
-		check(team != null and team.matchPlayers.size() == 14, "%s has a national squad of 14" % nation_id)
+		check(team != null and team.match_players.size() == 14, "%s has a national squad of 14" % nation_id)
 		if team != null:
-			for athlete in team.matchPlayers:
+			for athlete in team.match_players:
 				check_eq(athlete.nationality_id, nation_id, "national players are nationals")
 	check(_world.leagues_by_nation["USA"].size() > 1, "a big nation has a pyramid")
 
@@ -53,14 +53,14 @@ func test_rosters() -> void:
 	var abroad := 0
 	for club in _world.clubs:
 		var foreigners := 0
-		for athlete in club.team.matchPlayers:
+		for athlete in club.team.match_players:
 			if athlete.nationality_id != club.nation_id:
 				foreigners += 1
 		check(foreigners <= settings.foreign_player_cap, "%s respects the foreign cap" % club.name)
 		abroad += foreigners
 		if club.tier == 0:
-			check_eq(club.team.matchPlayers.size(), settings.squad_size, "%s has a full squad" % club.name)
-			check_eq(club.team.courtPlayers.size(), 6, "%s has a starting six" % club.name)
+			check_eq(club.team.match_players.size(), settings.squad_size, "%s has a full squad" % club.name)
+			check_eq(club.team.court_players.size(), 6, "%s has a starting six" % club.name)
 	check(abroad > 0, "some players start abroad (%d)" % abroad)
 	var best: ClubData = _world.clubs[0]
 	for club in _world.clubs:

@@ -5,9 +5,9 @@ var professional_teams: Array[TeamData] = []
 var national_teams: Array[TeamData] = []
 var leagues: Array = []
 
-var firstNames:Array[String] = []
-var lastNames:Array[String] = []
-var nationsText:Array[String] = []
+var first_names:Array[String] = []
+var last_names:Array[String] = []
+var nations_text:Array[String] = []
 
 ## The world's nations (W1) and what generation made of them (W2–W5). Generation only runs
 ## when `generation_settings` is set (WorldBootstrapStage), so tools and tests that make a
@@ -36,7 +36,7 @@ var gender: RulesProfile.Gender = RulesProfile.Gender.MEN
 
 
 func _init() -> void:
-	LoadText()
+	load_text()
 
 ## Draws the hidden per-save values if this world doesn't have them yet. A
 ## loaded save keeps its own; nothing is ever redrawn.
@@ -64,7 +64,7 @@ func apply_save_data(save: WorldSaveData) -> void:
 	timeout_effect = save.timeout_effect
 	gender = save.gender
 
-func LoadText():
+func load_text():
 	var f = FileAccess.open("res://Data/firstNames.txt", FileAccess.READ)
 	var g = FileAccess.open("res://Data/lastNames.txt", FileAccess.READ)
 	var n = FileAccess.open("res://Data/nationsAndPop.txt", FileAccess.READ)
@@ -72,11 +72,11 @@ func LoadText():
 	while not f.eof_reached():
 		var line = f.get_line()
 		if line != "\n":
-			firstNames.append(line)
+			first_names.append(line)
 	while not g.eof_reached():
-		lastNames.append(g.get_line())
+		last_names.append(g.get_line())
 	while not n.eof_reached():
-		nationsText.append(n.get_line())
+		nations_text.append(n.get_line())
 
 	f.close()
 	g.close()

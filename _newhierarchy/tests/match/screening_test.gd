@@ -14,8 +14,8 @@ class ScreenStrategy extends TeamStrategy:
 	var spots := {}
 	func phase_local_target(athlete: AthleteData, team_match_data: TeamMatchData, phase: String,
 			highlighted_player: AthleteData = null, _has_ball_control: bool = false) -> Vector3:
-		if phase == "serve_hit" and spots.has(int(athlete.rotationPosition)):
-			return spots[int(athlete.rotationPosition)]
+		if phase == "serve_hit" and spots.has(int(athlete.rotation_position)):
+			return spots[int(athlete.rotation_position)]
 		return super(athlete, team_match_data, phase, highlighted_player, _has_ball_control)
 
 
@@ -124,7 +124,7 @@ static func _line_point(from: Vector3, to: Vector3, t: float) -> Vector3:
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES)

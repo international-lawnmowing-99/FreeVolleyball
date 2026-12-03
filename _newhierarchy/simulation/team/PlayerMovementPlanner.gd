@@ -47,12 +47,12 @@ static func _initialise_team_tracking(ctx: RallyState, team_match_data: TeamMatc
 		)
 
 		var state := {
-			"team_name": team_match_data.team.teamName,
+			"team_name": team_match_data.team.team_name,
 			"team_side": team_side,
 			"player_key": team_match_data.player_key_for_athlete(athlete),
 			"athlete_key": MatchStatsRecorder.athlete_key(athlete),
 			"team_slot": team_match_data.team_slot,
-			"player_name": "%s %s" % [athlete.firstName, athlete.lastName],
+			"player_name": "%s %s" % [athlete.first_name, athlete.last_name],
 			"position": start_position,
 			"goal_position": start_position,
 			"start_position": start_position,
@@ -143,7 +143,7 @@ static func _plan_serve_phase(
 		return
 
 	var target_receiver_name: String = str(ctx.serve_target_receiver_name)
-	var player_name := "%s %s" % [athlete.firstName, athlete.lastName]
+	var player_name := "%s %s" % [athlete.first_name, athlete.last_name]
 	var is_target_receiver: bool = target_receiver_name != "" and target_receiver_name == player_name
 	var receive_target: Vector3
 	var movement_state := "receive_shape"
@@ -239,8 +239,8 @@ static func _plan_set_phase(
 		return
 
 	var blocker_target: Vector3 = _block_plan_target(ctx, athlete, team_match_data, team_side)
-	var state_name: String = "block_read" if athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4 else "backcourt_shift"
-	var intent: String = "close_attack_lane" if athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4 else "dig_read"
+	var state_name: String = "block_read" if athlete.rotation_position >= 2 and athlete.rotation_position <= 4 else "backcourt_shift"
+	var intent: String = "close_attack_lane" if athlete.rotation_position >= 2 and athlete.rotation_position <= 4 else "dig_read"
 	_apply_ground_plan(state, athlete, blocker_target, "set", state_name, intent, start_time, end_time)
 
 static func _plan_attack_phase(
@@ -281,7 +281,7 @@ static func _plan_attack_phase(
 		return
 
 	var blocker_target: Vector3 = _block_plan_target(ctx, athlete, team_match_data, team_side)
-	var state_name: String = "block_closing" if athlete.rotationPosition >= 2 and athlete.rotationPosition <= 4 else "backcourt_read"
+	var state_name: String = "block_closing" if athlete.rotation_position >= 2 and athlete.rotation_position <= 4 else "backcourt_read"
 	_apply_ground_plan(state, athlete, blocker_target, "attack", state_name, "react_to_attack_lane", start_time, end_time)
 
 static func _plan_block_phase(
@@ -299,7 +299,7 @@ static func _plan_block_phase(
 		var jump_anchor: Vector3 = _block_plan_target(ctx, athlete, team_match_data, team_side)
 		# The blocker's hands go up at the net on their own side, in line with the hit (the
 		# attacker's contact point is on the other side, so it can't be the blocker's).
-		var attack_contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3(jump_anchor.x, max(athlete.blockHeight, 2.4), jump_anchor.z))
+		var attack_contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3(jump_anchor.x, max(athlete.block_height, 2.4), jump_anchor.z))
 		var contact_position := Vector3(team_side * BLOCK_HANDS_FROM_NET, attack_contact.y, attack_contact.z)
 		var landing_position: Vector3 = jump_anchor
 		var recovery_position: Vector3 = jump_anchor
@@ -308,10 +308,10 @@ static func _plan_block_phase(
 			athlete,
 			state["position"],
 			jump_anchor,
-			Vector3(contact_position.x, athlete.verticalJump, contact_position.z),
+			Vector3(contact_position.x, athlete.vertical_jump, contact_position.z),
 			landing_position,
 			recovery_position,
-			max(athlete.verticalJump, 0.2),
+			max(athlete.vertical_jump, 0.2),
 			"block",
 			"block_jump",
 			"seal_net",
@@ -493,13 +493,13 @@ static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team
 	match serve_type:
 		"jump":
 			runup_length = 2.75
-			horizontal_jump = max(float(athlete.verticalJump) * 0.5, 0.55)
+			horizontal_jump = max(float(athlete.vertical_jump) * 0.5, 0.55)
 		"underarm":
 			runup_length = 0.0
 			horizontal_jump = 0.0
 		_:
 			runup_length = 1.25
-			horizontal_jump = max(float(athlete.verticalJump) * 0.35, 0.2)
+			horizontal_jump = max(float(athlete.vertical_jump) * 0.35, 0.2)
 
 	var contact_x: float = team_side * (COURT_HALF_LENGTH - SERVICE_LINE_BUFFER)
 	var contact_z: float = clamp(serve_target.z * 0.25, -3.5, 3.5)
@@ -525,7 +525,7 @@ static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team
 		"contact_position": contact_position,
 		"landing_position": landing_position,
 		"recovery_position": recovery_position,
-		"jump_height": max(float(athlete.verticalJump), 0.0)
+		"jump_height": max(float(athlete.vertical_jump), 0.0)
 	}
 
 static func _build_attack_geometry(current_position: Vector3, contact_position: Vector3, team_side: float, athlete: AthleteData, team_match_data: TeamMatchData = null) -> Dictionary:
@@ -535,7 +535,7 @@ static func _build_attack_geometry(current_position: Vector3, contact_position: 
 	if direction.length() <= 0.001:
 		direction = Vector3(-team_side, 0.0, 0.0)
 	direction = direction.normalized()
-	var half_jump: float = max(float(athlete.verticalJump) * 0.5, 0.18)
+	var half_jump: float = max(float(athlete.vertical_jump) * 0.5, 0.18)
 	var takeoff_position: Vector3 = contact_position - direction * half_jump
 	var landing_position: Vector3 = contact_position + direction * half_jump
 	if team_side < 0.0:
@@ -550,7 +550,7 @@ static func _build_attack_geometry(current_position: Vector3, contact_position: 
 		"takeoff_position": takeoff_adjusted,
 		"contact_position": Vector3(contact_position.x, 0.0, contact_position.z),
 		"landing_position": Vector3(landing_position.x, 0.0, landing_position.z),
-		"jump_height": max(float(athlete.verticalJump), 0.2)
+		"jump_height": max(float(athlete.vertical_jump), 0.2)
 	}
 
 static func _attack_runup_start(contact_position: Vector3, team_side: float, athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
@@ -560,7 +560,7 @@ static func _attack_runup_start(contact_position: Vector3, team_side: float, ath
 		var local_contact := CourtGeometry.to_team_relative(contact_position, team_side)
 		return _local_to_world(team_match_data.strategy.attack_runup_start_local(local_contact, athlete, team_match_data), team_side)
 	return Vector3(
-		contact_position.x + team_side * (3.0 + float(athlete.verticalJump) * 0.5),
+		contact_position.x + team_side * (3.0 + float(athlete.vertical_jump) * 0.5),
 		0.0,
 		contact_position.z
 	)
@@ -637,12 +637,12 @@ static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchDa
 	var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
 	if not ctx.player_tracking_states.has(key):
 		ctx.player_tracking_states[key] = {
-			"team_name": team_match_data.team.teamName,
+			"team_name": team_match_data.team.team_name,
 			"team_side": team_side,
 			"player_key": team_match_data.player_key_for_athlete(athlete),
 			"athlete_key": MatchStatsRecorder.athlete_key(athlete),
 			"team_slot": team_match_data.team_slot,
-			"player_name": "%s %s" % [athlete.firstName, athlete.lastName],
+			"player_name": "%s %s" % [athlete.first_name, athlete.last_name],
 			"position": team_match_data.get_phase_position_for_player(athlete, "receive", team_side),
 			"goal_position": team_match_data.get_phase_position_for_player(athlete, "receive", team_side),
 			"start_position": team_match_data.get_phase_position_for_player(athlete, "receive", team_side),
@@ -667,7 +667,7 @@ static func _duplicate_tracking_snapshot(states: Dictionary) -> Dictionary:
 	return duplicate
 
 static func _tracking_key(team: TeamData, player_key: String) -> String:
-	return "%s::%s" % [team.teamName if team != null else "UnknownTeam", player_key]
+	return "%s::%s" % [team.team_name if team != null else "UnknownTeam", player_key]
 
 static func _vector3_to_dict(value: Vector3) -> Dictionary:
 	return {

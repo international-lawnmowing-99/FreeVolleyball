@@ -1,6 +1,6 @@
 extends TextureRect
 
-var courtPlayers
+var court_players
 
 const xScaleGround = 0.2
 const yScaleGround = 0.15
@@ -11,7 +11,7 @@ const yScaleAir = 0.15*1.5
 const lerpSpeed = 5
 
 func AssignCourtPlayers(team:TeamNode):
-	courtPlayers = team.courtPlayerNodes
+	court_players = team.courtPlayerNodes
 
 func UpdateRepresentation(delta):
 	# mapping the players into 2d
@@ -22,16 +22,16 @@ func UpdateRepresentation(delta):
 	# the camera is in the positive x side and the negative z is to the right from that perspective
 	for i in range(6):
 		var rect = $OppositionTeam/UnscaledOppositionTeam.get_child(i)
-		rect.position.x = 428/-9 * courtPlayers[i].position.z
-		rect.position.y = 428/9 * courtPlayers[i].position.x
+		rect.position.x = 428/-9 * court_players[i].position.z
+		rect.position.y = 428/9 * court_players[i].position.x
 
-		if courtPlayers[i].rb.linear_velocity.y <= 0:
+		if court_players[i].rb.linear_velocity.y <= 0:
 			rect.scale.x = lerp(rect.scale.x, xScaleGround, lerpSpeed*delta)
 			rect.scale.y = lerp(rect.scale.y, yScaleGround, lerpSpeed*delta)
 		else:
 			rect.scale.x = lerp(rect.scale.x, xScaleAir, lerpSpeed*delta)
 			rect.scale.y = lerp(rect.scale.y, yScaleAir, lerpSpeed*delta)
-#		print("Mapping position to 2d, pos.x: " + courtPlayers[i].position.x
+#		print("Mapping position to 2d, pos.x: " + court_players[i].position.x
 
 #func DisplayRotation(team:Team, rot):
 #

@@ -13,8 +13,8 @@ extends RefCounted
 ## for the world to apply between-match recovery with JumpDecayModel.recover().
 
 ## Ratings that depend on jumping, and those that depend on touch and movement.
-const JUMP_FIELDS: Array[StringName] = [&"spike", &"block", &"serve", &"verticalJump",
-	&"spikeHeight", &"blockHeight", &"jumpSetHeight"]
+const JUMP_FIELDS: Array[StringName] = [&"spike", &"block", &"serve", &"vertical_jump",
+	&"spike_height", &"block_height", &"jump_set_height"]
 const TOUCH_FIELDS: Array[StringName] = [&"reception", &"set", &"dump", &"speed"]
 ## Ratings pressure and momentum act on (skills, not physical sizes).
 const SKILL_FIELDS: Array[StringName] = [&"serve", &"reception", &"set", &"dump", &"spike", &"block"]
@@ -114,17 +114,17 @@ func _apply(athlete: AthleteData, pressure: float, momentum: float) -> void:
 	var touch_factor := JumpDecayModel.skill_factor(capacity, JumpDecayModel.TOUCH_SKILL_SHARE)
 	var calm := PressureModel.composure(athlete)
 	for field in JUMP_FIELDS:
-		if field == &"spikeHeight" or field == &"blockHeight":
+		if field == &"spike_height" or field == &"block_height":
 			continue
 		# Jump heights scale with the jump itself; jumping skills with a share of it.
-		var factor := capacity if field == &"verticalJump" or field == &"jumpSetHeight" else jump_factor
+		var factor := capacity if field == &"vertical_jump" or field == &"jump_set_height" else jump_factor
 		athlete[field] = float(base[field]) * factor
 	for field in TOUCH_FIELDS:
 		athlete[field] = float(base[field]) * touch_factor
 	# Reach heights include the standing reach, so only the jump part shrinks.
-	var lost_jump := float(base[&"verticalJump"]) * (1.0 - capacity)
-	athlete.spikeHeight = float(base[&"spikeHeight"]) - lost_jump
-	athlete.blockHeight = float(base[&"blockHeight"]) - lost_jump
+	var lost_jump := float(base[&"vertical_jump"]) * (1.0 - capacity)
+	athlete.spike_height = float(base[&"spike_height"]) - lost_jump
+	athlete.block_height = float(base[&"block_height"]) - lost_jump
 	for field in SKILL_FIELDS:
 		var extra := PressureModel.SERVE_PRESSURE_FACTOR if field == &"serve" else 1.0
 		athlete[field] = float(athlete[field]) * PressureModel.pressure_factor(pressure, calm, extra) * momentum
@@ -137,6 +137,6 @@ func write_to(result: MatchResult) -> void:
 		if int(entry["jumps"]) == 0 and float(entry["load"]) == 0.0 and team_stats.player_for(key) == null:
 			continue
 		var athlete: AthleteData = entry["athlete"]
-		var line := team_stats.ensure_player(key, "%s %s" % [athlete.firstName, athlete.lastName])
+		var line := team_stats.ensure_player(key, "%s %s" % [athlete.first_name, athlete.last_name])
 		line.jumps = int(entry["jumps"])
 		line.end_load = float(entry["load"])

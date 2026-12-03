@@ -3,7 +3,7 @@ class_name TeamReceive
 
 func Enter(team:TeamNode):
 	nameOfState = "Receive"
-	Console.AddNewLine(team.data.teamName + " " + nameOfState)
+	Console.AddNewLine(team.data.team_name + " " + nameOfState)
 	#ChooseReceiver
 
 	for lad in team.courtPlayerNodes:
@@ -33,7 +33,7 @@ func Enter(team:TeamNode):
 	team.outsideBack.setRequest =  team.outsideBack.outsideBackSpikes[0].Duplicate()
 	if team.oppositeHitter.FrontCourt():
 		team.setter.setRequest = team.setter.oppositeBackSpikes[0].Duplicate()
-		if team.data.markUndoChangesToRoles:
+		if team.data.mark_undo_changes_to_roles:
 			team.oppositeHitter.setRequest = team.oppositeHitter.outsideFrontSpikes[0].Duplicate()
 			team.outsideFront.setRequest = team.outsideFront.oppositeFrontSpikes[0].Duplicate()
 
@@ -48,9 +48,9 @@ func Enter(team:TeamNode):
 			team.setter.setRequest = team.setter.oppositeFrontSpikes[0].Duplicate()
 
 	for i in range(1, orderedList.size()):
-		#print(team.courtPlayers[i].stats.lastName)
+		#print(team.court_players[i].stats.last_name)
 		if orderedList[i].rb.freeze:
-			#print(team.courtPlayers[i].stats.lastName + " transitnio")
+			#print(team.court_players[i].stats.last_name + " transitnio")
 			orderedList[i].stateMachine.SetCurrentState(orderedList[i].transitionState)
 
 	team.chosenReceiver.stateMachine.SetCurrentState(team.chosenReceiver.passState)

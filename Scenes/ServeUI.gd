@@ -115,6 +115,6 @@ func ValidLastServeOption():
 	return true
 
 func UpdateServerInfo(athlete:Athlete):
-	serverNameLabel.text = athlete.stats.firstName + " " + athlete.stats.lastName
+	serverNameLabel.text = athlete.stats.first_name + " " + athlete.stats.last_name
 	jumpServeLabel.text = "Jump Serve: " + str("%.1f" % athlete.stats.serve)
 	floatServeLabel.text = "Float Serve: " + str("%.1f" % athlete.stats.floatServe)

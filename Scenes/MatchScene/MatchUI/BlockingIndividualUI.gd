@@ -10,16 +10,16 @@ func Populate(title:String, isPseudo:bool, _athlete:Athlete, otherTeam:TeamNode)
 	athlete = _athlete
 
 	$Background/Title.text = title
-	$Background/Name.text = athlete.stats.firstName + " " + athlete.stats.lastName
+	$Background/Name.text = athlete.stats.first_name + " " + athlete.stats.last_name
 	$Background/ScrollContainer/MainContent/InfoLabels/Role.text = "Role: " + Enums.Role.keys()[athlete.stats.role]
 
 	if isPseudo:
 		$Background/ScrollContainer/MainContent/InfoLabels/RotationPosition.text = "Rotation Position: " + str(athlete.pseudoRotationPosition)
 	else:
-		$Background/ScrollContainer/MainContent/InfoLabels/RotationPosition.text = "Rotation Position: " + str(athlete.stats.rotationPosition)
+		$Background/ScrollContainer/MainContent/InfoLabels/RotationPosition.text = "Rotation Position: " + str(athlete.stats.rotation_position)
 
 	$Background/ScrollContainer/MainContent/InfoLabels/BlockSkill.text = "Block: " + str("%.0f" %athlete.stats.block)
-	$Background/ScrollContainer/MainContent/InfoLabels/BlockReach.text = "Block Reach: " + str(roundf(athlete.stats.blockHeight *100))+ "cm"
+	$Background/ScrollContainer/MainContent/InfoLabels/BlockReach.text = "Block Reach: " + str(roundf(athlete.stats.block_height *100))+ "cm"
 	$Background/ScrollContainer/MainContent/InfoLabels/Speed.text = "Speed: " + str("%.0f" %athlete.stats.speed)
 
 	var i:int = 0
@@ -27,8 +27,8 @@ func Populate(title:String, isPseudo:bool, _athlete:Athlete, otherTeam:TeamNode)
 	$Background/ScrollContainer/MainContent/AnticipateAttacker/AnticipateAttackerOptionButton.clear()
 	$Background/ScrollContainer/MainContent/AnticipateAttacker/AnticipateAttackerOptionButton.add_item("None")
 	for oppositionPlayer in otherTeam.courtPlayerNodes:
-		$Background/ScrollContainer/MainContent/CommitBlockOptionsUI/CommitBlockTargetOptionButton.add_item(oppositionPlayer.stats.firstName + " " + oppositionPlayer.stats.lastName, i)
-		$Background/ScrollContainer/MainContent/AnticipateAttacker/AnticipateAttackerOptionButton.add_item(oppositionPlayer.stats.firstName + " " + oppositionPlayer.stats.lastName, i + 1)
+		$Background/ScrollContainer/MainContent/CommitBlockOptionsUI/CommitBlockTargetOptionButton.add_item(oppositionPlayer.stats.first_name + " " + oppositionPlayer.stats.last_name, i)
+		$Background/ScrollContainer/MainContent/AnticipateAttacker/AnticipateAttackerOptionButton.add_item(oppositionPlayer.stats.first_name + " " + oppositionPlayer.stats.last_name, i + 1)
 		i += 1
 
 	if athlete.blockState.isCommitBlocking:

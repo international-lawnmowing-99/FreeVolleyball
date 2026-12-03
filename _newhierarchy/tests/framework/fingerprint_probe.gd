@@ -23,10 +23,10 @@ func _play(seed_value: int, team_a_side: float) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
 	sim.team_a_initial_side = team_a_side
@@ -38,7 +38,7 @@ func _play(seed_value: int, team_a_side: float) -> String:
 		var point: Dictionary = sim.play_point()
 		var score_event: Dictionary = point.get("score_event", {}).duplicate()
 		if score_event.get("winner") is TeamData:
-			score_event["winner"] = (score_event["winner"] as TeamData).teamName
+			score_event["winner"] = (score_event["winner"] as TeamData).team_name
 		hashing.update(var_to_bytes({
 			"rally_number": point.get("rally_number", 0),
 			"winner": point.get("point_winner_name", ""),

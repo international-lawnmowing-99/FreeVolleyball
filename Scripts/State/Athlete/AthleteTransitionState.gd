@@ -6,9 +6,9 @@ func Enter(athlete:Athlete):
 	nameOfState="transition"
 	if !athlete.setRequest || (athlete == athlete.team.setter && athlete != athlete.team.chosenReceiver):
 		athlete.moveTarget = athlete.team.GetTransitionPosition(athlete)
-#		Console.AddNewLine(athlete.stats.lastName + " failed to transition adequately, no set target yet...", Color.AZURE)
+#		Console.AddNewLine(athlete.stats.last_name + " failed to transition adequately, no set target yet...", Color.AZURE)
 	else:
-		athlete.moveTarget = Maths.XZVector(athlete.setRequest.target) + athlete.team.flip * Vector3(3 + athlete.stats.verticalJump/2, 0, 0)
+		athlete.moveTarget = Maths.XZVector(athlete.setRequest.target) + athlete.team.flip * Vector3(3 + athlete.stats.vertical_jump/2, 0, 0)
 	athlete.spikeState.runupStartPosition = athlete.moveTarget
 	athlete.animTree.set("parameters/state/transition_request", "moving")
 

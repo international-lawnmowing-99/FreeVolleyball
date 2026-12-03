@@ -4,9 +4,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
 func _teams() -> Array[TeamData]:
 	var a := TeamData.new()
-	a.teamName = "Alpha"
+	a.team_name = "Alpha"
 	var b := TeamData.new()
-	b.teamName = "Bravo"
+	b.team_name = "Bravo"
 	return [a, b]
 
 func _award(score: Score, team: TeamData, count: int) -> Dictionary:

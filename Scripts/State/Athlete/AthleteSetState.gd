@@ -31,7 +31,7 @@ func Enter(athlete:Athlete):
 	athlete.rightIK.interpolation = 1#lerp(athlete.rightIK.interpolation, (1.1 - timeTillSet), 1)
 
 	if athlete.team.setter != athlete:
-		print("who am I? " + athlete.stats.lastName)
+		print("who am I? " + athlete.stats.last_name)
 
 	pass
 func Update(athlete:Athlete):
@@ -44,12 +44,12 @@ func Update(athlete:Athlete):
 		InternalSetState.Undefined:
 			timeTillSet = 99999
 		InternalSetState.StandingSet:
-			timeTillSet = Maths.TimeTillBallReachesHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.standingSetHeight, 1.0)
+			timeTillSet = Maths.TimeTillBallReachesHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.standing_set_height, 1.0)
 		InternalSetState.JumpSet:
-			timeTillSet = Maths.TimeTillBallReachesHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.jumpSetHeight, 1.0)
+			timeTillSet = Maths.TimeTillBallReachesHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.jump_set_height, 1.0)
 			if jumpSetState != JumpSetState.Jump && athlete.position.distance_to(athlete.moveTarget) <= athlete.MoveDistanceDelta:
 				var g = ProjectSettings.get_setting("physics/3d/default_gravity")
-				var jumpYVel = sqrt(2 * g * athlete.stats.verticalJump)
+				var jumpYVel = sqrt(2 * g * athlete.stats.vertical_jump)
 				var jumpTime = jumpYVel / g
 
 				if jumpTime >= timeTillSet:
@@ -57,7 +57,7 @@ func Update(athlete:Athlete):
 					if athlete.rb.freeze:
 						athlete.rb.freeze = false
 						athlete.rb.gravity_scale = 1
-						athlete.rb.linear_velocity = Maths.FindWellBehavedParabola(athlete.position, athlete.position, athlete.stats.verticalJump)
+						athlete.rb.linear_velocity = Maths.FindWellBehavedParabola(athlete.position, athlete.position, athlete.stats.vertical_jump)
 
 			elif jumpSetState == JumpSetState.Jump:
 				if athlete.position.y < 0.1 && athlete.rb.linear_velocity.y < 0:
@@ -139,7 +139,7 @@ func TimeToJumpSet(athlete:Athlete, receptionTarget:Vector3):
 	if !athlete.rb.freeze:
 		if athlete.rb.linear_velocity.y > 0:
 			#they're going up
-			timeToReachGround = athlete.linear_velocity.y/-g + sqrt(2 * g * athlete.stats.verticalJump)/athlete.g
+			timeToReachGround = athlete.linear_velocity.y/-g + sqrt(2 * g * athlete.stats.vertical_jump)/athlete.g
 		else:
 			#they're falling
 			timeToReachGround = sqrt(2 * g * athlete.position.y)
@@ -147,7 +147,7 @@ func TimeToJumpSet(athlete:Athlete, receptionTarget:Vector3):
 	var distanceToRecetionTarget = Vector3(athlete.position.x, 0, athlete.position.z).distance_to(Vector3(receptionTarget.x, 0, receptionTarget.z))
 	var timeToMoveIntoPosition =  distanceToRecetionTarget / athlete.stats.speed
 
-	var jumpYVel = sqrt(2 * g * athlete.stats.verticalJump)
+	var jumpYVel = sqrt(2 * g * athlete.stats.vertical_jump)
 	var jumpTime = jumpYVel / g
 
 	#print("Time to execute jump set: " + str(timeToMoveIntoPosition + jumpTime))
@@ -159,7 +159,7 @@ func TimeToStandingSet(athlete:Athlete, receptionTarget:Vector3):
 	if !athlete.rb.freeze:
 		if athlete.rb.linear_velocity.y > 0:
 			#they're going up
-			timeToReachGround = athlete.linear_velocity.y/-athlete.g + sqrt(2 * athlete.g * athlete.stats.verticalJump)/athlete.g
+			timeToReachGround = athlete.linear_velocity.y/-athlete.g + sqrt(2 * athlete.g * athlete.stats.vertical_jump)/athlete.g
 		else:
 			#they're falling
 			timeToReachGround = sqrt(2 * athlete.g * athlete.position.y)

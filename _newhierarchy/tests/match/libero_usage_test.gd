@@ -95,7 +95,7 @@ func test_a_libero_may_serve_where_the_rules_allow_it() -> void:
 
 func test_a_team_may_name_two_liberos_from_twelve() -> void:
 	var team := _team("Alpha", 96)
-	team.teamStrategy.libero_count_preference = 2
+	team.team_strategy.libero_count_preference = 2
 	var sim := MatchSimulation.new(team, _team("Bravo", 196), 96)
 	check_eq(sim.team_a_match_data.liberos.size(), 2, "two liberos from twelve when the team wants them")
 	check_eq(sim.team_b_match_data.liberos.size(), 1, "one by default")
@@ -129,13 +129,13 @@ func _sim(seed_value: int, squad: int = 12, plan: LiberoPlan = null) -> MatchSim
 	var a := _team("Alpha", seed_value, squad)
 	var b := _team("Bravo", seed_value + 100, squad)
 	if plan != null:
-		a.teamStrategy.libero_plan = plan
+		a.team_strategy.libero_plan = plan
 	var rules := RulesProfile.fivb_senior_event(RulesProfile.Gender.MEN) if squad > 12 else RulesProfile.new()
 	return MatchSimulation.new(a, b, seed_value, null, rules)
 
 func _team(team_name: String, seed_value: int, count: int = 12) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES, count)
@@ -146,7 +146,7 @@ func test_libero_styles() -> void:
 	check_eq(LiberoPlan.for_style(LiberoPlan.STYLE_SINGLE, 2).serving_libero, 0, "single: the first only")
 	check_eq(LiberoPlan.for_style(LiberoPlan.STYLE_WEAKEST_PASSER, 1).receiving_replaces, [LiberoPlan.WEAKEST_PASSER] as Array[String], "weakest passer when receiving")
 	var team := _team("Alpha", 98)
-	team.teamStrategy.libero_style = LiberoPlan.STYLE_WEAKEST_PASSER
+	team.team_strategy.libero_style = LiberoPlan.STYLE_WEAKEST_PASSER
 	var sim := MatchSimulation.new(team, _team("Bravo", 198), 98)
 	check_eq(sim.team_a_match_data.libero_plan.receiving_replaces, [LiberoPlan.WEAKEST_PASSER] as Array[String], "the team's style picks the plan")
 	check_eq(sim.team_b_match_data.libero_plan.receiving_replaces, [RoleTemplates.MIDDLE_ID] as Array[String], "auto: the middle")

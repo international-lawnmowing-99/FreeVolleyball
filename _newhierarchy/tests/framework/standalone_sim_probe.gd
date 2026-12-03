@@ -10,10 +10,10 @@ func _initialize() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, names, names)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, names, names)
 	var sim := MatchSimulation.new(team_a, team_b, 1)
 	var point: Dictionary = sim.play_point()

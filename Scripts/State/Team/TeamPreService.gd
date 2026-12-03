@@ -4,22 +4,22 @@ class_name TeamPreService
 func Enter(team:TeamNode):
 	nameOfState = "Pre Service"
 
-#	if team.data.isHuman:
+#	if team.data.is_human:
 #		print("Human team about to serve ----------------------------")
-	team.data.isNextToSpike = false
+	team.data.is_next_to_spike = false
 #	team.CachePlayers()
 	for i in range(6):
-		#	var pos = team.defaultPositions[team.courtPlayers[i].rotationPosition -1]
-		team.courtPlayerNodes[i].position = team.defaultPositions[team.courtPlayerNodes[i].stats.rotationPosition -1] * team.flip
+		#	var pos = team.defaultPositions[team.court_players[i].rotation_position -1]
+		team.courtPlayerNodes[i].position = team.defaultPositions[team.courtPlayerNodes[i].stats.rotation_position -1] * team.flip
 		team.courtPlayerNodes[i].moveTarget = team.courtPlayerNodes[i].position
 		team.courtPlayerNodes[i].stateMachine.SetCurrentState(team.courtPlayerNodes[i].chillState)
 		team.courtPlayerNodes[i].model.rotation.y = -team.flip * PI/2
 
 	var server:Athlete = team.courtPlayerNodes[team.server]
-	if team.data.isHuman:
-		Console.AddNewLine(team.data.teamName + " choosing server. Server = " + str(team.server))
+	if team.data.is_human:
+		Console.AddNewLine(team.data.team_name + " choosing server. Server = " + str(team.server))
 		for i in range (6):
-			Console.AddNewLine(team.courtPlayerNodes[i].stats.lastName + " " + str(team.courtPlayerNodes[i].stats.rotationPosition))
+			Console.AddNewLine(team.courtPlayerNodes[i].stats.last_name + " " + str(team.courtPlayerNodes[i].stats.rotation_position))
 		Console.AddNewLine(" ")
 	server.position = team.flip * Vector3(13,0,-2)
 	server.moveTarget = server.position
@@ -33,12 +33,12 @@ func Enter(team:TeamNode):
 	team.chosenSetter = null
 	team.CheckForLiberoChange()
 
-	if team.data.isHuman:
+	if team.data.is_human:
 		team.mManager.teamInfoUI.InitialiseOnCourtPlayerUI()
 	else:
 		team.mManager.serveUI.HideServeChoice()
 
-	if !team.data.isHuman:
+	if !team.data.is_human:
 		team.mManager.TESTteamRepresentation.AssignCourtPlayers(team)
 		#team.mManager.TESTteamRepresentation.UpdateRepresentation(get_process_delta_time())
 

@@ -136,12 +136,12 @@ static func _retire(world: SimulationWorldState, ages: Dictionary, rng: RandomNu
 static func _drop_from_team(team: TeamData, leaving: Dictionary) -> bool:
 	if team == null:
 		return false
-	var before := team.matchPlayers.size()
+	var before := team.match_players.size()
 	var keep := func(a: AthleteData) -> bool: return not leaving.has(a)
-	team.matchPlayers.assign(team.matchPlayers.filter(keep))
-	team.courtPlayers.assign(team.courtPlayers.filter(keep))
-	team.benchPlayers.assign(team.benchPlayers.filter(keep))
-	return team.matchPlayers.size() != before
+	team.match_players.assign(team.match_players.filter(keep))
+	team.court_players.assign(team.court_players.filter(keep))
+	team.bench_players.assign(team.bench_players.filter(keep))
+	return team.match_players.size() != before
 
 # --- Intake ---------------------------------------------------------------------
 
@@ -174,12 +174,12 @@ static func _intake(world: SimulationWorldState, year: int, rng: RandomNumberGen
 					academy = _pick_academy(clubs, rng)
 					peak_skill += (academy.facilities - mean_facilities) * FACILITY_SKILL_BONUS
 				var athlete := AthleteGenerator.generate_entrant(rng, nation_id, peak_skill, age,
-					world.firstNames, world.lastNames, year)
+					world.first_names, world.last_names, year)
 				number += 1
 				athlete.athlete_id = "%s-Y%d-%04d" % [nation_id, year, number]
 				world.players.append(athlete)
-				if academy != null and academy.team.matchPlayers.size() < squad_size:
-					academy.team.matchPlayers.append(athlete)
+				if academy != null and academy.team.match_players.size() < squad_size:
+					academy.team.match_players.append(athlete)
 					changed[academy.team] = true
 				else:
 					world.free_agent_players.append(athlete)
@@ -219,15 +219,15 @@ static func _refill_squads(world: SimulationWorldState, changed: Dictionary) -> 
 		free.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return x.overall() > y.overall())
 		var next := 0
 		for club in clubs:
-			while club.team.matchPlayers.size() < squad_size and next < free.size():
-				club.team.matchPlayers.append(free[next])
+			while club.team.match_players.size() < squad_size and next < free.size():
+				club.team.match_players.append(free[next])
 				changed[club.team] = true
 				signed[free[next]] = true
 				next += 1
 	if not signed.is_empty():
 		world.free_agent_players.assign(world.free_agent_players.filter(func(a: AthleteData) -> bool: return not signed.has(a)))
 	for club in world.clubs:
-		if changed.has(club.team) and club.team.matchPlayers.size() >= 6:
+		if changed.has(club.team) and club.team.match_players.size() >= 6:
 			club.team.select_starting_lineup()
 
 static func _select_national_teams(world: SimulationWorldState) -> void:
@@ -253,7 +253,7 @@ static func _squad_size(world: SimulationWorldState) -> int:
 static func _clubbed_athletes(world: SimulationWorldState) -> Dictionary:
 	var clubbed := {}
 	for club in world.clubs:
-		for athlete in club.team.matchPlayers:
+		for athlete in club.team.match_players:
 			clubbed[athlete] = true
 	return clubbed
 

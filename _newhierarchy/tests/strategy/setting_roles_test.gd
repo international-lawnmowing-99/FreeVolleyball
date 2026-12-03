@@ -13,7 +13,7 @@ var strategy: TeamStrategy
 func before_each() -> void:
 	team_data = F.team(F.FIVE_ONE)
 	tmd = F.match_data(team_data)
-	strategy = team_data.teamStrategy
+	strategy = team_data.team_strategy
 
 func _change(rotation_position: int, changes: Dictionary) -> AthleteData:
 	var athlete := F.at(tmd, rotation_position)
@@ -64,4 +64,4 @@ func test_primary_setters_head_for_the_setting_window() -> void:
 	check_eq(strategy.phase_local_target(F.at(tmd, 2), tmd, "set"), strategy.attack_strategy.attack_transition_local(F.at(tmd, 2)))
 
 func test_works_without_match_data() -> void:
-	check_eq(strategy.choose_setter(null), team_data.courtPlayers[0])
+	check_eq(strategy.choose_setter(null), team_data.court_players[0])

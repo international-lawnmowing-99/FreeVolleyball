@@ -4,7 +4,7 @@ class_name TeamReceiveStrategy
 ## Serve receive: the receive formation, who passes a serve, where the pass is aimed,
 ## and where everyone moves once the pass is made.
 ##
-## The formations are `TeamStrategy.defaultReceiveRotations` (manager data; the legacy
+## The formations are `TeamStrategy.default_receive_rotations` (manager data; the legacy
 ## receive editor reads it too). Who receives and what non-receivers do come from each
 ## player's resolved role (`RoleResolver`, M5d): `receive_priority`, `receive_zone` and
 ## `receive_preparation`.
@@ -83,15 +83,15 @@ func reception_target_for_side(team_side: float) -> Vector3:
 
 ## A player's spot in the receive formation, chosen by where the setter is.
 func receive_layout_local(team_match_data: TeamMatchData, athlete: AthleteData) -> Vector3:
-	var layouts: Array = team_strategy.defaultReceiveRotations
+	var layouts: Array = team_strategy.default_receive_rotations
 	var setter_rotation: int = team_strategy.setting_strategy.setter_rotation_position(team_match_data)
 	var rotation_index: int = int(clamp(formation_index_for_setter(setter_rotation), 0, layouts.size() - 1))
 	var layout: Array = layouts[rotation_index]
-	var athlete_index: int = int(clamp(athlete.rotationPosition - 1, 0, layout.size() - 1))
+	var athlete_index: int = int(clamp(athlete.rotation_position - 1, 0, layout.size() - 1))
 	if athlete_index < layout.size():
 		# The receive layouts are already in real metres.
 		return layout[athlete_index]
-	return CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+	return CourtCoordinateSystem.ROTATION_ANCHORS.get(int(clamp(athlete.rotation_position, 1, 6)), Vector3(6.0, 0.0, 0.0))
 
 ## The formations follow the order the team rotates through: setter in 1, then 6, 5,
 ## 4, 3 and 2.

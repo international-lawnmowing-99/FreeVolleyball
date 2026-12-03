@@ -39,9 +39,9 @@ func DisplayTeams():
 		if i < mManager.teamA.matchPlayerNodes.size():
 			(teamAParent.get_child(i) as NameCard).DisplayStats(mManager.teamA.matchPlayerNodes[i])
 
-			captainSelectPopup.add_item(mManager.teamA.matchPlayerNodes[i].stats.lastName, i)
-			libero1SelectPopup.add_item(mManager.teamA.matchPlayerNodes[i].stats.lastName, i)
-			libero2SelectPopup.add_item(mManager.teamA.matchPlayerNodes[i].stats.lastName, i)
+			captainSelectPopup.add_item(mManager.teamA.matchPlayerNodes[i].stats.last_name, i)
+			libero1SelectPopup.add_item(mManager.teamA.matchPlayerNodes[i].stats.last_name, i)
+			libero2SelectPopup.add_item(mManager.teamA.matchPlayerNodes[i].stats.last_name, i)
 
 		else:
 			teamAParent.get_child(i).hide()
@@ -53,11 +53,11 @@ func DisplayTeams():
 			teamBParent.get_child(i).hide()
 
 	if mManager.teamA.teamCaptain:
-		captainLabel.text = "Captain: " + mManager.teamA.teamCaptain.stats.lastName
+		captainLabel.text = "Captain: " + mManager.teamA.teamCaptain.stats.last_name
 	if mManager.teamA.libero:
-		libero1Label.text = "Libero 1: " + mManager.teamA.libero.stats.lastName
+		libero1Label.text = "Libero 1: " + mManager.teamA.libero.stats.last_name
 	if mManager.teamA.libero2:
-		libero2Label.text = "Libero 2: " + mManager.teamA.libero2.stats.lastName
+		libero2Label.text = "Libero 2: " + mManager.teamA.libero2.stats.last_name
 
 	RefreshCaptainAndLiberoIcons()
 
@@ -101,7 +101,7 @@ func RefreshCaptainAndLiberoIcons():
 
 func _on_CaptainSelect_popup_menu_id_pressed(id):
 	mManager.teamA.teamCaptain = mManager.teamA.matchPlayerNodes[id]
-	captainLabel.text = "Captain: " + mManager.teamA.matchPlayerNodes[id].stats.lastName
+	captainLabel.text = "Captain: " + mManager.teamA.matchPlayerNodes[id].stats.last_name
 
 	RefreshCaptainAndLiberoIcons()
 
@@ -121,7 +121,7 @@ func _on_libero_1_select_popup_menu_id_pressed(id):
 
 	mManager.teamA.libero = newLibero
 	newLibero.stats.role = Enums.Role.Libero
-	libero1Label.text = "Libero 1: " + newLibero.stats.lastName
+	libero1Label.text = "Libero 1: " + newLibero.stats.last_name
 
 	if previousLibero:
 		mManager.teamA.InstantaneouslySwapPlayers(newLibero, previousLibero)
@@ -166,7 +166,7 @@ func _on_libero_2_select_popup_menu_id_pressed(id):
 
 	mManager.teamA.libero2 = newLibero2
 	newLibero2.stats.role = Enums.Role.Libero
-	libero2Label.text = "Libero 2: " + newLibero2.stats.lastName
+	libero2Label.text = "Libero 2: " + newLibero2.stats.last_name
 
 	if previousLibero2:
 		mManager.teamA.InstantaneouslySwapPlayers(newLibero2, previousLibero2)

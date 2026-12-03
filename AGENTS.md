@@ -86,11 +86,12 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 
 - New code: `snake_case` for functions and variables, `PascalCase` for `class_name` and file
   names of classes, `UPPER_SNAKE` for constants. Use static typing wherever the type is known.
-- Legacy code and data classes use `PascalCase` methods and `camelCase` fields (`Populate`,
-  `firstName`). Keep them as they are when touching legacy code. Don't rename for style alone.
-  `AthleteData` kept the camelCase names of the fields it copied from `AthleteStats` (the
-  legacy class extends it); its F4 fields (`birth_date`, `potential`, `temperament`) are
-  snake_case.
+- Everything under `_newhierarchy/` follows these conventions, including the fields and
+  methods first copied from legacy classes (`AthleteData`, `TeamData`, `TeamStrategy`,
+  `SimulationWorldState`), which were renamed to snake_case on 2026-12-03 together with every
+  legacy caller. Legacy-only code in `Scripts/` and `Scenes/` still uses `PascalCase` methods
+  and `camelCase` fields (`PopulateTeam`, `nationalPlayers`); keep those as they are when
+  touching it, but a field the sim shares with a legacy class takes the sim's snake_case name.
 - **Australian spelling everywhere we choose the words**: identifiers, comments, UI text, docs,
   commit messages. Prefer **-ise** (`initialise`, `serialise`, `prioritise`, `localise`) and
   British/Australian forms: `colour`, `centre`, `behaviour`, `defence`, `offence`,
@@ -101,7 +102,7 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
   (`CameraController.gd`, `camera_control_gui.gd`, `fps_counter.gd`).
 - Doc comments use `##`. Explain *why* rather than restating the code.
 - Ratings (`serve`, `spike`, `block`, …) are currently on a roughly 0–100 scale; `height` and
-  `verticalJump` are in metres.
+  `vertical_jump` are in metres.
 
 ## Running things
 

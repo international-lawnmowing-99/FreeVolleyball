@@ -11,4 +11,4 @@ extends Resource
 
 @export var speed:float = 1.0
 @export var height:float = 1.0
-@export var verticalJump:float = 1.0
+@export var vertical_jump:float = 1.0

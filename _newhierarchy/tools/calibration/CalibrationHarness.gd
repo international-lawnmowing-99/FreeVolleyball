@@ -174,7 +174,7 @@ func play_match(gap: float, match_index: int, strong_slot: String) -> MatchResul
 
 ## Mean of the five skill ratings over the starting six.
 static func team_strength(team: TeamData) -> float:
-	var players: Array[AthleteData] = team.courtPlayers if not team.courtPlayers.is_empty() else team.matchPlayers
+	var players: Array[AthleteData] = team.court_players if not team.court_players.is_empty() else team.match_players
 	if players.is_empty():
 		return 0.0
 	var total := 0.0
@@ -191,14 +191,14 @@ static func set_strength_gap(strong: TeamData, weak: TeamData, gap: float) -> vo
 	_shift_squad(weak, middle - gap / 2.0 - team_strength(weak))
 
 static func _shift_squad(team: TeamData, amount: float) -> void:
-	for athlete in team.matchPlayers:
+	for athlete in team.match_players:
 		for field in SHIFTED_FIELDS:
 			# AthleteData has a `set` rating that hides Object.set(), so index instead.
 			athlete[field] = float(athlete[field]) + amount
 
 static func _make_team(team_name: String, rng: RandomNumberGenerator) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	team.populate_squad(rng, NAMES, NAMES)
 	return team
 

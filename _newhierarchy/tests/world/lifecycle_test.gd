@@ -104,20 +104,20 @@ func _check_world_consistent(world: SimulationWorldState) -> void:
 		in_world[athlete] = true
 	var on_rosters := {}
 	for club in world.clubs:
-		check(club.team.matchPlayers.size() <= world.generation_settings.squad_size, "%s's squad fits" % club.name)
-		check(club.team.matchPlayers.size() >= 6, "%s can field a team" % club.name)
-		for athlete in club.team.matchPlayers:
+		check(club.team.match_players.size() <= world.generation_settings.squad_size, "%s's squad fits" % club.name)
+		check(club.team.match_players.size() >= 6, "%s can field a team" % club.name)
+		for athlete in club.team.match_players:
 			check(in_world.has(athlete), "%s's players are active" % club.name)
 			check(not on_rosters.has(athlete), "one club per athlete")
 			on_rosters[athlete] = true
-		for athlete in club.team.courtPlayers:
-			check(club.team.matchPlayers.has(athlete), "%s's starters are in its squad" % club.name)
+		for athlete in club.team.court_players:
+			check(club.team.match_players.has(athlete), "%s's starters are in its squad" % club.name)
 	for athlete in world.free_agent_players:
 		check(in_world.has(athlete) and not on_rosters.has(athlete), "free agents are active and clubless")
 	check_eq(world.national_teams.size(), NATIONS.size(), "a national team per nation")
 	for team in world.national_teams:
-		check_eq(team.matchPlayers.size(), world.generation_settings.national_squad_size, "%s has a full squad" % team.teamName)
-		for athlete in team.matchPlayers:
+		check_eq(team.match_players.size(), world.generation_settings.national_squad_size, "%s has a full squad" % team.team_name)
+		for athlete in team.match_players:
 			check(in_world.has(athlete), "national players are active")
 
 func _world(seed_value: int) -> SimulationWorldState:

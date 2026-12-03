@@ -8,7 +8,7 @@ extends RefCounted
 ## A serve well inside one receiver's area is theirs: no call is needed. A serve in the
 ## seam, where the two nearest receivers are about equally far, needs a call. Each of the
 ## two judges "mine or yours" from their own read of the distances, off by an amount that
-## shrinks with gameRead. If their calls agree (one says mine, the other yours), that
+## shrinks with game_read. If their calls agree (one says mine, the other yours), that
 ## player takes it. If they clash (both "mine", or both "yours"), talking can still sort
 ## it out: the chance grows with communication and familiarity, and then the nearer
 ## player takes it. If it isn't sorted out, both going for it is a collision (one of them
@@ -26,7 +26,7 @@ const BOTH_LEAVE := "both_leave"
 ## Two receivers this close in distance to the ball (metres) are in each other's seam.
 const SEAM_WIDTH: float = 1.2
 ## A player's misjudgement of the two distances (standard deviation, metres): the best
-## reader (gameRead 2+) to the worst.
+## reader (game_read 2+) to the worst.
 const MISREAD_BEST: float = 0.15
 const MISREAD_SPREAD: float = 0.6
 ## Chance a clash is sorted out by talking, from communication and familiarity (0..1).
@@ -74,7 +74,7 @@ static func sort_chance(communication: float, familiarity: float) -> float:
 ## A receiver's own call: their read of the two distances, each off by their misjudgement.
 static func _says_mine(me: Dictionary, teammate: Dictionary, rng: RandomNumberGenerator) -> bool:
 	var athlete: AthleteData = me["athlete"]
-	var read: float = clampf(float(athlete.gameRead) / 2.0, 0.0, 1.0) if athlete != null else 0.5
+	var read: float = clampf(float(athlete.game_read) / 2.0, 0.0, 1.0) if athlete != null else 0.5
 	var misread: float = MISREAD_BEST + MISREAD_SPREAD * (1.0 - read)
 	var mine: float = float(me["distance"]) + rng.randfn(0.0, misread)
 	var theirs: float = float(teammate["distance"]) + rng.randfn(0.0, misread)

@@ -9,7 +9,7 @@ var otherTeam:TeamNode
 
 func Enter(team:TeamNode):
 	if !otherTeam:
-		if team.data.isHuman:
+		if team.data.is_human:
 			otherTeam = team.mManager.teamB
 		else:
 			otherTeam = team.mManager.teamA
@@ -29,9 +29,9 @@ func Update(team:TeamNode):
 	var setHeight
 	#will need to add more heights in for diving, bump sets
 	if team.chosenSetter.setState.internalSetState == team.chosenSetter.setState.InternalSetState.JumpSet:
-		setHeight = team.chosenSetter.stats.jumpSetHeight
+		setHeight = team.chosenSetter.stats.jump_set_height
 	else:
-		setHeight = team.chosenSetter.stats.standingSetHeight
+		setHeight = team.chosenSetter.stats.standing_set_height
 	#Is the ball close enough
 	if team.ball.position.y <= setHeight && team.ball.linear_velocity.y < 0 && \
 		Vector3(team.chosenSetter.position.x, setHeight, team.chosenSetter.position.z).distance_squared_to(team.ball.position) < 1:
@@ -59,7 +59,7 @@ func DumpBall(team:TeamNode):
 #	team.ball.linear_velocity = team.ball.FindParabolaForGivenSpeed(team.ball.position, team.ball.attackTarget, randf_range(5,10), false)
 #	if team.ball.FindNetPass().y <= 2.5:
 #		team.ball.linear_velocity = team.ball.CalculateBallOverNetVelocity(team.ball.position, team.ball.attackTarget, 2.5)
-	team.mManager.BallOverNet(team.data.isHuman)
+	team.mManager.BallOverNet(team.data.is_human)
 
 func SetBall(team:TeamNode):
 	# mint set, poor set (short, long, mis-timed, tight, over, or some combo thereof - so many ways to set poorly!), 2 hits/carry ("setting error")
@@ -80,16 +80,16 @@ func SetBall(team:TeamNode):
 	#Console.AddNewLine("[[[[[ perfect threshold:" + str(perfectThreshold) + " ]]]]]")
 #
 	if setExecution < errorThreshold:
-		Console.AddNewLine(team.chosenSetter.stats.lastName + " setting error", Color.BLUE)
+		Console.AddNewLine(team.chosenSetter.stats.last_name + " setting error", Color.BLUE)
 		team.ball.inPlay = false
 		team.ball.linear_velocity = Vector3.ZERO
 		team.Chill()
-		if team.data.isHuman:
+		if team.data.is_human:
 			team.mManager.PointToTeamB()
 		else:
 			team.mManager.PointToTeamA()
 	elif setExecution > perfectThreshold:
-		Console.AddNewLine(team.chosenSetter.stats.lastName + " lip-smacking set", Color.LAWN_GREEN)
+		Console.AddNewLine(team.chosenSetter.stats.last_name + " lip-smacking set", Color.LAWN_GREEN)
 		team.ball.linear_velocity = Maths.FindWellBehavedParabola(team.ball.position, team.setTarget.target, team.setTarget.height)
 		#await team.get_tree().process_frame
 		#team.ball.linear_velocity = Maths.FindWellBehavedParabola(team.ball.position, team.setTarget.target, team.setTarget.height)
@@ -100,10 +100,10 @@ func SetBall(team:TeamNode):
 				team.mManager.Pause()
 			else:
 				Console.AddNewLine("Perfect, downwards set", Color.DARK_ORANGE)
-				Console.AddNewLine(team.chosenSpiker.stats.lastName, Color.DARK_ORANGE)
+				Console.AddNewLine(team.chosenSpiker.stats.last_name, Color.DARK_ORANGE)
 				#Console.AddNewLine("Start: " + str(team.ball.position) + " End: " + str(team.setTarget.target))
 				var trialVel = Maths.FindDownwardsParabola(team.ball.position, team.setTarget.target)
-				#Console.AddNewLine("Actual end: " + str(Maths.BallPositionAtGivenHeight(team.ball.position, trialVel, team.chosenSpiker.stats.spikeHeight,1)))
+				#Console.AddNewLine("Actual end: " + str(Maths.BallPositionAtGivenHeight(team.ball.position, trialVel, team.chosenSpiker.stats.spike_height,1)))
 				if trialVel == null:
 					trialVel = Vector3.ZERO
 					Console.AddNewLine("Error!: Perfect set couldn't be produced from position requested")
@@ -117,7 +117,7 @@ func SetBall(team:TeamNode):
 				Console.AddNewLine("Predicted set time: " + str(timeCheck), Color.POWDER_BLUE)
 
 	else:
-		Console.AddNewLine(team.chosenSetter.stats.lastName + " shitty set", Color.RED)
+		Console.AddNewLine(team.chosenSetter.stats.last_name + " shitty set", Color.RED)
 		# sets can be off in direction or speed (i.e. max height)
 		# my major issue is setting short! direction not so bad
 		# angle, distance, time as the three possible imperfections
@@ -148,7 +148,7 @@ func SetBall(team:TeamNode):
 		var zVel = xzVel * sin(-xzAngle)
 		team.ball.linear_velocity = theoreticalGoodSetVelocity
 		#team.ball.linear_velocity = Vector3(xVel, yVel, zVel)
-		var timeCheck = Maths.TimeTillBallReachesHeight(team.ball.position, team.ball.linear_velocity, team.chosenSpiker.stats.spikeHeight, 1)
+		var timeCheck = Maths.TimeTillBallReachesHeight(team.ball.position, team.ball.linear_velocity, team.chosenSpiker.stats.spike_height, 1)
 		Console.AddNewLine("Predicted set time: " + str(timeCheck), Color.GREEN_YELLOW)
 
 		#Console.AddNewLine(str(theoreticalGoodSetVelocity.x), Color.GOLD)
@@ -165,7 +165,7 @@ func SetBall(team:TeamNode):
 		if !team.chosenSpiker:
 			#do something
 			pass
-		team.setTarget.target = Maths.BallPositionAtGivenHeight(team.ball.position, team.ball.linear_velocity, team.chosenSpiker.stats.spikeHeight,1.0)
+		team.setTarget.target = Maths.BallPositionAtGivenHeight(team.ball.position, team.ball.linear_velocity, team.chosenSpiker.stats.spike_height,1.0)
 		team.setTarget.height = Maths.BallMaxHeight(team.ball.position, team.ball.linear_velocity, 1)
 		#team.chosenSpiker.setRequest = team.setTarget
 		team.mManager.cube.position = team.setTarget.target
@@ -178,7 +178,7 @@ func SetBall(team:TeamNode):
 			Console.AddNewLine("Set was on the other side of the net! __________________________________________===============================================================================================================================")
 			team.ball.attackTarget = Maths.BallPositionAtGivenHeight(team.ball.position, team.ball.linear_velocity, 0, 1.0)
 			team.ball.difficultyOfReception = 1.3
-			team.mManager.BallOverNet(team.data.isHuman)
+			team.mManager.BallOverNet(team.data.is_human)
 			### They should look at spiking it...
 
 			return
@@ -198,9 +198,9 @@ func SetBall(team:TeamNode):
 
 
 			var maxHeightBadSet = Maths.BallMaxHeight(team.ball.position, team.ball.linear_velocity, 1.0)
-			if maxHeightBadSet <= team.chosenSpiker.stats.spikeHeight:
+			if maxHeightBadSet <= team.chosenSpiker.stats.spike_height:
 				## This isn't necessarily true
-				Console.AddNewLine("can't attack that bad set: Spike height " + str(team.chosenSpiker.stats.spikeHeight) + "  vs set: " + str(maxHeightBadSet))
+				Console.AddNewLine("can't attack that bad set: Spike height " + str(team.chosenSpiker.stats.spike_height) + "  vs set: " + str(maxHeightBadSet))
 				ScrambleForBadSet(team)
 			else:
 				# how long will it take to get to the new contact position?
@@ -211,13 +211,13 @@ func SetBall(team:TeamNode):
 				# the ball bounces?
 
 				if AthleteCanSpikeBadSet(team.chosenSpiker):
-					Console.AddNewLine(team.chosenSpiker.stats.lastName + " (chosenSpiker) CAN spike bad set +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++")
+					Console.AddNewLine(team.chosenSpiker.stats.last_name + " (chosenSpiker) CAN spike bad set +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++")
 					#team.chosenSpiker.moveTarget = team.chosenSpiker.spikeState.runupStartPosition
 					#team.chosenSpiker.setRequest = team.setTarget
 					#team.chosenSpiker.spikeState.spikeState = team.chosenSetter.spikeState.SpikeState.ChoiceConfirmed
 
 				elif AthleteCanStandingRollBadSet(team.chosenSpiker):
-					Console.AddNewLine(team.chosenSpiker.stats.lastName + " (chosenSpiker) can't spike bad set, will be able to aggressively play it though --------------------------------------------------------------------------------------------------------------------")
+					Console.AddNewLine(team.chosenSpiker.stats.last_name + " (chosenSpiker) can't spike bad set, will be able to aggressively play it though --------------------------------------------------------------------------------------------------------------------")
 
 				else:
 					Console.AddNewLine("Scrambling for bad set ===============================================================")
@@ -234,7 +234,7 @@ func SetBall(team:TeamNode):
 
 		team.chosenSetter.setState.WaitThenDefend(team.chosenSetter, 0.5)
 		team.chosenSetter = null
-		if (team.data.markUndoChangesToRoles):
+		if (team.data.mark_undo_changes_to_roles):
 			team.setTarget = team.oppositeHitter.outsideFrontSpikes[0]
 			team.chosenSpiker = team.oppositeHitter
 		else:
@@ -256,7 +256,7 @@ func SetBall(team:TeamNode):
 
 
 
-	team.mManager.BallSet(team.data.isHuman)
+	team.mManager.BallSet(team.data.is_human)
 
 func AthleteCanStandingRollBadSet(_athlete:Athlete) -> bool:
 	return false
@@ -277,7 +277,7 @@ func ScrambleForBadSet(team:TeamNode):
 			var timeToReachGround
 			if athlete.rb.linear_velocity.y > 0:
 				# They're going up
-				timeToReachGround = athlete.linear_velocity.y/-athlete.g + sqrt(2 * athlete.g * athlete.stats.verticalJump)/athlete.g
+				timeToReachGround = athlete.linear_velocity.y/-athlete.g + sqrt(2 * athlete.g * athlete.stats.vertical_jump)/athlete.g
 			else:
 				# They're falling
 				timeToReachGround = sqrt(2 * athlete.g * athlete.position.y)
@@ -290,7 +290,7 @@ func ScrambleForBadSet(team:TeamNode):
 	else:
 		orderedList[0].stateMachine.SetCurrentState(orderedList[0].freeBallState)
 		orderedList[0].moveTarget = Maths.XZVector(ballPositionAtDig)
-		Console.AddNewLine(orderedList[0].stats.lastName + " cleans up bad set")
+		Console.AddNewLine(orderedList[0].stats.last_name + " cleans up bad set")
 	team.chosenSpiker.stateMachine.SetCurrentState(team.chosenSpiker.chillState)
 	team.stateMachine.SetCurrentState(team.chillState)
 	team.chosenSpiker = null
@@ -311,9 +311,9 @@ func ChooseSetter(team:TeamNode):
 
 	if team.chosenReceiver == team.setter:
 		# what will the setter do now?
-		#team.setter.moveTarget = Maths.XZVector(team.setter.setRequest.target) + team.setter.team.flip * Vector3(3 + team.setter.stats.verticalJump/2, 0, 0)
+		#team.setter.moveTarget = Maths.XZVector(team.setter.setRequest.target) + team.setter.team.flip * Vector3(3 + team.setter.stats.vertical_jump/2, 0, 0)
 
-		if team.data.isLiberoOnCourt:
+		if team.data.is_libero_on_court:
 			if AthleteCanStandingSet(team.activeLibero, team):
 				AssignSetter(team.activeLibero, team, false)
 				#libero sets (if that's the plan)
@@ -361,13 +361,13 @@ func AssignSetter(athlete:Athlete, team:TeamNode, isJumpSetting:bool):
 	if isJumpSetting:
 		athlete.setState.internalSetState = athlete.setState.InternalSetState.JumpSet
 		athlete.setState.jumpSetState = athlete.setState.JumpSetState.PreSet
-		team.receptionTarget = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.jumpSetHeight, 1.0)
+		team.receptionTarget = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.jump_set_height, 1.0)
 	else:
 		athlete.setState.internalSetState = athlete.setState.InternalSetState.StandingSet
-		var testReceptionTarget = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.standingSetHeight, 1.0)
+		var testReceptionTarget = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.standing_set_height, 1.0)
 		if testReceptionTarget == null:
 			Console.AddNewLine("uh oh, no possible parabola for ball to reach standing set target position?")
-			Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.standingSetHeight, 1.0)
+			Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.standing_set_height, 1.0)
 			return
 		team.receptionTarget = testReceptionTarget
 
@@ -381,11 +381,11 @@ func AssignSetter(athlete:Athlete, team:TeamNode, isJumpSetting:bool):
 #	team.mManager.cylinder.position = team.receptionTarget
 
 func AthleteCanJumpSet(athlete:Athlete, team:TeamNode)->bool:
-	var athleteSetPosition = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.jumpSetHeight, 1.0)
+	var athleteSetPosition = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.jump_set_height, 1.0)
 	if athleteSetPosition == null:
 		return false
 
-	if team.data.isHuman:
+	if team.data.is_human:
 		if athleteSetPosition.x < 0.1:
 			return false
 	else:
@@ -398,12 +398,12 @@ func AthleteCanJumpSet(athlete:Athlete, team:TeamNode)->bool:
 
 
 func AthleteCanStandingSet(athlete:Athlete, team:TeamNode)->bool:
-	var pos = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.standingSetHeight, 1.0)
+	var pos = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.standing_set_height, 1.0)
 	if pos == null:
 		return false
 	var athleteSetPosition:Vector3 = pos
 
-	if team.data.isHuman:
+	if team.data.is_human:
 		if athleteSetPosition.x < 0.1:
 			return false
 		if athlete.stats.role == Enums.Role.Libero:
@@ -427,12 +427,12 @@ func AttemptToFindSetterOutOfSystem(team:TeamNode)->bool:
 		if !AthleteCanStandingSet(lad, lad.team):
 			lad.distanceHack = 9999
 			continue
-		var athleteSetPosition:Vector3 = Maths.BallPositionAtGivenHeight(lad.ball.position, lad.ball.linear_velocity, lad.stats.standingSetHeight, 1.0)
+		var athleteSetPosition:Vector3 = Maths.BallPositionAtGivenHeight(lad.ball.position, lad.ball.linear_velocity, lad.stats.standing_set_height, 1.0)
 		var timeToReachGround = 0
 		if !lad.rb.freeze:
 			if lad.rb.linear_velocity.y > 0:
 				#they're going up
-				timeToReachGround = lad.linear_velocity.y/-lad.g + sqrt(2 * lad.g * lad.stats.verticalJump)/lad.g
+				timeToReachGround = lad.linear_velocity.y/-lad.g + sqrt(2 * lad.g * lad.stats.vertical_jump)/lad.g
 			else:
 				#they're falling
 				timeToReachGround = sqrt(2 * lad.g * lad.position.y)
@@ -455,13 +455,13 @@ func DesperatelyAttemptToFindSomeoneToPlayTheSecondBall(team:TeamNode)->bool:
 		if !AthleteCanStandingSet(lad, lad.team):
 			lad.distanceHack = 9999
 			continue
-		var athleteSetPosition:Vector3 = Maths.BallPositionAtGivenHeight(lad.ball.position, lad.ball.linear_velocity, lad.stats.standingSetHeight, 1.0)
+		var athleteSetPosition:Vector3 = Maths.BallPositionAtGivenHeight(lad.ball.position, lad.ball.linear_velocity, lad.stats.standing_set_height, 1.0)
 		var timeToReachGround = 0
 
 		if !lad.rb.freeze:
 			if lad.rb.linear_velocity.y > 0:
 				#they're going up
-				timeToReachGround = lad.linear_velocity.y/-lad.g + sqrt(2 * lad.g * lad.stats.verticalJump)/lad.g
+				timeToReachGround = lad.linear_velocity.y/-lad.g + sqrt(2 * lad.g * lad.stats.vertical_jump)/lad.g
 			else:
 				#they're falling
 				timeToReachGround = sqrt(2 * lad.g * lad.position.y)
@@ -499,7 +499,7 @@ func ChooseSpiker(team:TeamNode):
 	var middleThreat:float = 0
 	if otherTeam.middleFront.blockState.internalBlockState == AthleteBlockState.InternalBlockState.Jump:
 		Console.AddNewLine("The opposition middle is already blocking", Color.LIGHT_BLUE)
-	elif team.middleFront.stats.spikeHeight< 2.6 || \
+	elif team.middleFront.stats.spike_height< 2.6 || \
 		abs(team.receptionTarget.x) > 3:
 		middleThreat = 0
 		Console.AddNewLine("No middle threat", Color.TEAL)
@@ -531,18 +531,18 @@ func ChooseSpiker(team:TeamNode):
 			# Very hacky, but if no parabola is found then vector3.zero will be returned
 			if setSpeed > 10 || setSpeed < 0.01:
 				# Attempt downwards parabola
-				#Console.AddNewLine(athlete.stats.lastName)
+				#Console.AddNewLine(athlete.stats.last_name)
 				potentialSet = Maths.FindDownwardsParabola(team.receptionTarget, athlete.setRequest.target)
 				if potentialSet == null:
 					athlete.stateMachine.SetCurrentState(athlete.coverState)
-					Console.AddNewLine(athlete.stats.lastName + " requires a set with velocity: " + str(setSpeed) + "mps, and will cover - no theoretical downward set available")
+					Console.AddNewLine(athlete.stats.last_name + " requires a set with velocity: " + str(setSpeed) + "mps, and will cover - no theoretical downward set available")
 					Console.AddNewLine("reception target: " + str(team.receptionTarget) + ", setTarget: " + str(athlete.setRequest.target))
 					continue
 
 				setSpeed = potentialSet.length()
 				if setSpeed > 10 || setSpeed < 0.01:
 					athlete.stateMachine.SetCurrentState(athlete.coverState)
-					Console.AddNewLine(athlete.stats.lastName + " requires a set with velocity: " + str(setSpeed) + "mps, and will cover")
+					Console.AddNewLine(athlete.stats.last_name + " requires a set with velocity: " + str(setSpeed) + "mps, and will cover")
 					Console.AddNewLine("reception target: " + str(team.receptionTarget) + ", setTarget: " + str(athlete.setRequest.target))
 					continue
 
@@ -568,7 +568,7 @@ func ChooseSpiker(team:TeamNode):
 				possibleSpikers.append(athlete)
 			else:
 				athlete.stateMachine.SetCurrentState(athlete.coverState)
-				Console.AddNewLine(athlete.stats.lastName + " couldn't transition and will cover")
+				Console.AddNewLine(athlete.stats.last_name + " couldn't transition and will cover")
 
 #	Console.AddNewLine("Choosing set option...")
 	if possibleSpikers.size() <= 0:
@@ -594,7 +594,7 @@ func ChooseSpiker(team:TeamNode):
 			Console.AddNewLine("$$$___~~~ No possible spikers, DUMPLING", Color.CRIMSON)
 
 		Console.AddNewLine("^^^___^^^  No possible spikers, release ball", Color.CRIMSON)
-		var highBall = Set.new(team.flip * 0.5, team.outsideFront.stats.spikeHeight, team.flip * 4.2, max(5, team.outsideFront.stats.spikeHeight + 2.5))
+		var highBall = Set.new(team.flip * 0.5, team.outsideFront.stats.spike_height, team.flip * 4.2, max(5, team.outsideFront.stats.spike_height + 2.5))
 		team.setTarget = highBall
 		team.chosenSpiker = team.outsideFront
 		team.chosenSpiker.setRequest = highBall
@@ -624,18 +624,18 @@ func ChooseSpiker(team:TeamNode):
 			if spiker.FrontCourt():
 				if spiker == team.outsideFront && spiker.setRequest.target.z > 1*team.flip:
 					#Set is on the left (i think), so the matchup is against the other team's right blocker
-					if spiker.stats.spikeHeight> otherTeam.defendState.rightSideBlocker.stats.blockHeight:
+					if spiker.stats.spike_height> otherTeam.defendState.rightSideBlocker.stats.block_height:
 						Console.AddNewLine("Might be able to OTT with left wing spiker")
 				elif spiker == team.middleFront:
-					if spiker.stats.spikeHeight> otherTeam.defendState.middleBlocker.stats.blockHeight:
+					if spiker.stats.spike_height> otherTeam.defendState.middleBlocker.stats.block_height:
 						Console.AddNewLine("Might be able to OTT with middle")
 				if spiker == team.oppositeHitter && spiker.setRequest.target.z > -1*team.flip:
-					if spiker.stats.spikeHeight> otherTeam.defendState.leftSideBlocker.stats.blockHeight:
+					if spiker.stats.spike_height> otherTeam.defendState.leftSideBlocker.stats.block_height:
 						Console.AddNewLine("Might be able to OTT with opposite")
 
 		#Console.AddNewLine("Considering spiker skill...")
 		#for spiker:Athlete in possibleSpikers:
-			#Console.AddNewLine(spiker.stats.lastName + " spike: " + str(spiker.stats.spike))
+			#Console.AddNewLine(spiker.stats.last_name + " spike: " + str(spiker.stats.spike))
 
 		#Console.AddNewLine("How repetitive is our choice - are we predictable?")
 		#Console.AddNewLine("Do we have an explicit instruction from the coach?")
@@ -654,14 +654,14 @@ func ChooseSpiker(team:TeamNode):
 
 
 		team.setTarget = team.chosenSpiker.setRequest
-		Console.AddNewLine("Chosen spiker is " + team.chosenSpiker.stats.lastName)
+		Console.AddNewLine("Chosen spiker is " + team.chosenSpiker.stats.last_name)
 
 func AthleteCanFullyTransition(athlete) -> bool:
 	var timeToReachGround = 0
 	if !athlete.rb.freeze:
 		if athlete.rb.linear_velocity.y > 0:
 			#they're going up
-			timeToReachGround = athlete.linear_velocity.y/-athlete.g + sqrt(2 * athlete.g * athlete.stats.verticalJump)/athlete.g
+			timeToReachGround = athlete.linear_velocity.y/-athlete.g + sqrt(2 * athlete.g * athlete.stats.vertical_jump)/athlete.g
 		else:
 			#they're falling
 			timeToReachGround = sqrt(2 * athlete.g * athlete.position.y)
@@ -669,7 +669,7 @@ func AthleteCanFullyTransition(athlete) -> bool:
 	var timeToTransition = athlete.position.distance_to(athlete.spikeState.runupStartPosition)/athlete.stats.speed
 	var timeToRunup = athlete.spikeState.runupStartPosition.distance_to(athlete.spikeState.takeOffXZ)/athlete.stats.speed
 	#
-	var jumpYVel = sqrt(2 * athlete.g * athlete.stats.verticalJump)
+	var jumpYVel = sqrt(2 * athlete.g * athlete.stats.vertical_jump)
 	var jumpTime = jumpYVel / athlete.g
 	var timeToJumpPeak = timeToReachGround + timeToTransition + timeToRunup + jumpTime
 
@@ -691,7 +691,7 @@ func AthleteCanDiagonallyTransition(athlete)-> bool:
 		# It would be ridiculous (and more effort to make work!) if they ran backwards to the takeoffpoint then jumped forwards!
 		return false
 	var timeToTakeOffXZ = athlete.position.distance_to(athlete.spikeState.takeOffXZ)/athlete.stats.speed
-	var jumpYVel = sqrt(2 * athlete.g * athlete.stats.verticalJump)
+	var jumpYVel = sqrt(2 * athlete.g * athlete.stats.vertical_jump)
 	var jumpTime = jumpYVel / athlete.g
 	var timeToJumpPeak = timeToTakeOffXZ + jumpTime
 
@@ -717,12 +717,12 @@ func AthleteCanSpikeBadSet(athlete:Athlete)-> bool:
 	# point they would contact the new set??
 
 	if !athlete.FrontCourt():
-		if athlete.team.flip * athlete.team.setTarget.target.x <= athlete.team.flip * (3 - athlete.stats.verticalJump/2):
+		if athlete.team.flip * athlete.team.setTarget.target.x <= athlete.team.flip * (3 - athlete.stats.vertical_jump/2):
 			return false
 
 	var athleteSpikeTime:float = 0
 	# Add the time it will take them to jump.
-	athleteSpikeTime += sqrt(2 * athlete.stats.verticalJump/ athlete.g)
+	athleteSpikeTime += sqrt(2 * athlete.stats.vertical_jump/ athlete.g)
 
 	# 0 Are they airborne?
 	var timeToReachGround:float = 0
@@ -733,7 +733,7 @@ func AthleteCanSpikeBadSet(athlete:Athlete)-> bool:
 
 		if athlete.rb.linear_velocity.y > 0:
 			# They're going up
-			timeToReachGround = athlete.linear_velocity.y/-athlete.g + sqrt(2 * athlete.g * athlete.stats.verticalJump)/athlete.g
+			timeToReachGround = athlete.linear_velocity.y/-athlete.g + sqrt(2 * athlete.g * athlete.stats.vertical_jump)/athlete.g
 		else:
 			# They're falling
 			timeToReachGround = sqrt(2 * athlete.g * athlete.position.y)
@@ -744,7 +744,7 @@ func AthleteCanSpikeBadSet(athlete:Athlete)-> bool:
 
 	# 1 Find new spike contact location
 	# (all normalised so that it takes place from the perspective of the human/teamA side)
-	var spikeContactPos:Vector3 = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.spikeHeight, 1.0)
+	var spikeContactPos:Vector3 = Maths.BallPositionAtGivenHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.spike_height, 1.0)
 
 
 
@@ -756,7 +756,7 @@ func AthleteCanSpikeBadSet(athlete:Athlete)-> bool:
 	# By our longstanding and extremely valid convention, jump length = jumpHeight/2
 	# There is no comparable convention on runup length, curiously. So it's 3 metres now
 	var runupLengthWithoutJump = 3
-	var totalRunupLength:float = athlete.stats.verticalJump/2 + runupLengthWithoutJump
+	var totalRunupLength:float = athlete.stats.vertical_jump/2 + runupLengthWithoutJump
 	var runupVector = Vector3(totalRunupLength, 0, 0)
 
 	# If they can get back to the ordinary runup start position just go there
@@ -771,7 +771,7 @@ func AthleteCanSpikeBadSet(athlete:Athlete)-> bool:
 #	athlete.team.mManager.sphere.position = leftFanCorner
 	#athlete.team.mManager.cube.position = rightFanCorner
 
-	#var jumpYVel = sqrt(2 * athlete.g * athlete.stats.verticalJump)
+	#var jumpYVel = sqrt(2 * athlete.g * athlete.stats.vertical_jump)
 	#var jumpTime = jumpYVel / -athlete.g
 #
 	#athleteSpikeTime += runupLengthWithoutJump/athlete.stats.speed + jumpTime
@@ -781,29 +781,29 @@ func AthleteCanSpikeBadSet(athlete:Athlete)-> bool:
 	if athlete.position.z * athlete.team.flip > leftFanCorner.z:
 		athleteSpikeTime += Maths.XZVector(leftFanCorner - athlete.team.flip * athlete.position).length()/athlete.stats.speed
 		athlete.spikeState.runupStartPosition = leftFanCorner * athlete.team.flip
-		Console.AddNewLine(athlete.stats.lastName + " cornering left" + str(leftFanCorner))
+		Console.AddNewLine(athlete.stats.last_name + " cornering left" + str(leftFanCorner))
 	elif athlete.position.z * athlete.team.flip < rightFanCorner.z:
 		athleteSpikeTime += Maths.XZVector(rightFanCorner - athlete.team.flip * athlete.position).length()/athlete.stats.speed
 		athlete.spikeState.runupStartPosition = rightFanCorner * athlete.team.flip
-		Console.AddNewLine(athlete .stats.lastName + " cornering right" + str(rightFanCorner))
+		Console.AddNewLine(athlete .stats.last_name + " cornering right" + str(rightFanCorner))
 	# 3.5 Otherwise it gets a little complicated. If they are within the fan, can they
 	# get to the position that is on the circle 3m back from the contact point?
 	# Or, if they are standing just to the side of the contact point for example,
 	# can they get to the relevant corner?
 
 	var angleToSpikeContactPos = Vector3(athlete.team.flip,0,0).signed_angle_to(Maths.XZVector(athlete.position - spikeContactPos), Vector3.UP)
-	Console.AddNewLine(str(rad_to_deg(angleToSpikeContactPos)) + " degrees angle " + athlete.stats.lastName)
+	Console.AddNewLine(str(rad_to_deg(angleToSpikeContactPos)) + " degrees angle " + athlete.stats.last_name)
 	if angleToSpikeContactPos > PI/4:
 		athleteSpikeTime += Maths.XZVector(leftFanCorner - athlete.team.flip * athlete.position).length()/athlete.stats.speed
 		athlete.spikeState.runupStartPosition = leftFanCorner * athlete.team.flip
-		Console.AddNewLine(athlete.stats.lastName + " cornering left due to angle" + str(leftFanCorner))
+		Console.AddNewLine(athlete.stats.last_name + " cornering left due to angle" + str(leftFanCorner))
 		athlete.team.mManager.sphere.position = athlete.position# + Vector3(athlete.team.flip,0,0)
 		athlete.team.mManager.cylinder.position = athlete.position + Maths.XZVector(athlete.position - spikeContactPos)
 
 	elif angleToSpikeContactPos < -PI/4:
 		athleteSpikeTime += Maths.XZVector(rightFanCorner - athlete.team.flip * athlete.position).length()/athlete.stats.speed
 		athlete.spikeState.runupStartPosition = rightFanCorner * athlete.team.flip
-		Console.AddNewLine(athlete .stats.lastName + " cornering right due to angle" + str(rightFanCorner))
+		Console.AddNewLine(athlete .stats.last_name + " cornering right due to angle" + str(rightFanCorner))
 		athlete.team.mManager.sphere.position = athlete.position# + Vector3(athlete.team.flip,0,0)
 		athlete.team.mManager.cylinder.position = athlete.position + Maths.XZVector(athlete.position - spikeContactPos)
 	# 4 Otherwise can they simply make the distance to the spike contact location?

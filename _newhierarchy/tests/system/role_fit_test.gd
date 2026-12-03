@@ -6,9 +6,9 @@ const F = preload("res://_newhierarchy/tests/strategy/strategy_fixtures.gd")
 const Role = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd")
 
 func test_attribute_scores_are_clamped_to_zero_to_a_hundred() -> void:
-	var athlete := F.athlete("A", 1, {"speed": 9.0, "spikeHeight": 2.0, "reception": 60.0})
+	var athlete := F.athlete("A", 1, {"speed": 9.0, "spike_height": 2.0, "reception": 60.0})
 	check_eq(RoleFit.attribute_score(athlete, "speed"), 100.0)
-	check_eq(RoleFit.attribute_score(athlete, "spikeHeight"), 0.0)
+	check_eq(RoleFit.attribute_score(athlete, "spike_height"), 0.0)
 	check_eq(RoleFit.attribute_score(athlete, "reception"), 60.0)
 	check_eq(RoleFit.attribute_score(athlete, "set"), 50.0, "the set rating reads despite Object.set()")
 
@@ -27,8 +27,8 @@ func test_demands_come_from_behaviours() -> void:
 	check(Role.new().attribute_demands().has("serve"), "everyone serves")
 
 func test_fit_rewards_the_attributes_a_role_demands() -> void:
-	var tall_blocker := F.athlete("T", 1, {"block": 90.0, "blockHeight": 3.45, "spikeHeight": 3.5, "set": 20.0})
-	var playmaker := F.athlete("P", 1, {"set": 95.0, "gameRead": 1.4, "block": 20.0, "blockHeight": 2.8})
+	var tall_blocker := F.athlete("T", 1, {"block": 90.0, "block_height": 3.45, "spike_height": 3.5, "set": 20.0})
+	var playmaker := F.athlete("P", 1, {"set": 95.0, "game_read": 1.4, "block": 20.0, "block_height": 2.8})
 	var middle := RoleTemplates.middle()
 	var setter := RoleTemplates.setter()
 	check(RoleFit.fit(tall_blocker, middle) > RoleFit.fit(playmaker, middle))

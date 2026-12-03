@@ -59,7 +59,7 @@ func SnickBlock():
 
 	ball.linear_velocity = Maths.FindWellBehavedParabola(ball.position, ball.attackTarget, ballMaxHeight)
 	ball.difficultyOfReception = randf_range(0, 20)
-	mManager.BallOverNet(spiker.team.data.isHuman)
+	mManager.BallOverNet(spiker.team.data.is_human)
 	ball.wasLastTouchedByA = !spikedByA
 
 func BlockFault():
@@ -101,7 +101,7 @@ func ResolveBlock():
 
 	if blockers.has(defendingTeam.defendState.leftSideBlocker):
 		leftBlocker = defendingTeam.defendState.leftSideBlocker
-		#Console.AddNewLine("Defending team's left blocker present " + leftBlocker.stats.lastName)
+		#Console.AddNewLine("Defending team's left blocker present " + leftBlocker.stats.last_name)
 #		var leftBlockerLeft:float = leftBlocker.position.z + flip * leftBlocker.stats.height/3
 #		var leftBlockerRight:float = leftBlocker.position.z - flip * leftBlocker.stats.height/3
 
@@ -110,8 +110,8 @@ func ResolveBlock():
 			pass
 			#Console.AddNewLine("Left blocker can't reach ball")
 		else:
-			var actualBlockHeight:float = leftBlocker.stats.blockHeight - leftBlocker.stats.verticalJump + leftBlocker.position.y
-			#Console.AddNewLine("Left blocker height at block: " + str("%0.2f" % actualBlockHeight) + " ... Possible block height: " + str("%0.2f" % leftBlocker.stats.blockHeight))
+			var actualBlockHeight:float = leftBlocker.stats.block_height - leftBlocker.stats.vertical_jump + leftBlocker.position.y
+			#Console.AddNewLine("Left blocker height at block: " + str("%0.2f" % actualBlockHeight) + " ... Possible block height: " + str("%0.2f" % leftBlocker.stats.block_height))
 			if netPass.y - ballRadius > actualBlockHeight:pass
 				#Console.AddNewLine("Ball sails harmlessly over left blocker, ball height: " + str(netPass.y))
 			else:
@@ -121,12 +121,12 @@ func ResolveBlock():
 
 	if blockers.has(defendingTeam.defendState.middleBlocker):
 		middleBlocker = defendingTeam.defendState.middleBlocker
-		#Console.AddNewLine("Defending team's middle blocker present " + middleBlocker.stats.lastName)
+		#Console.AddNewLine("Defending team's middle blocker present " + middleBlocker.stats.last_name)
 		if abs(netPass.z - middleBlocker.position.z) > middleBlocker.stats.height/3:pass
 			#Console.AddNewLine("Middle blocker can't reach ball")
 		else:
-			var actualBlockHeight:float = middleBlocker.stats.blockHeight - middleBlocker.stats.verticalJump + middleBlocker.position.y
-			#Console.AddNewLine("Middle blocker height at block: " + str("%0.2f" % actualBlockHeight) + " ... Possible block height: " + str("%0.2f" % middleBlocker.stats.blockHeight))
+			var actualBlockHeight:float = middleBlocker.stats.block_height - middleBlocker.stats.vertical_jump + middleBlocker.position.y
+			#Console.AddNewLine("Middle blocker height at block: " + str("%0.2f" % actualBlockHeight) + " ... Possible block height: " + str("%0.2f" % middleBlocker.stats.block_height))
 			if netPass.y - ballRadius > actualBlockHeight:pass
 				#Console.AddNewLine("Ball sails harmlessly over middle blocker, ball height: " + str(netPass.y))
 			else:
@@ -135,12 +135,12 @@ func ResolveBlock():
 
 	if blockers.has(defendingTeam.defendState.rightSideBlocker):
 		rightBlocker = defendingTeam.defendState.rightSideBlocker
-		#Console.AddNewLine("Defending team's right blocker present " + rightBlocker.stats.lastName)
+		#Console.AddNewLine("Defending team's right blocker present " + rightBlocker.stats.last_name)
 		if abs(netPass.z - rightBlocker.position.z) > rightBlocker.stats.height/3:pass
 			#Console.AddNewLine("Right blocker can't reach ball")
 		else:
-			var actualBlockHeight:float = rightBlocker.stats.blockHeight - rightBlocker.stats.verticalJump + rightBlocker.position.y
-			#Console.AddNewLine("Right blocker height at block: " + str("%0.2f" % actualBlockHeight) + " ... Possible block height: " + str("%0.2f" % rightBlocker.stats.blockHeight))
+			var actualBlockHeight:float = rightBlocker.stats.block_height - rightBlocker.stats.vertical_jump + rightBlocker.position.y
+			#Console.AddNewLine("Right blocker height at block: " + str("%0.2f" % actualBlockHeight) + " ... Possible block height: " + str("%0.2f" % rightBlocker.stats.block_height))
 			if netPass.y - ballRadius > actualBlockHeight:pass
 				#Console.AddNewLine("Ball sails harmlessly over right blocker, ball height: " + str(netPass.y))
 			else:
@@ -177,7 +177,7 @@ func ResolveBlock():
 		#Console.AddNewLine("Queued block, but noone could reach ball!", Color.RED)
 		ball.blockWillBeAttempted = false
 		if ball.inPlay:
-			spiker.team.mManager.BallOverNet(spiker.team.data.isHuman)
+			spiker.team.mManager.BallOverNet(spiker.team.data.is_human)
 		return
 
 

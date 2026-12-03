@@ -34,7 +34,7 @@ func ensure_athlete_id() -> void:
 func SetterEvaluation()->float:
 	var eval = set
 
-	if blockHeight > 2.43:
+	if block_height > 2.43:
 		eval += block / 5
 
 	eval += serve / 10
@@ -47,19 +47,19 @@ func LiberoEvaluation()->float:
 	return eval
 
 func MiddleEvaluation()->float:
-	var eval = blockHeight * 10 + block
-	if blockHeight < 3:
-		eval -= (350 - blockHeight*100)
+	var eval = block_height * 10 + block
+	if block_height < 3:
+		eval -= (350 - block_height*100)
 
 	eval += serve / 10
 	eval += spike / 4
-#Debug.Log("MiddleEvaluation " + eval + " " + lastName);
+#Debug.Log("MiddleEvaluation " + eval + " " + last_name);
 
 	return eval
 
 func OppositeEvaluation()->float:
 	var eval = spike
-	if spikeHeight < 2.9:
+	if spike_height < 2.9:
 		eval -= 100
 	eval += serve / 10
 	eval += block / 10
@@ -68,8 +68,8 @@ func OppositeEvaluation()->float:
 
 func OutsideEvaluation()->float:
 	var eval = spike
-	if spikeHeight < 2.9:
-		eval -= (330 - spikeHeight * 100)
+	if spike_height < 2.9:
+		eval -= (330 - spike_height * 100)
 	eval += serve / 10
 	eval += block / 10
 	eval += reception / 2
@@ -77,7 +77,7 @@ func OutsideEvaluation()->float:
 	return eval
 
 func SkillTotal()->float:
-	return spike + block + set + reception + serve + spikeHeight*100
+	return spike + block + set + reception + serve + spike_height*100
 
 
 static func SortSet(a,b):

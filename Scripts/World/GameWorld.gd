@@ -2,9 +2,9 @@ extends Resource
 class_name GameWorld
 const Enums = preload("res://Scripts/World/Enums.gd")
 
-var firstNames:Array[String] = []
-var lastNames:Array[String] = []
-var nationsText:Array[String] = []
+var first_names:Array[String] = []
+var last_names:Array[String] = []
+var nations_text:Array[String] = []
 
 var worldRankings:Array[NationalTeam]
 #There are players, organised in teams, in competitions, national teams, national competitions, and it's organised by continent for ease of navigation
@@ -22,12 +22,12 @@ func GenerateDefaultWorld(generatematchPlayers:bool):
 	LoadText()
 	randomize()
 
-	for i in range(1,nationsText.size()):
-		if (nationsText[i - 1].length() == 0 && nationsText[i + 1].length() == 0):
-			continents.append(Continent.new(nationsText[i]))
+	for i in range(1,nations_text.size()):
+		if (nations_text[i - 1].length() == 0 && nations_text[i + 1].length() == 0):
+			continents.append(Continent.new(nations_text[i]))
 
-		elif nationsText[i].length() > 0 && nationsText[i] != '/end':
-			var _split = split(nationsText[i], [" ", '\t'])
+		elif nations_text[i].length() > 0 && nations_text[i] != '/end':
+			var _split = split(nations_text[i], [" ", '\t'])
 
 			if _split[_split.size() - 2] == "-----":
 				_split[_split.size() - 2] = _split[_split.size() - 1]
@@ -53,7 +53,7 @@ func GenerateDefaultWorld(generatematchPlayers:bool):
 			choiceState.continentIndex = continentIndex
 			choiceState.nationIndices[choiceState.continentIndex] = nationIndex
 
-			currentNation.Populate(choiceState, firstNames, lastNames, generatematchPlayers)
+			currentNation.Populate(choiceState, first_names, last_names, generatematchPlayers)
 
 func GetNation(choiceState:PlayerChoiceState) -> Nation:
 	return continents[choiceState.continentIndex].nations[choiceState.nationIndices[choiceState.continentIndex]]
@@ -74,11 +74,11 @@ func LoadText():
 	while not f.eof_reached():
 		var line = f.get_line()
 		if line != "\n":
-			firstNames.append(line)
+			first_names.append(line)
 	while not g.eof_reached():
-		lastNames.append(g.get_line())
+		last_names.append(g.get_line())
 	while not n.eof_reached():
-		nationsText.append(n.get_line())
+		nations_text.append(n.get_line())
 
 	f.close()
 	g.close()
@@ -103,26 +103,26 @@ func split(s: String, delimeters, allow_empty: bool = false) -> Array:
 	return parts
 
 ## Maybe this doesn't really belong here, and should be left to the team
-func PopulateTeam(playerChoiceState:PlayerChoiceState, team:TeamData):
+func PopulateTeam(player_choice_state:PlayerChoiceState, team:TeamData):
 	if team is NationalTeam:
-		for clubTeamIndex in GetNation(playerChoiceState).league.size():
-			var clubTeam:TeamData = GetNation(playerChoiceState).league[clubTeamIndex]
-			if clubTeam.matchPlayers.size() > 0:
+		for clubTeamIndex in GetNation(player_choice_state).league.size():
+			var clubTeam:TeamData = GetNation(player_choice_state).league[clubTeamIndex]
+			if clubTeam.match_players.size() > 0:
 				Console.AddNewLine("ERROR! Couldn't add more players to full club team!")
 			else:
-				var clubTeamChoiceState:PlayerChoiceState = playerChoiceState.duplicate(false)
+				var clubTeamChoiceState:PlayerChoiceState = player_choice_state.duplicate(false)
 				clubTeamChoiceState.clubTeamIndices[clubTeamChoiceState.continentIndex][clubTeamChoiceState.nationIndices[clubTeamChoiceState.continentIndex]] = clubTeamIndex
-				clubTeam.Populate(clubTeamChoiceState, firstNames, lastNames, AthleteStats.new)
+				clubTeam.populate(clubTeamChoiceState, first_names, last_names, AthleteStats.new)
 
-			if clubTeam.matchPlayers[0] in team.nationalPlayers:
+			if clubTeam.match_players[0] in team.nationalPlayers:
 				print("Stopping previously generated club players being inserted twice+ into national player list")
 				continue
-			team.nationalPlayers += clubTeam.matchPlayers
+			team.nationalPlayers += clubTeam.match_players
 	else:
-		if team.matchPlayers.size() > 0:
+		if team.match_players.size() > 0:
 			Console.AddNewLine("ERROR! Couldn't add more players to full team!")
 		else:
-			team.Populate(playerChoiceState, firstNames, lastNames, AthleteStats.new)
+			team.populate(player_choice_state, first_names, last_names, AthleteStats.new)
 
 func SimulateDay():
 	# Find all the games that need to be simulated
@@ -164,9 +164,9 @@ func SimulateDay():
 
 func SimulateMatch(scheduledMatchIndex:int):
 	var scheduledMatch:ScheduledMatch = matchesToSimulate[scheduledMatchIndex]
-	scheduledMatch.string1 = ("Simulating: " + scheduledMatch.teamA.teamName + " vs " + scheduledMatch.teamB.teamName + " on " + str(Time.get_date_dict_from_unix_time(scheduledMatch.unixDate)))
+	scheduledMatch.string1 = ("Simulating: " + scheduledMatch.teamA.team_name + " vs " + scheduledMatch.teamB.team_name + " on " + str(Time.get_date_dict_from_unix_time(scheduledMatch.unixDate)))
 
-	if scheduledMatch.teamA.teamName == "Bye" || scheduledMatch.teamB.teamName == "Bye":
+	if scheduledMatch.teamA.team_name == "Bye" || scheduledMatch.teamB.team_name == "Bye":
 		scheduledMatch.string2 = "Bye, no points"
 		return
 
@@ -254,7 +254,7 @@ func SimulateMatch(scheduledMatchIndex:int):
 	var scoresString = ""
 	for i in range(teamASetScore + teamBSetScore):
 		scoresString += str(scheduledMatch.teamACompletedScores[i]) + ":" + str(scheduledMatch.teamBCompletedScores[i]) + " "
-	scheduledMatch.string2 = ("Match over, " + scheduledMatch.winner.teamName + " won! " + str(max(teamASetScore, teamBSetScore)) + ":" + str(min(teamASetScore, teamBSetScore)) + " ... Scores: " + scoresString)
+	scheduledMatch.string2 = ("Match over, " + scheduledMatch.winner.team_name + " won! " + str(max(teamASetScore, teamBSetScore)) + ":" + str(min(teamASetScore, teamBSetScore)) + " ... Scores: " + scoresString)
 
 
 func CreateYearlyTournaments():

@@ -2,7 +2,7 @@ extends TextureRect
 class_name ReceiverRepresentationUI
 
 var receiveOptionsUI:ReceiveOptionsUI
-var rotationPosition:int
+var rotation_position:int
 var bounds
 var selected:bool = false
 var selectable:bool = true

@@ -17,7 +17,7 @@ func Update(team:TeamNode):
 
 	team.UpdateTimeTillDigTarget()
 #	Console.AddNewLine(str((team.ball.position - team.chosenSpiker.setRequest.target).length()))
-	if !hit &&team.ball.inPlay && team.ball.linear_velocity.y <= 0 && team.ball.position.y <= team.chosenSpiker.stats.spikeHeight && team.ball.position.distance_to(team.chosenSpiker.setRequest.target) <= 1:
+	if !hit &&team.ball.inPlay && team.ball.linear_velocity.y <= 0 && team.ball.position.y <= team.chosenSpiker.stats.spike_height && team.ball.position.distance_to(team.chosenSpiker.setRequest.target) <= 1:
 		Console.AddNewLine(str(team.ball.position))
 		team.ball.position = team.chosenSpiker.setRequest.target # lol, hacky but might make the predictions work
 		SpikeBall(team)
@@ -117,7 +117,7 @@ func SpikeBall(team:TeamNode):
 		if abs(netPass.z) >= 4.49:
 			Console.AddNewLine("Ball will pass outside antennae lad", Color.CRIMSON)
 			ball.inPlay = false
-			if team.data.isHuman:
+			if team.data.is_human:
 				team.mManager.PointToTeamB()
 			else:
 				team.mManager.PointToTeamA()
@@ -127,7 +127,7 @@ func SpikeBall(team:TeamNode):
 		ball.difficultyOfReception = rng.randf_range(0, team.chosenSpiker.stats.spike/4)
 		team.setTarget = null
 
-	team.mManager.BallSpiked(team.data.isHuman)
+	team.mManager.BallSpiked(team.data.is_human)
 	hit = true
 
-	Console.AddNewLine(team.chosenSpiker.stats.lastName + " cranks the ball at " + str("%.1f" % (ball.linear_velocity.length() * 3.6)) + "km/h")
+	Console.AddNewLine(team.chosenSpiker.stats.last_name + " cranks the ball at " + str("%.1f" % (ball.linear_velocity.length() * 3.6)) + "km/h")

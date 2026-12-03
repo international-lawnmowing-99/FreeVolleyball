@@ -169,13 +169,13 @@ static func error_factor_for(spike_skill: float, set_difficulty: float) -> float
 	return clampf(1.25 - spike_skill / 100.0, 0.3, 1.25) + clampf(set_difficulty, 0.0, 1.0) * 0.8
 
 ## Where the attacker aims, on the floor of the defending half (M3b). They read the block
-## and the defence, imperfectly (the read is off by an amount that shrinks with gameRead),
+## and the defence, imperfectly (the read is off by an amount that shrinks with game_read),
 ## and pick the spot that is furthest from the defenders they see, avoiding the shadow of
 ## the block unless they can hit over it. Spots are a grid between the 3 m line and the
 ## end line, in the defending team's frame so both ends of the court behave alike.
 func _landing_target(contact: Vector3, defending_side: float) -> Vector3:
 	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, defending_side)
-	var misread: float = ThreatModel.misread_for(float(actor.gameRead) if actor != null else 1.0) * READ_ERROR_METRES
+	var misread: float = ThreatModel.misread_for(float(actor.game_read) if actor != null else 1.0) * READ_ERROR_METRES
 	var blockers: Array = _seen_blockers(defending_side, misread)
 	var defenders: Array = _seen_defenders(defending_side, misread)
 	var best := Vector3(CourtGeometry.HALF_LENGTH - 2.0, 0.0, -contact_local.z)
@@ -200,7 +200,7 @@ func _seen_blockers(defending_side: float, misread: float) -> Array:
 			continue
 		var start: Vector3 = blocker_plan.get("start_position", blocker_plan.get("base_position", Vector3.ZERO))
 		var local: Vector3 = CourtGeometry.to_team_relative(start, defending_side)
-		seen.append({"z": local.z + rng.randfn(0.0, misread), "reach": float(athlete.blockHeight)})
+		seen.append({"z": local.z + rng.randfn(0.0, misread), "reach": float(athlete.block_height)})
 	return seen
 
 ## The back-court defenders as the hitter sees them, in the defending frame.

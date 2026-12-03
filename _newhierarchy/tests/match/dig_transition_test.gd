@@ -122,10 +122,10 @@ func _seeded_rallies() -> Dictionary:
 func _play(seed_value: int, rally_count: int) -> Dictionary:
 	var rng := _rng(seed_value)
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
 	var histogram := {}
@@ -176,9 +176,9 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 func _dig_context() -> RallyState:
 	var ctx := RallyState.new()
 	ctx.team_a = TeamData.new()
-	ctx.team_a.teamName = "A"
+	ctx.team_a.team_name = "A"
 	ctx.team_b = TeamData.new()
-	ctx.team_b.teamName = "B"
+	ctx.team_b.team_name = "B"
 	ctx.team_with_ball = ctx.team_a
 	ctx.team_without_ball = ctx.team_b
 	return ctx

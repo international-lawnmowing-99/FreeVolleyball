@@ -6,11 +6,11 @@ extends RefCounted
 ## and A4 drives the yearly step from the calendar.
 ##
 ## Three groups of attributes follow their own curve:
-## - **physical** (`verticalJump`, `speed`, `stamina`): grows until about 24, holds,
+## - **physical** (`vertical_jump`, `speed`, `stamina`): grows until about 24, holds,
 ##   then declines from 28 at a rate that rises every year;
 ## - **technical** (the skills): grows towards the athlete's `potential` until 27, holds,
 ##   then declines slowly from 30;
-## - **game read** (`gameRead`): the only attribute that never declines. It is
+## - **game read** (`game_read`): the only attribute that never declines. It is
 ##   experience, so it follows the athlete's *training age* (`training_age`, years of
 ##   serious training and play) rather than their chronological age: it grows fastest in
 ##   the first years of training and keeps growing, ever more slowly, for a whole career.
@@ -80,7 +80,7 @@ static func read_from_training(years: float) -> float:
 static func _grow(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
 	# A year's experience always adds something, however long the athlete has trained.
 	var read_gain := read_from_training(athlete.training_age + 1) - read_from_training(athlete.training_age)
-	athlete.gameRead += read_gain * rng.randf_range(NOISE_LOW, NOISE_HIGH)
+	athlete.game_read += read_gain * rng.randf_range(NOISE_LOW, NOISE_HIGH)
 	athlete.training_age += 1
 	if age < PHYSICAL_GROWTH_END:
 		athlete.speed += SPEED_GROWTH_PER_YEAR * rng.randf_range(NOISE_LOW, NOISE_HIGH)
@@ -111,7 +111,7 @@ static func _grow(athlete: AthleteData, age: int, rng: RandomNumberGenerator) ->
 static func _decline(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
 	var physical := physical_decline(age)
 	if physical > 0.0:
-		_add_jump(athlete, -athlete.verticalJump * physical * rng.randf_range(NOISE_LOW, NOISE_HIGH))
+		_add_jump(athlete, -athlete.vertical_jump * physical * rng.randf_range(NOISE_LOW, NOISE_HIGH))
 		athlete.speed *= 1.0 - physical * rng.randf_range(NOISE_LOW, NOISE_HIGH)
 		athlete.stamina *= 1.0 - physical * rng.randf_range(NOISE_LOW, NOISE_HIGH)
 	var technical := technical_decline(age)
@@ -121,7 +121,7 @@ static func _decline(athlete: AthleteData, age: int, rng: RandomNumberGenerator)
 
 ## Changes the jump and every reach height that includes it.
 static func _add_jump(athlete: AthleteData, metres: float) -> void:
-	athlete.verticalJump += metres
-	athlete.spikeHeight += metres
-	athlete.blockHeight += metres
-	athlete.jumpSetHeight += metres
+	athlete.vertical_jump += metres
+	athlete.spike_height += metres
+	athlete.block_height += metres
+	athlete.jump_set_height += metres

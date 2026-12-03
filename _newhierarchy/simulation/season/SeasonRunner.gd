@@ -109,13 +109,13 @@ static func policy_play(world: SimulationWorldState, season_seed: int) -> Callab
 		for league in world.leagues_by_nation[nation_id]:
 			var watched := false
 			for club in league.clubs:
-				watched = watched or club.team.isHuman
+				watched = watched or club.team.is_human
 			if watched:
 				for club in league.clubs:
 					in_detail[club.id] = true
 	var human := {}
 	for club in world.clubs:
-		if club.team.isHuman:
+		if club.team.is_human:
 			human[club.id] = true
 	return func(home: String, away: String, game_key: String) -> Array:
 		if (in_detail.has(home) and in_detail.has(away)) or human.has(home) or human.has(away):

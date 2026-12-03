@@ -11,7 +11,7 @@ class OverlappingStrategy extends TeamStrategy:
 	func phase_local_target(athlete: AthleteData, team_match_data: TeamMatchData, phase: String,
 			highlighted_player: AthleteData = null, _has_ball_control: bool = false) -> Vector3:
 		var base := super(athlete, team_match_data, phase, highlighted_player, _has_ball_control)
-		if phase == "receive" and int(athlete.rotationPosition) == 5:
+		if phase == "receive" and int(athlete.rotation_position) == 5:
 			return Vector3(1.0, 0.0, -4.0)
 		return base
 
@@ -187,7 +187,7 @@ func test_an_overlapping_receive_formation_loses_the_point() -> void:
 	var overlapping := OverlappingStrategy.new(receivers.team)
 	overlapping.configure_system(receivers.team.active_system)
 	receivers.strategy = overlapping
-	var result := sim.rally_engine.Resolve(ctx)
+	var result := sim.rally_engine.resolve(ctx)
 	check_eq(result.point_winner, ctx.serving_team, "the servers win the point")
 	var fault: AttemptOutcome = result.event_log.events[0]
 	check_eq([fault.metadata["action"], fault.metadata["result"]], ["fault", AttemptResults.FAULT_POSITIONAL], "positional fault")
@@ -201,7 +201,7 @@ func test_built_in_systems_have_no_overlap() -> void:
 
 func _team(team_name: String, seed_value: int, count: int = AthleteGenerator.DEFAULT_SQUAD_SIZE) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES, count)

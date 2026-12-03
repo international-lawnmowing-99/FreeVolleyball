@@ -46,13 +46,13 @@ func Enter(athlete:Athlete):
 	athlete.animTree.set("parameters/state/transition_request", "moving")
 	nameOfState="Spike"
 	if !athlete.setRequest:
-		print(athlete.stats.lastName + ": " + Enums.Role.keys()[athlete.stats.role])
+		print(athlete.stats.last_name + ": " + Enums.Role.keys()[athlete.stats.role])
 		athlete.setRequest = athlete.middleSpikes[0]
 	CalculateTakeOffXZ(athlete)
 	spikeState = SpikeState.ChoiceConfirmed
 
 func Update(athlete:Athlete):
-	#if athlete.team.flip == 1 && athlete.stats.rotationPosition == 2:
+	#if athlete.team.flip == 1 && athlete.stats.rotation_position == 2:
 		#print(spikeState)
 	match spikeState:
 		SpikeState.NotSpiking:
@@ -73,14 +73,14 @@ func Update(athlete:Athlete):
 				spikeState = SpikeState.Runup
 				athlete.moveTarget = takeOffXZ
 				athlete.model.look_at(takeOffXZ, Vector3.UP, true)
-				#Console.AddNewLine(athlete.stats.lastName)
+				#Console.AddNewLine(athlete.stats.last_name)
 				athlete.team.spikeState.timeStart = Time.get_unix_time_from_system()
-				Console.AddNewLine(athlete.stats.lastName + " " + str(athlete.CalculateTimeTillJumpPeak(takeOffXZ)), Color.GOLD)
+				Console.AddNewLine(athlete.stats.last_name + " " + str(athlete.CalculateTimeTillJumpPeak(takeOffXZ)), Color.GOLD)
 #				print(str(timeTillBallReachesSetTarget) + str(athlete.team.stateMachine.currentState))
 
 		SpikeState.Runup:
 			#if athlete == athlete.team.oppositeHitter:
-				#Console.AddNewLine(athlete.stats.lastName)
+				#Console.AddNewLine(athlete.stats.last_name)
 #
 				#Console.AddNewLine("time to set target: " + str("%0.3f" % CalculateTimeTillBallReachesSetTarget(athlete)))
 				#Console.AddNewLine("time till jump peak: " + str("%0.3f" % athlete.CalculateTimeTillJumpPeak(takeOffXZ)))
@@ -93,7 +93,7 @@ func Update(athlete:Athlete):
 					athlete.rb.gravity_scale = 1
 					# We want to contact the ball at our max height...
 					# This means a steeper jurightIKmp for more extreme verticals
-					athlete.rb.linear_velocity = Maths.FindWellBehavedParabola(athlete.position, landingXZ, athlete.stats.verticalJump)
+					athlete.rb.linear_velocity = Maths.FindWellBehavedParabola(athlete.position, landingXZ, athlete.stats.vertical_jump)
 					athlete.stats.freshness -= 1/athlete.stats.stamina/300
 					if athlete == athlete.team.chosenSpiker:
 						ChooseSpikingStrategy(athlete)
@@ -113,7 +113,7 @@ func Update(athlete:Athlete):
 
 func CalculateTakeOffXZ(athlete:Athlete):
 
-#	takeOffXZ = Vector3(athlete.setRequest.target.x + athlete.team.flip * athlete.stats.verticalJump/2, 0, athlete.setRequest.target.z)
+#	takeOffXZ = Vector3(athlete.setRequest.target.x + athlete.team.flip * athlete.stats.vertical_jump/2, 0, athlete.setRequest.target.z)
 #	return
 
 # There's a problem here with this counting down more slowly than it should if they aren't running
@@ -122,12 +122,12 @@ func CalculateTakeOffXZ(athlete:Athlete):
 		Console.AddNewLine("ERROR! SetRequest too close to net", Color.BROWN)
 		return
 	# The parabola is centred on the jump peak, which is the setRequest target
-	var halfHorizJump:float = athlete.stats.verticalJump/2
+	var halfHorizJump:float = athlete.stats.vertical_jump/2
 	var currentMoveVector:Vector3 = Maths.XZVector(athlete.setRequest.target - athlete.position)
 	var flippedProjectionTowardsNet:Vector3 = athlete.team.flip * Maths.XZVector(athlete.setRequest.target) + halfHorizJump * athlete.team.flip * currentMoveVector.normalized()
 
 	if flippedProjectionTowardsNet.x <= 0:
-		Console.AddNewLine(athlete.stats.lastName + " is going to jump through the net on current trajectory")
+		Console.AddNewLine(athlete.stats.last_name + " is going to jump through the net on current trajectory")
 #		Console.AddNewLine("Set request: " + str(athlete.setRequest.target))
 #		Console.AddNewLine("Jump length: " + str("%0.1f" % halfHorizJump))
 #		Console.AddNewLine("Current move vector: " + str(currentMoveVector.normalized()))
@@ -190,13 +190,13 @@ func CalculateTimeTillBallReachesSetTarget(athlete:Athlete) -> float:
 		else:
 			setTime = yVel / athlete.g + sqrt(2 * athlete.g * abs(athlete.setRequest.height - athlete.setRequest.target.y)) / athlete.g
 	#if athlete == athlete.team.middleFront:
-		#Console.AddNewLine(athlete.stats.lastName + " pred spike time(middle) " + str(athlete.team.timeTillDigTarget + setTime))
+		#Console.AddNewLine(athlete.stats.last_name + " pred spike time(middle) " + str(athlete.team.timeTillDigTarget + setTime))
 	return athlete.team.timeTillDigTarget + setTime
 
 func ChooseSpikingStrategy(athlete:Athlete):
 	var ball = athlete.ball
 	#Console.AddNewLine("_____________________________________________________________", Color.TOMATO)
-	Console.AddNewLine("Chosen spiker " + athlete.stats.lastName + " choosing spiking strategy", Color.TOMATO)
+	Console.AddNewLine("Chosen spiker " + athlete.stats.last_name + " choosing spiking strategy", Color.TOMATO)
 	ReadBlock(athlete, athlete.team.defendState.otherTeam)
 	ReadDefence(athlete, athlete.team.defendState.otherTeam)
 
@@ -647,7 +647,7 @@ func ReadBlock(athlete:Athlete, otherTeam:TeamNode):
 
 	#ProduceOTTReport(athlete, oppositionLeftBlocker, oppositionMiddleBlocker, oppositionRightBlocker)
 
-	var timeTillSpikeContact = Maths.TimeTillBallReachesHeight(ball.position, ball.linear_velocity, athlete.stats.spikeHeight, 1.0)
+	var timeTillSpikeContact = Maths.TimeTillBallReachesHeight(ball.position, ball.linear_velocity, athlete.stats.spike_height, 1.0)
 	# before I forget this - seems to always trigger when a non-setter standing sets the middle
 	if timeTillSpikeContact == null: #is_nan(timeTillSpikeContact):
 		Console.AddNewLine("Can't find time till spike contact", Color.CORNFLOWER_BLUE)
@@ -881,8 +881,8 @@ func ReadBlock(athlete:Athlete, otherTeam:TeamNode):
 	elif is_nan(middleBlockerLeftCoverage):
 		Console.AddNewLine("Don't mind this error, it's just the debug shapes not having a position", Color.RED)
 	else:
-		#athlete.team.mManager.cube.position = Vector3(0, oppositionMiddleBlocker.stats.blockHeight, middleBlockerLeftCoverage)
-		#athlete.team.mManager.sphere.position = Vector3(0, oppositionMiddleBlocker.stats.blockHeight, middleBlockerRightCoverage)
+		#athlete.team.mManager.cube.position = Vector3(0, oppositionMiddleBlocker.stats.block_height, middleBlockerLeftCoverage)
+		#athlete.team.mManager.sphere.position = Vector3(0, oppositionMiddleBlocker.stats.block_height, middleBlockerRightCoverage)
 
 		var playerToMiddleLeft = Vector3(-athlete.setRequest.target.x, 0, middleBlockerLeftCoverage - athlete.setRequest.target.z)
 		var playerToMiddleRight = Vector3(-athlete.setRequest.target.x, 0, middleBlockerRightCoverage - athlete.setRequest.target.z)
@@ -936,15 +936,15 @@ func ReadBlock(athlete:Athlete, otherTeam:TeamNode):
 #	var blockMaximumHeight:float = 0
 #	var ballRadius:float = 0.13
 #	var opposingBlockers:Array = []
-#	for potentialBlocker in otherTeam.courtPlayers:
+#	for potentialBlocker in otherTeam.court_players:
 #		if potentialBlocker.FrontCourt() && potentialBlocker.blockState.blockingTarget == athlete:
 #			opposingBlockers.append(potentialBlocker)
-#			if potentialBlocker.stats.blockHeight > blockMaximumHeight:
-#				blockMaximumHeight = potentialBlocker.stats.blockHeight
+#			if potentialBlocker.stats.block_height > blockMaximumHeight:
+#				blockMaximumHeight = potentialBlocker.stats.block_height
 #
 #	Console.AddNewLine("There are " + str(opposingBlockers.size()) + " blocker(s) to contend with")
 #	for i in range (opposingBlockers.size()):
-#		Console.AddNewLine(str(i + 1) + ": " + opposingBlockers[i].stats.lastName + " || " + str("%.0f"%(opposingBlockers[i].stats.blockHeight * 100)))
+#		Console.AddNewLine(str(i + 1) + ": " + opposingBlockers[i].stats.last_name + " || " + str("%.0f"%(opposingBlockers[i].stats.block_height * 100)))
 
 
 	# Will the block unify into a double or triple, or will there be a big seam?
@@ -981,11 +981,11 @@ func ReadBlock(athlete:Athlete, otherTeam:TeamNode):
 
 
 
-#	if athlete.stats.spikeHeight - ballRadius > blockMaximumHeight:
+#	if athlete.stats.spike_height - ballRadius > blockMaximumHeight:
 #		Console.AddNewLine("Spiker will OTT block")
 
 func ReadDefence(athlete:Athlete, otherTeam:TeamNode):
-	Console.AddNewLine("Reading defence " + athlete.stats.lastName + " " + otherTeam.data.teamName)
+	Console.AddNewLine("Reading defence " + athlete.stats.last_name + " " + otherTeam.data.team_name)
 	var defenders:Array = []
 	for lad in otherTeam.courtPlayerNodes:
 		if !lad.FrontCourt():
@@ -1003,9 +1003,9 @@ func ReadDefence(athlete:Athlete, otherTeam:TeamNode):
 	var distanceToMiddleDefender:float = athlete.setRequest.target.distance_to(middleDefender.position)
 	var distanceToRightDefender:float = athlete.setRequest.target.distance_to(rightDefender.position)
 
-	#Console.AddNewLine("Distance to left defender (" + leftDefender.stats.lastName + "): " + str("%0.1f"%distanceToLeftDefender))
-	#Console.AddNewLine("Distance to middle defender(" + middleDefender.stats.lastName + "): " + str("%0.1f"%distanceToMiddleDefender))
-	#Console.AddNewLine("Distance to right defender(" + rightDefender.stats.lastName + "): " + str("%0.1f"%distanceToRightDefender))
+	#Console.AddNewLine("Distance to left defender (" + leftDefender.stats.last_name + "): " + str("%0.1f"%distanceToLeftDefender))
+	#Console.AddNewLine("Distance to middle defender(" + middleDefender.stats.last_name + "): " + str("%0.1f"%distanceToMiddleDefender))
+	#Console.AddNewLine("Distance to right defender(" + rightDefender.stats.last_name + "): " + str("%0.1f"%distanceToRightDefender))
 
 
 func CalculateTimeTillSpike(athlete:Athlete):
@@ -1032,9 +1032,9 @@ func CalculateTimeTillSpike(athlete:Athlete):
 			else:
 				jumpTime = 0
 		else:
-			jumpTime = Maths.TimeTillBallReachesHeight(Vector3.UP * athlete.stats.verticalJump, Vector3.ZERO, 0, 1.0)
+			jumpTime = Maths.TimeTillBallReachesHeight(Vector3.UP * athlete.stats.vertical_jump, Vector3.ZERO, 0, 1.0)
 	else:
-		jumpTime = Maths.TimeTillBallReachesHeight(Vector3.UP * athlete.stats.verticalJump, Vector3.ZERO, 0, 1.0)
+		jumpTime = Maths.TimeTillBallReachesHeight(Vector3.UP * athlete.stats.vertical_jump, Vector3.ZERO, 0, 1.0)
 
 	var a = timeToGround + timeToRunupStart + runupTime + jumpTime
 #	Console.AddNewLine(str(a))
@@ -1043,7 +1043,7 @@ func CalculateTimeTillSpike(athlete:Athlete):
 #func ProduceOTTReport(athlete:Athlete, oppositionLeftBlocker:Athlete, oppositionMiddleBlocker:Athlete, oppositionRightBlocker:Athlete):
 	#pass
 
-	#if thlete.stats.spikeHeight - ballRadius:
+	#if thlete.stats.spike_height - ballRadius:
 
 func FindPermissableAnglesDisregardingBlock(athlete:Athlete):
 	# Technically should check if they are within range of the net...

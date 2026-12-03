@@ -20,34 +20,34 @@ var pseudoMiddleBlocker:Athlete
 
 var server:int = 0
 
-var isLiberoOnCourt:bool
-var isNextToSpike:bool
+var is_libero_on_court:bool
+var is_next_to_spike:bool
 
-var courtPlayers = []
-var benchPlayers = []
+var court_players = []
+var bench_players = []
 
 func CopyTeam(team:TeamNode):
-	courtPlayers = team.courtPlayerNodes.duplicate(false)
-	benchPlayers = team.benchPlayerNodes.duplicate(false)
+	court_players = team.courtPlayerNodes.duplicate(false)
+	bench_players = team.benchPlayerNodes.duplicate(false)
 
 	libero = team.libero
 
 	server = team.server
 	originalRotation1Player = team.originalRotation1Player
-	isLiberoOnCourt = team.data.isLiberoOnCourt
+	is_libero_on_court = team.data.is_libero_on_court
 
-	for athlete in courtPlayers:
-		athlete.pseudoRotationPosition = athlete.stats.rotationPosition
+	for athlete in court_players:
+		athlete.pseudoRotationPosition = athlete.stats.rotation_position
 
-	for athlete in benchPlayers:
-		athlete.pseudoRotationPosition = athlete.stats.rotationPosition
+	for athlete in bench_players:
+		athlete.pseudoRotationPosition = athlete.stats.rotation_position
 
 func PseudoRotate():
 	server += 1
 	if server >= 6:
 		server = 0
 
-	for athlete in courtPlayers:
+	for athlete in court_players:
 		if athlete.pseudoRotationPosition == 1:
 			athlete.pseudoRotationPosition = 6
 		else:
@@ -62,8 +62,8 @@ func PseudoRotate():
 
 
 func CachePlayers():
-	for player in courtPlayers:
-		#Console.AddNewLine("Athlete: " + player.stats.lastName + ": " + str(player.pseudoRotationPosition))
+	for player in court_players:
+		#Console.AddNewLine("Athlete: " + player.stats.last_name + ": " + str(player.pseudoRotationPosition))
 		if player.stats.role == Enums.Role.Setter:
 			setter = player
 		elif player.stats.role == Enums.Role.Middle && AthleteWouldBeFrontCourt(player):
@@ -81,39 +81,39 @@ func PseudoSub(outgoing:Athlete, incoming:Athlete):
 	if outgoing == originalRotation1Player:
 		originalRotation1Player = incoming
 
-	var outgoingIndex = courtPlayers.find(outgoing)
+	var outgoingIndex = court_players.find(outgoing)
 	if outgoingIndex == -1:
 		print("Not found outgoing player: " + outgoing.name)
-		for lad in courtPlayers:
-			print ("court: " + lad.name + " " + str(lad.stats.rotationPosition))
-		for lad in benchPlayers:
+		for lad in court_players:
+			print ("court: " + lad.name + " " + str(lad.stats.rotation_position))
+		for lad in bench_players:
 			print ("bench: " + lad.name)
-	courtPlayers.erase(outgoing)
+	court_players.erase(outgoing)
 
-	var incomingIndex = benchPlayers.find(incoming)
+	var incomingIndex = bench_players.find(incoming)
 	if incomingIndex == -1:
 		print("Not found outgoing player: " + incoming.name)
-		for lad in courtPlayers:
+		for lad in court_players:
 			print ("court: " + lad.name)
-		for lad in benchPlayers:
+		for lad in bench_players:
 			print ("bench: " + lad.name)
-	benchPlayers.erase(incoming)
+	bench_players.erase(incoming)
 
 
 	incoming.pseudoRotationPosition = outgoing.pseudoRotationPosition
 	outgoing.pseudoRotationPosition = -1
 
-	courtPlayers.insert(outgoingIndex, incoming)
-	benchPlayers.insert(incomingIndex, outgoing)
+	court_players.insert(outgoingIndex, incoming)
+	bench_players.insert(incomingIndex, outgoing)
 
 func CheckForLiberoChange():
-	if isLiberoOnCourt && libero.FrontCourt():
-		PseudoSub(libero, benchPlayers[0])
-		isLiberoOnCourt = false
+	if is_libero_on_court && libero.FrontCourt():
+		PseudoSub(libero, bench_players[0])
+		is_libero_on_court = false
 
-	if !isLiberoOnCourt && middleBack:
+	if !is_libero_on_court && middleBack:
 			PseudoSub(middleBack, libero)
-			isLiberoOnCourt = true
+			is_libero_on_court = true
 
 func PseudoCacheBlockers(teamServing:bool):
 	if teamServing:

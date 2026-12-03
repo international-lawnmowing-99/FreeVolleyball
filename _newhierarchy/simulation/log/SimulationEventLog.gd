@@ -17,9 +17,9 @@ func log(phase: String, message: String, team: TeamData = null, athlete: Athlete
 	var team_name := "N/A"
 	var athlete_name := "N/A"
 	if team != null:
-		team_name = team.teamName
+		team_name = team.team_name
 	if athlete != null:
-		athlete_name = "%s %s" % [athlete.firstName, athlete.lastName]
+		athlete_name = "%s %s" % [athlete.first_name, athlete.last_name]
 
 	var formatted := "[Sim][%s] %s | Team=%s | Player=%s" % [phase, message, team_name, athlete_name]
 	entries.append({

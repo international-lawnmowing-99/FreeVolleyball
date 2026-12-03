@@ -84,8 +84,8 @@ static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[Stri
 	# A negative base (a young entrant from a weak pool, A4) is allowed; skills stop at 0.
 	var skill := _sum_of(rng, 5, 0.0, 10.0) if base_skill == -1.0 else base_skill
 
-	stats.firstName = _pick_name(rng, first_names, "Player")
-	stats.lastName = _pick_name(rng, last_names, "Unknown")
+	stats.first_name = _pick_name(rng, first_names, "Player")
+	stats.last_name = _pick_name(rng, last_names, "Unknown")
 	stats.athlete_id = "athlete-%08x%08x" % [rng.randi(), rng.randi()]
 
 	stats.serve = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
@@ -93,23 +93,23 @@ static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[Stri
 	stats.block = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
 	stats.set = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
 	stats.spike = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
-	stats.verticalJump = _sum_of(rng, 10, 0.05, 0.13)
+	stats.vertical_jump = _sum_of(rng, 10, 0.05, 0.13)
 	stats.height = _sum_of(rng, 10, 0.1, 0.25)
 	stats.speed = rng.randf_range(5.5, 7.5)
 	stats.dump = maxf(skill + _sum_of(rng, 2, 0.0, 25.0), 0.0)
 
-	stats.spikeHeight = stats.height * ARM_FACTOR_SPIKE + stats.verticalJump
-	stats.blockHeight = stats.height * ARM_FACTOR_BLOCK + stats.verticalJump
-	stats.digHeight = stats.height / 1.6
-	stats.standingSetHeight = stats.height * 1.15
-	stats.jumpSetHeight = stats.standingSetHeight + stats.verticalJump
+	stats.spike_height = stats.height * ARM_FACTOR_SPIKE + stats.vertical_jump
+	stats.block_height = stats.height * ARM_FACTOR_BLOCK + stats.vertical_jump
+	stats.dig_height = stats.height / 1.6
+	stats.standing_set_height = stats.height * 1.15
+	stats.jump_set_height = stats.standing_set_height + stats.vertical_jump
 
 	var age := MIN_AGE + rng.randi() % AGE_SPREAD if fixed_age < 0 else fixed_age
 	stats.stamina = rng.randf()
 	_add_f4_traits(stats, age, as_of_year)
 	# Game read: a base from skill, plus what the years of training have taught (A1).
 	var experience := (0.5 + rng.randf()) * AgeingModel.read_from_training(stats.training_age)
-	stats.gameRead = maxf(skill / 50.0 + experience, 0.0)
+	stats.game_read = maxf(skill / 50.0 + experience, 0.0)
 	return stats
 
 ## Birth date, potential and hidden traits (F4). They come from an RNG seeded by the

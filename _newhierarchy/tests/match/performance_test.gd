@@ -22,7 +22,7 @@ func test_parallel_games_match_sequential_ones() -> void:
 	var teams := {}
 	for i in range(3):
 		var team := TeamData.new()
-		team.teamName = "Club %d" % i
+		team.team_name = "Club %d" % i
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 300 + i
 		team.populate_squad(rng, NAMES, NAMES)
@@ -41,9 +41,9 @@ func test_parallel_games_match_sequential_ones() -> void:
 
 func _sim(seed_value: int, detail: bool) -> MatchSimulation:
 	var a := TeamData.new()
-	a.teamName = "Alpha"
+	a.team_name = "Alpha"
 	var b := TeamData.new()
-	b.teamName = "Bravo"
+	b.team_name = "Bravo"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	a.populate_squad(rng, NAMES, NAMES)

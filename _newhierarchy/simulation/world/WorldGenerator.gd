@@ -30,7 +30,7 @@ func generate(world: SimulationWorldState, settings: WorldGenerationSettings, se
 		var rng := _rng_for(seed_value, nation.id)
 		var pool := talent_model.pool_for(nation, settings.scale)
 		var athletes := AthleteGenerator.generate_for_nation(rng, nation.id, int(pool["size"]),
-			float(pool["mean_skill"]), float(pool["skill_spread"]), world.firstNames, world.lastNames)
+			float(pool["mean_skill"]), float(pool["skill_spread"]), world.first_names, world.last_names)
 		for i in range(athletes.size()):
 			athletes[i].athlete_id = "%s-%05d" % [nation.id, i]
 		athletes.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return overall(x) > overall(y))
@@ -52,7 +52,7 @@ static func overall(athlete: AthleteData) -> float:
 ## fit; the squad is short only if the nation has fewer athletes.
 static func select_national_team(nation: NationData, pool: Array, squad_size: int = 14) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = nation.name
+	team.team_name = nation.name
 	var chosen: Array[AthleteData] = []
 	var counts := NATIONAL_ROLE_COUNTS.duplicate()
 	var total := 0
@@ -81,7 +81,7 @@ static func select_national_team(nation: NationData, pool: Array, squad_size: in
 			chosen.append(pool[best])
 			taken[pool[best]] = true
 			fits[best] = -INF
-	team.matchPlayers.assign(chosen)
+	team.match_players.assign(chosen)
 	if chosen.size() >= 6:
 		team.select_starting_lineup()
 	return team
@@ -122,7 +122,7 @@ func _build_clubs(world: SimulationWorldState, nation: NationData, settings: Wor
 			club.nation_id = nation.id
 			club.tier = tier
 			club.team = TeamData.new()
-			club.team.teamName = club.name
+			club.team.team_name = club.name
 			league.clubs.append(club)
 			world.clubs.append(club)
 		var playoffs := 8 if tier == 0 and in_tier >= 8 else 0
@@ -190,7 +190,7 @@ func _assign_rosters(world: SimulationWorldState, settings: WorldGenerationSetti
 			world.free_agent_players.append(staying[i])
 	var strongest := 0.0
 	for club in world.clubs:
-		club.team.matchPlayers.assign(rosters[club.id])
+		club.team.match_players.assign(rosters[club.id])
 		var top: Array = rosters[club.id].duplicate()
 		top.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return overall(x) > overall(y))
 		club.reputation = _mean_overall(top.slice(0, 7))
@@ -200,7 +200,7 @@ func _assign_rosters(world: SimulationWorldState, settings: WorldGenerationSetti
 		var nation := world.nations.get_nation(club.nation_id)
 		club.budget = club.reputation * nation.gdp_per_capita * BUDGET_PER_GDP
 		club.facilities = clampf(0.1 + 0.8 * club.reputation, 0.0, 1.0)
-		if club.team.matchPlayers.size() >= 6:
+		if club.team.match_players.size() >= 6:
 			club.team.select_starting_lineup()
 		world.professional_teams.append(club.team)
 

@@ -80,14 +80,14 @@ static func _check_overlaps(system: TeamSystem, findings: Array[Dictionary]) -> 
 ## A team of six identical, average stand-ins lined up in `system` (rotation 1).
 static func stand_in_team(system: TeamSystem) -> TeamMatchData:
 	var team := TeamData.new()
-	team.teamName = "Validator"
+	team.team_name = "Validator"
 	team.active_system = system
-	team.teamStrategy.configure_system(system)
+	team.team_strategy.configure_system(system)
 	var six: Array[AthleteData] = []
 	for slot in range(6):
 		var athlete := AthleteData.new()
-		athlete.firstName = "Slot"
-		athlete.lastName = str(slot + 1)
+		athlete.first_name = "Slot"
+		athlete.last_name = str(slot + 1)
 		athlete.athlete_id = "validator-slot-%d" % slot
 		# AthleteData has a `set` rating, which hides Object.set(), so assign directly.
 		athlete.serve = 50.0
@@ -97,13 +97,13 @@ static func stand_in_team(system: TeamSystem) -> TeamMatchData:
 		athlete.spike = 50.0
 		athlete.dump = 50.0
 		athlete.height = 1.9
-		athlete.verticalJump = 0.8
+		athlete.vertical_jump = 0.8
 		athlete.speed = 6.5
-		athlete.gameRead = 1.0
+		athlete.game_read = 1.0
 		six.append(athlete)
-	team.matchPlayers = six
-	team.courtPlayers = six.duplicate()
-	team.benchPlayers.clear()
+	team.match_players = six
+	team.court_players = six.duplicate()
+	team.bench_players.clear()
 	return TeamMatchData.new(team)
 
 static func _finding(level: String, phase: String, rotation: int, message: String) -> Dictionary:

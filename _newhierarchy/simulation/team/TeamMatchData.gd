@@ -59,15 +59,15 @@ const ROTATION_BASE_POSITIONS := CourtCoordinates.ROTATION_ANCHORS
 func _init(_team: TeamData):
 	team = _team
 
-	if team.courtPlayers.is_empty():
+	if team.court_players.is_empty():
 		team.select_starting_lineup()
 
 	# The match plays with its own copies of the athletes, so everything it
 	# writes on them (rotation spots, the role a substitute takes on) stays
 	# match-local. Copies keep their athlete_id, which stats and commands use.
-	court_players = _copy_athletes(team.courtPlayers)
-	bench_players = _copy_athletes(team.benchPlayers)
-	strategy = copy_strategy(team.teamStrategy, team)
+	court_players = _copy_athletes(team.court_players)
+	bench_players = _copy_athletes(team.bench_players)
+	strategy = copy_strategy(team.team_strategy, team)
 	# The club's starting six is in slot order (TeamLineupStrategy), so each starter
 	# plays the role of the slot they're listed in.
 	for slot in range(mini(court_players.size(), 6)):
@@ -86,7 +86,7 @@ static func copy_strategy(source: TeamStrategy, owner: TeamData) -> TeamStrategy
 	if source == null:
 		return null
 	var copy := source.duplicate() as TeamStrategy
-	copy.teamData = owner
+	copy.team_data = owner
 	copy.active_system = source.active_system
 	return copy
 
@@ -187,7 +187,7 @@ func get_server() -> AthleteData:
 func player_key_for_athlete(athlete: AthleteData) -> String:
 	if athlete == null:
 		return ""
-	return "%s %s#%d" % [athlete.firstName, athlete.lastName, int(athlete.rotationPosition)]
+	return "%s %s#%d" % [athlete.first_name, athlete.last_name, int(athlete.rotation_position)]
 
 func get_phase_position_for_player(athlete: AthleteData, phase: String, team_side: float, highlighted_player: AthleteData = null, has_ball_control: bool = false) -> Vector3:
 	if athlete == null:
@@ -250,7 +250,7 @@ func get_best_middle_attacker() -> AthleteData:
 	for athlete in court_players:
 		if RoleResolver.attack_kind(self, athlete) != "middle":
 			continue
-		var score: float = athlete.spike + athlete.spikeHeight * 100.0 * 0.35
+		var score: float = athlete.spike + athlete.spike_height * 100.0 * 0.35
 		if score > best_score:
 			best = athlete
 			best_score = score
@@ -271,7 +271,7 @@ func build_phase_context(
 	var players: Array[Dictionary] = []
 	for athlete in court_players:
 		var player_key: String = player_key_for_athlete(athlete)
-		var tracking_key: String = "%s::%s" % [team.teamName, player_key]
+		var tracking_key: String = "%s::%s" % [team.team_name, player_key]
 		var movement_state: Dictionary = movement_states.get(tracking_key, {})
 		var court_position: Vector3 = movement_state.get(
 			"position",
@@ -288,7 +288,7 @@ func build_phase_context(
 		))
 
 	return {
-		"team_name": team.teamName,
+		"team_name": team.team_name,
 		"team_slot": team_slot,
 		"phase": phase,
 		"sideout_rotations": sideout_rotations,
@@ -297,10 +297,10 @@ func build_phase_context(
 
 func _sync_rotation_positions() -> void:
 	for i in range(court_players.size()):
-		court_players[i].rotationPosition = i + 1
+		court_players[i].rotation_position = i + 1
 
 func _phase_court_position(athlete: AthleteData, phase: String, team_side: float, highlighted_player: AthleteData, has_ball_control: bool) -> Vector3:
-	var local: Vector3 = ROTATION_BASE_POSITIONS.get(int(clamp(athlete.rotationPosition, 1, 6)), Vector3(6.0, 0.0, 0.0))
+	var local: Vector3 = ROTATION_BASE_POSITIONS.get(int(clamp(athlete.rotation_position, 1, 6)), Vector3(6.0, 0.0, 0.0))
 	if strategy != null:
 		local = strategy.phase_local_target(
 			athlete,
@@ -321,7 +321,7 @@ func _serialise_player_context(
 	current_time: float = 0.0
 ) -> Dictionary:
 	var role_id: int = RoleResolver.slot_for(self, athlete)
-	var rotation_position: int = int(athlete.rotationPosition)
+	var rotation_position: int = int(athlete.rotation_position)
 	var is_highlighted: bool = athlete == highlighted_player
 	var is_front_row: bool = rotation_position >= 2 and rotation_position <= 4
 	var stamina: float = float(athlete.stamina)
@@ -340,11 +340,11 @@ func _serialise_player_context(
 		"phase_readiness": _phase_readiness(athlete, phase, is_front_row),
 		"stamina": stamina,
 		"fatigue": float(clamp(1.0 - stamina, 0.0, 1.0)),
-		"game_read": float(athlete.gameRead),
+		"game_read": float(athlete.game_read),
 		"speed": float(athlete.speed),
-		"vertical_jump": float(athlete.verticalJump),
-		"spike_height": float(athlete.spikeHeight),
-		"block_height": float(athlete.blockHeight),
+		"vertical_jump": float(athlete.vertical_jump),
+		"spike_height": float(athlete.spike_height),
+		"block_height": float(athlete.block_height),
 		"skills": {
 			"serve": float(athlete.serve),
 			"reception": float(athlete.reception),
@@ -382,7 +382,7 @@ func _serialise_player_context(
 	return {
 		"player_key": player_key_for_athlete(athlete),
 		"athlete_key": MatchStatsRecorder.athlete_key(athlete),
-		"player_name": "%s %s" % [athlete.firstName, athlete.lastName],
+		"player_name": "%s %s" % [athlete.first_name, athlete.last_name],
 		"position": {
 			"x": court_position.x,
 			"y": court_position.y,
@@ -498,7 +498,7 @@ func _phase_readiness(athlete: AthleteData, phase: String, is_front_row: bool) -
 		"block":
 			primary_skill = float(athlete.block if is_front_row else athlete.reception)
 
-	return float(clamp(primary_skill / 100.0 * 0.65 + athlete.gameRead * 0.2 + athlete.stamina * 0.15, 0.0, 1.0))
+	return float(clamp(primary_skill / 100.0 * 0.65 + athlete.game_read * 0.2 + athlete.stamina * 0.15, 0.0, 1.0))
 
 ## The name the replay shows for a player's job: "libero" for a designated libero, else
 ## the display name of their slot's role ("unknown" without one). `role_id` is the slot.

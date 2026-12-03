@@ -46,12 +46,12 @@ func test_game_read_always_grows_with_training_age() -> void:
 		var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, start_age)
 		var gains: Array[float] = []
 		for age in range(start_age, 39):
-			var before := athlete.gameRead
+			var before := athlete.game_read
 			var training_before := athlete.training_age
 			AgeingModel.age_one_year(athlete, age, rng)
-			check(athlete.gameRead > before, "game read grows at %d" % age)
+			check(athlete.game_read > before, "game read grows at %d" % age)
 			check_eq(athlete.training_age, training_before + 1, "a year more training")
-			gains.append(athlete.gameRead - before)
+			gains.append(athlete.game_read - before)
 		check(gains[-1] < gains[0], "growth slows as training age rises (from %d)" % start_age)
 	# Training age, not chronological age, sets the pace: a late starter learns faster.
 	var early := AthleteData.new()
@@ -76,11 +76,11 @@ func test_reach_heights_follow_the_jump() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2
 	var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, 33)
-	var spike_over_jump := athlete.spikeHeight - athlete.verticalJump
-	var block_over_jump := athlete.blockHeight - athlete.verticalJump
+	var spike_over_jump := athlete.spike_height - athlete.vertical_jump
+	var block_over_jump := athlete.block_height - athlete.vertical_jump
 	AgeingModel.age_one_year(athlete, 33, rng)
-	check(is_equal_approx(athlete.spikeHeight - athlete.verticalJump, spike_over_jump), "spike reach moves with the jump")
-	check(is_equal_approx(athlete.blockHeight - athlete.verticalJump, block_over_jump), "block reach moves with the jump")
+	check(is_equal_approx(athlete.spike_height - athlete.vertical_jump, spike_over_jump), "spike reach moves with the jump")
+	check(is_equal_approx(athlete.block_height - athlete.vertical_jump, block_over_jump), "block reach moves with the jump")
 
 func test_no_decline_in_the_prime() -> void:
 	check_eq(AgeingModel.physical_decline(27), 0.0, "no physical decline at 27")
@@ -99,10 +99,10 @@ func test_age_world_ages_every_player() -> void:
 	for age in [18, 34]:
 		world.players.append(AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, age))
 	var young_before := world.players[0].overall()
-	var old_jump_before := world.players[1].verticalJump
+	var old_jump_before := world.players[1].vertical_jump
 	AgeingModel.age_world(world, GameDate.from_ymd(AthleteGenerator.REFERENCE_YEAR, 12, 31), rng)
 	check(world.players[0].overall() > young_before, "the 18-year-old improves")
-	check(world.players[1].verticalJump < old_jump_before, "the 34-year-old loses jump")
+	check(world.players[1].vertical_jump < old_jump_before, "the 34-year-old loses jump")
 
 ## Mean jump, technical skill (mean of the six), game read and speed of a cohort at
 ## each age, measured at the start of that year.
@@ -116,8 +116,8 @@ func _cohort_curves(seed_value: int) -> Dictionary:
 	for age in range(FIRST_AGE, LAST_AGE + 1):
 		var sums := {"jump": 0.0, "skill": 0.0, "read": 0.0, "speed": 0.0}
 		for athlete in cohort:
-			sums["jump"] += athlete.verticalJump
-			sums["read"] += athlete.gameRead
+			sums["jump"] += athlete.vertical_jump
+			sums["read"] += athlete.game_read
 			sums["speed"] += athlete.speed
 			var untyped: Variant = athlete
 			for field in AgeingModel.TECHNICAL_FIELDS:

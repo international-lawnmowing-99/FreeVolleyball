@@ -129,13 +129,13 @@ static func technique_for(ctx: RallyState, setter: AthleteData, set_origin: Vect
 ## "adjusted", "over_net" (no point on our side: it goes over) or "scramble" (nothing
 ## legal: the safest reachable point, for M3's off-system play).
 static func choose_contact(origin: Vector3, velocity: Vector3, attacker: AthleteData, side: float, back_row: bool, planned: Vector3) -> Dictionary:
-	var reach: float = maxf(float(attacker.spikeHeight), 2.2) if attacker != null else 3.0
+	var reach: float = maxf(float(attacker.spike_height), 2.2) if attacker != null else 3.0
 	if back_row:
 		reach = maxf(reach - 0.08, 2.25)
 	var ideal: float = SpikeJump.ideal_contact_distance(attacker, back_row)
 	var minimum: float = SpikeJump.min_contact_distance(attacker, back_row)
 	var run_speed: float = float(attacker.speed) if attacker != null and attacker.speed > 0.0 else 6.0
-	var jump_time: float = SpikeJump.time_to_apex(float(attacker.verticalJump) if attacker != null else SpikeJump.DEFAULT_JUMP)
+	var jump_time: float = SpikeJump.time_to_apex(float(attacker.vertical_jump) if attacker != null else SpikeJump.DEFAULT_JUMP)
 	var planned_local: Vector3 = CourtGeometry.to_team_relative(planned, side)
 	var apex_time: float = maxf(velocity.y / GRAVITY, 0.0)
 	var end_time: float = BallFlight.time_to_descend_to(origin, velocity, CONTACT_FLOOR, 1.0)

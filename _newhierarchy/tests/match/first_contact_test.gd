@@ -43,10 +43,10 @@ func test_each_input_makes_the_ball_harder() -> void:
 func test_reading_and_handling_weigh_by_what_the_ball_asks() -> void:
 	var reader := AthleteData.new()
 	reader.reception = 40.0
-	reader.gameRead = 2.0
+	reader.game_read = 2.0
 	var handler := AthleteData.new()
 	handler.reception = 90.0
-	handler.gameRead = 0.6
+	handler.game_read = 0.6
 	# A fast clean ball is about handling; an unreadable one is about reading.
 	var fast_clean := {"speed": 28.0, "read_time": 1.0, "readability": 1.0, "spin": 2.5}
 	check(PassAttempt.effective_skill(handler, fast_clean) > PassAttempt.effective_skill(reader, fast_clean), "handling pace")
@@ -54,7 +54,7 @@ func test_reading_and_handling_weigh_by_what_the_ball_asks() -> void:
 
 func test_reach_depends_on_time_distance_and_readability() -> void:
 	var player := AthleteData.new()
-	player.gameRead = 1.0
+	player.game_read = 1.0
 	player.speed = 6.5
 	check(PassAttempt.touch_chance_for(player, _serve(), 1.0) > 0.9, "a serve one step away")
 	check(PassAttempt.touch_chance_for(player, _spike(), 3.0) < PassAttempt.touch_chance_for(player, _serve(), 3.0), "less time on a spike")
@@ -135,10 +135,10 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var team_a := TeamData.new()
-	team_a.teamName = "A"
+	team_a.team_name = "A"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "B"
+	team_b.team_name = "B"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
 	var receptions := 0

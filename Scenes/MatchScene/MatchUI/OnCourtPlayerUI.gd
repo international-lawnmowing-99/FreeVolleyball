@@ -9,11 +9,11 @@ var athlete:Athlete
 
 
 func UpdateFields():
-	nameTextHolder.text = athlete.stats.lastName
+	nameTextHolder.text = athlete.stats.last_name
 	roleTextHolder.text = Enums.Role.keys()[athlete.stats.role]
 
-	if athlete.stats.rotationPosition && athlete.stats.rotationPosition > 0 && athlete.stats.rotationPosition <= 6:
-		rotationPositionTextHolder.text = str(athlete.stats.rotationPosition)
+	if athlete.stats.rotation_position && athlete.stats.rotation_position > 0 && athlete.stats.rotation_position <= 6:
+		rotationPositionTextHolder.text = str(athlete.stats.rotation_position)
 
 	else:
 		rotationPositionTextHolder.text = ""

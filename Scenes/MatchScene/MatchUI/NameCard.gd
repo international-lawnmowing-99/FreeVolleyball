@@ -16,8 +16,8 @@ func _ready() -> void:
 
 func DisplayStats(athlete:Athlete):
 	cardAthlete = athlete
-	$FirstName.text = athlete.stats.firstName
-	$LastName.text = athlete.stats.lastName
+	$FirstName.text = athlete.stats.first_name
+	$LastName.text = athlete.stats.last_name
 	var skill = (athlete.stats.set + athlete.stats.spike + athlete.stats.block + athlete.stats.reception)/4
 	var skillText = $Skill
 	skillText.text = str("%.0f" % skill)

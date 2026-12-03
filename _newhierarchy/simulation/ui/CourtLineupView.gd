@@ -55,7 +55,7 @@ func refresh() -> void:
 	_update_bench(team_a, bottom_bench, bottom_bench_label, TEAM_A_COLOUR)
 
 func _update_team_half(team: TeamData, team_colour: Color, team_label: Label, labels: Dictionary) -> void:
-	team_label.text = "Team B" if team == null else team.teamName
+	team_label.text = "Team B" if team == null else team.team_name
 	team_label.add_theme_color_override("font_color", team_colour)
 	var players_by_position := _players_by_position(team)
 	for position_index in range(1, 7):
@@ -68,7 +68,7 @@ func _update_team_half(team: TeamData, team_colour: Color, team_label: Label, la
 
 func _update_bench(team: TeamData, bench: VBoxContainer, bench_label: Label, team_colour: Color) -> void:
 	bench_label.add_theme_color_override("font_color", team_colour)
-	var bench_players: Array = [] if team == null else team.benchPlayers
+	var bench_players: Array = [] if team == null else team.bench_players
 	for index in range(bench.get_child_count()):
 		var player_label: Label = bench.get_child(index)
 		var occupied: bool = index < bench_players.size()
@@ -92,12 +92,12 @@ func _players_by_position(team: TeamData) -> Dictionary:
 	var players_by_position := {}
 	if team == null:
 		return players_by_position
-	for athlete in team.courtPlayers:
+	for athlete in team.court_players:
 		if athlete != null:
-			players_by_position[int(athlete.rotationPosition)] = athlete
+			players_by_position[int(athlete.rotation_position)] = athlete
 	return players_by_position
 
 func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return "Empty"
-	return "%s %s" % [athlete.firstName, athlete.lastName]
+	return "%s %s" % [athlete.first_name, athlete.last_name]

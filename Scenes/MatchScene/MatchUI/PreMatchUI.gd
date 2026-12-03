@@ -55,8 +55,8 @@ func _ready():
 func _on_Intro_Button_pressed():
 	matchIntro.hide()
 	teamLineups.show()
-	$TeamLineUpsUI/TeamAName.text = mManager.teamA.data.teamName
-	$TeamLineUpsUI/TeamBName.text = mManager.teamB.data.teamName
+	$TeamLineUpsUI/TeamAName.text = mManager.teamA.data.team_name
+	$TeamLineUpsUI/TeamBName.text = mManager.teamB.data.team_name
 
 	teamLineups.DisplayTeams()
 
@@ -66,7 +66,7 @@ func _on_TeamLineups_ContinueButton_pressed():
 		Console.AddNewLine("Must select team captain!", Color.RED)
 	#elif !mManager.teamA.libero:
 		#
-	elif mManager.newMatch.clubOrInternational == Enums.ClubOrInternational.International && mManager.teamA.data.matchPlayers.size() > 12 && !mManager.teamA.libero2:
+	elif mManager.newMatch.clubOrInternational == Enums.ClubOrInternational.International && mManager.teamA.data.match_players.size() > 12 && !mManager.teamA.libero2:
 		Console.AddNewLine("Must select two liberos when more than 12 players selected in FIVB competitions", Color.RED)
 	elif !mManager.teamA.libero:
 		teamLineups.noLiberoWarning.show()
@@ -110,7 +110,7 @@ func _on_full_start_button_pressed():
 func _on_accelerated_start_button_pressed():
 	usingAcceleratedStart = true
 	newMatchData.ChooseRandom(gameWorld)
-	allAthletesTitleLabel.text = gameWorld.GetTeam(newMatchData.aChoiceState, newMatchData.clubOrInternational).teamName + " vs " + gameWorld.GetTeam(newMatchData.bChoiceState, newMatchData.clubOrInternational).teamName
+	allAthletesTitleLabel.text = gameWorld.GetTeam(newMatchData.aChoiceState, newMatchData.clubOrInternational).team_name + " vs " + gameWorld.GetTeam(newMatchData.bChoiceState, newMatchData.clubOrInternational).team_name
 	athletesTableMenu.show()
 	athletesTableMenu.get_node("PlayerStatsTable").PopulateTable(gameWorld.GetTeam(newMatchData.aChoiceState, newMatchData.clubOrInternational))
 
@@ -129,8 +129,8 @@ func _on_instant_start_button_pressed():
 	mManager.ConfirmTeams()
 	mManager.teamA.teamCaptain = mManager.teamA.matchPlayerNodes[randi()%mManager.teamA.matchPlayerNodes.size()]
 	mManager.teamB.teamCaptain = mManager.teamB.matchPlayerNodes[randi()%mManager.teamB.matchPlayerNodes.size()]
-	#Console.AddNewLine("Team A captain is: " + mManager.teamA.teamCaptain.stats.lastName)
-	#Console.AddNewLine("Team B captain is: " + mManager.teamB.teamCaptain.stats.lastName)
+	#Console.AddNewLine("Team A captain is: " + mManager.teamA.teamCaptain.stats.last_name)
+	#Console.AddNewLine("Team B captain is: " + mManager.teamB.teamCaptain.stats.last_name)
 
 	mManager.StartMatch()
 
@@ -147,7 +147,7 @@ func _on_full_start_confirm_button_pressed():
 		athletesTableMenu.show()
 		mManager.PrepareLocalTeamObjects(newMatchData)
 
-		allAthletesTitleLabel.text = mManager.teamA.data.teamName + " vs " + mManager.teamB.data.teamName
+		allAthletesTitleLabel.text = mManager.teamA.data.team_name + " vs " + mManager.teamB.data.team_name
 
 		athletesTableMenu.get_node("PlayerStatsTable").PopulateTable(mManager.teamA.data)
 
@@ -180,20 +180,20 @@ func _on_table_confirm_button_pressed():
 
 
 		if newMatchData.clubOrInternational == Enums.ClubOrInternational.International:
-			for lad in playerStatsTable.matchPlayers:
+			for lad in playerStatsTable.match_players:
 				if lad.uiSelected:
-					mManager.teamA.data.matchPlayers.append(lad)
+					mManager.teamA.data.match_players.append(lad)
 			mManager.teamB.data.SelectNationalTeam()
 		else:
-			mManager.teamA.data.matchPlayers.clear()
-			for lad in playerStatsTable.matchPlayers:
+			mManager.teamA.data.match_players.clear()
+			for lad in playerStatsTable.match_players:
 				if lad.uiSelected:
-					mManager.teamA.data.matchPlayers.append(lad)
+					mManager.teamA.data.match_players.append(lad)
 		mManager.ConfirmTeams()
 	#		mManager.StartMatch()
 		matchStartMenu.hide()
 		athletesTableMenu.hide()
-		$ColourRectIntro/Label.text = mManager.teamA.data.teamName + " vs " + mManager.teamB.data.teamName
+		$ColourRectIntro/Label.text = mManager.teamA.data.team_name + " vs " + mManager.teamB.data.team_name
 		matchIntro.show()
 
 func SyncroniseClubOrInternational(clubOrInternational:Enums.ClubOrInternational):
@@ -231,13 +231,13 @@ func _on_auto_select_pressed():
 	playerStatsTable.selectedPlayers.clear()
 
 	if newMatchData.clubOrInternational == Enums.ClubOrInternational.Club:
-		for lad in playerStatsTable.matchPlayers:
+		for lad in playerStatsTable.match_players:
 			lad.uiSelected = true
 			playerStatsTable.selectedPlayers.append(lad)
 	elif newMatchData.clubOrInternational == Enums.ClubOrInternational.International:
-		playerStatsTable.matchPlayers.sort_custom(Callable(AthleteStats,"SortSkill"))
+		playerStatsTable.match_players.sort_custom(Callable(AthleteStats,"SortSkill"))
 		for i in range(14):
-			playerStatsTable.matchPlayers[i].uiSelected = true
-			playerStatsTable.selectedPlayers.append(playerStatsTable.matchPlayers[i])
+			playerStatsTable.match_players[i].uiSelected = true
+			playerStatsTable.selectedPlayers.append(playerStatsTable.match_players[i])
 
 	playerStatsTable._on_selected_pressed()

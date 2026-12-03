@@ -30,7 +30,7 @@ func _initialize() -> void:
 	rng.seed = 1
 	SimulationDirector.new().generate_game_world(world, rng)
 	for club in world.clubs:
-		club.team.isHuman = club.id == human
+		club.team.is_human = club.id == human
 	var play := SeasonRunner.detailed_play(world, 1) if detailed else SeasonRunner.quick_play(world, 1)
 	if policy:
 		play = SeasonRunner.policy_play(world, 1)

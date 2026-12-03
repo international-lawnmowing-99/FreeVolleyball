@@ -56,9 +56,9 @@ func _report(world: SimulationWorldState, year: int, summary: Dictionary) -> voi
 	var top := 0.0
 	for team in world.national_teams:
 		var squad_total := 0.0
-		for athlete in team.matchPlayers:
+		for athlete in team.match_players:
 			squad_total += athlete.overall()
-		top += squad_total / maxf(team.matchPlayers.size(), 1)
+		top += squad_total / maxf(team.match_players.size(), 1)
 	top /= maxf(world.national_teams.size(), 1)
 	print("%4d  %7d  %7d  %7d  %5d  %8.1f  %4.0f%%  %4.0f%%  %4.0f%%  %4.0f%%  %4.0f%%  %7.1f  %5.1f" % [
 		year, world.players.size(), int(summary.get("retired", 0)), int(summary.get("entered", 0)),

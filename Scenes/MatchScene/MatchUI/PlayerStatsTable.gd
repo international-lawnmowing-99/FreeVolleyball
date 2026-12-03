@@ -4,7 +4,7 @@ class_name PlayerStatsTable
 var playerStatsRow = preload("res://Scenes/MatchScene/MatchUI/PlayerStatsRow.tscn")
 @onready var rows = $ScrollContainer/Rows
 var matchPlayerstatsRows = []
-var matchPlayers:Array[AthleteStats] = []
+var match_players:Array[AthleteStats] = []
 var selectedPlayers:Array[AthleteStats] = []
 
 var firstNamesAscending:bool = false
@@ -19,7 +19,7 @@ var staminaAscending:bool = false
 
 func clear():
 	matchPlayerstatsRows.clear()
-	matchPlayers.clear()
+	match_players.clear()
 	for lad in selectedPlayers:
 		lad.uiSelected = false
 	selectedPlayers.clear()
@@ -29,7 +29,7 @@ func clear():
 func PopulateTable(team:TeamData):
 	if team is NationalTeam:
 		for player in team.nationalPlayers:
-			matchPlayers.append(player)
+			match_players.append(player)
 			var newRow:PlayerStatsRow = playerStatsRow.instantiate()
 			newRow.playerStatsTable = self
 			rows.add_child(newRow)
@@ -38,8 +38,8 @@ func PopulateTable(team:TeamData):
 			matchPlayerstatsRows.append(newRow)
 
 	else:
-		for player in team.matchPlayers:
-			matchPlayers.append(player)
+		for player in team.match_players:
+			match_players.append(player)
 			var newRow:PlayerStatsRow = playerStatsRow.instantiate()
 			newRow.playerStatsTable = self
 
@@ -52,95 +52,95 @@ func PopulateTable(team:TeamData):
 			newRow._on_selected_pressed()
 
 func _on_selected_pressed():
-	matchPlayers.sort_custom(func(a,b): return a.uiSelected > b.uiSelected)
+	match_players.sort_custom(func(a,b): return a.uiSelected > b.uiSelected)
 
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 func _on_first_name_pressed():
 	if firstNamesAscending:
-		matchPlayers.sort_custom(func(a,b): return a.firstName > b.firstName)
+		match_players.sort_custom(func(a,b): return a.first_name > b.first_name)
 	else:
-		matchPlayers.sort_custom(func(a,b): return a.firstName < b.firstName)
+		match_players.sort_custom(func(a,b): return a.first_name < b.first_name)
 
 	firstNamesAscending = !firstNamesAscending
 
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 
 func _on_last_name_pressed():
 	if lastNamesAscending:
-		matchPlayers.sort_custom(func(a,b): return a.lastName > b.lastName)
+		match_players.sort_custom(func(a,b): return a.last_name > b.last_name)
 	else:
-		matchPlayers.sort_custom(func(a,b): return a.lastName < b.lastName)
+		match_players.sort_custom(func(a,b): return a.last_name < b.last_name)
 
 	lastNamesAscending = !lastNamesAscending
 
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 
 func _on_spike_height_pressed():
 	if spikeHeightAscending:
-		matchPlayers.sort_custom(func(a,b): return a.spikeHeight > b.spikeHeight)
+		match_players.sort_custom(func(a,b): return a.spike_height > b.spike_height)
 	else:
-		matchPlayers.sort_custom(func(a,b): return a.spikeHeight < b.spikeHeight)
+		match_players.sort_custom(func(a,b): return a.spike_height < b.spike_height)
 
 	spikeHeightAscending = !spikeHeightAscending
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 func _on_block_height_pressed():
 	if blockHeightAscending:
-		matchPlayers.sort_custom(func(a,b): return a.blockHeight > b.blockHeight)
+		match_players.sort_custom(func(a,b): return a.block_height > b.block_height)
 	else:
-		matchPlayers.sort_custom(func(a,b): return a.blockHeight < b.blockHeight)
+		match_players.sort_custom(func(a,b): return a.block_height < b.block_height)
 
 	blockHeightAscending = !blockHeightAscending
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 func _on_serve_pressed():
 	if serveAscending:
-		matchPlayers.sort_custom(func(a,b): return a.serve > b.serve)
+		match_players.sort_custom(func(a,b): return a.serve > b.serve)
 	else:
-		matchPlayers.sort_custom(func(a,b): return a.serve < b.serve)
+		match_players.sort_custom(func(a,b): return a.serve < b.serve)
 
 	serveAscending = !serveAscending
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 func _on_spike_pressed():
 	if spikeAscending:
-		matchPlayers.sort_custom(func(a,b): return a.spike > b.spike)
+		match_players.sort_custom(func(a,b): return a.spike > b.spike)
 	else:
-		matchPlayers.sort_custom(func(a,b): return a.spike < b.spike)
+		match_players.sort_custom(func(a,b): return a.spike < b.spike)
 
 	spikeAscending = !spikeAscending
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 func _on_receive_pressed():
 	if receiveAscending:
-		matchPlayers.sort_custom(func(a,b): return a.reception > b.reception)
+		match_players.sort_custom(func(a,b): return a.reception > b.reception)
 	else:
-		matchPlayers.sort_custom(func(a,b): return a.reception < b.reception)
+		match_players.sort_custom(func(a,b): return a.reception < b.reception)
 
 	receiveAscending = !receiveAscending
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 
 func _on_set_pressed():
 	if setAscending:
-		matchPlayers.sort_custom(func(a,b): return a.set > b.set)
+		match_players.sort_custom(func(a,b): return a.set > b.set)
 	else:
-		matchPlayers.sort_custom(func(a,b): return a.set < b.set)
+		match_players.sort_custom(func(a,b): return a.set < b.set)
 
 	setAscending = !setAscending
 	for i in matchPlayerstatsRows.size():
-		matchPlayerstatsRows[i].DisplayPlayer(matchPlayers[i])
+		matchPlayerstatsRows[i].DisplayPlayer(match_players[i])
 
 func SelectUnselectAthlete(athlete:AthleteStats):
 	if athlete in selectedPlayers:

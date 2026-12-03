@@ -16,7 +16,7 @@ func _ready():
 
 	savedCareer = GlobalVariables.savedGam
 	calendarButton.text =  unix_to_ddmmyyyy(savedCareer.gameWorld.inGameUnixDate)
-	$Background/VBoxContainer/TeamNameBackground/TeamNameLabel.text = savedCareer.gameWorld.GetTeam(savedCareer.myTeamChoiceState, savedCareer.isClubOrInternational).teamName
+	$Background/VBoxContainer/TeamNameBackground/TeamNameLabel.text = savedCareer.gameWorld.GetTeam(savedCareer.myTeamChoiceState, savedCareer.isClubOrInternational).team_name
 
 func unix_to_ddmmyyyy(unix_time: int) -> String:
 	var dt := Time.get_datetime_dict_from_unix_time(unix_time)

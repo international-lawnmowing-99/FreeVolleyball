@@ -30,7 +30,7 @@ func _initialize() -> void:
 			var skill := 0.0
 			for field in AgeingModel.TECHNICAL_FIELDS:
 				skill += float(untyped[field]) / AgeingModel.TECHNICAL_FIELDS.size()
-			var values := [athlete.verticalJump, athlete.speed, athlete.stamina, skill, athlete.gameRead,
+			var values := [athlete.vertical_jump, athlete.speed, athlete.stamina, skill, athlete.game_read,
 				athlete.overall(), athlete.potential]
 			for i in range(values.size()):
 				row[i] += float(values[i]) / cohort_size

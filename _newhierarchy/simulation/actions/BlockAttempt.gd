@@ -73,7 +73,7 @@ func resolve() -> BlockOutcome:
 	var block_point: Vector3 = ctx.attack_flight.get("block_point", Vector3(0.0, ctx.rules.net_height + 0.5, 0.0))
 	var highest_reach: float = 0.0
 	for blocker in available_blockers:
-		highest_reach = maxf(highest_reach, float(blocker.blockHeight))
+		highest_reach = maxf(highest_reach, float(blocker.block_height))
 	var height_over_tape: float = block_point.y - ctx.rules.net_height
 	outcome.metadata["ball_height_at_block"] = block_point.y
 	outcome.metadata["highest_reach"] = highest_reach
@@ -99,7 +99,7 @@ func resolve() -> BlockOutcome:
 	outcome.metadata["block_roll"] = block_roll
 	outcome.metadata["support_factor"] = support_factor
 	outcome.metadata["lane_delta"] = lane_delta
-	outcome.metadata["primary_blocker_name"] = "%s %s" % [actor.firstName, actor.lastName]
+	outcome.metadata["primary_blocker_name"] = "%s %s" % [actor.first_name, actor.last_name]
 
 	var net_touch_band: float = NET_TOUCH_BAND * (1.5 - squareness)
 	outcome.metadata["net_touch_band"] = net_touch_band

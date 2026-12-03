@@ -69,7 +69,7 @@ static func _resolve_behaviours(team_match_data: TeamMatchData, athlete: Athlete
 	if athlete == null:
 		return {}
 	var in_system := bool(situation.get("in_system", true))
-	var position := int(clamp(athlete.rotationPosition, 1, 6))
+	var position := int(clamp(athlete.rotation_position, 1, 6))
 	var slot := slot_for(team_match_data, athlete)
 	var system := system_for(team_match_data)
 	var result: Dictionary
@@ -155,7 +155,7 @@ static func setter_for(team_match_data: TeamMatchData, phase: int = RoleExceptio
 		by_priority[priority].append(athlete)
 	var primaries: Array = by_priority.get(Role.SetPriority.PRIMARY, [])
 	for athlete in primaries:
-		if not CourtCoordinateSystem.is_front_court(athlete.rotationPosition):
+		if not CourtCoordinateSystem.is_front_court(athlete.rotation_position):
 			return athlete
 	if not primaries.is_empty():
 		return primaries[0]

@@ -67,7 +67,7 @@ func choose_attacker(team_match_data: TeamMatchData = null, _rng: RandomNumberGe
 		for player in players:
 			if player == setter or not can_attack(player, team_match_data):
 				continue
-			if int(player.rotationPosition) == rotation_position:
+			if int(player.rotation_position) == rotation_position:
 				return player
 	return players[0] if not players.is_empty() else null
 
@@ -103,7 +103,7 @@ func attack_contact_local(athlete: AthleteData, team_match_data: TeamMatchData =
 func attack_cover_base_local(athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
 	var transition := attack_transition_local(athlete, team_match_data)
 	var cover_x: float = max(transition.x, 3.7)
-	if not CourtCoordinateSystem.is_front_court(int(athlete.rotationPosition)):
+	if not CourtCoordinateSystem.is_front_court(int(athlete.rotation_position)):
 		cover_x = max(transition.x, 6.3)
 	return Vector3(cover_x, 0.0, transition.z * 0.65)
 
@@ -115,7 +115,7 @@ func attack_runup_start_local(contact_local: Vector3, athlete: AthleteData, team
 	if contact_local == Vector3.ZERO:
 		return attack_transition_local(athlete, team_match_data)
 	return Vector3(
-		min(max(contact_local.x + 4.4 + float(athlete.verticalJump) * 0.9, 4.4), 8.3),
+		min(max(contact_local.x + 4.4 + float(athlete.vertical_jump) * 0.9, 4.4), 8.3),
 		0.0,
 		clamp(contact_local.z, -4.15, 4.15)
 	)
@@ -125,7 +125,7 @@ func attack_approach_time(from_local: Vector3, runup_start_local: Vector3, athle
 	if athlete == null:
 		return 0.0
 	var speed: float = max(float(athlete.speed), 0.5)
-	var jump_buffer: float = 0.24 + max(float(athlete.verticalJump), 0.0) * 0.12
+	var jump_buffer: float = 0.24 + max(float(athlete.vertical_jump), 0.0) * 0.12
 	return from_local.distance_to(runup_start_local) / speed + jump_buffer
 
 ## Where a non-hitter covers once the attack is chosen: an offset from the contact
@@ -150,7 +150,7 @@ func attack_cover_local(athlete: AthleteData, team_side: float, chosen_option: D
 		0.0,
 		clamp(contact_local.z + offset.z, -4.15, 4.15)
 	)
-	if CourtCoordinateSystem.is_front_court(athlete.rotationPosition):
+	if CourtCoordinateSystem.is_front_court(athlete.rotation_position):
 		cover_target.x = max(cover_target.x, 2.7)
 	return cover_target
 

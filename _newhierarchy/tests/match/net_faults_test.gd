@@ -9,7 +9,7 @@ const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 func test_chances_follow_the_action() -> void:
 	var hitter := AthleteData.new()
 	hitter.height = 1.95
-	hitter.verticalJump = 0.85
+	hitter.vertical_jump = 0.85
 	var ideal := SpikeJump.ideal_contact_distance(hitter, false)
 	var easy := NetFaults.hitter_chances(hitter, ideal, false)
 	var tight := NetFaults.hitter_chances(hitter, ideal * 0.3, false)
@@ -76,9 +76,9 @@ func test_forced_net_faults_in_play_score_correctly() -> void:
 
 func _sim(seed_value: int) -> MatchSimulation:
 	var a := TeamData.new()
-	a.teamName = "Alpha"
+	a.team_name = "Alpha"
 	var b := TeamData.new()
-	b.teamName = "Bravo"
+	b.team_name = "Bravo"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	a.populate_squad(rng, NAMES, NAMES)

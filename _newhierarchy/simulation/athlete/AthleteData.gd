@@ -4,9 +4,9 @@ class_name AthleteData
 ## An athlete as the world knows them (F4): identity, physicals, skills, development and
 ## hidden traits. Everything exported here is what a save keeps.
 ##
-## Fields copied from the legacy athlete class (`Scripts/World/`) keep their names
-## (`firstName`, `verticalJump`, …) so the legacy match scene, whose athlete class now
-## extends this one, keeps working; fields added in F4 use snake_case.
+## The legacy athlete class (`Scripts/World/`) extends this one, so the legacy match
+## scene reads these same fields. Every field is snake_case, including those first copied
+## from the legacy class as camelCase (renamed 2026-12-03, legacy callers with them).
 ##
 ## A match never writes to the world's athlete: `TeamMatchData` plays with its own copies,
 ## and the per-match runtime state (rotation spot, fatigue, statistics) lives on those
@@ -16,8 +16,8 @@ class_name AthleteData
 
 ## Stable ID that stats, commands and saves use. Generated from the world's RNG.
 @export var athlete_id: String = ""
-@export var firstName: String
-@export var lastName: String
+@export var first_name: String
+@export var last_name: String
 ## Nation id (NationData.id) the athlete plays for (W2). Empty for athletes made outside a world.
 @export var nationality_id: String = ""
 ## Date of birth as a `GameDate` day number (days since 1 January 2000; negative before).
@@ -26,17 +26,17 @@ class_name AthleteData
 # --- Physicals (metres, metres per second) ----------------------------------
 
 @export var height: float
-@export var verticalJump: float
+@export var vertical_jump: float
 ## Top running speed.
 @export var speed: float
 ## 0–1: how slowly jump capacity drains during a match (JumpDecayModel).
 @export var stamina: float
 ## Reach heights, derived from height, arm length and jump at generation.
-@export var spikeHeight: float
-@export var blockHeight: float
-@export var digHeight: float
-@export var standingSetHeight: float
-@export var jumpSetHeight: float
+@export var spike_height: float
+@export var block_height: float
+@export var dig_height: float
+@export var standing_set_height: float
+@export var jump_set_height: float
 
 # --- Skills (roughly 0–100) -------------------------------------------------
 
@@ -48,7 +48,7 @@ class_name AthleteData
 @export var spike: float
 @export var block: float
 ## How well the athlete reads play (roughly 0–1.5; perception, composure).
-@export var gameRead: float
+@export var game_read: float
 
 # --- Development (A1) -------------------------------------------------------
 
@@ -69,12 +69,12 @@ class_name AthleteData
 
 ## Position 1–6 in the rotation (1 is the server). Set on the starting six by
 ## `TeamData.select_starting_lineup()`, and in a match on `TeamMatchData`'s copies only.
-var rotationPosition: int
+var rotation_position: int
 
 ## One number for how good an athlete is now: the mean of the five skills, a little more
 ## for reach. Ranks players for rosters and measures potential; not a sim rating.
 func overall() -> float:
-	return (serve + reception + set + spike + block) / 5.0 + 10.0 * (spikeHeight - 3.0)
+	return (serve + reception + set + spike + block) / 5.0 + 10.0 * (spike_height - 3.0)
 
 ## Whole years old on the given `GameDate` day.
 func age_on(day_number: int) -> int:

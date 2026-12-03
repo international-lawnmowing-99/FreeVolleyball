@@ -19,10 +19,10 @@ const ATTRIBUTE_RANGES := {
 	"block": [0.0, 100.0],
 	"speed": [5.5, 7.5],
 	"height": [1.6, 2.1],
-	"verticalJump": [0.6, 1.2],
-	"spikeHeight": [2.8, 3.6],
-	"blockHeight": [2.7, 3.5],
-	"gameRead": [0.0, 1.5],
+	"vertical_jump": [0.6, 1.2],
+	"spike_height": [2.8, 3.6],
+	"block_height": [2.7, 3.5],
+	"game_read": [0.0, 1.5],
 	"stamina": [0.0, 1.0],
 }
 

@@ -21,26 +21,26 @@ var team_data: TeamData
 var tmd: TeamMatchData
 var strategy: TeamStrategy
 ## The match's own athletes in starting order. The match plays with copies of the
-## club's athletes (sim rule 6), so slots come from these, not `team_data.courtPlayers`.
+## club's athletes (sim rule 6), so slots come from these, not `team_data.court_players`.
 var starting_order: Array[AthleteData]
 
 func before_each() -> void:
 	system = RoleTemplates.five_one_system()
 	team_data = F.team(F.FIVE_ONE)
 	tmd = F.match_data(team_data)
-	strategy = team_data.teamStrategy
+	strategy = team_data.team_strategy
 	starting_order = tmd.court_players.duplicate()
 
 ## The court starts in the 5-1's slot order, so a player's slot is their index in the
 ## starting lineup, and their own court position picks the system rotation.
 func _slot(athlete: AthleteData) -> int:
 	var slot := starting_order.find(athlete)
-	check(slot >= 0, "%s is not a match athlete" % athlete.firstName)
+	check(slot >= 0, "%s is not a match athlete" % athlete.first_name)
 	return slot
 
 func _instructions(athlete: AthleteData, phase: int = RoleException.Phase.RECEIVE) -> Dictionary:
 	var slot := _slot(athlete)
-	return system.instructions_for(slot, TeamSystem.rotation_for(slot, athlete.rotationPosition), phase)
+	return system.instructions_for(slot, TeamSystem.rotation_for(slot, athlete.rotation_position), phase)
 
 func _each_rotation(check_player: Callable) -> void:
 	for _rotation in range(6):
@@ -49,7 +49,7 @@ func _each_rotation(check_player: Callable) -> void:
 		tmd.rotate_on_sideout()
 
 func _where(athlete: AthleteData) -> String:
-	return "%s (%s) in %d" % [athlete.firstName, F.kind(tmd, athlete), athlete.rotationPosition]
+	return "%s (%s) in %d" % [athlete.first_name, F.kind(tmd, athlete), athlete.rotation_position]
 
 func test_rotation_for_inverts_physical_position() -> void:
 	for slot in range(6):
@@ -90,7 +90,7 @@ func test_second_ball_matches_today() -> void:
 func test_attack_lanes_match_the_attack_spots() -> void:
 	_each_rotation(func(athlete: AthleteData) -> void:
 		var instructions := _instructions(athlete)
-		var front := CourtCoordinateSystem.is_front_court(athlete.rotationPosition)
+		var front := CourtCoordinateSystem.is_front_court(athlete.rotation_position)
 		var lane := int(instructions.front_attack_lane if front else instructions.back_attack_lane)
 		var bucket := strategy.attack_strategy.attack_role_bucket(athlete, tmd)
 		check_eq(lane, BUCKET_LANES[bucket], "attack lane: %s (spot %s)" % [_where(athlete), bucket])
@@ -99,19 +99,19 @@ func test_attack_lanes_match_the_attack_spots() -> void:
 				"back-row attacks contact behind the 3 m line: %s" % _where(athlete))
 		# Also for transition attacks, where today's code is the same.
 		var transition := system.instructions_for(_slot(athlete),
-			TeamSystem.rotation_for(_slot(athlete), athlete.rotationPosition), RoleException.Phase.TRANSITION)
+			TeamSystem.rotation_for(_slot(athlete), athlete.rotation_position), RoleException.Phase.TRANSITION)
 		check_eq(int(transition.front_attack_lane if front else transition.back_attack_lane), lane, "transition: %s" % _where(athlete)))
 
 func test_outside_in_position_two_holds_position() -> void:
 	_each_rotation(func(athlete: AthleteData) -> void:
 		if F.kind(tmd, athlete) == F.OH:
-			check_eq(bool(_instructions(athlete).holds_position), athlete.rotationPosition == 2, _where(athlete)))
+			check_eq(bool(_instructions(athlete).holds_position), athlete.rotation_position == 2, _where(athlete)))
 
 func test_block_and_defence_match_today() -> void:
 	_each_rotation(func(athlete: AthleteData) -> void:
 		var defence := _instructions(athlete, RoleException.Phase.DEFENCE)
-		var own_lane := Role.lane_for_position(athlete.rotationPosition)
-		if CourtCoordinateSystem.is_front_court(athlete.rotationPosition):
+		var own_lane := Role.lane_for_position(athlete.rotation_position)
+		if CourtCoordinateSystem.is_front_court(athlete.rotation_position):
 			# Every front-row player blocks from their own spot; the middle pulls harder.
 			check_eq(int(defence.block_lane), own_lane, "block lane: %s" % _where(athlete))
 			check_eq(not (defence.block_can_shift_to as Array).is_empty(), F.kind(tmd, athlete) == F.MB, "shifts: %s" % _where(athlete))
@@ -149,8 +149,8 @@ func test_libero_template_matches_today() -> void:
 	check(libero_tmd.get_serve_receive_candidates().has(libero), "receives")
 	check_eq(role.receive_priority, Role.ReceivePriority.PRIMARY)
 	check_eq(role.receive_preparation, Role.Preparation.NONE, "stays back after the pass")
-	check_eq(libero_team.teamStrategy.receive_transition_local(libero_tmd, libero, 1.0),
-		libero_team.teamStrategy.block_strategy.backcourt_defence_local(libero, libero_tmd))
+	check_eq(libero_team.team_strategy.receive_transition_local(libero_tmd, libero, 1.0),
+		libero_team.team_strategy.block_strategy.backcourt_defence_local(libero, libero_tmd))
 	check_eq(role.front_attack_lane, Role.Lane.NONE)
 	check_eq(role.back_attack_lane, Role.Lane.NONE)
 	check_eq(role.block_lane, Role.Lane.NONE)

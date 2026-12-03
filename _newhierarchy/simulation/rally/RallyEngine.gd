@@ -37,8 +37,8 @@ const BACK_ROW_TAKEOFF_TOLERANCE: float = 0.02
 ## hang a match.
 const MAX_ATTACKS_PER_RALLY: int = 25
 ## How well a player reads where an incoming ball will land: the standard deviation of
-## their misjudgement, in metres, from LEAVE_READ_BEST (gameRead 2+) to
-## LEAVE_READ_BEST + LEAVE_READ_SPREAD (gameRead 0.4 or less).
+## their misjudgement, in metres, from LEAVE_READ_BEST (game_read 2+) to
+## LEAVE_READ_BEST + LEAVE_READ_SPREAD (game_read 0.4 or less).
 const LEAVE_READ_BEST: float = 0.2
 const LEAVE_READ_SPREAD: float = 0.6
 
@@ -46,7 +46,7 @@ func _init(_rng, _workflow_log: SimulationEventLog = null) -> void:
 	rng = _rng
 	workflow_log = _workflow_log
 
-func Resolve(ctx: RallyState) -> RallyState:
+func resolve(ctx: RallyState) -> RallyState:
 	for match_data in [ctx.serving_team_match_data, ctx.receiving_team_match_data]:
 		if match_data != null:
 			match_data.behaviour_cache = {}
@@ -265,7 +265,7 @@ func _flight_from_record(origin: Vector3, outcome: AttemptOutcome, sender_team: 
 
 ## Whether the player about to play a ball the other team sent judges it out and leaves
 ## it. Their read of the landing spot is off by a random amount that shrinks with
-## gameRead, so a good reader rarely leaves a ball that lands in, and a poor one sometimes
+## game_read, so a good reader rarely leaves a ball that lands in, and a poor one sometimes
 ## plays a ball that was going out (touching it keeps it in play). A team never leaves a
 ## ball it touched last: if that lands, in or out, it loses the point.
 func _leaves_ball(ctx: RallyState, player: AthleteData) -> bool:
@@ -273,7 +273,7 @@ func _leaves_ball(ctx: RallyState, player: AthleteData) -> bool:
 	if flight.is_empty() or player == null or flight.get("sender_team") == ctx.team_with_ball:
 		return false
 	var landing: Dictionary = _flight_landing(flight)
-	var read: float = clampf(float(player.gameRead) / 2.0, 0.2, 1.0)
+	var read: float = clampf(float(player.game_read) / 2.0, 0.2, 1.0)
 	var misjudgement: float = LEAVE_READ_BEST + LEAVE_READ_SPREAD * (1.0 - read)
 	# Drawn in the reader's own frame so both ends of the court judge alike.
 	var error_local := Vector3(rng.randfn(0.0, misjudgement), 0.0, rng.randfn(0.0, misjudgement))
@@ -518,7 +518,7 @@ func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: Athl
 	if match_data == null or athlete == null:
 		return 0.0
 	var side: float = ctx.court_side_for(match_data.team)
-	var key: String = "%s::%s" % [match_data.team.teamName, match_data.player_key_for_athlete(athlete)]
+	var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
 	var position: Vector3
 	if not from_formation and ctx.player_tracking_states.has(key):
 		position = ctx.player_tracking_states[key]["position"]
@@ -709,7 +709,7 @@ func _attack_rule_fault(ctx: RallyState, attacker: AthleteData) -> bool:
 		_record_rule_fault(ctx, attacker, AttemptResults.FAULT_LIBERO_SET_ATTACK, "13.3.6",
 			ctx.team_with_ball, ctx.team_without_ball, "attack", {})
 		return true
-	if CourtCoordinateSystem.is_front_court(int(attacker.rotationPosition)):
+	if CourtCoordinateSystem.is_front_court(int(attacker.rotation_position)):
 		return false
 	var contact_distance: float = CourtGeometry.to_team_relative(contact, side).x
 	var share: float = float(ctx.chosen_set_option.get("horizontal_share", SpikeJump.BACK_HORIZONTAL_SHARE))
@@ -747,7 +747,7 @@ func _block_rule_fault(ctx: RallyState, blocker: AthleteData, outcome: AttemptOu
 	var touched := str(outcome.metadata.get("result", "")) != AttemptResults.BLOCK_NO_TOUCH
 	var blocking_data := ctx.team_without_ball_match_data
 	if touched and blocking_data != null and (blocking_data.is_libero(blocker) \
-			or not CourtCoordinateSystem.is_front_court(int(blocker.rotationPosition))):
+			or not CourtCoordinateSystem.is_front_court(int(blocker.rotation_position))):
 		_record_rule_fault(ctx, blocker, AttemptResults.FAULT_ILLEGAL_BLOCK,
 			"14.6.3" if blocking_data.is_libero(blocker) else "14.6.2", ctx.team_without_ball, ctx.team_with_ball, "block", {})
 		return true
@@ -823,19 +823,19 @@ func _log_action(ctx: RallyState, action: String, outcome: AttemptOutcome, team:
 	var result := str(outcome.metadata.get("result", ""))
 	_emit_step(ctx,
 		"[Rally %d] %s | %s: %s (%s)"
-		% [ctx.rally_number, team.teamName, athlete_name, action, result]
+		% [ctx.rally_number, team.team_name, athlete_name, action, result]
 	)
 
 func _log_rally_end(ctx: RallyState) -> void:
 	if not record_detail and not echo_to_console:
 		return
-	_emit_step(ctx, "[Rally %d] RALLY END: %s wins point" % [ctx.rally_number, ctx.point_winner.teamName])
+	_emit_step(ctx, "[Rally %d] RALLY END: %s wins point" % [ctx.rally_number, ctx.point_winner.team_name])
 
 func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return "Unknown Athlete"
 
-	return "%s %s" % [athlete.firstName, athlete.lastName]
+	return "%s %s" % [athlete.first_name, athlete.last_name]
 
 func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String, source_team: TeamData, target_team: TeamData) -> void:
 	ctx.touch_count += 1
@@ -891,7 +891,7 @@ func _build_ball_snapshot(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 		"touch_index": ctx.touch_count,
 		"phase": phase,
 		"actor_name": _athlete_name(outcome.actor),
-		"team_name": source_team.teamName if source_team != null else "",
+		"team_name": source_team.team_name if source_team != null else "",
 		"position": target,
 		"velocity": velocity,
 		"topspin": 1.0,
@@ -909,7 +909,7 @@ func _projected_ball_snapshot(ctx: RallyState, outcome: AttemptOutcome, phase: S
 		"touch_index": ctx.touch_count,
 		"phase": phase,
 		"actor_name": _athlete_name(outcome.actor),
-		"team_name": source_team.teamName if source_team != null else "",
+		"team_name": source_team.team_name if source_team != null else "",
 		"position": target_position,
 		"velocity": velocity,
 		"topspin": topspin,
@@ -1026,7 +1026,7 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteData = null) -> 
 	var side_with_ball := ctx.court_side_for(ctx.team_with_ball)
 	var set_origin := ctx.last_pass_target
 	if set_origin == Vector3.ZERO:
-		set_origin = Vector3(side_with_ball * 1.0, max(float(setter.jumpSetHeight), 2.4), 0.0)
+		set_origin = Vector3(side_with_ball * 1.0, max(float(setter.jump_set_height), 2.4), 0.0)
 
 	ctx.set_options = SetPlayAnalysisScript.evaluate_attacking_options(
 		set_origin,
@@ -1063,14 +1063,14 @@ func _assess_set_phase(ctx: RallyState, provided_setter: AthleteData = null) -> 
 	if record_detail or echo_to_console:
 		_emit_step(ctx, _set_assessment_summary(ctx))
 
-## How well the blocking team reads the setter: its blockers' mean gameRead.
+## How well the blocking team reads the setter: its blockers' mean game_read.
 func _blocking_read(plan: Dictionary) -> float:
 	var total: float = 0.0
 	var count: int = 0
 	for blocker_plan in plan.get("blockers", []):
 		var athlete: AthleteData = blocker_plan.get("athlete")
 		if athlete != null:
-			total += float(athlete.gameRead)
+			total += float(athlete.game_read)
 			count += 1
 	return total / float(count) if count > 0 else 1.0
 
@@ -1198,9 +1198,9 @@ func _log_phase(ctx: RallyState, phase: String, message: String, team: TeamData 
 		var team_name := "N/A"
 		var athlete_name := "N/A"
 		if team != null:
-			team_name = team.teamName
+			team_name = team.team_name
 		if athlete != null:
-			athlete_name = "%s %s" % [athlete.firstName, athlete.lastName]
+			athlete_name = "%s %s" % [athlete.first_name, athlete.last_name]
 		_emit_step(ctx, "[Sim][%s] %s | Team=%s | Player=%s" % [phase, message, team_name, athlete_name])
 
 	if workflow_log == null:

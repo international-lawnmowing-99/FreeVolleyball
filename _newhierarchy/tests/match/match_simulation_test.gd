@@ -16,9 +16,9 @@ func test_athlete_generator_is_seeded() -> void:
 
 func test_populate_squad_selects_six_starters() -> void:
 	var team := _team("Alpha", 1)
-	check_eq(team.matchPlayers.size(), 12, "squad size")
-	check_eq(team.courtPlayers.size(), 6, "court players")
-	check_eq(team.benchPlayers.size(), 6, "bench players")
+	check_eq(team.match_players.size(), 12, "squad size")
+	check_eq(team.court_players.size(), 6, "court players")
+	check_eq(team.bench_players.size(), 6, "bench players")
 
 func test_full_match_completes_with_valid_score() -> void:
 	var team_a := _team("Alpha", 11)
@@ -32,7 +32,7 @@ func test_full_match_completes_with_valid_score() -> void:
 	var sets_b: int = sim.score.sets_won[team_b]
 	check_eq(maxi(sets_a, sets_b), 3, "winner's set count")
 	check(mini(sets_a, sets_b) <= 2, "loser should have at most 2 sets")
-	check_eq(result["winner"], team_a.teamName if sets_a == 3 else team_b.teamName, "winner name")
+	check_eq(result["winner"], team_a.team_name if sets_a == 3 else team_b.team_name, "winner name")
 	check_eq(sim.score.previous_set_scores.size(), sets_a + sets_b, "recorded set count")
 	check(result["total_rallies"] >= 75, "a three-set match needs at least 75 rallies, got %d" % result["total_rallies"])
 	check_eq(sim.rally_replays.size(), result["total_rallies"], "one replay per rally")
@@ -67,7 +67,7 @@ func test_create_save_data_serialises_score() -> void:
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	team.populate_squad(_rng(seed_value), FIRST_NAMES, LAST_NAMES)
 	return team
 

@@ -70,7 +70,7 @@ static func receive_strength(six: Array, rotation: int) -> float:
 	passers.append_array(front)
 	passers.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return float(x.reception) > float(y.reception))
 	var passing := _mean(passers.slice(0, 3), "reception")
-	var attacking := _mean_top(front, "spike", 2) + 10.0 * (_mean(front, "spikeHeight") - 3.0)
+	var attacking := _mean_top(front, "spike", 2) + 10.0 * (_mean(front, "spike_height") - 3.0)
 	return RECEIVE_PASS_WEIGHT * passing + RECEIVE_ATTACK_WEIGHT * attacking
 
 ## Serving, blocking and defending strength of a team serving in a rotation.
@@ -78,15 +78,15 @@ static func serve_strength(six: Array, rotation: int) -> float:
 	var server: AthleteData = _positions(six, rotation, [1])[0]
 	var front := _positions(six, rotation, [2, 3, 4])
 	var back := _positions(six, rotation, [1, 5, 6])
-	var blocking := _mean(front, "block") + 10.0 * (_mean(front, "blockHeight") - 2.9)
+	var blocking := _mean(front, "block") + 10.0 * (_mean(front, "block_height") - 2.9)
 	return SERVE_WEIGHT * float(server.serve) + BLOCK_WEIGHT * blocking + DEFENCE_WEIGHT * _mean(back, "reception")
 
 ## The starting six in rotation order. The libero isn't modelled separately: their effect
 ## is on passing, which the three best passers already capture.
 static func _six(team: TeamData) -> Array:
-	if team.courtPlayers.size() < 6:
+	if team.court_players.size() < 6:
 		team.select_starting_lineup()
-	return team.courtPlayers.duplicate()
+	return team.court_players.duplicate()
 
 ## The athletes at rotation positions `positions` when the team has rotated `rotation` times.
 static func _positions(six: Array, rotation: int, positions: Array) -> Array:

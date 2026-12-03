@@ -42,12 +42,12 @@ func _ready():
 func Init(_teamA:TeamNode):
 	teamA = _teamA
 
-	$ColourRect/Libero1Info/Label.text = "Libero 1: " + teamA.libero.stats.lastName
+	$ColourRect/Libero1Info/Label.text = "Libero 1: " + teamA.libero.stats.last_name
 	if teamA.libero2:
 		libero2Info.visible = true
-		libero2Info.get_node("Label").text = "Libero 2: " + teamA.libero2.stats.lastName
+		libero2Info.get_node("Label").text = "Libero 2: " + teamA.libero2.stats.last_name
 
-	var currentRotation = teamA.originalRotation1Player.stats.rotationPosition
+	var currentRotation = teamA.originalRotation1Player.stats.rotation_position
 
 
 
@@ -82,7 +82,7 @@ func DisplayRotation(positionOfOriginalRot1Player:int):
 	if !teamA:
 		Init(get_tree().root.get_node("MatchScene").teamA)
 
-	var rotationDifference = teamA.originalRotation1Player.stats.rotationPosition - positionOfOriginalRot1Player
+	var rotationDifference = teamA.originalRotation1Player.stats.rotation_position - positionOfOriginalRot1Player
 	if rotationDifference < 0:
 		rotationDifference = 6 + rotationDifference
 
@@ -93,7 +93,7 @@ func DisplayRotation(positionOfOriginalRot1Player:int):
 		pseudoTeam.PseudoRotate()
 
 
-	for lad:Athlete in pseudoTeam.courtPlayers:
+	for lad:Athlete in pseudoTeam.court_players:
 		var athleteToDisplay = lad
 		if lad == teamA.libero || lad == teamA.libero2:
 			if teamA.mManager.isTeamAServing:
@@ -138,8 +138,8 @@ func _on_player_liberoed_on_serve_button_pressed():
 	changePlayerLiberoedOnServePopup.clear()
 
 	changePlayerLiberoedOnServePopup.add_item("None")
-	changePlayerLiberoedOnServePopup.add_item(position5Info.athlete.stats.lastName, 5)
-	changePlayerLiberoedOnServePopup.add_item(position6Info.athlete.stats.lastName, 6)
+	changePlayerLiberoedOnServePopup.add_item(position5Info.athlete.stats.last_name, 5)
+	changePlayerLiberoedOnServePopup.add_item(position6Info.athlete.stats.last_name, 6)
 
 
 func _on_player_liberoed_on_receive_button_pressed():
@@ -148,9 +148,9 @@ func _on_player_liberoed_on_receive_button_pressed():
 	changePlayerLiberoedOnReceivePopup.clear()
 
 	changePlayerLiberoedOnReceivePopup.add_item("None")
-	changePlayerLiberoedOnReceivePopup.add_item(position1Info.athlete.stats.lastName,1)
-	changePlayerLiberoedOnReceivePopup.add_item(position5Info.athlete.stats.lastName, 5)
-	changePlayerLiberoedOnReceivePopup.add_item(position6Info.athlete.stats.lastName, 6)
+	changePlayerLiberoedOnReceivePopup.add_item(position1Info.athlete.stats.last_name,1)
+	changePlayerLiberoedOnReceivePopup.add_item(position5Info.athlete.stats.last_name, 5)
+	changePlayerLiberoedOnReceivePopup.add_item(position6Info.athlete.stats.last_name, 6)
 
 
 func _on_change_player_liberoed_on_serve_popup_menu_index_pressed(index):

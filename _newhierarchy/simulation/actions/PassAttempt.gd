@@ -11,7 +11,7 @@ extends Attempt
 ##               net cord changes the ball's path late, and a float wobbles
 ##   spin        topspin dives (gravity scale above 1)
 ## The athlete meets speed and spin with handling (`reception`) and time and readability
-## with reading (`gameRead`), blended by how much of each the ball asks for.
+## with reading (`game_read`), blended by how much of each the ball asks for.
 ##
 ## Two steps. First, can the player get to it? Their reach is a lunge plus how far they
 ## can run in the time left after reacting. A ball they can't reach comes down (the
@@ -78,7 +78,7 @@ const AMPLE_READ_TIME: float = 1.0
 const READ_TIME_SPAN: float = 0.7
 ## Difficulty 0..1 as a rating on the skill scale (ratings are roughly 0-100).
 const DIFFICULTY_RATING_SCALE: float = 120.0
-## gameRead (about 0.5-2.5) on the 0-100 skill scale.
+## game_read (about 0.5-2.5) on the 0-100 skill scale.
 const READING_PER_GAME_READ: float = 45.0
 ## Reaching the ball: delay before moving, then a lunge plus running.
 const REACTION_BASE: float = 0.2
@@ -244,10 +244,10 @@ static func difficulty_terms(ball: Dictionary) -> Dictionary:
 	}
 
 ## The athlete's skill against this ball: handling (reception) for pace and spin, reading
-## (gameRead) for time and readability, weighted by how much of each the ball demands.
+## (game_read) for time and readability, weighted by how much of each the ball demands.
 static func effective_skill(athlete: AthleteData, ball: Dictionary) -> float:
 	var handling: float = float(athlete.reception) if athlete != null else 0.0
-	var reading: float = clampf(float(athlete.gameRead) * READING_PER_GAME_READ, 0.0, 100.0) if athlete != null else 0.0
+	var reading: float = clampf(float(athlete.game_read) * READING_PER_GAME_READ, 0.0, 100.0) if athlete != null else 0.0
 	var terms: Dictionary = difficulty_terms(ball)
 	var pace_load: float = float(terms["speed"]) + float(terms["spin"])
 	var read_load: float = float(terms["time"]) + float(terms["unreadable"])
@@ -258,7 +258,7 @@ static func effective_skill(athlete: AthleteData, ball: Dictionary) -> float:
 ## Chance the player gets to the ball at all: after a reaction delay (longer for a poor
 ## reader or an unreadable ball) they can lunge LUNGE_REACH plus run part of their speed.
 static func touch_chance_for(athlete: AthleteData, ball: Dictionary, distance: float) -> float:
-	var read: float = clampf(float(athlete.gameRead) / 2.0, 0.0, 1.0) if athlete != null else 0.5
+	var read: float = clampf(float(athlete.game_read) / 2.0, 0.0, 1.0) if athlete != null else 0.5
 	var readability: float = clampf(float(ball.get("readability", 1.0)), 0.0, 1.0)
 	var delay: float = REACTION_BASE + REACTION_POOR_READER * (1.0 - read) + REACTION_UNREADABLE * (1.0 - readability)
 	var move_time: float = maxf(float(ball.get("read_time", AMPLE_READ_TIME)) - delay, 0.0)
@@ -322,7 +322,7 @@ func _perfect_pass_target() -> Vector3:
 	var setter: AthleteData = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
 	var jump_set_height: float = 2.8
 	if setter != null:
-		jump_set_height = float(setter.jumpSetHeight)
+		jump_set_height = float(setter.jump_set_height)
 
 	if setter == actor:
 		return Vector3(side_with_ball * 3.13, jump_set_height, 0.0)

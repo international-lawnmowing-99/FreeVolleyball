@@ -76,34 +76,34 @@ func ConfirmTeams():
 	teamA.set_process(true)
 	teamB.set_process(true)
 
-	score.teamANameText.text = teamA.data.teamName
-	score.teamBNameText.text = teamB.data.teamName
+	score.teamANameText.text = teamA.data.team_name
+	score.teamBNameText.text = teamB.data.team_name
 
 	$UI/sillydebug.StartDebug(teamA)
 
 	for athlete:Athlete in teamA.courtPlayerNodes:
-		if athlete.stats.rotationPosition == 1:
+		if athlete.stats.rotation_position == 1:
 			teamA.originalRotation1Player = athlete
-			Console.AddNewLine("Orig rot 1 for teamA is: " + teamA.originalRotation1Player.stats.lastName)
+			Console.AddNewLine("Orig rot 1 for teamA is: " + teamA.originalRotation1Player.stats.last_name)
 		if athlete.stats.role != Enums.Role.Libero:
-			athlete.substitutionInfo.startingRotationPosition = athlete.stats.rotationPosition
-			#Console.AddNewLine(athlete.stats.lastName + " starting in position " + str(athlete.substitutionInfo.startingRotationPosition))
+			athlete.substitutionInfo.startingRotationPosition = athlete.stats.rotation_position
+			#Console.AddNewLine(athlete.stats.last_name + " starting in position " + str(athlete.substitutionInfo.startingRotationPosition))
 		else:
 			#		?????????????????????????????????????????
 			#		?????????????????????????????????????????
-			athlete.substitutionInfo.startingRotationPosition = athlete.stats.rotationPosition
-			#Console.AddNewLine(athlete.stats.lastName + " starting in position " + str(athlete.stats.rotationPosition))
+			athlete.substitutionInfo.startingRotationPosition = athlete.stats.rotation_position
+			#Console.AddNewLine(athlete.stats.last_name + " starting in position " + str(athlete.stats.rotation_position))
 
 	for athlete:Athlete in teamB.courtPlayerNodes:
-		if athlete.stats.rotationPosition == 1:
+		if athlete.stats.rotation_position == 1:
 			teamB.originalRotation1Player = athlete
 
 		if athlete.stats.role != Enums.Role.Libero:
-			athlete.substitutionInfo.startingRotationPosition = athlete.stats.rotationPosition
-			#Console.AddNewLine(athlete.stats.lastName + " starting in position " + str(athlete.substitutionInfo.startingRotationPosition))
+			athlete.substitutionInfo.startingRotationPosition = athlete.stats.rotation_position
+			#Console.AddNewLine(athlete.stats.last_name + " starting in position " + str(athlete.substitutionInfo.startingRotationPosition))
 		else:
-			athlete.substitutionInfo.startingRotationPosition = athlete.stats.rotationPosition
-			#Console.AddNewLine(athlete.stats.lastName + " starting in position " + str(athlete.stats.rotationPosition))
+			athlete.substitutionInfo.startingRotationPosition = athlete.stats.rotation_position
+			#Console.AddNewLine(athlete.stats.last_name + " starting in position " + str(athlete.stats.rotation_position))
 
 	if preMatchUI.usingAcceleratedStart:
 		teamA.teamCaptain = teamA.matchPlayerNodes[randi_range(0, teamA.matchPlayerNodes.size() - 1)]
@@ -121,13 +121,13 @@ func StartMatch():
 
 	if newMatch.isTeamAServing:
 		isTeamAServing = true
-		teamA.data.isNextToSpike = true
-		teamB.data.isNextToSpike = false
+		teamA.data.is_next_to_spike = true
+		teamB.data.is_next_to_spike = false
 		teamA.stateMachine.SetCurrentState(teamA.preserviceState)
 		teamB.stateMachine.SetCurrentState(teamB.prereceiveState)
 	else:
-		teamA.data.isNextToSpike = false
-		teamB.data.isNextToSpike = true
+		teamA.data.is_next_to_spike = false
+		teamB.data.is_next_to_spike = true
 		teamA.stateMachine.SetCurrentState(teamA.prereceiveState)
 		teamB.stateMachine.SetCurrentState(teamB.preserviceState)
 
@@ -148,8 +148,8 @@ func StartSet():
 		teamA.stateMachine.SetCurrentState(teamA.prereceiveState)
 
 func BallOverNet(hitByTeamA:bool):
-	teamA.data.isNextToSpike = !teamA.data.isNextToSpike
-	teamB.data.isNextToSpike = !teamB.data.isNextToSpike
+	teamA.data.is_next_to_spike = !teamA.data.is_next_to_spike
+	teamB.data.is_next_to_spike = !teamB.data.is_next_to_spike
 
 	if hitByTeamA:
 		ball.wasLastTouchedByA = true
@@ -216,8 +216,8 @@ func PointToTeamA():
 	Console.AddNewLine("Point: Score is " + score.teamAScoreText.text + ":" + score.teamBScoreText.text)
 	Console.AddNewLine("=============================================================")
 
-	teamA.data.isNextToSpike = false
-	teamB.data.isNextToSpike = true
+	teamA.data.is_next_to_spike = false
+	teamB.data.is_next_to_spike = true
 
 	#teamA celebrate, watch the ball bounce
 	teamA.Chill()
@@ -255,8 +255,8 @@ func PointToTeamB():
 	Console.AddNewLine("Point: Score is " + score.teamAScoreText.text + ":" + score.teamBScoreText.text)
 	Console.AddNewLine("=============================================================")
 
-	teamB.data.isNextToSpike = false
-	teamA.data.isNextToSpike = true
+	teamB.data.is_next_to_spike = false
+	teamA.data.is_next_to_spike = true
 
 	#teamB celebrate, watch the ball bounce
 	teamA.Chill()
@@ -378,8 +378,8 @@ func PrepareLocalTeamObjects(newMatchData:NewMatchData):
 	gameWorld.PopulateTeam(newMatch.aChoiceState, teamA.data)
 	gameWorld.PopulateTeam(newMatch.bChoiceState, teamB.data)
 
-	teamA.data.isHuman = true
-	teamB.data.isHuman = false
+	teamA.data.is_human = true
+	teamB.data.is_human = false
 	teamB.flip = -1
 
 	teamA.defendState.otherTeam = teamB

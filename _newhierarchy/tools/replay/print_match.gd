@@ -22,10 +22,10 @@ func _initialize() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var team_a := TeamData.new()
-	team_a.teamName = "Alpha"
+	team_a.team_name = "Alpha"
 	team_a.populate_squad(rng, NAMES, NAMES)
 	var team_b := TeamData.new()
-	team_b.teamName = "Bravo"
+	team_b.team_name = "Bravo"
 	team_b.populate_squad(rng, NAMES, NAMES)
 	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
 	while not sim.match_over and (rallies <= 0 or sim.rally_number < rallies):

@@ -40,7 +40,7 @@ From then on, behaviour is hard-coded by label plus rotation position, in about 
 
 ### 1.2 Rotation position
 
-`athlete.rotationPosition` (1–6) decides front or back row (`2 ≤ p ≤ 4`), which is checked about
+`athlete.rotation_position` (1–6) decides front or back row (`2 ≤ p ≤ 4`), which is checked about
 20 times by hand. It's legitimate input (back-row players can't block), but there's no single
 place where "what is this player allowed and asked to do here" gets resolved.
 
@@ -151,7 +151,7 @@ editor can express.
 - "When we're 5 or more points down, the libero's area shifts deeper to stop tips beating us."
 
 Conditions are judged **as the player perceives them**, not as they really are. A player with
-a low `gameRead` may think a pass is perfect when it isn't, or miss that the middle is coming.
+a low `game_read` may think a pass is perfect when it isn't, or miss that the middle is coming.
 This is the same imperfect perception the process flow describes for setters and attackers,
 so mistakes come from players misreading situations as well as from poor execution.
 

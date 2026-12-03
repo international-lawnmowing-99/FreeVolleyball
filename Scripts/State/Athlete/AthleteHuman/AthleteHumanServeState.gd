@@ -156,18 +156,18 @@ func Update(athlete:Athlete):
 				ServeType.Jump:
 					var runupLength = 2.75
 					var runup = Vector2(attackTarget.x - athlete.position.x, attackTarget.z - athlete.position.z).normalized() * runupLength
-					var jumpDistance = runup.normalized() * athlete.stats.verticalJump / 2
+					var jumpDistance = runup.normalized() * athlete.stats.vertical_jump / 2
 
 
 
 					#ball.Unparent()
 
-					var tossTarget = Vector3(athlete.position.x + runup.x + jumpDistance.x, athlete.stats.spikeHeight, athlete.position.z + runup.y + jumpDistance.y)
+					var tossTarget = Vector3(athlete.position.x + runup.x + jumpDistance.x, athlete.stats.spike_height, athlete.position.z + runup.y + jumpDistance.y)
 					takeOffTarget = Vector3(athlete.position.x + runup.x, 0, athlete.position.z + runup.y)
 
 					ball.freeze = false
 					ball.position = Vector3(athlete.position.x, ball.position.y, athlete.position.z)
-					ball.linear_velocity = Maths.FindWellBehavedParabola(ball.position, tossTarget, athlete.stats.spikeHeight + 5)
+					ball.linear_velocity = Maths.FindWellBehavedParabola(ball.position, tossTarget, athlete.stats.spike_height + 5)
 
 					ball.rotation = Vector3.ZERO
 					ball.angular_velocity = Vector3 ( randf_range(-.5,.5),randf_range(-.5,.5), randf_range(10,30))
@@ -178,15 +178,15 @@ func Update(athlete:Athlete):
 					var runupLength = 1.25
 					var runup = Vector2(attackTarget.x - athlete.position.x, attackTarget.z - athlete.position.z).normalized() * runupLength
 
-					var jumpDistance = runup.normalized() * athlete.stats.verticalJump / 2
+					var jumpDistance = runup.normalized() * athlete.stats.vertical_jump / 2
 					#ball.Unparent()
 
-					var tossTarget = Vector3(athlete.position.x + runup.x + jumpDistance.x, athlete.stats.spikeHeight, athlete.position.z + runup.y + jumpDistance.y)
+					var tossTarget = Vector3(athlete.position.x + runup.x + jumpDistance.x, athlete.stats.spike_height, athlete.position.z + runup.y + jumpDistance.y)
 					takeOffTarget = Vector3(athlete.position.x + runup.x, 0, athlete.position.z + runup.y)
 
 					ball.freeze = false
 					ball.position = Vector3(athlete.position.x, ball.position.y, athlete.position.z)
-					ball.linear_velocity = Maths.FindWellBehavedParabola(ball.position, tossTarget, athlete.stats.spikeHeight + 5)
+					ball.linear_velocity = Maths.FindWellBehavedParabola(ball.position, tossTarget, athlete.stats.spike_height + 5)
 
 					ball.rotation = Vector3.ZERO
 					ball.angular_velocity = Vector3 ( randf_range(-.5,.5),randf_range(-.5,.5), randf_range(10,30))
@@ -204,7 +204,7 @@ func Update(athlete:Athlete):
 
 		ServeState.WatchingTheBallInTheAir:
 			#transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(MyMaths.xzVector(ball.attackTarget - transform.position)), 15 * Time.deltaTime);
-			if (Maths.TimeTillBallReachesHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.spikeHeight, 1.0) <= athlete.CalculateTimeTillJumpPeak(takeOffTarget)):
+			if (Maths.TimeTillBallReachesHeight(athlete.ball.position, athlete.ball.linear_velocity, athlete.stats.spike_height, 1.0) <= athlete.CalculateTimeTillJumpPeak(takeOffTarget)):
 				serveState = ServeState.Runup
 				athlete.moveTarget = takeOffTarget
 
@@ -218,12 +218,12 @@ func Update(athlete:Athlete):
 				athlete.rb.freeze = false
 				athlete.rb.gravity_scale = 1
 
-				var landing = athlete.position + Vector3(attackTarget.x - athlete.position.x, 0, attackTarget.z - athlete.position.z).normalized() * athlete.stats.verticalJump
+				var landing = athlete.position + Vector3(attackTarget.x - athlete.position.x, 0, attackTarget.z - athlete.position.z).normalized() * athlete.stats.vertical_jump
 
 				#Again, don't ask me why this is needed
-				athlete.rb.apply_central_impulse(Maths.FindWellBehavedParabola(athlete.position, landing, athlete.stats.verticalJump))
+				athlete.rb.apply_central_impulse(Maths.FindWellBehavedParabola(athlete.position, landing, athlete.stats.vertical_jump))
 #				await athlete.get_tree().idle_frame
-#				athlete.rb.linear_velocity = Maths.FindWellBehavedParabola(athlete.position, landing, athlete.stats.verticalJump)
+#				athlete.rb.linear_velocity = Maths.FindWellBehavedParabola(athlete.position, landing, athlete.stats.vertical_jump)
 
 				serveState = ServeState.Jump
 				#if (timeTillJumpPeak<= jumpAnimationTime)
@@ -234,7 +234,7 @@ func Update(athlete:Athlete):
 			athlete.rightIKTarget.global_transform.origin = athlete.ball.global_transform.origin
 			athlete.rightIK.interpolation = 1
 			#if athlete.rb.linear_velocity.y >0:
-			if ball.linear_velocity.y < 0 && athlete.stats.spikeHeight >= ball.position.y:
+			if ball.linear_velocity.y < 0 && athlete.stats.spike_height >= ball.position.y:
 				HitBall(athlete)
 
 		ServeState.Landing:

@@ -144,7 +144,7 @@ func _league_rules() -> RulesProfile:
 
 func _team(team_name: String, seed_value: int, count: int = AthleteGenerator.DEFAULT_SQUAD_SIZE) -> TeamData:
 	var team := TeamData.new()
-	team.teamName = team_name
+	team.team_name = team_name
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES, count)

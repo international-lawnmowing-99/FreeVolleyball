@@ -19,7 +19,7 @@ func serialise_for_replay() -> Dictionary:
 	for outcome in events:
 		var actor_name := "Unknown Athlete"
 		if outcome.actor != null:
-			actor_name = "%s %s" % [outcome.actor.firstName, outcome.actor.lastName]
+			actor_name = "%s %s" % [outcome.actor.first_name, outcome.actor.last_name]
 
 		serialised_events.append({
 			"action": str(outcome.metadata.get("action", "")),
