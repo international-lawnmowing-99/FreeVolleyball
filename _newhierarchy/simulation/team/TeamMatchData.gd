@@ -136,9 +136,15 @@ func set_lineup(six: Array[AthleteData]) -> void:
 ## so for now the bench order (the lineup strategy's) decides.
 func limit_squad(max_squad_size: int) -> void:
 	var bench_room: int = maxi(max_squad_size - court_players.size(), 0)
-	while bench_players.size() > bench_room:
-		var dropped: AthleteData = bench_players.pop_back()
-		liberos.erase(dropped)
+	# A libero the manager named (G5) makes the squad: the bench is cut from the end,
+	# passing over them.
+	var keep := strategy.libero_choice if strategy != null else ""
+	var index := bench_players.size() - 1
+	while bench_players.size() > bench_room and index >= 0:
+		if bench_players[index].athlete_id != keep:
+			liberos.erase(bench_players[index])
+			bench_players.remove_at(index)
+		index -= 1
 
 ## Whether the athlete may take part now (not removed for the match or this set).
 func is_available(athlete: AthleteData) -> bool:

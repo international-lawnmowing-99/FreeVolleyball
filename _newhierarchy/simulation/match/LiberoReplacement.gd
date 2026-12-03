@@ -50,9 +50,20 @@ static func designate(match_data: TeamMatchData, rules: RulesProfile) -> void:
 		var role := match_data.libero_role
 		candidates.sort_custom(func(x: AthleteData, y: AthleteData) -> bool:
 			return RoleFit.fit(x, role) > RoleFit.fit(y, role))
+		# A manager's chosen libero (G5) goes to the front of the list.
+		var choice := match_data.strategy.libero_choice if match_data.strategy != null else ""
+		var picked := -1
+		for i in range(candidates.size()):
+			if candidates[i].athlete_id == choice:
+				picked = i
+		if picked > 0:
+			candidates.push_front(candidates.pop_at(picked))
 		var chosen: Array[AthleteData] = candidates.slice(0, mini(count, candidates.size()))
-		# The better passer first: the plan's receiving libero.
-		chosen.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return float(x.reception) > float(y.reception))
+		# The better passer first: the plan's receiving libero (a chosen libero stays first).
+		chosen.sort_custom(func(x: AthleteData, y: AthleteData) -> bool:
+			if x.athlete_id == choice or y.athlete_id == choice:
+				return x.athlete_id == choice
+			return float(x.reception) > float(y.reception))
 		match_data.liberos.assign(chosen)
 	var plan: LiberoPlan = match_data.strategy.libero_plan if match_data.strategy != null else null
 	if plan == null:

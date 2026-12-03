@@ -110,3 +110,27 @@ func test_the_starting_six_is_a_command() -> void:
 	twice["six"][2] = twice["six"][1]
 	check(loop.submit(twice).contains("twice"), "nobody twice")
 	hub.free()
+
+func test_the_match_plan_sets_the_rotation_and_libero() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 95
+	SimulationDirector.new().generate_game_world(world, rng)
+	var club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
+	var loop := CareerLoop.new()
+	loop.start(world, [club.id], 2026, 7)
+	var server: AthleteData = club.team.court_players[3]
+	var libero: AthleteData = club.team.bench_players.back()
+	check_eq(loop.submit({"type": "match_plan", "club": club.id, "server": server.athlete_id, "libero": libero.athlete_id}), "", "accepted")
+	check(loop.submit({"type": "match_plan", "club": club.id, "server": libero.athlete_id, "libero": ""}).contains("starting six"), "the server must start")
+	loop.calendar.advance_until_stop(200)
+	var sim := loop.play_match_day()
+	var slot := "a" if sim.team_a == club.team else "b"
+	var lineups := sim.timeline.of_type("lineup").filter(func(e: TimelineEvent) -> bool: return str(e.team) == slot)
+	check(not lineups.is_empty(), "a lineup was recorded")
+	check_eq(str(lineups[0].details.get("positions", [])[0]), MatchStatsRecorder.athlete_key(server), "the chosen player serves first")
+	var replacements := sim.timeline.of_type("libero_replacement").filter(func(e: TimelineEvent) -> bool: return str(e.team) == slot)
+	check(not replacements.is_empty() and str(replacements[0].details.get("libero", "")) == MatchStatsRecorder.athlete_key(libero),
+		"and the chosen libero plays")

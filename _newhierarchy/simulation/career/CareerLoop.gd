@@ -64,7 +64,8 @@ func to_dict() -> Dictionary:
 	return {"calendar": calendar.to_dict(), "inbox": inbox.duplicate(true), "human_clubs": human_clubs.duplicate(),
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues, "hold_match_days": hold_match_days,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "season": season.to_dict(),
-		"previous_outcomes": _previous_outcomes.duplicate(true), "command_journal": command_journal.duplicate(true)}
+		"previous_outcomes": _previous_outcomes.duplicate(true), "command_journal": command_journal.duplicate(true),
+		"first_servers": first_servers.duplicate()}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
 static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> CareerLoop:
@@ -81,6 +82,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.inbox.assign((data["inbox"] as Array).duplicate(true))
 	loop._previous_outcomes = (data["previous_outcomes"] as Dictionary).duplicate(true)
 	loop.command_journal.assign(data.get("command_journal", []))
+	loop.first_servers = (data.get("first_servers", {}) as Dictionary).duplicate()
 	for club in career_world.clubs:
 		loop._club_names[club.id] = club.name
 	loop.calendar = Calendar.from_dict(data["calendar"])
@@ -122,6 +124,9 @@ const TACTIC_CHOICES := {
 ## Every command the career accepted, with the day it was given (seam 4: its logical
 ## position), so a career can be audited or replayed.
 var command_journal: Array[Dictionary] = []
+## G5: club id -> the athlete id who serves first in the club's matches ("" for the AI's
+## choice of rotation).
+var first_servers: Dictionary = {}
 
 ## A command from the hub's screens: {"type": "tactics", "club": id, "values": {…}}.
 ## Returns "" when applied, else why not. UI code never changes the world itself.
@@ -179,6 +184,22 @@ func submit(command: Dictionary) -> String:
 			team._sync_rotation_positions()
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return ""
+		"match_plan":
+			# G5's pre-match: who serves first (the starting rotation) and the libero.
+			var club_id := str(command.get("club", ""))
+			if not human_clubs.has(club_id):
+				return "you don't manage that club"
+			var team := _club_team(club_id)
+			var server := str(command.get("server", ""))
+			if server != "" and not team.court_players.any(func(a: AthleteData) -> bool: return a.athlete_id == server):
+				return "the first server must be in the starting six"
+			var libero := str(command.get("libero", ""))
+			if libero != "" and not team.bench_players.any(func(a: AthleteData) -> bool: return a.athlete_id == libero):
+				return "the libero must come from the bench"
+			first_servers[club_id] = server
+			team.team_strategy.libero_choice = libero
+			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			return ""
 	return "unknown command"
 
 func _manager_for(club_id: String) -> ManagerData:
@@ -232,6 +253,19 @@ func play_match_day() -> MatchSimulation:
 	var season_seed := hash([career_seed, "season", season_year])
 	var match_seed := absi(hash("%d|%s" % [season_seed, data["key"]])) % 2147483647
 	var sim := MatchSimulation.new(home, away, match_seed, null, RulesProfile.for_gender(world.gender))
+	for slot in ["a", "b"]:
+		var club_id := str(data["home"] if slot == "a" else data["away"])
+		var server := str(first_servers.get(club_id, ""))
+		var six: Array[AthleteData] = sim.match_data_for_slot(slot).court_players
+		var offset := -1
+		for i in range(six.size()):
+			if six[i].athlete_id == server:
+				offset = i
+		if offset >= 0:
+			var keys: Array[String] = []
+			for athlete in TeamMatchData.rotated(six, offset):
+				keys.append(MatchStatsRecorder.athlete_key(athlete))
+			sim.submit_command(MatchCommand.set_lineup(slot, keys, "manager's rotation"))
 	sim.play_match()
 	var sets: Array = []
 	for set_score in sim.score.previous_set_scores:

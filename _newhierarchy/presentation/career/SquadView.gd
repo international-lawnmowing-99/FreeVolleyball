@@ -17,6 +17,8 @@ var loop: CareerLoop
 var club_id: String = ""
 var _slot_labels: Array[Label] = []
 var _slot_choices: Array[OptionButton] = []
+var _server_choice: OptionButton
+var _libero_choice: OptionButton
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -49,6 +51,25 @@ func _init() -> void:
 	set_lineup.text = "Set starting six"
 	set_lineup.pressed.connect(send_lineup)
 	lineup_row.add_child(set_lineup)
+	var plan_row := HBoxContainer.new()
+	plan_row.add_theme_constant_override("separation", 10)
+	add_child(plan_row)
+	var server_label := Label.new()
+	server_label.text = "Serves first"
+	plan_row.add_child(server_label)
+	_server_choice = OptionButton.new()
+	_server_choice.custom_minimum_size = Vector2(190, 0)
+	plan_row.add_child(_server_choice)
+	var libero_label := Label.new()
+	libero_label.text = "Libero"
+	plan_row.add_child(libero_label)
+	_libero_choice = OptionButton.new()
+	_libero_choice.custom_minimum_size = Vector2(190, 0)
+	plan_row.add_child(_libero_choice)
+	var set_plan := Button.new()
+	set_plan.text = "Set match plan"
+	set_plan.pressed.connect(send_match_plan)
+	plan_row.add_child(set_plan)
 	_profile = Label.new()
 	_profile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_profile.custom_minimum_size = Vector2(0, 70)
@@ -82,6 +103,25 @@ func show_team(team: TeamData, day: int) -> void:
 			choice.set_item_metadata(choice.item_count - 1, athlete.athlete_id)
 		if slot < team.court_players.size():
 			choice.select(team.match_players.find(team.court_players[slot]))
+	_server_choice.clear()
+	_server_choice.add_item("The coach's choice")
+	_server_choice.set_item_metadata(0, "")
+	for athlete in team.court_players:
+		_server_choice.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
+		_server_choice.set_item_metadata(_server_choice.item_count - 1, athlete.athlete_id)
+	_libero_choice.clear()
+	_libero_choice.add_item("The best passer")
+	_libero_choice.set_item_metadata(0, "")
+	for athlete in team.bench_players:
+		_libero_choice.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
+		_libero_choice.set_item_metadata(_libero_choice.item_count - 1, athlete.athlete_id)
+		if athlete.athlete_id == team.team_strategy.libero_choice:
+			_libero_choice.select(_libero_choice.item_count - 1)
+	if loop != null:
+		var server := str(loop.first_servers.get(club_id, ""))
+		for i in range(_server_choice.item_count):
+			if str(_server_choice.get_item_metadata(i)) == server:
+				_server_choice.select(i)
 
 ## The lineup chosen in the slot boxes, as the career command.
 func lineup_command() -> Dictionary:
@@ -122,3 +162,16 @@ func _on_selected() -> void:
 	var item := _list.get_selected()
 	if item != null and item.get_metadata(0) is AthleteData:
 		_profile.text = profile_text(item.get_metadata(0), _day)
+
+## The serve order and libero chosen, as the career command (G5).
+func match_plan_command() -> Dictionary:
+	return {"type": "match_plan", "club": club_id,
+		"server": str(_server_choice.get_item_metadata(maxi(_server_choice.selected, 0))),
+		"libero": str(_libero_choice.get_item_metadata(maxi(_libero_choice.selected, 0)))}
+
+func send_match_plan() -> void:
+	if loop == null:
+		return
+	var problem := loop.submit(match_plan_command())
+	show_team(_team, _day)
+	_profile.text = "Match plan set." if problem == "" else problem
