@@ -137,6 +137,12 @@ var block_strategy: TeamBlockStrategy
 ## The libero style the AI builds a plan from when `libero_plan` is null
 ## (LiberoPlan.STYLES). A manager preference: E4 moves it onto the manager.
 @export var libero_style: String = LiberoPlan.STYLE_AUTO
+## From the manager's standing orders (E4, seam 7): the opponent run that brings an AI
+## timeout, and the jump capacity under which a tired starter is rested.
+@export var timeout_after_run: int = 3
+@export var rest_tired_below: float = 0.93
+## The manager's hidden temperament (E4), for coaches' outbursts on the bench (P6).
+@export var coach_temperament: float = 0.5
 @export var player_to_libero_serve = []
 @export var player_to_libero_receive = []
 

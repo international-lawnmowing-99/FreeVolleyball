@@ -89,6 +89,9 @@ func apply_to(team: TeamData) -> void:
 	strategy.plan_setter_opposite_double_sub = setter_opposite_double_sub
 	strategy.libero_style = libero_style
 	strategy.libero_count_preference = libero_count
+	strategy.timeout_after_run = int(standing_orders.get("timeout_after_run", strategy.timeout_after_run))
+	strategy.rest_tired_below = float(standing_orders.get("rest_tired_below", strategy.rest_tired_below))
+	strategy.coach_temperament = temperament
 
 ## Starts a job on `day`; `team_key` is a club id or "national:<nation>".
 func take_job(team_key: String, role: String, day: int) -> void:

@@ -10,6 +10,7 @@ extends RefCounted
 ## traits ("timeout faith") and M8's fatigue will drive them later.
 
 ## A run of this many opponent points prompts a timeout at any score...
+## The default of the manager's `timeout_after_run` order (TeamStrategy).
 const TIMEOUT_RUN := 3
 ## ...and a shorter run does late in a close set.
 const LATE_TIMEOUT_RUN := 2
@@ -22,7 +23,7 @@ const MAX_LATE_DEFICIT := 4
 ## A planned double sub only goes ahead if the reverse swap will still be legal.
 const DOUBLE_SUB_COST := 4
 ## M8 fatigue substitutions: a starter whose jump capacity has dropped below
-## TIRED_CAPACITY is replaced if a bench player scores at least SUB_SCORE_MARGIN
+## TIRED_CAPACITY (the default of the manager's `rest_tired_below` order) is replaced if a bench player scores at least SUB_SCORE_MARGIN
 ## better for the position; the starter comes back once rested to FRESH_CAPACITY.
 const TIRED_CAPACITY := 0.93
 const FRESH_CAPACITY := 0.98
@@ -74,7 +75,7 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 		var key := MatchStatsRecorder.athlete_key(athlete)
 		var candidates: Array[AthleteData] = []
 		if ledger.is_starter(key):
-			if tracker.jump_capacity(athlete) >= TIRED_CAPACITY:
+			if tracker.jump_capacity(athlete) >= _strategy(sim, slot).rest_tired_below:
 				continue
 			candidates = _eligible_bench(match_data, ledger)
 		else:
@@ -123,7 +124,8 @@ func decide_timeout(sim: MatchSimulation, slot: String) -> MatchCommand:
 		return null
 	var late_mark := LATE_FIFTH_SET_POINTS if sim.is_fifth_set() else LATE_SET_POINTS
 	var late := maxi(own_points, opponent_points) >= late_mark
-	if run >= TIMEOUT_RUN or (late and run >= LATE_TIMEOUT_RUN and margin >= -MAX_LATE_DEFICIT):
+	var timeout_run: int = _strategy(sim, slot).timeout_after_run
+	if run >= timeout_run or (late and run >= mini(LATE_TIMEOUT_RUN, timeout_run) and margin >= -MAX_LATE_DEFICIT):
 		_log("AI timeout after an opponent run of %d." % run, sim.match_data_for_slot(slot).team)
 		return MatchCommand.timeout(slot, "opponent run of %d" % run)
 	return null
@@ -211,6 +213,10 @@ static func _eligible_bench(match_data: TeamMatchData, ledger: TeamSetLedger) ->
 			continue
 		eligible.append(athlete)
 	return eligible
+
+## The team's strategy, where its manager's standing orders are (E4).
+static func _strategy(sim: MatchSimulation, slot: String) -> TeamStrategy:
+	return sim.match_data_for_slot(slot).team.team_strategy
 
 func _log(message: String, team: TeamData) -> void:
 	if event_log != null:

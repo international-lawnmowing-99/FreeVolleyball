@@ -73,6 +73,8 @@ var sanction_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var sanction_scale: float = 1.0
 ## Per team slot: {"minor": int, "delays": int, "improper": int, "members": {key: sanction}}.
 var sanction_records: Dictionary = {"a": {}, "b": {}}
+## The member key a coach's sanctions are recorded under.
+const COACH_MEMBER := "coach"
 ## The save's hidden timeout effect (M7c). Pass the world's model in
 ## (SimulationWorldState.timeout_effect); the default has no effect at all.
 var timeout_effect: TimeoutEffectModel = TimeoutEffectModel.new()
@@ -648,6 +650,13 @@ func _check_misconduct() -> void:
 			if sanction_rng.randf() < chance:
 				impose_sanction(slot, MatchStatsRecorder.athlete_key(athlete),
 					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "temper")
+			if match_over:
+				return
+		# The coach on the bench (E4's manager): one more temper, sanctioned like a player's
+		# but with nobody to take off (an expelled coach leaves the bench, a record only).
+		var coach_temper := float(data.team.team_strategy.coach_temperament)
+		if sanction_rng.randf() < Sanctions.outburst_chance(coach_temper, pressure, run_against) * sanction_scale:
+			impose_sanction(slot, COACH_MEMBER, Sanctions.draw_conduct(sanction_rng, coach_temper), "coach temper")
 			if match_over:
 				return
 

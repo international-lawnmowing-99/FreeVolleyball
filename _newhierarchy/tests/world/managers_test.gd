@@ -44,3 +44,31 @@ func _world() -> SimulationWorldState:
 	rng.seed = 81
 	SimulationDirector.new().generate_game_world(world, rng)
 	return world
+
+func test_standing_orders_shape_the_ai() -> void:
+	var manager := ManagerData.generate("M-x", "ITA", 1)
+	manager.standing_orders = {"timeout_after_run": 2, "rest_tired_below": 0.9}
+	manager.temperament = 0.8
+	var team := TeamData.new()
+	manager.apply_to(team)
+	check_eq(team.team_strategy.timeout_after_run, 2, "the timeout order reaches the team")
+	check_eq(team.team_strategy.rest_tired_below, 0.9, "so does the rest order")
+	check_eq(team.team_strategy.coach_temperament, 0.8, "and the coach's temper")
+	var a := TeamData.new()
+	var b := TeamData.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var names: Array[String] = ["Ana", "Bea"]
+	a.populate_squad(rng, names, names)
+	b.populate_squad(rng, names, names)
+	a.team_strategy.timeout_after_run = 2
+	var sim := MatchSimulation.new(a, b, 3)
+	sim.record_detail = false
+	sim.play_point()
+	sim.last_point_winner_slot = "b"
+	sim.run_slot = "b"
+	sim.run_length = 2
+	var stage := PointBreakStage.new()
+	check(stage.decide_timeout(sim, "a") != null, "a run of two brings this manager's timeout")
+	a.team_strategy.timeout_after_run = 3
+	check(stage.decide_timeout(sim, "a") == null, "but not one who waits for three")

@@ -145,3 +145,22 @@ func _sim(seed_value: int) -> MatchSimulation:
 	a.populate_squad(rng, NAMES, NAMES)
 	b.populate_squad(rng, NAMES, NAMES)
 	return MatchSimulation.new(a, b, seed_value, null, MatchFixtures.short_rules(2, 11, 7))
+
+func test_a_coach_can_be_sanctioned_too() -> void:
+	var sim := _sim(506)
+	sim.play_point()
+	var before := sim.points_for_slot("b")
+	var event := sim.impose_sanction("a", MatchSimulation.COACH_MEMBER, Sanctions.RUDE, "coach temper")
+	check_eq(event["sanction"], Sanctions.PENALTY, "a penalty")
+	check_eq(sim.points_for_slot("b"), before + 1, "the point goes to the opponents")
+	sim.impose_sanction("a", MatchSimulation.COACH_MEMBER, Sanctions.RUDE, "coach temper")
+	check(sim.match_events().filter(func(e: Dictionary) -> bool: return e.get("type") == "forced_removal").is_empty(),
+		"an expelled coach takes no player off")
+	var hot := _sim(507)
+	hot.record_detail = false
+	hot.team_a_match_data.team.team_strategy.coach_temperament = 1.0
+	hot.sanction_scale = 50.0
+	for _i in range(60):
+		hot.play_point()
+	check(hot.match_events().any(func(e: Dictionary) -> bool: return e.get("type") == "sanction" and e.get("member") == MatchSimulation.COACH_MEMBER),
+		"a hot-headed coach blows up when forced")
