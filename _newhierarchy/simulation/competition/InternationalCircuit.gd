@@ -79,30 +79,42 @@ static func schedule(calendar: Calendar, year: int) -> void:
 ## Callable over nation ids), updating the ranking after each, then moves teams in and out
 ## of the VNL. Returns the history entries of the year, in order.
 func run_year(world: SimulationWorldState, year: int, play: Callable, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var played: Array[Dictionary] = []
+	for competition in competitions_in(year):
+		var entry := play_competition(world, year, competition, play, rng)
+		if not entry.is_empty():
+			played.append(entry)
+	finish_year(world, year)
+	return played
+
+## Plays one of `year`'s competitions (from competitions_in) on its day: the career loop
+## (G2) calls this from the calendar, run_year for a whole year at once. Returns its history
+## entry, or {} if fewer than two teams entered.
+func play_competition(world: SimulationWorldState, year: int, competition: Dictionary, play: Callable,
+		rng: RandomNumberGenerator) -> Dictionary:
 	seed_ranking(world)
 	if vnl_members.is_empty():
 		vnl_members.assign(_ranked_nations(world).slice(0, VNL_SIZE))
-	var gender := _gender(world)
-	var played: Array[Dictionary] = []
-	for competition in competitions_in(year):
-		var id := str(competition["id"])
-		# The VNL tours several countries, so it has no single host.
-		var host := "" if id == "vnl" else _pick_host(world, str(competition["confederation"]), rng)
-		var teams := entrants(world, competition, year, host)
-		if teams.size() < 2:
-			continue
-		var format := _format_for(competition, teams.size(), gender)
-		var prefix := "%d|%s|" % [year, id]
-		var keyed := func(home: String, away: String, game_key: String) -> Array:
-			return play.call(home, away, prefix + game_key)
-		var outcome := CompetitionRunner.run(format, teams, keyed)
-		ranking.apply_all(outcome["results"], str(competition["kind"]))
-		var entry := {"year": year, "id": id, "entrants": teams, "host": host, "ranking": outcome["ranking"],
-			"champion": outcome["champion"], "start_day": competition["start_day"]}
-		history["%d|%s" % [year, id]] = entry
-		played.append(entry)
+	var id := str(competition["id"])
+	# The VNL tours several countries, so it has no single host.
+	var host := "" if id == "vnl" else _pick_host(world, str(competition["confederation"]), rng)
+	var teams := entrants(world, competition, year, host)
+	if teams.size() < 2:
+		return {}
+	var format := _format_for(competition, teams.size(), _gender(world))
+	var prefix := "%d|%s|" % [year, id]
+	var keyed := func(home: String, away: String, game_key: String) -> Array:
+		return play.call(home, away, prefix + game_key)
+	var outcome := CompetitionRunner.run(format, teams, keyed)
+	ranking.apply_all(outcome["results"], str(competition["kind"]))
+	var entry := {"year": year, "id": id, "entrants": teams, "host": host, "ranking": outcome["ranking"],
+		"champion": outcome["champion"], "start_day": competition["start_day"]}
+	history["%d|%s" % [year, id]] = entry
+	return entry
+
+## After the year's last competition: the VNL's last place makes way.
+func finish_year(world: SimulationWorldState, year: int) -> void:
 	_relegate_and_promote(world, year)
-	return played
 
 ## Who plays `competition` in `year`, in seeding order (best ranked first).
 func entrants(world: SimulationWorldState, competition: Dictionary, year: int, host: String = "") -> Array[String]:

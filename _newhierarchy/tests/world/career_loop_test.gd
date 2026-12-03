@@ -24,6 +24,9 @@ func test_continue_stops_on_match_days_and_the_season_end() -> void:
 		stops += 1
 	check(stops > 3, "a stop for each of the club's match days (%d)" % stops)
 	check(loop.inbox.any(func(item: Dictionary) -> bool: return item["kind"] == "champions"), "the champions are announced")
+	check(loop.inbox.any(func(item: Dictionary) -> bool: return item["kind"] == "club_competition"), "the club competitions are played in the winter")
+	check(loop.inbox.any(func(item: Dictionary) -> bool: return item["kind"] == "international"), "and the VNL in May")
+	check(not loop.world.international_circuit.history.is_empty(), "into the world's history")
 	check_eq(loop.season_year, 2027, "the next season is scheduled")
 	check_eq(GameDate.to_ymd(loop.calendar.today - 1), {"year": 2027, "month": 6, "day": 30}, "on 30 June")
 	var next := loop.continue_to_next_stop()

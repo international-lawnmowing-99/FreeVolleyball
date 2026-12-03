@@ -7,9 +7,12 @@ extends RefCounted
 ## or the season's end. At the season's end the athletes' year is played (A4) and the next
 ## season is scheduled. The hub's screens (G2's UI) read `inbox`, `calendar` and `schedule`.
 ##
+## The international year (C5) runs on the same calendar from May to September, each
+## competition played on its first day, and the continental club competitions and the Club
+## World Championship (C4) in November and December, qualified from the season before.
+##
 ## Placeholders: matches are played ahead and revealed on their day (a human club's too,
-## until G5's match day plays it live); seasons run 1 July to 30 June; the international
-## and club calendars aren't on it yet. News items are plain data with an English line for
+## until G5's match day plays it live); seasons run 1 July to 30 June. News items are plain data with an English line for
 ## the debug views.
 
 const SEASON_START := Vector2i(7, 1)
@@ -27,6 +30,8 @@ var career_seed: int = 0
 var detailed_human_leagues: bool = true
 var _rng := RandomNumberGenerator.new()
 var _club_names: Dictionary = {}
+var _last_outcomes: Dictionary = {}
+var _previous_outcomes: Dictionary = {}
 
 func start(career_world: SimulationWorldState, human_club_ids: Array, year: int, seed_value: int) -> void:
 	world = career_world
@@ -39,6 +44,12 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 	calendar = Calendar.new(GameDate.from_ymd(year, SEASON_START.x, SEASON_START.y))
 	calendar.on(SeasonSchedule.EVENT_KIND, _on_result)
 	calendar.on("season_end", _on_season_end)
+	calendar.on("international_competition", _on_international)
+	calendar.on("club_competition", _on_club_competition)
+	if world.international_circuit == null:
+		world.international_circuit = InternationalCircuit.new()
+	if world.club_circuit == null:
+		world.club_circuit = ClubCircuit.new()
 	_start_season(year)
 
 ## Advances to the next stop and returns the news that came in on the way.
@@ -53,9 +64,45 @@ func _start_season(year: int) -> void:
 	var play := SeasonRunner.policy_play(world, season_seed) if detailed_human_leagues else SeasonRunner.quick_play(world, season_seed)
 	var outcomes := SeasonRunner.new().run(world, play).duplicate(true)
 	var count := schedule.schedule(calendar, world, outcomes, year, human_clubs)
+	# The club competitions of the coming winter qualify from the season just played (C4),
+	# and the national teams play from May to September of the season's second year (C5).
+	_last_outcomes = outcomes
+	ClubCircuit.schedule(calendar, year)
+	InternationalCircuit.schedule(calendar, year + 1)
 	calendar.schedule(GameDate.from_ymd(year + 1, SEASON_END.x, SEASON_END.y), "season_end",
 		{"year": year, "outcomes": _summary(outcomes)}, [Calendar.FLAG_YOUTH], true)
 	_news("season_start", "The %d/%02d season starts: %d matches on the calendar." % [year, (year + 1) % 100, count], {"year": year})
+
+## A national-team competition on its first day: played whole (with the quick model, as
+## national teams are until the play policy covers them, decision 39), with its podium as
+## news. After the year's last one, the VNL's movements.
+func _on_international(event: Dictionary, _calendar: Calendar) -> void:
+	var competition: Dictionary = event["data"]
+	var year := int(GameDate.to_ymd(int(competition["start_day"]))["year"])
+	var circuit := world.international_circuit
+	var entry := circuit.play_competition(world, year, competition,
+		InternationalCircuit.quick_play(world, hash([career_seed, "international", year])), _rng)
+	if not entry.is_empty():
+		_news("international", "%s %d: %s win, ahead of %s." % [str(entry["id"]).capitalize(), year, entry["champion"],
+			", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
+	var list := InternationalCircuit.competitions_in(year)
+	if str(list.back()["id"]) == str(competition["id"]):
+		circuit.finish_year(world, year)
+
+## A club competition on its first day, qualified from the domestic season before the one
+## now being played.
+func _on_club_competition(event: Dictionary, _calendar: Calendar) -> void:
+	var competition: Dictionary = event["data"]
+	var year := int(GameDate.to_ymd(int(competition["start_day"]))["year"])
+	var domestic := _previous_outcomes if not _previous_outcomes.is_empty() else _last_outcomes
+	var entry := world.club_circuit.play_competition(world, year, competition, domestic,
+		SeasonRunner.quick_play(world, hash([career_seed, "clubs", year])), _rng)
+	if entry.is_empty():
+		return
+	var involved := (entry["entrants"] as Array).filter(func(club_id: String) -> bool: return human_clubs.has(club_id))
+	_news("club_competition", "%s: %s win%s." % [entry["name"], _name(entry["champion"]),
+		"" if involved.is_empty() else " (%s finished %d)" % [_name(involved[0]), (entry["ranking"] as Array).find(involved[0]) + 1]],
+		{"competition": entry["id"], "year": year})
 
 func _on_result(event: Dictionary, _calendar: Calendar) -> void:
 	var data: Dictionary = event["data"]
@@ -83,6 +130,7 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 		elif (entry["relegated"] as Array).has(club_id):
 			_news("relegation", "%s are relegated." % _name(club_id), {"club": club_id})
 	var year := int(event["data"]["year"])
+	_previous_outcomes = _last_outcomes
 	var report := AthleteLifecycle.run_year(world, year + 1, _rng)
 	_news("year_end", "The athletes' year is done: %d retired, %d new." % [int(report.get("retired", 0)), int(report.get("entered", 0))], {})
 	_start_season(year + 1)

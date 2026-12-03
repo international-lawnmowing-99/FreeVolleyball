@@ -68,27 +68,34 @@ static func schedule(calendar: Calendar, year: int) -> void:
 func run_year(world: SimulationWorldState, year: int, domestic: Dictionary, play: Callable,
 		rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var played: Array[Dictionary] = []
-	var gender := _gender(world)
 	for competition in competitions_in(year):
-		var id := str(competition["id"])
-		var host := ""
-		if id == "club_world_championship":
-			host = _pick_host(world, domestic, year, rng)
-		var teams := entrants(world, competition, year, domestic, host)
-		if teams.size() < 2:
-			continue
-		var format := CompetitionFormat.club_championship(teams.size(), gender)
-		var prefix := "%d|%s|" % [year, id]
-		var keyed := func(home: String, away: String, game_key: String) -> Array:
-			return play.call(home, away, prefix + game_key)
-		var outcome := CompetitionRunner.run(format, teams, keyed)
-		if str(competition["kind"]) == "continental_club":
-			_earn_points(year, teams, outcome)
-		var entry := {"year": year, "id": id, "name": competition["name"], "entrants": teams, "host": host,
-			"ranking": outcome["ranking"], "champion": outcome["champion"], "start_day": competition["start_day"]}
-		history["%d|%s" % [year, id]] = entry
-		played.append(entry)
+		var entry := play_competition(world, year, competition, domestic, play, rng)
+		if not entry.is_empty():
+			played.append(entry)
 	return played
+
+## Plays one of `year`'s competitions on its day (the career loop's calendar calls this).
+## Returns its history entry, or {} if fewer than two clubs entered.
+func play_competition(world: SimulationWorldState, year: int, competition: Dictionary, domestic: Dictionary,
+		play: Callable, rng: RandomNumberGenerator) -> Dictionary:
+	var id := str(competition["id"])
+	var host := ""
+	if id == "club_world_championship":
+		host = _pick_host(world, domestic, year, rng)
+	var teams := entrants(world, competition, year, domestic, host)
+	if teams.size() < 2:
+		return {}
+	var format := CompetitionFormat.club_championship(teams.size(), _gender(world))
+	var prefix := "%d|%s|" % [year, id]
+	var keyed := func(home: String, away: String, game_key: String) -> Array:
+		return play.call(home, away, prefix + game_key)
+	var outcome := CompetitionRunner.run(format, teams, keyed)
+	if str(competition["kind"]) == "continental_club":
+		_earn_points(year, teams, outcome)
+	var entry := {"year": year, "id": id, "name": competition["name"], "entrants": teams, "host": host,
+		"ranking": outcome["ranking"], "champion": outcome["champion"], "start_day": competition["start_day"]}
+	history["%d|%s" % [year, id]] = entry
+	return entry
 
 ## Who plays `competition` in `year`, in seeding order.
 func entrants(world: SimulationWorldState, competition: Dictionary, year: int, domestic: Dictionary,
