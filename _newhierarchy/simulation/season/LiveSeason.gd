@@ -23,6 +23,9 @@ var human_clubs: Array = []
 var progress: Dictionary = {}
 ## competition id -> {"nation", "kind" ("league"/"cup"), "tier", "days_between", "pending", "last_day"}
 var info: Dictionary = {}
+## Called with each match's event data (now with "sets") once it has been played, for the
+## career's news.
+var on_result: Callable
 var _calendar: Calendar
 
 ## Puts every nation's season on `calendar`.
@@ -56,6 +59,15 @@ func listen(calendar: Calendar) -> void:
 	if _calendar != calendar:
 		calendar.on(EVENT_KIND, _on_match)
 		_calendar = calendar
+
+## Uses `calendar` without listening on it: for an owner that forwards the match events
+## itself (the career loop, which starts a new season each year on the same calendar).
+func attach(calendar: Calendar) -> void:
+	_calendar = calendar
+
+## Plays a match event (what listening does); public for an owner that forwards events.
+func play_event(event: Dictionary) -> void:
+	_on_match(event, _calendar)
 
 ## A competition's table so far (its first stage), for the screens.
 func table(competition_id: String) -> Array:
@@ -136,6 +148,8 @@ func _on_match(event: Dictionary, _calendar_arg: Calendar) -> void:
 	details["pending"] = int(details["pending"]) - 1
 	if int(details["pending"]) <= 0:
 		_schedule_next(id)
+	if on_result.is_valid():
+		on_result.call(data)
 
 ## Plain data for a save: each competition's teams and results and its scheduling state.
 func to_dict() -> Dictionary:
@@ -148,13 +162,17 @@ func to_dict() -> Dictionary:
 
 ## Rebuilds a season saved with to_dict() over `season_world` (formats come from its leagues
 ## and the cup preset), listening on `calendar` (whose events were saved with it).
-static func from_dict(data: Dictionary, season_world: SimulationWorldState, calendar: Calendar, play_callable: Callable) -> LiveSeason:
+static func from_dict(data: Dictionary, season_world: SimulationWorldState, calendar: Calendar, play_callable: Callable,
+		register: bool = true) -> LiveSeason:
 	var season := LiveSeason.new()
 	season.world = season_world
 	season.year = int(data["year"])
 	season.play = play_callable
 	season.human_clubs = (data["human_clubs"] as Array).duplicate()
-	season.listen(calendar)
+	if register:
+		season.listen(calendar)
+	else:
+		season.attach(calendar)
 	var formats := {}
 	for league in season_world.leagues:
 		formats[league.id] = league.format
@@ -171,3 +189,18 @@ static func from_dict(data: Dictionary, season_world: SimulationWorldState, cale
 		season.progress[id] = running
 		season.info[id] = (entry["info"] as Dictionary).duplicate()
 	return season
+
+## Before any season has been played (a new career's first winter), the club competitions
+## qualify from the order the world generated the clubs in: an outcome of the same shape as
+## finish()'s, with each league's clubs in their current order.
+static func preseason_outcomes(season_world: SimulationWorldState) -> Dictionary:
+	var outcomes := {}
+	for nation_id in season_world.leagues_by_nation:
+		var leagues: Array = []
+		for league in season_world.leagues_by_nation[nation_id]:
+			var ids: Array = league.clubs.map(func(club: ClubData) -> String: return club.id)
+			leagues.append({"league": league.id, "champion": ids[0] if not ids.is_empty() else "", "ranking": ids,
+				"table": [], "results": []})
+		outcomes[nation_id] = {"leagues": leagues, "cup": {"champion": leagues[0]["champion"] if not leagues.is_empty() else "",
+			"results": []}, "promoted": [], "relegated": []}
+	return outcomes

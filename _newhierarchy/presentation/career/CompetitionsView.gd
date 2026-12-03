@@ -23,7 +23,7 @@ func show_career(loop: CareerLoop, nation_id: String) -> void:
 	var lines: PackedStringArray = []
 	for league in loop.world.leagues_by_nation.get(nation_id, []):
 		lines.append("[b]%s[/b]" % league.format.display_name)
-		var table := loop.schedule.table(league.id)
+		var table := loop.season.table(league.id)
 		if table.is_empty() or table.all(func(row: Dictionary) -> bool: return int(row["played"]) == 0):
 			lines.append("  No matches played yet.")
 		for row in table:

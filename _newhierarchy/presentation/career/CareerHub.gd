@@ -123,7 +123,7 @@ func refresh() -> void:
 		_competitions.show_career(loop, club.nation_id)
 	var league := _league_of(club)
 	if league != "":
-		for row in loop.schedule.table(league):
+		for row in loop.season.table(league):
 			var colour := HIGHLIGHT if str(row["team"]) == club_id else TEXT
 			for value in [row["rank"], _club_name(str(row["team"])), row["played"], row["wins"], row["losses"], row["match_points"]]:
 				_table.add_child(_label(str(value), 14, colour))
@@ -133,7 +133,7 @@ func _next_match_text() -> String:
 	var last := day + 400
 	while day < last:
 		for event in loop.calendar.events_on(day):
-			if str(event["kind"]) != SeasonSchedule.EVENT_KIND:
+			if str(event["kind"]) != LiveSeason.EVENT_KIND:
 				continue
 			var data: Dictionary = event["data"]
 			if data["home"] == club_id or data["away"] == club_id:
