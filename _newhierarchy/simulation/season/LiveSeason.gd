@@ -1,0 +1,173 @@
+class_name LiveSeason
+extends RefCounted
+
+## A domestic season played day by day (C3): every league tier and national cup is a
+## CompetitionProgress, and only the next round slot of each is on the calendar. A match
+## is played on its day, with the teams as they are that day (so a manager's tactics
+## count from the next match), then the next slot is scheduled once the current one is
+## complete: league rounds on Saturdays from the first Saturday of October, cup rounds on
+## Wednesdays every three weeks from mid-October (SeasonSchedule's dates). `finish()` at the
+## season's end gives SeasonRunner's outcome (tables, champions, promotion and relegation)
+## and moves the clubs. With the same teams and play Callable the league results are the
+## same as SeasonRunner's, since every match has its own seed from its game key. The cup is
+## drawn before the season, seeded by tier and last season's finish, where SeasonRunner
+## (which knows the league already) seeds it by this season's.
+
+const EVENT_KIND := "season_match"
+
+var world: SimulationWorldState
+var year: int = 0
+var play: Callable
+var human_clubs: Array = []
+## competition id -> CompetitionProgress
+var progress: Dictionary = {}
+## competition id -> {"nation", "kind" ("league"/"cup"), "tier", "days_between", "pending", "last_day"}
+var info: Dictionary = {}
+var _calendar: Calendar
+
+## Puts every nation's season on `calendar`.
+func start(calendar: Calendar, season_world: SimulationWorldState, season_year: int, play_callable: Callable,
+		humans: Array = []) -> void:
+	world = season_world
+	year = season_year
+	play = play_callable
+	human_clubs = humans.duplicate()
+	listen(calendar)
+	var league_day := SeasonSchedule.first_weekday_on_or_after(GameDate.from_ymd(year, SeasonSchedule.LEAGUE_START.x,
+		SeasonSchedule.LEAGUE_START.y), SeasonSchedule.LEAGUE_WEEKDAY)
+	var cup_day := SeasonSchedule.first_weekday_on_or_after(GameDate.from_ymd(year, SeasonSchedule.CUP_START.x,
+		SeasonSchedule.CUP_START.y), SeasonSchedule.CUP_WEEKDAY)
+	var nation_ids: Array = world.leagues_by_nation.keys()
+	nation_ids.sort()
+	for nation_id in nation_ids:
+		var leagues: Array = world.leagues_by_nation[nation_id]
+		var seeded: Array = []
+		for league in leagues:
+			var ids: Array = league.clubs.map(func(club: ClubData) -> String: return club.id)
+			seeded.append_array(ids)
+			_add(league.id, league.format, ids, {"nation": nation_id, "kind": "league", "tier": league.tier,
+				"days_between": SeasonSchedule.LEAGUE_DAYS_BETWEEN}, league_day)
+		var cup_format := CompetitionFormat.cup(leagues[0].format.rules_profile.gender)
+		cup_format.rules_profile = leagues[0].format.rules_profile
+		_add("%s-CUP" % nation_id, cup_format, seeded, {"nation": nation_id, "kind": "cup", "tier": -1,
+			"days_between": SeasonSchedule.CUP_DAYS_BETWEEN}, cup_day)
+
+func listen(calendar: Calendar) -> void:
+	if _calendar != calendar:
+		calendar.on(EVENT_KIND, _on_match)
+		_calendar = calendar
+
+## A competition's table so far (its first stage), for the screens.
+func table(competition_id: String) -> Array:
+	var running: CompetitionProgress = progress.get(competition_id)
+	if running == null:
+		return []
+	var regular := running.played().filter(func(r: Dictionary) -> bool: return int(r.get("stage", 0)) == 0)
+	return Standings.compute(running.teams, regular, running.format.points_rule, running.format.tiebreakers)
+
+func is_finished() -> bool:
+	for id in progress:
+		if not (progress[id] as CompetitionProgress).is_finished():
+			return false
+	return true
+
+## The season's end: anything left is played now, then SeasonRunner's outcome per nation is
+## built and the clubs move between tiers. Returns the outcomes.
+func finish() -> Dictionary:
+	for id in progress:
+		var running: CompetitionProgress = progress[id]
+		while not running.is_finished():
+			for fixture in running.next_fixtures():
+				running.record(fixture["key"], play.call(fixture["home"], fixture["away"], fixture["key"]))
+	var outcomes := {}
+	var runner := SeasonRunner.new()
+	var nation_ids: Array = world.leagues_by_nation.keys()
+	nation_ids.sort()
+	for nation_id in nation_ids:
+		var leagues: Array = world.leagues_by_nation[nation_id]
+		var outcome := {"leagues": [], "promoted": [], "relegated": []}
+		var tables: Array = []
+		for league in leagues:
+			var run: Dictionary = (progress[league.id] as CompetitionProgress).outcome()
+			var league_table: Array = run["stages"][0]["tables"][0]
+			tables.append(league_table)
+			outcome["leagues"].append({"league": league.id, "champion": run["champion"], "table": league_table,
+				"ranking": run["ranking"], "results": run["results"]})
+		var cup: Dictionary = (progress["%s-CUP" % nation_id] as CompetitionProgress).outcome()
+		outcome["cup"] = {"champion": cup["champion"], "results": cup["results"]}
+		runner._promote_and_relegate(world, leagues, tables, outcome)
+		outcomes[nation_id] = outcome
+	return outcomes
+
+func _add(id: String, format: CompetitionFormat, teams: Array, details: Dictionary, first_day: int) -> void:
+	progress[id] = CompetitionProgress.new(format, teams)
+	details["pending"] = 0
+	details["last_day"] = first_day - int(details["days_between"])
+	info[id] = details
+	_schedule_next(id)
+
+## Puts the competition's next round slot on the calendar, a round interval after the last.
+func _schedule_next(id: String) -> void:
+	var fixtures: Array = (progress[id] as CompetitionProgress).next_fixtures()
+	if fixtures.is_empty():
+		return
+	var details: Dictionary = info[id]
+	var day: int = maxi(int(details["last_day"]) + int(details["days_between"]), _calendar.today)
+	details["last_day"] = day
+	details["pending"] = fixtures.size()
+	for fixture in fixtures:
+		var data: Dictionary = fixture.duplicate()
+		data["competition"] = id
+		var stop: bool = human_clubs.has(fixture["home"]) or human_clubs.has(fixture["away"])
+		_calendar.schedule(day, EVENT_KIND, data, [Calendar.FLAG_MATCHES], stop)
+
+## A match on its day: played now, recorded, and once its slot is complete the next one is
+## scheduled. The event's data gains the result for whoever listens after (the news).
+func _on_match(event: Dictionary, _calendar_arg: Calendar) -> void:
+	var data: Dictionary = event["data"]
+	var id := str(data["competition"])
+	var running: CompetitionProgress = progress.get(id)
+	if running == null:
+		return
+	var sets: Array = play.call(data["home"], data["away"], data["key"])
+	running.record(data["key"], sets)
+	data["sets"] = sets
+	var details: Dictionary = info[id]
+	details["pending"] = int(details["pending"]) - 1
+	if int(details["pending"]) <= 0:
+		_schedule_next(id)
+
+## Plain data for a save: each competition's teams and results and its scheduling state.
+func to_dict() -> Dictionary:
+	var competitions := {}
+	for id in progress:
+		var running: CompetitionProgress = progress[id]
+		competitions[id] = {"teams": running.teams.duplicate(), "results": running.results.duplicate(true),
+			"info": (info[id] as Dictionary).duplicate()}
+	return {"year": year, "human_clubs": human_clubs.duplicate(), "competitions": competitions}
+
+## Rebuilds a season saved with to_dict() over `season_world` (formats come from its leagues
+## and the cup preset), listening on `calendar` (whose events were saved with it).
+static func from_dict(data: Dictionary, season_world: SimulationWorldState, calendar: Calendar, play_callable: Callable) -> LiveSeason:
+	var season := LiveSeason.new()
+	season.world = season_world
+	season.year = int(data["year"])
+	season.play = play_callable
+	season.human_clubs = (data["human_clubs"] as Array).duplicate()
+	season.listen(calendar)
+	var formats := {}
+	for league in season_world.leagues:
+		formats[league.id] = league.format
+	for id in data["competitions"]:
+		var entry: Dictionary = data["competitions"][id]
+		var format: CompetitionFormat = formats.get(id)
+		if format == null:
+			var nation_leagues: Array = season_world.leagues_by_nation.get(str(entry["info"]["nation"]), [])
+			var profile: RulesProfile = nation_leagues[0].format.rules_profile if not nation_leagues.is_empty() else RulesProfile.new()
+			format = CompetitionFormat.cup(profile.gender)
+			format.rules_profile = profile
+		var running := CompetitionProgress.new(format, entry["teams"])
+		running.results = (entry["results"] as Dictionary).duplicate(true)
+		season.progress[id] = running
+		season.info[id] = (entry["info"] as Dictionary).duplicate()
+	return season
