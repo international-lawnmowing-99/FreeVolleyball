@@ -583,8 +583,9 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 		return ctx
 	if forced_type.is_empty() and _hitter_notices_libero_set(ctx, attacker):
 		# Attacked from below the top of the net, which is legal (19.3.1.4): a soft ball over.
+		# The hitter lets the set drop under the tape, so the set's record ends there.
 		var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
-		contact.y = minf(contact.y, ctx.rules.net_height - LIBERO_SET_UNDER_TAPE)
+		contact = _let_set_drop_to(ctx, contact, ctx.rules.net_height - LIBERO_SET_UNDER_TAPE)
 		ctx.chosen_set_option["contact_position"] = contact
 		ctx.chosen_set_option["libero_set_noticed"] = true
 		forced_type = AttackAttempt.TYPE_TIP
@@ -614,6 +615,36 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 	ctx.incoming_flight = {}
 
 	return ctx
+
+## Where the last set is when it has come down to `height` (M6d's under-the-tape attack),
+## with the set's record and the rally clock moved on to that moment. The set flew from
+## its origin with its recorded velocity; returns `contact` unchanged if it was already low
+## enough, and just lowered if the set's record is missing.
+func _let_set_drop_to(ctx: RallyState, contact: Vector3, height: float) -> Vector3:
+	if contact.y <= height:
+		return contact
+	var set_outcome: AttemptOutcome = null if ctx.event_log.events.is_empty() else ctx.event_log.events.back()
+	if set_outcome == null or str(set_outcome.metadata.get("action", "")) != "set" or not set_outcome.metadata.has("projected_velocity"):
+		contact.y = height
+		return contact
+	var velocity: Vector3 = _vector3_from_metadata(set_outcome.metadata["projected_velocity"], Vector3.ZERO)
+	var gravity_scale: float = float(set_outcome.metadata.get("gravity_scale", 1.0))
+	var duration: float = float(set_outcome.metadata.get("projected_flight_time", 0.0))
+	var arrival: Vector3 = _vector3_from_metadata(set_outcome.metadata.get("projected_target_position", {}), contact)
+	var origin: Vector3 = arrival - velocity * duration - Vector3(0.0, -0.5 * BallFlight.GRAVITY * gravity_scale * duration * duration, 0.0)
+	var time: float = BallFlight.time_to_descend_to(origin, velocity, height, gravity_scale)
+	if time <= duration:
+		contact.y = height
+		return contact
+	var lowered: Vector3 = BallFlight.position_at(origin, velocity, time, gravity_scale)
+	set_outcome.metadata["projected_target_position"] = _serialise_vector3(lowered)
+	set_outcome.metadata["projected_flight_time"] = time
+	var snapshot: Dictionary = set_outcome.metadata.get("ball_snapshot", {})
+	if not snapshot.is_empty():
+		snapshot["position"] = _serialise_vector3(lowered)
+	ctx.ball_time += time - duration
+	ctx.ball_position = lowered
+	return lowered
 
 ## M6d: whether the hitter notices that the ball they are about to attack came from a
 ## libero's finger set in the front zone (19.3.1.4), so that they take it below the top of
@@ -1129,6 +1160,15 @@ func _athlete_name(athlete: AthleteData) -> String:
 
 func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String, source_team: TeamData, target_team: TeamData) -> void:
 	ctx.touch_count += 1
+	# M12 change 1: whoever played the ball was at it when they did. Their plan for the
+	# window that led here ends at the contact, so the next window starts from it. Not a
+	# blocker: their hands reach from where they jumped, and one who missed wasn't at the ball.
+	var actor_contact: Dictionary = {}
+	if outcome.actor != null and phase != "block" and str(outcome.metadata.get("result", "")) != AttemptResults.DIG_NOT_REACHED:
+		var contact: Vector3 = _vector3_from_metadata(outcome.metadata.get("flight_origin", {}), ctx.ball_position)
+		if PlayerMovementPlannerScript.place_at_contact(ctx, outcome.actor, contact):
+			actor_contact = {"athlete": MatchStatsRecorder.athlete_key(outcome.actor),
+				"position": {"x": contact.x, "y": 0.0, "z": contact.z}}
 	var flight: Dictionary = {}
 	if not outcome.metadata.has("projected_velocity"):
 		flight = _planned_ball_flight(ctx, outcome, phase, source_team, target_team)
@@ -1146,6 +1186,8 @@ func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String,
 		return
 	# Built once and shared: nothing changes a snapshot after it is recorded (P2).
 	var phase_context: Dictionary = _build_phase_context_snapshot(ctx, phase, outcome, source_team, target_team)
+	if not actor_contact.is_empty():
+		phase_context["actor_contact"] = actor_contact
 	if ctx.touch_count == 1:
 		# M12: where everyone stood at the first contact (the serve), for the replay. Later
 		# touches take theirs from the snapshot before, built at the end of that flight.

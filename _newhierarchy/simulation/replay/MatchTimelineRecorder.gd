@@ -126,6 +126,12 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 		var at_contact: Array = context.get("contact_teams", []) if i == 0 else \
 			(contexts[i - 1] as Dictionary).get("teams", []) if i - 1 < contexts.size() else []
 		event.players = _players_from_context({"teams": at_contact}, origin)
+		# The one who played it was at the ball (M12 change 1).
+		var actor_contact: Dictionary = context.get("actor_contact", {})
+		if not actor_contact.is_empty():
+			for player in event.players:
+				if str(player["athlete"]) == str(actor_contact["athlete"]):
+					player["position"] = _vector(actor_contact["position"])
 		event.details = _touch_details(outcome)
 		timeline.append(event)
 		origin = end

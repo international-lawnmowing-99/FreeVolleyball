@@ -156,6 +156,29 @@ the ball at contact, median and 90th percentile):
 - **4 (done):** the passer plays the ball where it met them and recovers into transition
   from there (`recover_from_pass`), instead of running to the pass target. Outcomes are
   unchanged.
+- **5 (done):** the server's toss, run-up and jump are planned backwards from the serve's
+  contact (the ball's flight origin) at the rally's time zero; the opening snapshot shows
+  the server there, and the server lands and moves in during the flight.
+- **1 (done):** whoever plays a ball is placed at the contact when they play it
+  (`PlayerMovementPlanner.place_at_contact`), so their next window starts there, and the
+  hitter's approach is planned backwards in the set's window: waiting at the run-up start,
+  then run-up and take-off timed to meet the ball at the end of the set's flight. Blockers
+  are left where their plan put them (their hands reach from their jump spot, and one who
+  missed wasn't at the ball). Every toucher is now at the ball, so the measure becomes how
+  fast they had to move to get there from where they stood at the touch before:
+
+  | Touch | Speed needed, median (90th pct) | Over 7 m/s |
+  |---|---|---|
+  | receive | 1.4 (2.9) | 0 % |
+  | set | 1.2 (4.0) | 0 % |
+  | spike | 6.6 (15.0) | 45 % |
+  | block | 7.2 (23.3) | 52 % |
+  | dig | 2.9 (5.5) | 5 % |
+
+  The spike and block numbers are what change 2 (one movement model for the planner and the
+  engine's reach) has to bring down: the engine lets hitters and blockers reach contacts the
+  planner can't get them to. Seeded matches change (the toucher's position feeds later
+  reach checks); outcomes overall are expected to move little.
 
 ## 5. Questions for you
 

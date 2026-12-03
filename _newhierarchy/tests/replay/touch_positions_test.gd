@@ -1,8 +1,10 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
-## M12, first stage (changes 3 and 4 of docs/movement-review.md): the timeline places the
-## players as they stood at each contact, and a passer stays where they played the ball.
-## The gaps that remain (the server, the hitter) close with the planner changes that follow.
+## M12 (docs/movement-review.md): the timeline places the players as they stood at each
+## contact (change 3), a passer stays where they played the ball (4), whoever plays a ball
+## is at it, the hitter's approach planned backwards from the hit (1), and the server's
+## sequence ends at the serve's contact (5). How fast players had to move to get there is
+## for the shared movement model (change 2).
 
 const MatchFixtures = preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
 const TouchGaps = preload("res://_newhierarchy/tools/replay/touch_gaps.gd")
@@ -18,6 +20,13 @@ func test_first_contacts_are_recorded_near_the_ball() -> void:
 		list.sort()
 		var median: float = list[list.size() / 2]
 		check(median < 2.0, "%s: the toucher is near the ball at contact (median %.2f m)" % [type, median])
+
+func test_every_toucher_is_at_the_ball() -> void:
+	var gaps: Dictionary = TouchGaps.gaps_by_type(_match().timeline)
+	for type in ["serve", "receive", "set", "spike", "dig"]:
+		var list: Array = gaps.get(type, [])
+		list.sort()
+		check(not list.is_empty() and float(list.back()) < 0.01, "%s: at the ball (worst %.2f m)" % [type, float(list.back()) if not list.is_empty() else -1.0])
 
 func test_the_serve_shows_the_rally_start() -> void:
 	var sim := _match()

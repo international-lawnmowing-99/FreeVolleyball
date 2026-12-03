@@ -16,6 +16,17 @@ static func initialise_rally_tracking(ctx: RallyState) -> void:
 	_initialise_team_tracking(ctx, ctx.receiving_team_match_data, ctx.court_side_for(ctx.receiving_team), false)
 	ctx.initial_player_tracking_states = _duplicate_tracking_snapshot(ctx.player_tracking_states)
 
+## M12 change 1: puts `athlete` at the contact they just made (on the ground below it), so
+## their plan for the window that led to it ends there. Returns whether they are tracked.
+static func place_at_contact(ctx: RallyState, athlete: AthleteData, contact: Vector3) -> bool:
+	var key := MatchStatsRecorder.athlete_key(athlete)
+	for tracking_key in ctx.player_tracking_states:
+		var state: Dictionary = ctx.player_tracking_states[tracking_key]
+		if str(state.get("athlete_key", "")) == key:
+			state["position"] = Vector3(contact.x, 0.0, contact.z)
+			return true
+	return false
+
 static func advance_phase(
 	ctx: RallyState,
 	phase: String,
@@ -119,7 +130,13 @@ static func _plan_serve_phase(
 	is_source_team: bool
 ) -> void:
 	if is_source_team and athlete == ctx.server:
-		var serve_plan: Dictionary = _build_serve_motion_plan(ctx, athlete, team_side)
+		# M12 change 5: the toss, run-up and jump are planned backwards from the serve's
+		# contact, which is the rally's time zero (the ball leaves the hand then), so they
+		# happen before it; the server lands and moves into the court during the flight.
+		var serve_plan: Dictionary = _build_serve_motion_plan(ctx, athlete, team_side, _outcome)
+		var speed: float = maxf(float(athlete.speed), 0.5)
+		var runup_time: float = (serve_plan["start_position"] as Vector3).distance_to(serve_plan["takeoff_position"]) / speed
+		var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(serve_plan["jump_height"]), 0.01), 0.0)) / GRAVITY
 		_apply_jump_recovery_plan(
 			state,
 			athlete,
@@ -132,9 +149,16 @@ static func _plan_serve_phase(
 			"serve",
 			"serve_sequence",
 			"serve_and_recover",
-			start_time,
+			start_time - runup_time - peak_time,
 			end_time
 		)
+		# The rally's opening snapshot shows the server at the contact.
+		var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
+		if ctx.initial_player_tracking_states.has(key):
+			var opening: Dictionary = (ctx.initial_player_tracking_states[key] as Dictionary).duplicate(true)
+			opening["position"] = serve_plan["contact_position"]
+			opening["movement_state"] = "serve_contact"
+			ctx.initial_player_tracking_states[key] = opening
 		return
 
 	if is_source_team:
@@ -228,8 +252,17 @@ static func _plan_set_phase(
 		var chosen_attacker: AthleteData = ctx.chosen_set_option.get("attacker", null)
 		var contact_position: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
 		if athlete == chosen_attacker and contact_position != Vector3.ZERO:
-			var runup_start: Vector3 = _attack_runup_start(contact_position, team_side, athlete, team_match_data)
-			_apply_ground_plan(state, athlete, runup_start, "set", "approach_preparation", "attack_runup_start", start_time, end_time)
+			# M12 change 1: planned backwards from the attack's contact at the end of the set's
+			# flight: take-off a jump's rise before it, the run-up before that, and waiting
+			# at the run-up start until then.
+			var geometry: Dictionary = _build_attack_geometry(state["position"], contact_position, team_side, athlete, team_match_data)
+			var runup_start: Vector3 = geometry["runup_start"]
+			var speed: float = maxf(float(athlete.speed), 0.5)
+			var runup_time: float = runup_start.distance_to(geometry["takeoff_position"]) / speed
+			var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(geometry["jump_height"]), 0.01), 0.0)) / GRAVITY
+			_apply_jump_recovery_plan(state, athlete, runup_start, geometry["takeoff_position"], geometry["contact_position"],
+				geometry["landing_position"], geometry["landing_position"], geometry["jump_height"], "set", "attack_approach",
+				"arrive_at_contact", end_time - runup_time - peak_time, end_time)
 			return
 
 		if TeamStrategy._is_primary_setter(team_match_data, athlete):
@@ -260,13 +293,18 @@ static func _plan_attack_phase(
 	is_source_team: bool
 ) -> void:
 	if is_source_team and athlete == ctx.chosen_set_option.get("attacker", null):
+		# The hit was at the window's start (M12 change 1): the hitter comes down from it and
+		# recovers.
 		var contact_position: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
 		var geometry: Dictionary = _build_attack_geometry(state["position"], contact_position, team_side, athlete, team_match_data)
 		var recovery_position: Vector3 = team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
+		var speed: float = maxf(float(athlete.speed), 0.5)
+		var runup_time: float = (geometry["runup_start"] as Vector3).distance_to(geometry["takeoff_position"]) / speed
+		var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(geometry["jump_height"]), 0.01), 0.0)) / GRAVITY
 		_apply_jump_recovery_plan(
 			state,
 			athlete,
-			geometry["start_position"],
+			geometry["runup_start"],
 			geometry["takeoff_position"],
 			geometry["contact_position"],
 			geometry["landing_position"],
@@ -275,7 +313,7 @@ static func _plan_attack_phase(
 			"attack",
 			"attack_runup_jump",
 			"spike_and_cover",
-			start_time,
+			start_time - runup_time - peak_time,
 			end_time
 		)
 		return
@@ -490,7 +528,9 @@ static func _apply_jump_recovery_plan(
 		}
 	]
 
-static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team_side: float) -> Dictionary:
+## The server's sequence. With the serve's outcome, the contact is where the ball left the
+## hand (its flight origin, on the ground below it); before the serve, a planned spot.
+static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team_side: float, outcome: AttemptOutcome = null) -> Dictionary:
 	var serve_target: Vector3 = ctx.serve_target if ctx.serve_target != Vector3.ZERO else Vector3(-team_side * (COURT_HALF_LENGTH - 3.2), 0.0, 0.0)
 	var serve_type: String = ctx.serve_type
 	var runup_length: float = 0.0
@@ -509,6 +549,9 @@ static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team
 	var contact_x: float = team_side * (COURT_HALF_LENGTH - SERVICE_LINE_BUFFER)
 	var contact_z: float = clamp(serve_target.z * 0.25, -3.5, 3.5)
 	var contact_position := Vector3(contact_x, 0.0, contact_z)
+	if outcome != null and outcome.metadata.has("flight_origin"):
+		var origin: Vector3 = _vector3_from_metadata(outcome.metadata["flight_origin"], contact_position)
+		contact_position = Vector3(origin.x, 0.0, origin.z)
 	var approach_direction := (Vector3(-team_side * COURT_HALF_LENGTH, 0.0, serve_target.z) - contact_position).normalized()
 	if approach_direction.length() <= 0.001:
 		approach_direction = Vector3(-team_side, 0.0, 0.0)
