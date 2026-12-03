@@ -591,7 +591,10 @@ func _setter_dumps(ctx: RallyState, setter: AthleteData, origin: Vector3) -> boo
 			var seen := Vector2(local.x + rng.randfn(0.0, misread), local.z + rng.randfn(0.0, misread))
 			nearest = minf(nearest, seen.distance_to(Vector2(spot_local.x, spot_local.z)))
 	var value: float = clampf(float(setter.dump) / 100.0, 0.0, 1.2) * tightness * clampf(nearest / DUMP_OPEN_SPACE, 0.0, 1.0)
-	return rng.randf() < DUMP_RATE * value
+	var dumps: bool = rng.randf() < DUMP_RATE * value
+	# M7b: the team's provider may call the dump (or call it off); the AI's roll comes first.
+	var called: Variant = _decide(ctx, "dump", ctx.team_with_ball, [true, false], dumps, setter)
+	return bool(called) if called is bool else dumps
 
 ## The dump itself: the setter's second contact is an attack hit, a tip over the net
 ## from where the pass arrived, judged with their `dump` rating.

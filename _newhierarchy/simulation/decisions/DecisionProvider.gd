@@ -22,10 +22,15 @@ extends RefCounted
 ##               (any subset; missing keys keep the AI's)
 ##   receiver:   an athlete key from the options, or "" to leave the ball
 ##   set_option: an index into the options ({"index", "attacker", "lane", "bucket"})
-##   attack:     a landing spot, Vector3 in the defenders' frame
-##   block:      an athlete key from the options (the blocker who reacts)
+##   dump:        true or false: whether a front-row setter dumps a tight pass (M3; asked
+##                only when the setter could, so rarely)
+##   attack_type: one of AttackAttempt.TYPES (M3)
+##   attack:      a landing spot, Vector3 in the defenders' frame
+##   block:       an athlete key from the options (the blocker who reacts)
 
-const KINDS: Array[String] = ["serve_plan", "receiver", "set_option", "attack", "block"]
+const KINDS: Array[String] = ["serve_plan", "receiver", "set_option", "dump", "attack_type", "attack", "block"]
+## Kinds asked only in some situations, so not in every stretch of play.
+const SITUATIONAL_KINDS: Array[String] = ["dump"]
 
 ## Called by the engine before each attempt at a rally (a resumed rally is a new attempt).
 func begin_rally() -> void:

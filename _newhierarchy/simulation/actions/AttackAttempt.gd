@@ -105,6 +105,11 @@ func resolve() -> AttackOutcome:
 	var aim: Dictionary = _best_spot(contact_local, contact.y, blockers, defenders)
 	var attack_type: String = forced_type if not forced_type.is_empty() \
 		else _choose_attack_type(contact_local, contact.y, set_difficulty, blockers, bool(aim["shadowed"]))
+	if forced_type.is_empty() and ctx.decide.is_valid():
+		# M7b: the attacking team's provider may call the attack type (the AI's draw first).
+		var called: Variant = ctx.decide.call(ctx, "attack_type", ctx.team_with_ball, TYPES.duplicate(), attack_type, actor)
+		if called is String and TYPES.has(called):
+			attack_type = called
 	var target: Vector3 = CourtGeometry.to_world(aim["spot"], defending_side)
 	var gravity_scale: float = SPIKE_GRAVITY_SCALE
 	var speed_scale: float = 1.0

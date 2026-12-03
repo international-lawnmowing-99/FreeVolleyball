@@ -35,7 +35,8 @@ func test_every_kind_of_choice_is_asked() -> void:
 	sim.set_decision_provider("a", recorder)
 	_play(sim, 60)
 	for kind in DecisionProvider.KINDS:
-		check(recorder.kinds.has(kind), "%s is asked" % kind)
+		if not DecisionProvider.SITUATIONAL_KINDS.has(kind):
+			check(recorder.kinds.has(kind), "%s is asked" % kind)
 	for request in recorder.requests:
 		check_eq(request["team"], "a", "only team a's provider is asked about team a")
 
@@ -146,3 +147,33 @@ func _team(team_name: String, seed_value: int) -> TeamData:
 	rng.seed = seed_value
 	team.populate_squad(rng, NAMES, NAMES)
 	return team
+
+func test_a_manager_can_call_the_attack_type_and_the_dump() -> void:
+	var sim := _sim(64)
+	var manager := ScriptedDecisionProvider.new(["attack_type"] as Array[String])
+	for _i in range(200):
+		manager.add_answer({"choice": AttackAttempt.TYPE_TIP})
+	sim.set_decision_provider("a", manager)
+	_play(sim, 30)
+	var tips := 0
+	var spikes := 0
+	for event in sim.timeline.of_type("spike"):
+		if str(event.team) == "a":
+			spikes += 1
+			if str(event.details.get("attack_type", "")) == AttackAttempt.TYPE_TIP:
+				tips += 1
+	check(spikes > 5 and tips == spikes, "every attack of team a is the called tip (%d of %d)" % [tips, spikes])
+	# The dump: a setter whose roll said no dumps when the manager says so.
+	var other := _sim(65)
+	var ctx := other._create_rally_context()
+	var data := ctx.team_with_ball_match_data
+	var setter: AthleteData = RoleResolver.setter_for(data)
+	setter.rotation_position = 2
+	setter.dump = 1.0
+	var caller := ScriptedDecisionProvider.new(["dump"] as Array[String])
+	for _i in range(10):
+		caller.add_answer({"choice": true})
+	data.decision_provider = caller
+	ctx.decide = other.rally_engine._decide
+	var origin := CourtGeometry.to_world(Vector3(0.3, ctx.rules.net_height + 0.2, -1.0), ctx.court_side_for(ctx.team_with_ball))
+	check(other.rally_engine._setter_dumps(ctx, setter, origin), "the manager's call wins over a poor dumper's roll")

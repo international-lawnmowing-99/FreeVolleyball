@@ -11,7 +11,7 @@ extends RefCounted
 ## ends, or `points_per_advance` points have been played, and returns the messages to send.
 
 ## The decision kinds a seated client answers (M7b's kinds).
-const ANSWERED_KINDS: Array[String] = ["serve_plan", "receiver", "set_option", "attack", "block"]
+const ANSWERED_KINDS: Array[String] = ["serve_plan", "receiver", "set_option", "dump", "attack_type", "attack", "block"]
 
 var code: String = ""
 var sim: MatchSimulation
