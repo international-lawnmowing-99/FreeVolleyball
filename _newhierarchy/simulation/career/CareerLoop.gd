@@ -527,14 +527,40 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	# so free agents are there for the squads to refill from).
 	var money_news := Economy.season_end(world, year, _finishes(outcomes), human_clubs, _rng)
 	_board_review(outcomes, year)
+	var transfers := Economy.ai_transfers(world, year + 1, human_clubs, _rng)
+	_transfer_news(transfers)
 	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs)
 	Economy.ensure_contracts(world, year + 1, _rng)
-	var emergency := Economy.emergency_signings(world, human_clubs, year + 1)
+	var emergency := Economy.emergency_signings(world, human_clubs, year + 1, _rng)
 	_news("year_end", "The athletes' year is done: %d retired, %d new." % [int(report.get("retired", 0)), int(report.get("entered", 0))], {})
 	for club_id in human_clubs:
 		for line in money_news.get(club_id, []) + emergency.get(club_id, []):
 			_news("finance", line, {"club": club_id})
 	_start_season(year + 1)
+
+## How many of the summer's AI transfers make the news: the biggest fees, and every one
+## in or out of a club in the human manager's league.
+const TRANSFER_HEADLINES := 5
+
+func _transfer_news(transfers: Array) -> void:
+	var watched := {}
+	for club_id in human_clubs:
+		var club := _club(club_id)
+		var league := Economy.league_of(world, club)
+		if league != null:
+			for other in league.clubs:
+				watched[other.id] = true
+	var lines: PackedStringArray = []
+	for index in range(transfers.size()):
+		var move: Dictionary = transfers[index]
+		var from: ClubData = move["from"]
+		var to: ClubData = move["to"]
+		if index < TRANSFER_HEADLINES or watched.has(from.id) or watched.has(to.id):
+			var athlete: AthleteData = move["athlete"]
+			lines.append("%s %s to %s from %s (%s)" % [athlete.first_name, athlete.last_name, to.name, from.name,
+				Economy.money(float(move["fee"]))])
+	if not lines.is_empty():
+		_news("transfers", "The summer's transfers (%d in all): %s." % [transfers.size(), "; ".join(lines)], {})
 
 ## club id -> [tier, rank, league size] from a finished season's league tables (E3's prize
 ## money).

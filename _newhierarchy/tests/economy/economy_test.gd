@@ -104,3 +104,36 @@ func _make_room() -> void:
 
 func _command(type: String, athlete: AthleteData, wage: float) -> Dictionary:
 	return {"type": type, "club": _club.id, "athlete": athlete.athlete_id, "wage": wage, "seasons": 2}
+
+## E2: the AI clubs' summer market moves players up to better clubs, for a fee, and never
+## touches the human club.
+func test_ai_clubs_buy_from_weaker_clubs_in_the_summer() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	Economy.season_end(_world, 2026, {}, [_club.id], rng)
+	var before := {}
+	var money_before := 0.0
+	for club in _world.clubs:
+		before[club.id] = [club.balance, club.team.match_players.duplicate()]
+		money_before += club.balance
+	var transfers := Economy.ai_transfers(_world, 2027, [_club.id], rng)
+	check(transfers.size() > 3, "a few transfers (%d)" % transfers.size())
+	var squad_size: int = _world.generation_settings.squad_size
+	for move in transfers:
+		var athlete: AthleteData = move["athlete"]
+		var from: ClubData = move["from"]
+		var to: ClubData = move["to"]
+		check(to.team.match_players.has(athlete) and not from.team.match_players.has(athlete), "%s moved" % athlete.last_name)
+		check(to.reputation > from.reputation - Economy.AI_REPUTATION_SLACK - 0.0001, "to a club no smaller")
+		check(from.id != _club.id and to.id != _club.id, "never the human club")
+		check(float(move["fee"]) > 0.0, "for a fee")
+		check(to.team.match_players.size() <= squad_size, "the buyer's squad isn't over the limit")
+		check(from.team.match_players.size() >= Economy.MIN_SQUAD, "the seller can still field a squad")
+		check(athlete.contract_until >= 2027, "on a new contract")
+	var money_after := 0.0
+	for club in _world.clubs:
+		money_after += club.balance
+	check(money_after <= money_before + 1.0, "fees only move money between clubs (releases cost some)")
+	check_eq(_club.team.match_players, before[_club.id][1], "the human club's squad is untouched")
+	if transfers.size() > 1:
+		check(float(transfers[0]["fee"]) >= float(transfers[1]["fee"]), "biggest fee first")

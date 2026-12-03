@@ -34,9 +34,10 @@ const FEE_PER_WAGE_YEAR := 1.5
 ## Prize money for a top-league finish, as a share of the budget: first, falling evenly to
 ## nothing for last; lower tiers get half as much again per tier down.
 const PRIZE_SHARE_FOR_FIRST := 0.2
-## How far below the athlete's current club (in reputation, the mean overall of its best
-## seven) a club can be and still sign them.
-const REPUTATION_GAP_ACCEPTED := 8.0
+## How far below the athlete's current club in reputation (0..1, the club's best seven
+## against the world's strongest club) a club can be and still sign them. Was 8.0, as if
+## reputation were the overall itself, so it never held anyone back.
+const REPUTATION_GAP_ACCEPTED := 0.12
 ## What a club pays to release a player: this share of the wages left on their contract.
 const RELEASE_SHARE := 0.5
 ## Squads below this get the assistant's emergency signings at the season end.
@@ -221,13 +222,19 @@ static func season_end(world: SimulationWorldState, year: int, finishes: Diction
 			news[club.id] = lines
 	return news
 
-## After the athletes' year: the human clubs' squads are topped up to MIN_SQUAD by the
-## assistant with the best free agents they can afford (so a match can always be played).
-## Returns the human clubs' news lines.
-static func emergency_signings(world: SimulationWorldState, human_clubs: Array, year: int) -> Dictionary:
+## After the athletes' year: every squad below MIN_SQUAD (the human clubs' by their
+## assistant) is topped up with the best free agents it can afford, and when there are
+## none, with youngsters from the club's academy, so a match can always be played (a
+## small world's pool can run dry). Returns the human clubs' news lines.
+## The peak skill of an academy youngster called up because no free agent was left.
+const ACADEMY_CALL_UP_SKILL := 35.0
+const ACADEMY_CALL_UP_AGE := 18
+
+static func emergency_signings(world: SimulationWorldState, human_clubs: Array, year: int,
+		rng: RandomNumberGenerator = null) -> Dictionary:
 	var news := {}
 	for club in world.clubs:
-		if not human_clubs.has(club.id) or club.team.match_players.size() >= MIN_SQUAD:
+		if club.team.match_players.size() >= MIN_SQUAD:
 			continue
 		var free: Array = world.free_agent_players.duplicate()
 		free.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
@@ -237,9 +244,161 @@ static func emergency_signings(world: SimulationWorldState, human_clubs: Array, 
 				break
 			if sign_free_agent(world, club, athlete, wage_demand(athlete, year), 1, year) == "":
 				signed.append("%s %s" % [athlete.first_name, athlete.last_name])
+		var lines: Array = []
 		if not signed.is_empty():
-			news[club.id] = ["Your squad was short, so your assistant signed %s on one-season deals." % ", ".join(signed)]
+			lines.append("Your squad was short, so your assistant signed %s on one-season deals." % ", ".join(signed))
+		var called_up: Array = []
+		while club.team.match_players.size() < MIN_SQUAD and rng != null:
+			var athlete := AthleteGenerator.generate_entrant(rng, club.nation_id, ACADEMY_CALL_UP_SKILL, ACADEMY_CALL_UP_AGE,
+				world.first_names, world.last_names, year)
+			athlete.athlete_id = "%s-A%d-%02d" % [club.id, year, called_up.size() + 1]
+			world.players.append(athlete)
+			_join(club, athlete, wage_demand(athlete, year), year)
+			called_up.append("%s %s" % [athlete.first_name, athlete.last_name])
+		if not called_up.is_empty():
+			lines.append("With no free agents left, your assistant called up %s from the academy." % ", ".join(called_up))
+		if not lines.is_empty() and human_clubs.has(club.id):
+			news[club.id] = lines
 	return news
+
+## E2: the AI clubs' summer market. Each AI club, strongest first, may try to buy one
+## player who would beat its weakest starter by AI_UPGRADE, from a club no bigger than it
+## (AI_REPUTATION_SLACK) that hasn't sold this summer and isn't a human club; it pays the asking price
+## (Economy.buy) if that is at most AI_FEE_SHARE of its balance and the wage fits, making
+## room by releasing its weakest player if the squad is full (paying RELEASE_SHARE of the
+## wages left, as release() does). Sellers keep at least
+## MIN_SQUAD + 1. `year` is the season about to start. Returns every transfer as
+## {"athlete", "from", "to", "fee"}, biggest fee first.
+const AI_BUY_CHANCE := 0.5
+const AI_UPGRADE := 2.0
+## A player moves to a club at most this far below their own in reputation (a sideways
+## move for more playing time), or to any bigger one.
+const AI_REPUTATION_SLACK := 0.05
+const AI_FEE_SHARE := 0.5
+## How far above the buyer's weakest starter (in overall) the search starts, and how many
+## players it looks at: better ones are out of reach anyway, and it keeps the window quick.
+const AI_SEARCH_BAND := 15.0
+const AI_SEARCH_LIMIT := 150
+
+static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Array, rng: RandomNumberGenerator) -> Array:
+	var squad_size := world.generation_settings.squad_size if world.generation_settings != null else 14
+	var club_by_athlete := {}
+	var market: Array = []
+	for club in world.clubs:
+		if human_clubs.has(club.id):
+			continue
+		for athlete in club.team.match_players:
+			club_by_athlete[athlete] = club
+			market.append(athlete)
+	var overall_of := {}
+	for athlete in market:
+		overall_of[athlete] = athlete.overall()
+	market.sort_custom(func(a: AthleteData, b: AthleteData) -> bool:
+		return float(overall_of[a]) > float(overall_of[b]) if overall_of[a] != overall_of[b] else a.athlete_id < b.athlete_id)
+	var buyers: Array = world.clubs.filter(func(club: ClubData) -> bool: return not human_clubs.has(club.id))
+	buyers.sort_custom(func(a: ClubData, b: ClubData) -> bool:
+		return a.reputation > b.reputation if a.reputation != b.reputation else a.id < b.id)
+	var sold := {}
+	var moved := {}
+	var core_of := {}
+	var changed := {}
+	# Each athlete's [wage demand, value], worked out the first time a buyer looks at them.
+	var demand_of := {}
+	var transfers: Array = []
+	for buyer: ClubData in buyers:
+		if rng.randf() >= AI_BUY_CHANCE or buyer.balance <= 0.0 or buyer.team.court_players.is_empty():
+			continue
+		var weakest := INF
+		for starter in buyer.team.court_players:
+			weakest = minf(weakest, starter.overall())
+		var start := _first_at_most(market, overall_of, weakest + AI_SEARCH_BAND)
+		var limit := buyer.balance * AI_FEE_SHARE
+		# A full squad makes room by releasing its weakest player, whose wage frees up.
+		var worst: AthleteData = buyer.team.match_players.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
+			return a if a.overall() < low.overall() else low)
+		var full := buyer.team.match_players.size() >= squad_size
+		var room := wage_room(buyer) + (worst.wage if full else 0.0)
+		var looked := 0
+		for index in range(start, market.size()):
+			var athlete: AthleteData = market[index]
+			if float(overall_of[athlete]) < weakest + AI_UPGRADE or looked >= AI_SEARCH_LIMIT:
+				break
+			if moved.has(athlete):
+				continue
+			looked += 1
+			var seller: ClubData = club_by_athlete[athlete]
+			if seller == buyer or sold.has(seller.id) or seller.reputation > buyer.reputation + AI_REPUTATION_SLACK \
+					or seller.team.match_players.size() <= MIN_SQUAD + 1:
+				continue
+			if not demand_of.has(athlete):
+				demand_of[athlete] = [wage_demand(athlete, year), value(athlete, year)]
+			var wage: float = demand_of[athlete][0]
+			if wage > room:
+				continue
+			var fee: float = demand_of[athlete][1]
+			if fee > limit:
+				continue
+			if not core_of.has(seller):
+				var best: Array = seller.team.match_players.duplicate()
+				best.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
+				core_of[seller] = best.slice(0, 6)
+			if (core_of[seller] as Array).has(athlete):
+				fee *= 2.0
+				if fee > limit:
+					continue
+			if not _ai_may_sign(world, buyer, athlete, worst if full else null):
+				continue
+			# The moves are made by hand rather than through release() and buy(), so the
+			# lineups are picked once per club at the end instead of at every move (P2).
+			if full:
+				buyer.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
+				buyer.team.match_players.erase(worst)
+				worst.wage = 0.0
+				worst.contract_until = 0
+				world.free_agent_players.append(worst)
+			seller.team.match_players.erase(athlete)
+			seller.balance += fee
+			buyer.balance -= fee
+			athlete.wage = wage
+			athlete.contract_until = year + rng.randi_range(1, 3) - 1
+			buyer.team.match_players.append(athlete)
+			club_by_athlete[athlete] = buyer
+			changed[buyer] = true
+			changed[seller] = true
+			sold[seller.id] = true
+			moved[athlete] = true
+			core_of.erase(seller)
+			core_of.erase(buyer)
+			transfers.append({"athlete": athlete, "from": seller, "to": buyer, "fee": fee})
+			break
+	for club in changed:
+		if (club as ClubData).team.match_players.size() >= 6:
+			(club as ClubData).team.select_starting_lineup()
+	transfers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["fee"]) > float(b["fee"]))
+	return transfers
+
+## Whether an AI club's league lets it sign `athlete` (the market checks the rest of
+## signing_problem itself): the foreign-player cap, counting `leaving` out.
+static func _ai_may_sign(world: SimulationWorldState, club: ClubData, athlete: AthleteData, leaving: AthleteData) -> bool:
+	var league := league_of(world, club)
+	if league != null and league.foreign_player_cap > 0 and athlete.nationality_id != club.nation_id:
+		var foreign := club.team.match_players.filter(func(a: AthleteData) -> bool:
+			return a != leaving and a.nationality_id != club.nation_id).size()
+		if foreign >= league.foreign_player_cap:
+			return false
+	return true
+
+## The first index in `market` (sorted best first) whose overall is at most `ceiling`.
+static func _first_at_most(market: Array, overall_of: Dictionary, ceiling: float) -> int:
+	var low := 0
+	var high := market.size()
+	while low < high:
+		var middle := (low + high) / 2
+		if float(overall_of[market[middle]]) > ceiling:
+			low = middle + 1
+		else:
+			high = middle
+	return low
 
 static func prize_money(club: ClubData, finish: Array) -> float:
 	if finish.size() < 3:
