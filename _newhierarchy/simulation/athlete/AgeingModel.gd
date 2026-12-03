@@ -10,7 +10,10 @@ extends RefCounted
 ##   then declines from 28 at a rate that rises every year;
 ## - **technical** (the skills): grows towards the athlete's `potential` until 27, holds,
 ##   then declines slowly from 30;
-## - **game read** (`gameRead`): keeps growing until 31 and declines last, from 33.
+## - **game read** (`gameRead`): the only attribute that never declines. It is
+##   experience, so it follows the athlete's *training age* (`training_age`, years of
+##   serious training and play) rather than their chronological age: it grows fastest in
+##   the first years of training and keeps growing, ever more slowly, for a whole career.
 ##
 ## Growth is driven by `potential` (an `overall()` ceiling from F4): each year until 27
 ## the athlete closes a share of the gap between `overall()` and `potential`, with
@@ -23,8 +26,6 @@ const PHYSICAL_GROWTH_END := 24
 const PHYSICAL_DECLINE_START := 28
 const TECHNICAL_GROWTH_END := 27
 const TECHNICAL_DECLINE_START := 30
-const READ_GROWTH_END := 31
-const READ_DECLINE_START := 33
 
 ## Fraction lost in the first year of decline, and how much that fraction grows each
 ## later year (so a 34-year-old loses physical attributes faster than a 29-year-old).
@@ -32,8 +33,6 @@ const PHYSICAL_DECLINE_FIRST := 0.005
 const PHYSICAL_DECLINE_STEP := 0.003
 const TECHNICAL_DECLINE_FIRST := 0.004
 const TECHNICAL_DECLINE_STEP := 0.003
-const READ_DECLINE_FIRST := 0.004
-const READ_DECLINE_STEP := 0.003
 
 ## Of each year's growth in `overall()` while physical growth lasts, the share that comes
 ## from a higher jump (each centimetre of reach is worth 0.1 overall). The rest is skill.
@@ -41,7 +40,11 @@ const JUMP_SHARE_OF_GROWTH := 0.25
 ## Yearly gains while the groups grow that `potential` doesn't cover.
 const SPEED_GROWTH_PER_YEAR := 0.05
 const STAMINA_GROWTH_PER_YEAR := 0.01
-const READ_GROWTH_PER_YEAR := 0.03
+## Game read after `t` years of training is READ_SCALE × ln(1 + t / READ_EARLY_YEARS)
+## above where it started (`read_from_training`): about 0.07 in the first year, 0.03 a
+## year by ten years in and 0.01 a year by twenty-five.
+const READ_SCALE := 0.3
+const READ_EARLY_YEARS := 4.0
 ## Year-to-year noise on growth and decline (multiplier range).
 const NOISE_LOW := 0.6
 const NOISE_HIGH := 1.4
@@ -70,12 +73,15 @@ static func physical_decline(age: int) -> float:
 static func technical_decline(age: int) -> float:
 	return decline_rate(TECHNICAL_DECLINE_FIRST, TECHNICAL_DECLINE_STEP, TECHNICAL_DECLINE_START, age)
 
-static func read_decline(age: int) -> float:
-	return decline_rate(READ_DECLINE_FIRST, READ_DECLINE_STEP, READ_DECLINE_START, age)
+## Game read gained from `years` of training (training age), before noise.
+static func read_from_training(years: float) -> float:
+	return READ_SCALE * log(1.0 + maxf(years, 0.0) / READ_EARLY_YEARS)
 
 static func _grow(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
-	if age < READ_GROWTH_END:
-		athlete.gameRead += READ_GROWTH_PER_YEAR * rng.randf_range(NOISE_LOW, NOISE_HIGH)
+	# A year's experience always adds something, however long the athlete has trained.
+	var read_gain := read_from_training(athlete.training_age + 1) - read_from_training(athlete.training_age)
+	athlete.gameRead += read_gain * rng.randf_range(NOISE_LOW, NOISE_HIGH)
+	athlete.training_age += 1
 	if age < PHYSICAL_GROWTH_END:
 		athlete.speed += SPEED_GROWTH_PER_YEAR * rng.randf_range(NOISE_LOW, NOISE_HIGH)
 		athlete.stamina = minf(athlete.stamina + STAMINA_GROWTH_PER_YEAR * rng.randf_range(NOISE_LOW, NOISE_HIGH), 1.0)
@@ -112,9 +118,6 @@ static func _decline(athlete: AthleteData, age: int, rng: RandomNumberGenerator)
 	if technical > 0.0:
 		for field in TECHNICAL_FIELDS:
 			athlete[field] = float(athlete[field]) * (1.0 - technical * rng.randf_range(NOISE_LOW, NOISE_HIGH))
-	var read := read_decline(age)
-	if read > 0.0:
-		athlete.gameRead *= 1.0 - read * rng.randf_range(NOISE_LOW, NOISE_HIGH)
 
 ## Changes the jump and every reach height that includes it.
 static func _add_jump(athlete: AthleteData, metres: float) -> void:

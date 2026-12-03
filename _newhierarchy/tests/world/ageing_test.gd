@@ -1,8 +1,9 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
 ## A1: development curves. A cohort of 17-year-olds is aged year by year to 36; physical
-## attributes must peak before technical ones, game read last, everything declines by
-## the mid-thirties, and growth reaches but never passes potential.
+## attributes must peak before technical ones and decline by the mid-thirties, game read
+## must rise every year of a career (with training age, more slowly as it grows), and
+## growth reaches but never passes potential.
 
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const COHORT := 150
@@ -13,12 +14,10 @@ func test_groups_peak_in_order_and_decline() -> void:
 	var curves := _cohort_curves(3)
 	var jump_peak := _peak_age(curves["jump"])
 	var skill_peak := _peak_age(curves["skill"])
-	var read_peak := _peak_age(curves["read"])
 	check(jump_peak >= 23 and jump_peak <= 28, "jump peaks at 23–28 (got %d)" % jump_peak)
 	check(skill_peak >= 26 and skill_peak <= 31, "skills peak at 26–31 (got %d)" % skill_peak)
-	check(read_peak >= 30 and read_peak <= 34, "game read peaks at 30–34 (got %d)" % read_peak)
-	check(jump_peak < skill_peak and skill_peak < read_peak, "physical, then technical, then game read")
-	for key in ["jump", "skill", "read", "speed"]:
+	check(jump_peak < skill_peak, "physical, then technical")
+	for key in ["jump", "skill", "speed"]:
 		var curve: Dictionary = curves[key]
 		check(float(curve[LAST_AGE]) < float(curve[_peak_age(curve)]), "%s declines by %d" % [key, LAST_AGE])
 	# Decline speeds up: a 34-year-old loses more jump in a year than a 29-year-old.
@@ -40,6 +39,39 @@ func test_growth_reaches_but_never_passes_potential() -> void:
 	check(shortfall < 0.15 * headroom, "most of the headroom is used by %d (%.1f of %.1f left)" % [
 		AgeingModel.TECHNICAL_GROWTH_END, shortfall, headroom])
 
+func test_game_read_always_grows_with_training_age() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for start_age in [17, 30]:
+		var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, start_age)
+		var gains: Array[float] = []
+		for age in range(start_age, 39):
+			var before := athlete.gameRead
+			var training_before := athlete.training_age
+			AgeingModel.age_one_year(athlete, age, rng)
+			check(athlete.gameRead > before, "game read grows at %d" % age)
+			check_eq(athlete.training_age, training_before + 1, "a year more training")
+			gains.append(athlete.gameRead - before)
+		check(gains[-1] < gains[0], "growth slows as training age rises (from %d)" % start_age)
+	# Training age, not chronological age, sets the pace: a late starter learns faster.
+	var early := AthleteData.new()
+	early.training_age = 12
+	var late := AthleteData.new()
+	late.training_age = 2
+	check(AgeingModel.read_from_training(late.training_age + 1) - AgeingModel.read_from_training(late.training_age)
+		> AgeingModel.read_from_training(early.training_age + 1) - AgeingModel.read_from_training(early.training_age),
+		"two years in learns more than twelve years in")
+
+func test_generated_training_age_fits_the_age() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	for age in [17, 25, 35]:
+		for _i in range(20):
+			var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, age)
+			check(athlete.training_age >= age - AthleteGenerator.TRAINING_START_MAX_AGE
+				and athlete.training_age <= age - AthleteGenerator.TRAINING_START_MIN_AGE,
+				"training age %d at %d" % [athlete.training_age, age])
+
 func test_reach_heights_follow_the_jump() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2
@@ -53,7 +85,6 @@ func test_reach_heights_follow_the_jump() -> void:
 func test_no_decline_in_the_prime() -> void:
 	check_eq(AgeingModel.physical_decline(27), 0.0, "no physical decline at 27")
 	check_eq(AgeingModel.technical_decline(29), 0.0, "no technical decline at 29")
-	check_eq(AgeingModel.read_decline(32), 0.0, "no game-read decline at 32")
 	check(AgeingModel.physical_decline(28) > 0.0, "physical decline from 28")
 
 func test_ageing_is_repeatable() -> void:

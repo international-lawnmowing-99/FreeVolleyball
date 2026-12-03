@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Prints how a cohort of generated 17-year-olds develops to 37 under AgeingModel (A1):
-## mean jump, speed, stamina, technical skill, game read, overall and potential by age.
+## mean jump, speed, stamina, technical skill, game read, overall and potential by age
+## (game read follows training age, so it keeps rising).
 ##
 ##   godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd
 ##   godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500 --seed=3

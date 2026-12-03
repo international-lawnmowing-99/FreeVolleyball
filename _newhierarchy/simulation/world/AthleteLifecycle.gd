@@ -146,7 +146,7 @@ static func _drop_from_team(team: TeamData, leaving: Dictionary) -> bool:
 # --- Intake ---------------------------------------------------------------------
 
 static func _intake(world: SimulationWorldState, year: int, rng: RandomNumberGenerator, changed: Dictionary) -> int:
-	var scale := world.generation_settings.scale if world.generation_settings != null else 1.0
+	var scale := world.generation_settings.scale if world.generation_settings != null else WorldGenerationSettings.DEFAULT_SCALE
 	var squad_size := _squad_size(world)
 	var talent := TalentPoolModel.new()
 	var clubs_by_nation := _clubs_by_nation(world)

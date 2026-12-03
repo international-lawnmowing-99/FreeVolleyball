@@ -128,12 +128,13 @@ godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- 
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --rallies=20
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --no-players
 
-# generate a world and time it (W2–W5): the full world takes about 30 s
+# generate a world and time it (W2–W5): the default world (scale 0.1, ~20k athletes) takes
+# about 9 s; --scale=1 is the full world (~67k athletes, ~30 s)
 godot --headless -s res://_newhierarchy/tools/world/generate_world.gd -- --scale=0.3 --nations=BRA,ITA,USA
 
 # play a domestic season (C3): quick model by default; --detailed uses the full match sim
 godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --scale=0.3
-godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --human=ITA-C001   # the play policy, full world (~6.5 min)
+godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --human=ITA-C001   # the play policy, default world
 # refit the quick match model (M11) to the detailed engine after balance changes
 godot --headless -s res://_newhierarchy/tools/calibration/fit_quick_model.gd -- --matches=24
 godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --nations=VAT --scale=0.3 --detailed

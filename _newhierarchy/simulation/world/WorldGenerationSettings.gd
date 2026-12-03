@@ -1,11 +1,16 @@
 class_name WorldGenerationSettings
 extends RefCounted
 
-## What a new world generates (W2–W5). The full world is about 66,000 athletes and 4,700
-## clubs; `scale` and `nation_ids` make smaller worlds for tests and quick games.
+## What a new world generates (W2–W5). `scale` and `nation_ids` make smaller worlds for
+## tests and quick games.
+
+## The default scale: a tenth of the full talent pools, about 20,000 athletes and 1,350
+## clubs (most nations sit at the floor of one small league), to keep development and
+## testing quick. 1.0 is the full world, about 67,000 athletes and 4,400 clubs.
+const DEFAULT_SCALE := 0.1
 
 ## Multiplies every nation's talent pool size (never below one small league).
-var scale: float = 1.0
+var scale: float = DEFAULT_SCALE
 ## Only these nations (ids); empty for all.
 var nation_ids: Array[String] = []
 var squad_size: int = 14

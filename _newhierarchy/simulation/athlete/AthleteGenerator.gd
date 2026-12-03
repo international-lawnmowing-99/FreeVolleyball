@@ -21,6 +21,9 @@ const PYRAMID_MAX_AGE := 38
 const DEVELOPMENT_END_AGE := AgeingModel.TECHNICAL_GROWTH_END
 const HEADROOM_PER_YEAR_MIN := 0.5
 const HEADROOM_PER_YEAR_MAX := 2.0
+## Ages at which athletes start serious training (training age 0).
+const TRAINING_START_MIN_AGE := 10
+const TRAINING_START_MAX_AGE := 16
 ## Arm-length factor of the current placeholder model ("new new woman").
 const ARM_FACTOR_SPIKE := 1.25
 const ARM_FACTOR_BLOCK := 1.2
@@ -103,8 +106,10 @@ static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[Stri
 
 	var age := MIN_AGE + rng.randi() % AGE_SPREAD if fixed_age < 0 else fixed_age
 	stats.stamina = rng.randf()
-	stats.gameRead = maxf(skill / 50.0 + rng.randf() / 2.0 * age / float(MIN_AGE + AGE_SPREAD), 0.0)
 	_add_f4_traits(stats, age, as_of_year)
+	# Game read: a base from skill, plus what the years of training have taught (A1).
+	var experience := (0.5 + rng.randf()) * AgeingModel.read_from_training(stats.training_age)
+	stats.gameRead = maxf(skill / 50.0 + experience, 0.0)
 	return stats
 
 ## Birth date, potential and hidden traits (F4). They come from an RNG seeded by the
@@ -120,6 +125,7 @@ static func _add_f4_traits(athlete: AthleteData, age: int, as_of_year: int) -> v
 	athlete.potential = athlete.overall() \
 			+ years_left * traits.randf_range(HEADROOM_PER_YEAR_MIN, HEADROOM_PER_YEAR_MAX)
 	athlete.temperament = clampf(traits.randfn(0.5, 0.15), 0.0, 1.0)
+	athlete.training_age = maxi(age - traits.randi_range(TRAINING_START_MIN_AGE, TRAINING_START_MAX_AGE), 0)
 
 static func _sum_of(rng: RandomNumberGenerator, rolls: int, low: float, high: float) -> float:
 	var total := 0.0
