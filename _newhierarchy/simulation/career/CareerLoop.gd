@@ -242,12 +242,26 @@ func has_match_day() -> bool:
 ## detailed human leagues it is played with the quick model and returns null. The match's seed comes from
 ## its game key, as every other match's does.
 func play_match_day() -> MatchSimulation:
-	var data := match_day()
-	if data.is_empty():
+	if match_day().is_empty():
 		return null
 	if not detailed_human_leagues:
 		# Previews and tests: the quick model, nothing to watch.
+		var data := match_day()
 		season.complete_awaiting(_play_for(season_year).call(data["home"], data["away"], data["key"]))
+		return null
+	var sim := begin_match_day(false)
+	sim.play_match()
+	finish_match_day(sim)
+	return sim
+
+## G5/R6: the human club's match, set up and not yet played (the match plan applied), for a
+## screen that plays it a rally at a time (`sim.play_point()`), gives the manager's
+## between-rally calls with `submit_match_command`, and hands it back to
+## `finish_match_day`. `watching` false leaves the calls to the manager's AI assistant.
+## Null without a match day or in quick-model careers.
+func begin_match_day(watching: bool = true) -> MatchSimulation:
+	var data := match_day()
+	if data.is_empty() or not detailed_human_leagues:
 		return null
 	var home := _club_team(data["home"])
 	var away := _club_team(data["away"])
@@ -256,6 +270,8 @@ func play_match_day() -> MatchSimulation:
 	var sim := MatchSimulation.new(home, away, match_seed, null, RulesProfile.for_gender(world.gender))
 	for slot in ["a", "b"]:
 		var club_id := str(data["home"] if slot == "a" else data["away"])
+		if not watching and human_clubs.has(club_id):
+			sim.assisted_slots.append(slot)
 		var server := str(first_servers.get(club_id, ""))
 		var six: Array[AthleteData] = sim.match_data_for_slot(slot).court_players
 		var offset := -1
@@ -267,12 +283,44 @@ func play_match_day() -> MatchSimulation:
 			for athlete in TeamMatchData.rotated(six, offset):
 				keys.append(MatchStatsRecorder.athlete_key(athlete))
 			sim.submit_command(MatchCommand.set_lineup(slot, keys, "manager's rotation"))
-	sim.play_match()
+	return sim
+
+## The slot ("a" or "b") of the human club in a match day's `sim`, or "".
+func human_slot(sim: MatchSimulation) -> String:
+	for slot in ["a", "b"]:
+		for club in world.clubs:
+			if club.team == sim.match_data_for_slot(slot).team and human_clubs.has(club.id):
+				return slot
+	return ""
+
+## A between-rally call from the match screen (seam 1): a MatchCommand as plain data
+## (`MatchCommand.to_dict()`'s shape), for the human club's own team only. Returns "" when
+## queued for the next rally, else why not.
+func submit_match_command(sim: MatchSimulation, command: Dictionary) -> String:
+	if sim == null or sim.match_over:
+		return "the match is over"
+	var slot := human_slot(sim)
+	if slot == "" or str(command.get("team", "")) != slot:
+		return "you can only coach your own team"
+	var parsed := MatchCommand.from_dict(command)
+	if parsed == null:
+		return "not a match command"
+	return sim.submit_command(parsed)
+
+## Ends a match day: any rallies left are played (the assistant takes over), and the
+## result goes into the season.
+func finish_match_day(sim: MatchSimulation) -> void:
+	if sim == null:
+		return
+	if not sim.match_over:
+		var slot := human_slot(sim)
+		if slot != "" and not sim.assisted_slots.has(slot):
+			sim.assisted_slots.append(slot)
+		sim.play_match()
 	var sets: Array = []
 	for set_score in sim.score.previous_set_scores:
 		sets.append(Vector2i(int(set_score[sim.team_a]), int(set_score[sim.team_b])))
 	season.complete_awaiting(sets)
-	return sim
 
 func _start_season(year: int) -> void:
 	season_year = year

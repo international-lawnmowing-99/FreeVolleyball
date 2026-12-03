@@ -86,3 +86,52 @@ func test_the_match_day_waits_to_be_played() -> void:
 	check_false(loop.has_match_day(), "nothing waits any more")
 	var table := loop.season.table(world.leagues_by_nation["VAT"][0].id)
 	check(table.any(func(row: Dictionary) -> bool: return str(row["team"]) == human and int(row["played"]) == 1), "the table counts it")
+
+func test_a_match_day_can_be_played_a_rally_at_a_time() -> void:
+	# R6's core: the screen plays points, the manager calls a timeout between them, and the
+	# finished match goes into the season.
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 64
+	SimulationDirector.new().generate_game_world(world, rng)
+	var human: String = world.leagues_by_nation["VAT"][0].clubs[0].id
+	var loop := CareerLoop.new()
+	loop.start(world, [human], 2026, 8)
+	loop.calendar.advance_until_stop(200)
+	check(loop.has_match_day(), "a match day")
+	var sim := loop.begin_match_day()
+	var slot := loop.human_slot(sim)
+	check(slot in ["a", "b"], "the human club is in it")
+	check(sim.assisted_slots.is_empty(), "watching: nobody coaches for the manager")
+	for _i in range(3):
+		sim.play_point()
+	var before := sim.timeline.events.size()
+	check_eq(loop.submit_match_command(sim, MatchCommand.timeout(slot).to_dict()), "", "the manager calls a timeout")
+	check(loop.submit_match_command(sim, MatchCommand.timeout(MatchSimulation.other_slot(slot)).to_dict()) != "",
+		"but not for the opponents")
+	sim.play_point()
+	check(sim.timeline.events.size() > before, "the timeline grows a rally at a time")
+	check(sim.match_events().any(func(e: Dictionary) -> bool: return e.get("type") == "timeout" and e.get("team") == slot),
+		"the timeout was taken")
+	loop.finish_match_day(sim)
+	check(sim.match_over, "finishing plays the rest")
+	check_false(loop.has_match_day(), "and the result is in the season")
+
+func test_an_unwatched_match_is_coached_by_the_assistant() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 65
+	SimulationDirector.new().generate_game_world(world, rng)
+	var human: String = world.leagues_by_nation["VAT"][0].clubs[0].id
+	var loop := CareerLoop.new()
+	loop.start(world, [human], 2026, 8)
+	loop.calendar.advance_until_stop(200)
+	var sim := loop.play_match_day()
+	var slot := loop.human_slot(sim)
+	check(sim.assisted_slots.has(slot), "the assistant coached")
+	check(sim.match_events().any(func(e: Dictionary) -> bool: return e.get("team") == slot and e.get("type") in ["timeout", "substitution"]),
+		"and made calls for the human club")

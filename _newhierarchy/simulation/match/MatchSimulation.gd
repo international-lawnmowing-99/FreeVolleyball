@@ -71,6 +71,9 @@ var last_decision_events: Array[Dictionary] = []
 ## force them with a large value; 0 turns them off).
 var sanction_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var sanction_scale: float = 1.0
+## Slots whose human manager isn't watching (G5: "continue" past their match): their AI
+## assistant makes the between-rally and set-break calls, as for an AI team.
+var assisted_slots: Array[String] = []
 ## Per team slot: {"minor": int, "delays": int, "improper": int, "members": {key: sanction}}.
 var sanction_records: Dictionary = {"a": {}, "b": {}}
 ## The member key a coach's sanctions are recorded under.
@@ -197,6 +200,11 @@ func submit_journal_for_next_rally(journal: Array) -> void:
 ## Every command that reached a decision point, applied or rejected, as plain data.
 func match_events() -> Array[Dictionary]:
 	return command_queue.events
+
+## Whether the AI makes `slot`'s between-rally calls: an AI team, or a human one whose
+## manager left it to their assistant.
+func _coached_by_ai(slot: String) -> bool:
+	return not match_data_for_slot(slot).team.is_human or assisted_slots.has(slot)
 
 func match_data_for_slot(slot: String) -> TeamMatchData:
 	return team_a_match_data if slot == "a" else team_b_match_data
@@ -540,7 +548,7 @@ func _run_decision_point() -> void:
 			_apply_pending(slot)
 	else:
 		for slot in _decision_order():
-			if not match_data_for_slot(slot).team.is_human:
+			if _coached_by_ai(slot):
 				command_queue.pending.append_array(point_break_stage.decide_commands(self, slot))
 			_apply_pending(slot)
 	_check_misconduct()
@@ -773,7 +781,7 @@ func _run_set_break() -> void:
 		if previous_six.is_empty():
 			previous_six = match_data.court_players.duplicate()
 		match_data.set_lineup(previous_six)
-		if not match_data.team.is_human:
+		if _coached_by_ai(slot):
 			command_queue.pending.append_array(set_review_stage.decide_set_commands(self, slot, previous_six))
 		_apply_pending(slot, set_types)
 		_replace_unavailable_starters(slot)
