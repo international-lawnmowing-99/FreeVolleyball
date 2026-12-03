@@ -134,3 +134,35 @@ func test_the_match_plan_sets_the_rotation_and_libero() -> void:
 	var replacements := sim.timeline.of_type("libero_replacement").filter(func(e: TimelineEvent) -> bool: return str(e.team) == slot)
 	check(not replacements.is_empty() and str(replacements[0].details.get("libero", "")) == MatchStatsRecorder.athlete_key(libero),
 		"and the chosen libero plays")
+
+func test_a_match_day_can_be_watched_live() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 96
+	SimulationDirector.new().generate_game_world(world, rng)
+	var club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
+	var loop := CareerLoop.new()
+	loop.start(world, [club.id], 2026, 7)
+	loop.continue_to_next_stop()
+	var hub := CareerHub.new()
+	hub.show_career(loop, club.id)
+	check(hub._live_button.visible, "a Watch live button on match day")
+	var key := str(loop.match_day()["key"])
+	hub.watch_live()
+	check(hub.live != null and hub.live.sim != null, "the match is set up, unplayed")
+	check_eq(hub.live.sim.rally_number, 0, "no rally yet")
+	hub.live.next_rally()
+	hub.live.next_rally()
+	check_eq(hub.live.sim.rally_number, 2, "a rally at a time")
+	hub.live.call_timeout()
+	hub.live.next_rally()
+	check(hub.live.sim.match_events().any(func(e: Dictionary) -> bool: return e.get("type") == "timeout" and e.get("team") == hub.live.slot),
+		"the manager's timeout was taken")
+	check_false(hub._live_button.visible, "no second way into the match while it is live")
+	hub.continue_career()
+	check(hub.live.sim.match_over, "continuing lets the assistant finish it")
+	check(hub.live.box_score.visible, "with the box score")
+	check(not loop.has_match_day() or str(loop.match_day()["key"]) != key, "and the result is in the season (on to the next)")
+	hub.free()

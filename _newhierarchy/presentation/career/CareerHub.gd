@@ -28,6 +28,9 @@ var _match_day: Label
 var _watch: Button
 var _replay: TimelinePlayer2D
 var _box_score: BoxScoreView
+var _live_button: Button
+## The live match day screen (R6), made when first used.
+var live: LiveMatchView
 ## The last match played from the match day screen, for watching.
 var last_match: MatchSimulation
 
@@ -85,6 +88,12 @@ func _init() -> void:
 	_match_day = _label("", 16, HIGHLIGHT)
 	_match_day.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_match_day)
+	_live_button = Button.new()
+	_live_button.text = "Watch live"
+	_live_button.tooltip_text = "Play the match a rally at a time, with timeouts and substitutions between rallies"
+	_live_button.custom_minimum_size = Vector2(160, 44)
+	_live_button.pressed.connect(watch_live)
+	footer.add_child(_live_button)
 	_watch = Button.new()
 	_watch.text = "Play and watch"
 	_watch.custom_minimum_size = Vector2(180, 44)
@@ -124,12 +133,31 @@ func play_and_watch() -> void:
 		_tabs.current_tab = _replay.get_parent().get_index()
 	refresh()
 
-## The "continue" button: on to the next stop, then redraw.
+## R6: opens the waiting match in the Live tab, to play a rally at a time.
+func watch_live() -> void:
+	if loop == null or not loop.has_match_day():
+		return
+	if live == null:
+		live = LiveMatchView.new()
+		live.name = "Live"
+		live.finished.connect(func(_sim: MatchSimulation) -> void: refresh())
+		_tabs.add_child(live)
+	if live.start(loop):
+		_tabs.current_tab = live.get_index()
+	refresh()
+
+## The "continue" button: on to the next stop, then redraw. A live match still going is
+## finished by the assistant first, so it isn't played twice.
 func continue_career() -> void:
 	if loop == null:
 		return
+	if _live_in_progress():
+		live.finish()
 	loop.continue_to_next_stop()
 	refresh()
+
+func _live_in_progress() -> bool:
+	return live != null and live.sim != null and not live.sim.match_over
 
 func refresh() -> void:
 	if loop == null:
@@ -139,11 +167,13 @@ func refresh() -> void:
 	_date.text = GameDate.describe(loop.current_day())
 	_next.text = _next_match_text()
 	var waiting := loop.match_day()
-	_watch.visible = not waiting.is_empty()
+	var watching_live := _live_in_progress()
+	_watch.visible = not waiting.is_empty() and not watching_live
+	_live_button.visible = not waiting.is_empty() and loop.detailed_human_leagues and not watching_live
 	_match_day.text = ""
 	if not waiting.is_empty():
 		var opponent: String = waiting["away"] if waiting["home"] == club_id else waiting["home"]
-		_match_day.text = "Match day: %s against %s (%s). Play and watch, or continue for the result." % [
+		_match_day.text = "Match day: %s against %s (%s). Watch it live, play and watch, or continue for the result." % [
 			"home" if waiting["home"] == club_id else "away", _club_name(opponent), waiting["competition"]]
 	for child in _inbox.get_children():
 		child.queue_free()

@@ -180,6 +180,8 @@ godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 # screenshot of it after a few presses of "continue"
 godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
+# the match day watched live (R6), 8 rallies in
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --screenshot=/tmp/live.png
 
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500

@@ -38,6 +38,12 @@ func set_timeline(timeline: MatchTimeline) -> void:
 	_learn_timeline()
 	refresh()
 
+## The timeline has new events (a live match's next rally, seam 6): learn them and redraw;
+## the clock carries on into them when played.
+func timeline_grew() -> void:
+	_learn_timeline()
+	refresh()
+
 func _process(delta: float) -> void:
 	if controller.playing:
 		controller.advance(delta)
