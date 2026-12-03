@@ -32,6 +32,10 @@ func _init(_log: SimulationEventLog = null) -> void:
 	player_condition = PlayerConditionStage.new(event_log)
 
 func generate_game_world(world: SimulationWorldState, rng: RandomNumberGenerator = null) -> void:
+	# The world plays the game the settings chose (men's or women's): the rules of every
+	# match read world.gender.
+	if world.generation_settings != null:
+		world.gender = world.generation_settings.gender
 	world_bootstrap.create_initial_world(world, rng)
 	national_programme.build_national_teams(world)
 

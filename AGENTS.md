@@ -183,6 +183,10 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --scre
 # the match day watched live (R6), 8 rallies in
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --screenshot=/tmp/live.png
 
+# the game's own screens (G1): the title screen, or the new-career screen after generating
+xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
+xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
+
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
 
@@ -203,7 +207,9 @@ godot --headless --editor --quit
   - share a seeded match between a file's tests by caching it in a member variable;
   - a file whose tests share nothing and each take seconds can declare
     `const PARALLEL_TESTS := true`, so each test runs in its own worker.
-- The main scene is `_newhierarchy/simulation/SimulationScene.tscn` (the debug harness).
+- The main scene is the game: `_newhierarchy/presentation/game/GameMain.tscn` (title screen, new
+  career, load, then the career hub; G1, 2026-12-04). The sim's debug harness is still
+  `_newhierarchy/simulation/SimulationScene.tscn`: open it in the editor and run it with F6.
 
 ## Working in this repo
 

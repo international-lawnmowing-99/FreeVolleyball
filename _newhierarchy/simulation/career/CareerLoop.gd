@@ -90,6 +90,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop._listen()
 	loop.season = LiveSeason.from_dict(data["season"], career_world, loop.calendar, loop._play_for(loop.season_year), false)
 	loop.season.on_result = loop._on_result
+	loop.season.parallel = loop.parallel_rounds
 	return loop
 
 ## Saves the world and this loop together (WorldSave) to a binary .res.
@@ -130,6 +131,9 @@ var command_journal: Array[Dictionary] = []
 ## G5: club id -> the athlete id who serves first in the club's matches ("" for the AI's
 ## choice of rotation).
 var first_servers: Dictionary = {}
+## P2: whether each round of the domestic season is played on worker threads (LiveSeason).
+## The results are the same either way.
+var parallel_rounds: bool = true
 ## G6: every season's domestic honours, oldest first: {"year", "nation", "league" (the top
 ## tier's champion), "cup"} per nation, for the champions screen.
 var honours: Array[Dictionary] = []
@@ -231,7 +235,7 @@ func current_day() -> int:
 func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
 	var before := inbox.size()
 	while has_match_day():
-		play_match_day()
+		play_match_day(false)
 	calendar.advance_until_stop(max_days)
 	return inbox.slice(before)
 
@@ -246,7 +250,9 @@ func has_match_day() -> bool:
 ## timeline, for watching); the result goes into the season (and the news). Without
 ## detailed human leagues it is played with the quick model and returns null. The match's seed comes from
 ## its game key, as every other match's does.
-func play_match_day() -> MatchSimulation:
+## `record` false skips the replay's per-touch detail (nobody is watching), which is
+## about twice as fast; the result and the box score are the same.
+func play_match_day(record: bool = true) -> MatchSimulation:
 	if match_day().is_empty():
 		return null
 	if not detailed_human_leagues:
@@ -255,6 +261,7 @@ func play_match_day() -> MatchSimulation:
 		season.complete_awaiting(_play_for(season_year).call(data["home"], data["away"], data["key"]))
 		return null
 	var sim := begin_match_day(false)
+	sim.record_detail = record
 	sim.play_match()
 	finish_match_day(sim)
 	return sim
@@ -334,6 +341,7 @@ func _start_season(year: int) -> void:
 	season.on_result = _on_result
 	season.attach(calendar)
 	season.hold_human_matches = hold_match_days
+	season.parallel = parallel_rounds
 	season.start(calendar, world, year, _play_for(year), human_clubs)
 	# The club competitions of the coming winter qualify from the season just finished
 	# (C4), and the national teams play from May to September of the season's second year.

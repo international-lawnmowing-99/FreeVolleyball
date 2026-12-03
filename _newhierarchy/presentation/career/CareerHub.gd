@@ -4,7 +4,10 @@ extends Control
 ## The management hub (G2): today's date and the human club, the inbox, the club's league
 ## table so far, its next match, and the "continue" button, which advances the career to
 ## its next stop (CareerLoop). It reads the loop and never changes the world itself: the
-## only thing it does is ask the loop to continue (AGENTS.md rule 4).
+## only thing it does is ask the loop to continue (AGENTS.md rule 4). Save writes the
+## career (CareerSaves, G1); Menu asks the game to go back to the title screen.
+
+signal menu_requested
 
 const BACKGROUND := Color(0.07, 0.08, 0.1)
 const PANEL := Color(0.12, 0.14, 0.18)
@@ -55,6 +58,15 @@ func _init() -> void:
 	header.add_child(_club)
 	_date = _label("", 18, HIGHLIGHT)
 	header.add_child(_date)
+	var save := Button.new()
+	save.text = "Save"
+	save.pressed.connect(save_career)
+	header.add_child(save)
+	var menu := Button.new()
+	menu.text = "Menu"
+	menu.tooltip_text = "Back to the title screen (save first)"
+	menu.pressed.connect(func() -> void: menu_requested.emit())
+	header.add_child(menu)
 	_next = _label("", 15, DIM)
 	column.add_child(_next)
 	var tabs := TabContainer.new()
@@ -113,6 +125,24 @@ func show_career(career: CareerLoop, human_club: String) -> void:
 	_squad.club_id = human_club
 	refresh()
 
+## Saves the career under the club's name (G1). A live match still going is finished by
+## the assistant first, so the save never holds half a match.
+func save_career() -> Error:
+	if loop == null or busy():
+		return ERR_BUSY if busy() else ERR_UNCONFIGURED
+	if _live_in_progress():
+		live.finish()
+	var club: ClubData = null
+	for each in loop.world.clubs:
+		if each.id == club_id:
+			club = each
+	var error := CareerSaves.save(loop, club_id, CareerSaves.name_for(club.name if club != null else club_id))
+	_match_day.text = "Saved." if error == OK else "Couldn't save (error %d)." % error
+	refresh()
+	if error == OK:
+		_match_day.text = "Saved."
+	return error
+
 ## G5: plays the waiting match in full and opens it in the Match tab to watch.
 func play_and_watch() -> void:
 	if loop == null or not loop.has_match_day():
@@ -149,12 +179,45 @@ func watch_live() -> void:
 ## The "continue" button: on to the next stop, then redraw. A live match still going is
 ## finished by the assistant first, so it isn't played twice.
 func continue_career() -> void:
-	if loop == null:
+	if loop == null or busy():
 		return
 	if _live_in_progress():
 		live.finish()
-	loop.continue_to_next_stop()
-	refresh()
+	if not threaded:
+		loop.continue_to_next_stop()
+		refresh()
+		return
+	# The round (and every other match in the world that day) is played on a thread, so the
+	# window stays responsive; nothing on screen reads the career until it is done.
+	_set_busy("Playing on to the next stop…")
+	_worker = Thread.new()
+	_worker.start(func() -> void: loop.continue_to_next_stop())
+
+## Whether "continue" runs on a thread (the game) or right away (tests and tools).
+var threaded: bool = false
+var _worker: Thread
+
+func busy() -> bool:
+	return _worker != null
+
+func _process(_delta: float) -> void:
+	if _worker != null and not _worker.is_alive():
+		_worker.wait_to_finish()
+		_worker = null
+		_set_busy("")
+		refresh()
+
+func _set_busy(message: String) -> void:
+	for button in [_continue, _watch, _live_button]:
+		button.disabled = message != ""
+	_tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE if message != "" else Control.MOUSE_FILTER_STOP
+	if message != "":
+		_match_day.text = message
+
+func _exit_tree() -> void:
+	if _worker != null:
+		_worker.wait_to_finish()
+		_worker = null
 
 func _live_in_progress() -> bool:
 	return live != null and live.sim != null and not live.sim.match_over

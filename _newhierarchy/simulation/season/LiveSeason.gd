@@ -154,7 +154,37 @@ func _on_match(event: Dictionary, _calendar_arg: Calendar) -> void:
 		# The manager's match waits for the match day (G5): played with play_awaiting().
 		awaiting.append(data)
 		return
-	_play_and_record(data, play.call(data["home"], data["away"], data["key"]))
+	var key := str(data["key"])
+	if parallel and not _prefetched.has(key):
+		_prefetch_slot(str(data["competition"]))
+	var sets: Array = _prefetched[key] if _prefetched.has(key) else play.call(data["home"], data["away"], key)
+	_prefetched.erase(key)
+	_play_and_record(data, sets)
+
+## Whether a round's matches are played together on the WorkerThreadPool (P2) when its
+## first one comes up. A round's clubs each play once, so the matches share no athletes;
+## each has its own seed, so the results are the same either way. The detailed matches of
+## the human club's league (decision 39) are what this speeds up.
+var parallel: bool = false
+## game key -> sets, for a round played ahead by `_prefetch_slot`.
+var _prefetched: Dictionary = {}
+
+## Plays every match of `competition_id`'s current round slot that isn't waiting for its
+## manager, together, keeping the results for their events.
+func _prefetch_slot(competition_id: String) -> void:
+	var running: CompetitionProgress = progress.get(competition_id)
+	if running == null:
+		return
+	var games: Array = []
+	for fixture in running.next_fixtures():
+		if hold_human_matches and (human_clubs.has(fixture["home"]) or human_clubs.has(fixture["away"])):
+			continue
+		games.append([fixture["home"], fixture["away"], fixture["key"]])
+	if games.size() < 2:
+		return
+	var ahead := CompetitionRunner.prefetched(play, games)
+	for game in games:
+		_prefetched[game[2]] = ahead.call(game[0], game[1], game[2])
 
 ## G5: when true, a human club's match isn't played when its day comes but waits in
 ## `awaiting` for the match day screen, which plays it (watched or not) and hands the result
