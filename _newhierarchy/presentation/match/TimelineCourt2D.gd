@@ -3,7 +3,7 @@ extends Control
 
 ## A top-down 2D court that draws one instant of a match (R2): the court and net, every
 ## player (team colour, liberos in yellow, a tick for facing, the actor of the current
-## event ringed), the ball with its shadow and height, and the ground track of the flight
+## event ringed), the ball over its ground position with its height, and the ground track of the flight
 ## it is on. It draws only what MatchPlaybackController.state_at() gives it (AGENTS.md
 ## rule 4), so it can be driven by any clock: the 2D player, a seek, a test.
 ##
@@ -161,13 +161,14 @@ func _draw_ball(scale: float) -> void:
 	if not ball is Vector3:
 		return
 	var at: Vector3 = ball
-	var ground := _to_canvas(at)
-	# The shadow sits on the floor; the ball is drawn larger the higher it is.
-	draw_circle(ground, BALL_RADIUS * scale, Color(0, 0, 0, 0.35))
+	# Drawn over its ground position, so it lines up with the players and the track (R2b);
+	# the height shows as size (up to 2.2 times at 6 m) and in the label, and a faint
+	# ring at the floor-level size keeps the ground spot readable when the ball is high.
+	var centre := _to_canvas(at)
 	var lift := clampf(at.y / 6.0, 0.0, 1.0)
-	var radius := BALL_RADIUS * scale * (1.0 + lift)
-	var centre := ground + Vector2(0.0, -at.y * scale * 0.25)
+	var radius := BALL_RADIUS * scale * (1.0 + 1.2 * lift)
 	draw_circle(centre, radius, BALL_COLOUR)
+	draw_arc(centre, BALL_RADIUS * scale, 0.0, TAU, 16, Color(0, 0, 0, 0.45), maxf(scale * 0.02, 1.0))
 	draw_arc(centre, radius, 0.0, TAU, 20, Color(0.3, 0.25, 0.1), maxf(scale * 0.03, 1.0))
 	var font := get_theme_default_font()
 	var font_size := int(clampf(scale * 0.33, 8.0, 13.0))
