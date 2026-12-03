@@ -51,7 +51,7 @@ func test_the_policy_details_only_the_human_league() -> void:
 	var detailed := SeasonRunner.detailed_play(world, 4)
 	var vat: Array = world.leagues_by_nation["VAT"][0].clubs
 	var ant: Array = world.leagues_by_nation["ANT"][0].clubs
-	check_eq(policy.call(vat[1].id, vat[2].id, "k1"), detailed.call(vat[1].id, vat[2].id, "k1"), "the human's league plays in detail")
+	check_eq(policy.call(vat[0].id, vat[1].id, "k1"), detailed.call(vat[0].id, vat[1].id, "k1"), "the human's league plays in detail")
 	check_eq(policy.call(ant[0].id, ant[1].id, "k2"), quick.call(ant[0].id, ant[1].id, "k2"), "other leagues are quick")
 	check_eq(policy.call(human_club.id, ant[0].id, "k3"), detailed.call(human_club.id, ant[0].id, "k3"), "the human's own cup matches in detail")
 

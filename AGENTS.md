@@ -134,8 +134,8 @@ godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 
 godot -s res://_newhierarchy/tools/replay/view_match.gd -- --seed=7
 godot -s res://_newhierarchy/tools/replay/view_match.gd -- --seed=7 --rallies=3 --at=21.6 --screenshot=/tmp/court.png
 
-# generate a world and time it (W2–W5): the default world (scale 0.1, ~20k athletes) takes
-# about 9 s; --scale=1 is the full world (~67k athletes, ~30 s)
+# generate a world and time it (W2–W5): the default world (scale 0.1, ~8,600 athletes) takes
+# about 4 s; --scale=1 is the full world (~67k athletes, ~30 s)
 godot --headless -s res://_newhierarchy/tools/world/generate_world.gd -- --scale=0.3 --nations=BRA,ITA,USA
 
 # play a domestic season (C3): quick model by default; --detailed uses the full match sim

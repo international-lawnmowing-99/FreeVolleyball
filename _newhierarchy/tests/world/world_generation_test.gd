@@ -30,7 +30,9 @@ func test_talent_pools_follow_population_and_culture() -> void:
 	var tiny := model.pool_for(catalogue.get_nation("VAT"))
 	check(int(big["size"]) > 10 * int(tiny["size"]), "bigger nations, bigger pools")
 	check(float(big["mean_skill"]) > float(tiny["mean_skill"]), "and stronger")
-	check(int(tiny["size"]) >= TalentPoolModel.MIN_SIZE and int(tiny["size"]) < TalentPoolModel.MIN_SIZE + 5, "everyone gets a small league")
+	check(int(tiny["size"]) >= TalentPoolModel.BASE_SIZE and int(tiny["size"]) < TalentPoolModel.BASE_SIZE + 5, "the full world gives everyone a small league")
+	var tiny_default := model.pool_for(catalogue.get_nation("VAT"), WorldGenerationSettings.DEFAULT_SCALE)
+	check_eq(int(tiny_default["size"]), TalentPoolModel.MIN_SIZE, "the default world gives the smallest a two-club league")
 	var keen := NationData.from_dict({"id": "X", "population": 5000000, "volleyball_culture": 0.9})
 	var indifferent := NationData.from_dict({"id": "Y", "population": 5000000, "volleyball_culture": 0.1})
 	check(float(model.pool_for(keen)["mean_skill"]) > float(model.pool_for(indifferent)["mean_skill"]), "culture makes players better")
@@ -40,7 +42,9 @@ func test_every_nation_has_a_league_and_a_national_team() -> void:
 		var leagues: Array = _world.leagues_by_nation.get(nation_id, [])
 		check(not leagues.is_empty(), "%s has a league" % nation_id)
 		if not leagues.is_empty():
-			check(leagues[0].clubs.size() >= 6, "%s's top tier has six clubs or more" % nation_id)
+			check(leagues[0].clubs.size() >= _world.generation_settings.min_teams_per_tier, "%s's top tier has at least two clubs" % nation_id)
+			for club in leagues[0].clubs:
+				check(club.team.match_players.size() >= 12, "%s can field a squad" % club.name)
 		var team: TeamData = _world.national_team_by_nation.get(nation_id)
 		check(team != null and team.match_players.size() == 14, "%s has a national squad of 14" % nation_id)
 		if team != null:
