@@ -164,3 +164,22 @@ func _overall_stats(athletes: Array) -> Array[float]:
 	for athlete in athletes:
 		squares += pow(athlete.overall() - mean, 2.0)
 	return [mean, maxf(sqrt(squares / athletes.size()), 1.0)]
+
+func test_each_year_end_adds_to_the_athletes_history() -> void:
+	# G3: the profile's attribute history.
+	var world := _world(5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var year := AthleteGenerator.REFERENCE_YEAR
+	var veteran: AthleteData = null
+	for athlete in world.players:
+		if athlete.age_on(GameDate.from_ymd(year, 12, 31)) == 24:
+			veteran = athlete
+			break
+	AthleteLifecycle.run_year(world, year + 1, rng)
+	AthleteLifecycle.run_year(world, year + 2, rng)
+	check_eq(veteran.history.size(), 2, "one entry a year end")
+	check_eq(int(veteran.history[0]["year"]), year, "for the year just ended")
+	check_eq(int(veteran.history[1]["age"]), int(veteran.history[0]["age"]) + 1, "a year older each time")
+	check(is_equal_approx(float(veteran.history[1]["serve"]), snappedf(veteran.serve, 0.01)), "the latest is today's rating")
+	check(SquadView.history_text(veteran).contains(str(year + 1)), "and the profile shows it")

@@ -59,6 +59,19 @@ class_name AthleteData
 ## Training age: whole years of serious training and play so far, as distinct from the
 ## athlete's chronological age. Game read grows with it (AgeingModel).
 @export var training_age: int = 0
+## G3: the athlete's ratings at each year end, oldest first, for the profile's history:
+## {"year", "age", "overall", and HISTORY_FIELDS}.
+@export var history: Array[Dictionary] = []
+
+## The ratings a year end records (G3).
+const HISTORY_FIELDS: Array[String] = ["serve", "reception", "set", "spike", "block", "game_read", "vertical_jump", "speed"]
+
+## Records this year end's ratings (`age` is the age just reached) for the history.
+func record_year(year: int, age: int) -> void:
+	var entry := {"year": year, "age": age, "overall": snappedf(overall(), 0.1)}
+	for field in HISTORY_FIELDS:
+		entry[field] = snappedf(float(get(field)), 0.01)
+	history.append(entry)
 
 # --- Hidden traits ----------------------------------------------------------
 

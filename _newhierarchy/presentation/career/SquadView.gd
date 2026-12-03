@@ -152,11 +152,24 @@ static func best_role(athlete: AthleteData) -> String:
 			best = role.display_name
 	return best
 
+const HISTORY_SHOWN := 6
+
 static func profile_text(athlete: AthleteData, day: int) -> String:
 	return "%s %s, %d, from %s. %.2f m tall, %.0f cm jump; reaches %.2f m spiking and %.2f m blocking. Speed %.1f, stamina %.0f %%, reads the game %.0f %%. Dump %.0f." % [
 		athlete.first_name, athlete.last_name, athlete.age_on(day), athlete.nationality_id, athlete.height,
 		athlete.vertical_jump * 100.0, athlete.spike_height, athlete.block_height, athlete.speed, athlete.stamina * 100.0,
-		athlete.game_read * 100.0, athlete.dump]
+		athlete.game_read * 100.0, athlete.dump] + history_text(athlete)
+
+## The last HISTORY_SHOWN year ends of the athlete's ratings (G3), newest first.
+static func history_text(athlete: AthleteData) -> String:
+	if athlete.history.is_empty():
+		return "\nNo history yet: it starts at the first year end."
+	var lines: PackedStringArray = ["\nYear  age  overall  serve  rec  set  spike  block"]
+	for index in range(athlete.history.size() - 1, maxi(athlete.history.size() - HISTORY_SHOWN, 0) - 1, -1):
+		var entry: Dictionary = athlete.history[index]
+		lines.append("%d  %d  %.1f  %.0f  %.0f  %.0f  %.0f  %.0f" % [int(entry["year"]), int(entry["age"]), float(entry["overall"]),
+			float(entry["serve"]), float(entry["reception"]), float(entry["set"]), float(entry["spike"]), float(entry["block"])])
+	return "\n".join(lines)
 
 func _on_selected() -> void:
 	var item := _list.get_selected()

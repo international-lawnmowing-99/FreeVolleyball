@@ -39,6 +39,7 @@ static func run_year(world: SimulationWorldState, year: int, rng: RandomNumberGe
 	for athlete in world.players:
 		ages[athlete] = athlete.age_on(previous_year_end)
 		AgeingModel.age_one_year(athlete, int(ages[athlete]), rng)
+		athlete.record_year(year - 1, int(ages[athlete]))
 	# Teams whose roster changed, so only they pick a new lineup.
 	var changed := {}
 	var retired := _retire(world, ages, rng, changed)
