@@ -28,7 +28,7 @@ func test_demands_come_from_behaviours() -> void:
 
 func test_fit_rewards_the_attributes_a_role_demands() -> void:
 	var tall_blocker := F.athlete("T", 1, {"block": 90.0, "block_height": 3.45, "spike_height": 3.5, "set": 20.0})
-	var playmaker := F.athlete("P", 1, {"set": 95.0, "game_read": 1.4, "block": 20.0, "block_height": 2.8})
+	var playmaker := F.athlete("P", 1, {"set": 95.0, "game_read": 0.7, "block": 20.0, "block_height": 2.8})
 	var middle := RoleTemplates.middle()
 	var setter := RoleTemplates.setter()
 	check(RoleFit.fit(tall_blocker, middle) > RoleFit.fit(playmaker, middle))

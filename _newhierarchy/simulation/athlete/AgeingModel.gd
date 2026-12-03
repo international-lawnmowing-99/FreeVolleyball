@@ -12,8 +12,9 @@ extends RefCounted
 ##   then declines slowly from 30;
 ## - **game read** (`game_read`): the only attribute that never declines. It is
 ##   experience, so it follows the athlete's *training age* (`training_age`, years of
-##   serious training and play) rather than their chronological age: it grows fastest in
-##   the first years of training and keeps growing, ever more slowly, for a whole career.
+##   serious training and play) rather than their chronological age. It is a level from
+##   0 to 1: each year of training closes a share of the gap to 1, so it grows fastest
+##   early on and keeps growing, ever more slowly, for a whole career without reaching 1.
 ##
 ## Growth is driven by `potential` (an `overall()` ceiling from F4): each year until 27
 ## the athlete closes a share of the gap between `overall()` and `potential`, with
@@ -40,11 +41,11 @@ const JUMP_SHARE_OF_GROWTH := 0.25
 ## Yearly gains while the groups grow that `potential` doesn't cover.
 const SPEED_GROWTH_PER_YEAR := 0.05
 const STAMINA_GROWTH_PER_YEAR := 0.01
-## Game read after `t` years of training is READ_SCALE × ln(1 + t / READ_EARLY_YEARS)
-## above where it started (`read_from_training`): about 0.07 in the first year, 0.03 a
-## year by ten years in and 0.01 a year by twenty-five.
-const READ_SCALE := 0.3
-const READ_EARLY_YEARS := 4.0
+## Each year of training closes 1 − e^(−1 / READ_LEARNING_YEARS) of the gap between game
+## read and 1 (about 3.3 %), so after `t` years the share closed is
+## `read_from_training(t)` = 1 − e^(−t / READ_LEARNING_YEARS): a third by 12 years, half
+## by 21, about 57 % by 25. Noise never takes a year past 1.
+const READ_LEARNING_YEARS := 30.0
 ## Year-to-year noise on growth and decline (multiplier range).
 const NOISE_LOW := 0.6
 const NOISE_HIGH := 1.4
@@ -73,14 +74,14 @@ static func physical_decline(age: int) -> float:
 static func technical_decline(age: int) -> float:
 	return decline_rate(TECHNICAL_DECLINE_FIRST, TECHNICAL_DECLINE_STEP, TECHNICAL_DECLINE_START, age)
 
-## Game read gained from `years` of training (training age), before noise.
+## The share of the gap to perfect game read (1) that `years` of training close, before noise.
 static func read_from_training(years: float) -> float:
-	return READ_SCALE * log(1.0 + maxf(years, 0.0) / READ_EARLY_YEARS)
+	return 1.0 - exp(-maxf(years, 0.0) / READ_LEARNING_YEARS)
 
 static func _grow(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
 	# A year's experience always adds something, however long the athlete has trained.
-	var read_gain := read_from_training(athlete.training_age + 1) - read_from_training(athlete.training_age)
-	athlete.game_read += read_gain * rng.randf_range(NOISE_LOW, NOISE_HIGH)
+	var share := read_from_training(1.0) * rng.randf_range(NOISE_LOW, NOISE_HIGH)
+	athlete.game_read += (1.0 - athlete.game_read) * share
 	athlete.training_age += 1
 	if age < PHYSICAL_GROWTH_END:
 		athlete.speed += SPEED_GROWTH_PER_YEAR * rng.randf_range(NOISE_LOW, NOISE_HIGH)

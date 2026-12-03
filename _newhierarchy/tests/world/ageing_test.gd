@@ -43,16 +43,22 @@ func test_game_read_always_grows_with_training_age() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
 	for start_age in [17, 30]:
-		var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, start_age)
-		var gains: Array[float] = []
-		for age in range(start_age, 39):
-			var before := athlete.game_read
-			var training_before := athlete.training_age
-			AgeingModel.age_one_year(athlete, age, rng)
-			check(athlete.game_read > before, "game read grows at %d" % age)
-			check_eq(athlete.training_age, training_before + 1, "a year more training")
-			gains.append(athlete.game_read - before)
-		check(gains[-1] < gains[0], "growth slows as training age rises (from %d)" % start_age)
+		var first_gains := 0.0
+		var last_gains := 0.0
+		for _i in range(40):
+			var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, start_age)
+			check(athlete.game_read >= 0.0 and athlete.game_read < 1.0, "generated game read in 0–1")
+			for age in range(start_age, 39):
+				var before := athlete.game_read
+				var training_before := athlete.training_age
+				AgeingModel.age_one_year(athlete, age, rng)
+				check(athlete.game_read > before and athlete.game_read < 1.0, "game read grows at %d and stays below 1" % age)
+				check_eq(athlete.training_age, training_before + 1, "a year more training")
+				if age == start_age:
+					first_gains += athlete.game_read - before
+				elif age == 38:
+					last_gains += athlete.game_read - before
+		check(last_gains < first_gains, "growth slows as training age rises (from %d)" % start_age)
 	# Training age, not chronological age, sets the pace: a late starter learns faster.
 	var early := AthleteData.new()
 	early.training_age = 12

@@ -99,7 +99,7 @@ static func stand_in_team(system: TeamSystem) -> TeamMatchData:
 		athlete.height = 1.9
 		athlete.vertical_jump = 0.8
 		athlete.speed = 6.5
-		athlete.game_read = 1.0
+		athlete.game_read = 0.5
 		six.append(athlete)
 	team.match_players = six
 	team.court_players = six.duplicate()

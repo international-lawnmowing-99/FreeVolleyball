@@ -28,7 +28,7 @@ const RECOVERING_HITTER_WEIGHT: float = 0.2
 ## How strongly the setter's choice follows the read chance to score.
 const SCORE_WEIGHT_EXPONENT: float = 1.5
 ## Misjudgement (as a log-scale noise on a read probability) for the worst reader;
-## the best reader (game_read 2+) reads with MIN_MISREAD.
+## the best reader (game_read 1) reads with MIN_MISREAD.
 const MAX_MISREAD: float = 0.8
 const MIN_MISREAD: float = 0.1
 ## The blockers' history of this setter counts as this many rallies of prior belief.
@@ -62,7 +62,7 @@ static func perceived(value: float, game_read: float, rng: RandomNumberGenerator
 	return value * exp(rng.randfn(0.0, misread_for(game_read)))
 
 static func misread_for(game_read: float) -> float:
-	var read: float = clampf(game_read / 2.0, 0.0, 1.0)
+	var read: float = clampf(game_read, 0.0, 1.0)
 	return lerpf(MAX_MISREAD, MIN_MISREAD, read)
 
 ## The best block reach (block_height) among `blockers`, or 0 with none.
@@ -101,7 +101,7 @@ static func blockers_by_lane(plan: Dictionary) -> Dictionary:
 static func setter_view(options: Array[Dictionary], setter: AthleteData, last_toucher: AthleteData,
 		lane_blockers: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var viewed: Array[Dictionary] = []
-	var setter_read: float = float(setter.game_read) if setter != null else 1.0
+	var setter_read: float = float(setter.game_read) if setter != null else 0.5
 	for option_variant in options:
 		var option: Dictionary = option_variant.duplicate(true)
 		if float(option.get("set_speed", 0.0)) > MAX_SET_SPEED:
@@ -247,7 +247,7 @@ static func _drop_off(plan: Dictionary, blocker_plan: Dictionary) -> void:
 ## blocker committed to another hitter reacts late.
 static func lateral_reach(athlete: AthleteData, set_time: float, committed_elsewhere: bool) -> float:
 	var height: float = float(athlete.height) if athlete.height > 0.0 else 1.9
-	var read: float = clampf(float(athlete.game_read) / 2.0, 0.0, 1.0)
+	var read: float = clampf(float(athlete.game_read), 0.0, 1.0)
 	var reaction: float = BLOCK_REACTION_BASE + BLOCK_REACTION_POOR_READER * (1.0 - read) + (COMMIT_DELAY if committed_elsewhere else 0.0)
 	var move_time: float = maxf(set_time - reaction - BLOCK_JUMP_TIME, 0.0)
 	return height * ARM_REACH_PER_HEIGHT + NET_MOVE_SPEED * move_time

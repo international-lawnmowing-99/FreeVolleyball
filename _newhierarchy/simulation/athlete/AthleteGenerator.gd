@@ -24,6 +24,8 @@ const HEADROOM_PER_YEAR_MAX := 2.0
 ## Ages at which athletes start serious training (training age 0).
 const TRAINING_START_MIN_AGE := 10
 const TRAINING_START_MAX_AGE := 16
+## Game read before any training: base skill / this (a typical 25 gives 0.125).
+const READ_PER_SKILL := 200.0
 ## Arm-length factor of the current placeholder model ("new new woman").
 const ARM_FACTOR_SPIKE := 1.25
 const ARM_FACTOR_BLOCK := 1.2
@@ -108,8 +110,9 @@ static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[Stri
 	stats.stamina = rng.randf()
 	_add_f4_traits(stats, age, as_of_year)
 	# Game read: a base from skill, plus what the years of training have taught (A1).
-	var experience := (0.5 + rng.randf()) * AgeingModel.read_from_training(stats.training_age)
-	stats.game_read = maxf(skill / 50.0 + experience, 0.0)
+	var base := clampf(skill / READ_PER_SKILL, 0.0, 0.5)
+	var closed := minf((0.5 + rng.randf()) * AgeingModel.read_from_training(stats.training_age), 0.95)
+	stats.game_read = base + (1.0 - base) * closed
 	return stats
 
 ## Birth date, potential and hidden traits (F4). They come from an RNG seeded by the

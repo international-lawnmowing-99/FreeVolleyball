@@ -30,7 +30,7 @@ static func athlete(name: String, rotation_position: int = 1, overrides: Diction
 	stats.vertical_jump = 0.8
 	stats.spike_height = 3.2
 	stats.block_height = 3.1
-	stats.game_read = 0.6
+	stats.game_read = 0.3
 	stats.stamina = 0.5
 	stats.rotation_position = rotation_position
 	# `AthleteData.set` is a rating that hides `Object.set()`, so write through an

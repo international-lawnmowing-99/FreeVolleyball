@@ -10,30 +10,30 @@ const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 func test_sets_faster_than_the_limit_are_out_of_reach() -> void:
 	var fast := _option("left", 3.2, 60.0, {"set_speed": 12.0})
 	var fine := _option("right", 3.2, 60.0, {"set_speed": 8.0})
-	var viewed := ThreatModel.setter_view([fast, fine] as Array[Dictionary], _athlete(1.5), null, {}, _rng(1))
+	var viewed := ThreatModel.setter_view([fast, fine] as Array[Dictionary], _athlete(0.75), null, {}, _rng(1))
 	check_eq(viewed.size(), 1, "the over-fast set is dropped")
 	check_eq(str(viewed[0]["attack_lane"]), "right", "the reachable one stays")
-	var only_fast := ThreatModel.setter_view([fast] as Array[Dictionary], _athlete(1.5), null, {}, _rng(1))
+	var only_fast := ThreatModel.setter_view([fast] as Array[Dictionary], _athlete(0.75), null, {}, _rng(1))
 	check_eq(only_fast.size(), 1, "with nothing settable the easiest option is kept rather than none")
 
 func test_a_hitter_still_recovering_from_the_first_contact_is_set_less() -> void:
-	var passer := _athlete(1.0)
+	var passer := _athlete(0.5)
 	var quick := _option("middle", 3.2, 60.0, {"attacker": passer, "set_time": 0.6})
-	var other := _option("left", 3.2, 60.0, {"attacker": _athlete(1.0), "set_time": 0.6})
+	var other := _option("left", 3.2, 60.0, {"attacker": _athlete(0.5), "set_time": 0.6})
 	var viewed := ThreatModel.setter_view([quick, other] as Array[Dictionary], null, passer, {}, _rng(2))
 	check(bool(viewed[0].get("hitter_recovering", false)), "marked as recovering")
 	check(float(viewed[0]["tendency_weight"]) < float(viewed[1]["tendency_weight"]), "and weighted down")
 
 func test_going_over_the_block_and_skill_raise_the_chance_to_score() -> void:
-	var short_blocker := _athlete(1.0, 3.0)
-	var tall_blocker := _athlete(1.0, 3.4)
+	var short_blocker := _athlete(0.5, 3.0)
+	var tall_blocker := _athlete(0.5, 3.4)
 	var option := _option("left", 3.3, 60.0)
 	check(ThreatModel.score_chance(option, [short_blocker]) > ThreatModel.score_chance(option, [tall_blocker]), "over a shorter block")
 	check(ThreatModel.score_chance(_option("left", 3.3, 90.0), [tall_blocker]) > ThreatModel.score_chance(option, [tall_blocker]), "a better hitter")
 	check(ThreatModel.score_chance(option, []) >= ThreatModel.score_chance(option, [short_blocker]), "no block at all is best")
 
 func test_better_readers_misread_less() -> void:
-	check(ThreatModel.misread_for(2.0) < ThreatModel.misread_for(0.5), "game_read narrows the read")
+	check(ThreatModel.misread_for(1.0) < ThreatModel.misread_for(0.25), "game_read narrows the read")
 
 # --- the blockers' view ---
 
@@ -55,9 +55,9 @@ func test_blockers_adapt_to_what_the_setter_has_done() -> void:
 	check(seen_left[0] / seen_left[1] > fresh[0] / fresh[1], "a setter who keeps going left is read as going left")
 
 func test_block_stacks_commits_and_drops_off() -> void:
-	var left_blocker := _athlete(1.0, 3.2)
-	var middle_blocker := _athlete(1.0, 3.2)
-	var right_blocker := _athlete(1.0, 3.2)
+	var left_blocker := _athlete(0.5, 3.2)
+	var middle_blocker := _athlete(0.5, 3.2)
+	var right_blocker := _athlete(0.5, 3.2)
 	var side := 1.0
 	var plan := _plan(side, [[left_blocker, 3.0], [middle_blocker, 0.0], [right_blocker, -3.0]])
 	var quick := _option("middle", 3.3, 90.0, {"role_bucket": "middle", "contact_position": CourtGeometry.to_world(Vector3(0.8, 3.3, 0.6), -side)})
@@ -75,12 +75,12 @@ func test_block_stacks_commits_and_drops_off() -> void:
 # --- reaching the ball ---
 
 func test_reach_grows_with_the_set_time_and_shrinks_when_committed_elsewhere() -> void:
-	var blocker := _athlete(1.5, 3.2)
+	var blocker := _athlete(0.75, 3.2)
 	check(ThreatModel.lateral_reach(blocker, 1.4, false) > ThreatModel.lateral_reach(blocker, 0.6, false), "a high set gives time to move")
 	check(ThreatModel.lateral_reach(blocker, 1.0, true) < ThreatModel.lateral_reach(blocker, 1.0, false), "a committed blocker is late")
 
 func test_a_blocker_is_judged_from_their_spot_not_out_reached_by_the_hitter() -> void:
-	var blocker := _athlete(1.5, 3.0)
+	var blocker := _athlete(0.75, 3.0)
 	var side := 1.0
 	var plan := _plan(side, [[blocker, 3.0]])
 	(plan["blockers"][0] as Dictionary)["start_position"] = CourtGeometry.to_world(Vector3(0.3, 0.0, 3.0), side)
@@ -143,7 +143,7 @@ func _athlete(game_read: float, block_height: float = 3.1) -> AthleteData:
 
 func _option(lane: String, contact_height: float, spike: float, extra: Dictionary = {}) -> Dictionary:
 	var option := {
-		"attacker": _athlete(1.0),
+		"attacker": _athlete(0.5),
 		"attack_lane": lane,
 		"contact_position": Vector3(0.8, contact_height, 0.0),
 		"spike_skill": spike,

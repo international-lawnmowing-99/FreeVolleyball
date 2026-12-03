@@ -37,8 +37,8 @@ const BACK_ROW_TAKEOFF_TOLERANCE: float = 0.02
 ## hang a match.
 const MAX_ATTACKS_PER_RALLY: int = 25
 ## How well a player reads where an incoming ball will land: the standard deviation of
-## their misjudgement, in metres, from LEAVE_READ_BEST (game_read 2+) to
-## LEAVE_READ_BEST + LEAVE_READ_SPREAD (game_read 0.4 or less).
+## their misjudgement, in metres, from LEAVE_READ_BEST (game_read 1) to
+## LEAVE_READ_BEST + LEAVE_READ_SPREAD (game_read 0.2 or less).
 const LEAVE_READ_BEST: float = 0.2
 const LEAVE_READ_SPREAD: float = 0.6
 
@@ -273,7 +273,7 @@ func _leaves_ball(ctx: RallyState, player: AthleteData) -> bool:
 	if flight.is_empty() or player == null or flight.get("sender_team") == ctx.team_with_ball:
 		return false
 	var landing: Dictionary = _flight_landing(flight)
-	var read: float = clampf(float(player.game_read) / 2.0, 0.2, 1.0)
+	var read: float = clampf(float(player.game_read), 0.2, 1.0)
 	var misjudgement: float = LEAVE_READ_BEST + LEAVE_READ_SPREAD * (1.0 - read)
 	# Drawn in the reader's own frame so both ends of the court judge alike.
 	var error_local := Vector3(rng.randfn(0.0, misjudgement), 0.0, rng.randfn(0.0, misjudgement))
@@ -1072,7 +1072,7 @@ func _blocking_read(plan: Dictionary) -> float:
 		if athlete != null:
 			total += float(athlete.game_read)
 			count += 1
-	return total / float(count) if count > 0 else 1.0
+	return total / float(count) if count > 0 else 0.5
 
 func _set_assessment_summary(ctx: RallyState) -> String:
 	if ctx.chosen_set_option.is_empty():

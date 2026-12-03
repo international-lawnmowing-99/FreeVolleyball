@@ -43,7 +43,7 @@ func test_the_best_setter_by_attributes_takes_the_setter_slot() -> void:
 	var star: AthleteData = team_data.match_players[7]
 	var untyped: Variant = star
 	untyped["set"] = 100.0
-	star.game_read = 1.5
+	star.game_read = 0.75
 	var lineup := team_data.team_strategy.lineup_strategy.select_starting_lineup(team_data.match_players)
 	check_eq(lineup.find(star), 0, "slot 0 is the 5-1's setter")
 

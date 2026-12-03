@@ -498,7 +498,7 @@ func _phase_readiness(athlete: AthleteData, phase: String, is_front_row: bool) -
 		"block":
 			primary_skill = float(athlete.block if is_front_row else athlete.reception)
 
-	return float(clamp(primary_skill / 100.0 * 0.65 + athlete.game_read * 0.2 + athlete.stamina * 0.15, 0.0, 1.0))
+	return float(clamp(primary_skill / 100.0 * 0.65 + athlete.game_read * 0.4 + athlete.stamina * 0.15, 0.0, 1.0))
 
 ## The name the replay shows for a player's job: "libero" for a designated libero, else
 ## the display name of their slot's role ("unknown" without one). `role_id` is the slot.

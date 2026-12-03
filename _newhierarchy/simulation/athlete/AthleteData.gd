@@ -47,7 +47,8 @@ class_name AthleteData
 @export var dump: float
 @export var spike: float
 @export var block: float
-## How well the athlete reads play (roughly 0–1.5; perception, composure).
+## How well the athlete reads play, 0–1 (perception, composure). Grows with training
+## age and never declines (AgeingModel); 1 is a perfect reader nobody reaches.
 @export var game_read: float
 
 # --- Development (A1) -------------------------------------------------------

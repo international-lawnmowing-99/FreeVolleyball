@@ -150,7 +150,7 @@ func _equalise(team: TeamData) -> void:
 		for field in [&"serve", &"reception", &"block", &"set", &"spike", &"dump"]:
 			athlete[field] = 60.0
 		athlete.stamina = 0.5
-		athlete.game_read = 0.8
+		athlete.game_read = 0.4
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()

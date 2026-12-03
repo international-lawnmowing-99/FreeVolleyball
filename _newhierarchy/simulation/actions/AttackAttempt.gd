@@ -175,7 +175,7 @@ static func error_factor_for(spike_skill: float, set_difficulty: float) -> float
 ## end line, in the defending team's frame so both ends of the court behave alike.
 func _landing_target(contact: Vector3, defending_side: float) -> Vector3:
 	var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, defending_side)
-	var misread: float = ThreatModel.misread_for(float(actor.game_read) if actor != null else 1.0) * READ_ERROR_METRES
+	var misread: float = ThreatModel.misread_for(float(actor.game_read) if actor != null else 0.5) * READ_ERROR_METRES
 	var blockers: Array = _seen_blockers(defending_side, misread)
 	var defenders: Array = _seen_defenders(defending_side, misread)
 	var best := Vector3(CourtGeometry.HALF_LENGTH - 2.0, 0.0, -contact_local.z)

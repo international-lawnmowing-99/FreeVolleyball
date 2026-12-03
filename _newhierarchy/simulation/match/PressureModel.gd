@@ -24,7 +24,7 @@ const MAX_PRESSURE_LOSS := 0.08
 ## Serving under pressure is the classic choke; it takes this much more.
 const SERVE_PRESSURE_FACTOR := 1.5
 ## Game reading at or above this counts as fully composed.
-const FULL_COMPOSURE_GAME_READ := 1.2
+const FULL_COMPOSURE_GAME_READ := 0.6
 
 const MOMENTUM_FREE_RUN := 2
 const MOMENTUM_PER_POINT := 0.005

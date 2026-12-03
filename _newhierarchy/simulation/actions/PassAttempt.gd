@@ -78,8 +78,8 @@ const AMPLE_READ_TIME: float = 1.0
 const READ_TIME_SPAN: float = 0.7
 ## Difficulty 0..1 as a rating on the skill scale (ratings are roughly 0-100).
 const DIFFICULTY_RATING_SCALE: float = 120.0
-## game_read (about 0.5-2.5) on the 0-100 skill scale.
-const READING_PER_GAME_READ: float = 45.0
+## game_read (0-1) on the 0-100 skill scale.
+const READING_PER_GAME_READ: float = 90.0
 ## Reaching the ball: delay before moving, then a lunge plus running.
 const REACTION_BASE: float = 0.2
 const REACTION_POOR_READER: float = 0.2
@@ -258,7 +258,7 @@ static func effective_skill(athlete: AthleteData, ball: Dictionary) -> float:
 ## Chance the player gets to the ball at all: after a reaction delay (longer for a poor
 ## reader or an unreadable ball) they can lunge LUNGE_REACH plus run part of their speed.
 static func touch_chance_for(athlete: AthleteData, ball: Dictionary, distance: float) -> float:
-	var read: float = clampf(float(athlete.game_read) / 2.0, 0.0, 1.0) if athlete != null else 0.5
+	var read: float = clampf(float(athlete.game_read), 0.0, 1.0) if athlete != null else 0.5
 	var readability: float = clampf(float(ball.get("readability", 1.0)), 0.0, 1.0)
 	var delay: float = REACTION_BASE + REACTION_POOR_READER * (1.0 - read) + REACTION_UNREADABLE * (1.0 - readability)
 	var move_time: float = maxf(float(ball.get("read_time", AMPLE_READ_TIME)) - delay, 0.0)

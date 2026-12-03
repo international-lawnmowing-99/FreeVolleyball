@@ -30,7 +30,7 @@ func test_a_court_athlete_without_a_slot_takes_the_free_slot_they_fit_best() -> 
 	var hands := F.at(tmd, 3)
 	var other := F.at(tmd, 1)
 	_set_rating(hands, 95.0)
-	hands.game_read = 1.4
+	hands.game_read = 0.7
 	_set_rating(other, 10.0)
 	tmd.role_slots.erase(hands)
 	tmd.role_slots.erase(other)

@@ -10,8 +10,8 @@ const TRIALS := 2000
 # --- the call model ---
 
 func test_a_serve_well_inside_one_area_needs_no_call() -> void:
-	var near := _receiver(1.0)
-	var far := _receiver(1.0)
+	var near := _receiver(0.5)
+	var far := _receiver(0.5)
 	var rng := _rng(1)
 	var state_before := rng.state
 	var call := ReceiverCall.resolve([_c(far, 3.0), _c(near, 0.5)], rng)
@@ -21,14 +21,14 @@ func test_a_serve_well_inside_one_area_needs_no_call() -> void:
 	check_eq(ReceiverCall.resolve([_c(near, 2.0)], rng)["taker"], near, "a single receiver takes it")
 
 func test_poor_readers_who_dont_talk_collide_and_leave_it() -> void:
-	var counts := _seam_counts(0.3, 0.0, 0.0)
+	var counts := _seam_counts(0.15, 0.0, 0.0)
 	check(counts[ReceiverCall.COLLISION] > 0, "some collisions: %s" % str(counts))
 	check(counts[ReceiverCall.BOTH_LEAVE] > 0, "some balls left by both: %s" % str(counts))
 	check(counts[ReceiverCall.CALLED] > counts[ReceiverCall.COLLISION], "most are still called: %s" % str(counts))
 
 func test_reading_and_communication_reduce_mix_ups() -> void:
-	var poor := _seam_counts(0.3, 0.0, 0.0)
-	var good := _seam_counts(2.0, 1.0, 1.0)
+	var poor := _seam_counts(0.15, 0.0, 0.0)
+	var good := _seam_counts(1.0, 1.0, 1.0)
 	var poor_mixups: int = poor[ReceiverCall.COLLISION] + poor[ReceiverCall.BOTH_LEAVE]
 	var good_mixups: int = good[ReceiverCall.COLLISION] + good[ReceiverCall.BOTH_LEAVE]
 	check(good_mixups < poor_mixups, "good readers who talk mix up less: %d vs %d" % [good_mixups, poor_mixups])
@@ -38,8 +38,8 @@ func test_reading_and_communication_reduce_mix_ups() -> void:
 	check(ReceiverCall.sort_chance(0.0, 1.0) > ReceiverCall.sort_chance(0.0, 0.0), "familiarity helps")
 
 func test_a_collision_makes_the_pass_harder_and_one_of_them_plays_it() -> void:
-	var a := _receiver(0.3)
-	var b := _receiver(0.3)
+	var a := _receiver(0.15)
+	var b := _receiver(0.15)
 	var rng := _rng(7)
 	for _i in range(TRIALS):
 		var call := ReceiverCall.resolve([_c(a, 1.0), _c(b, 1.1)], rng, 0.0, 0.0)
