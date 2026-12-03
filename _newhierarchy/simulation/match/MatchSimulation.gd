@@ -781,7 +781,8 @@ func _run_set_break() -> void:
 		if previous_six.is_empty():
 			previous_six = match_data.court_players.duplicate()
 		match_data.set_lineup(previous_six)
-		if _coached_by_ai(slot):
+		# An assistant leaves the manager's own starting lineup (the match plan) alone.
+		if _coached_by_ai(slot) and not (assisted_slots.has(slot) and current_set_number() == 1):
 			command_queue.pending.append_array(set_review_stage.decide_set_commands(self, slot, previous_six))
 		_apply_pending(slot, set_types)
 		_replace_unavailable_starters(slot)
