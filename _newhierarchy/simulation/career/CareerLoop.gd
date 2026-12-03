@@ -475,14 +475,21 @@ func _managers_review_squads() -> void:
 	var by_id := {}
 	for manager in world.managers:
 		by_id[manager.id] = manager
+	var pairs: Array = []
 	for club in world.clubs:
 		var manager: ManagerData = by_id.get(world.manager_of.get(club.id, ""))
 		if manager != null and not manager.is_human and not human_clubs.has(club.id):
-			manager.apply_to(club.team)
+			pairs.append([manager, club.team])
 	for nation_id in world.national_team_by_nation:
 		var manager: ManagerData = by_id.get(world.manager_of.get("national:%s" % nation_id, ""))
 		if manager != null and not manager.is_human:
-			manager.apply_to(world.national_team_by_nation[nation_id])
+			pairs.append([manager, world.national_team_by_nation[nation_id]])
+	# One set of system demands serves every choice (P2: building the systems and lineups
+	# afresh for each of a standard world's 1,600 teams took 7 s at the year's end; on the
+	# WorkerThreadPool the choices didn't run any faster).
+	var candidates := ManagerData.candidate_systems()
+	for pair in pairs:
+		(pair[0] as ManagerData).apply_to(pair[1] as TeamData, (pair[0] as ManagerData).choose_system(pair[1] as TeamData, candidates))
 
 func _on_result(data: Dictionary) -> void:
 	if not (human_clubs.has(data["home"]) or human_clubs.has(data["away"])):

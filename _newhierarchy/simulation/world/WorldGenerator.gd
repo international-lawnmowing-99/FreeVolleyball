@@ -88,11 +88,14 @@ static func select_national_team(nation: NationData, pool: Array, squad_size: in
 	# Each fit is computed once and the best few taken by scanning (A4 reselects every
 	# nation's team each year, so a sort per role over the whole pool was too slow).
 	var taken := {}
+	var pool_scores: Array[Dictionary] = []
+	for athlete in pool:
+		pool_scores.append(RoleFit.scores(athlete))
 	for role_id in counts:
-		var role := RoleTemplates.for_id(role_id)
+		var demands := RoleTemplates.for_id(role_id).attribute_demands()
 		var fits: Array[float] = []
-		for athlete in pool:
-			fits.append(-INF if taken.has(athlete) else RoleFit.fit(athlete, role))
+		for index in range(pool.size()):
+			fits.append(-INF if taken.has(pool[index]) else RoleFit.fit_scores(pool_scores[index], demands))
 		for _i in range(int(counts[role_id])):
 			var best := -1
 			for j in range(fits.size()):

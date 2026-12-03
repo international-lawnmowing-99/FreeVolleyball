@@ -89,27 +89,37 @@ const SYSTEM_PREFERENCE := 0.03
 ## The system this manager plays with `team`'s squad (E5): the one whose best lineup fits
 ## the squad better (RoleFit), leaning SYSTEM_PREFERENCE towards their preferred one. A
 ## manager who likes the 6-2 still plays a 5-1 without two setters good enough for it.
-func choose_system(team: TeamData) -> String:
-	var squad: Array[AthleteData] = []
-	squad.assign(team.match_players)
-	if squad.size() < 6:
+func choose_system(team: TeamData, systems: Dictionary = {}) -> String:
+	if team.match_players.size() < 6:
 		return preferred_system
+	if systems.is_empty():
+		systems = candidate_systems()
+	var athlete_scores: Array[Dictionary] = []
+	for athlete in team.match_players:
+		athlete_scores.append(RoleFit.scores(athlete))
 	var fits := {}
-	for system_id in ["five_one", "six_two"]:
-		var system: TeamSystem = RoleTemplates.six_two_system() if system_id == "six_two" else RoleTemplates.five_one_system()
-		system.initialise_default_roles()
-		var lineup := RoleFit.best_lineup(squad, system)
-		var total := 0.0
-		for slot in range(lineup.size()):
-			total += RoleFit.fit(lineup[slot], system.role_for_slot(slot))
-		fits[system_id] = total
+	for system_id in systems:
+		fits[system_id] = RoleFit.best_total(athlete_scores, systems[system_id])
 	var other := "five_one" if preferred_system == "six_two" else "six_two"
 	return other if float(fits[other]) > float(fits[preferred_system]) * (1.0 + SYSTEM_PREFERENCE) else preferred_system
 
-## Writes the tactical preferences into `team`'s strategy.
-func apply_to(team: TeamData) -> void:
+## The systems choose_system weighs, by id, as each slot's role demands
+## (RoleFit.slot_demands): worked out once, they serve every choice of a year end (P2).
+static func candidate_systems() -> Dictionary:
+	var systems := {}
+	for system_id in ["five_one", "six_two"]:
+		var system: TeamSystem = RoleTemplates.six_two_system() if system_id == "six_two" else RoleTemplates.five_one_system()
+		system.initialise_default_roles()
+		systems[system_id] = RoleFit.slot_demands(system)
+	return systems
+
+## Writes the tactical preferences into `team`'s strategy. `system_id` is choose_system's
+## answer when the caller has it already (worked out on a thread, P2).
+func apply_to(team: TeamData, system_id: String = "") -> void:
 	var strategy := team.team_strategy
-	strategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER if choose_system(team) == "six_two" \
+	if system_id == "":
+		system_id = choose_system(team)
+	strategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER if system_id == "six_two" \
 		else TeamStrategy.SetterSystem.ONE_SETTER
 	strategy.set_distribution_preference = set_distribution
 	strategy.prefer_front_court_sets = front_court_sets

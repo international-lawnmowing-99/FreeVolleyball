@@ -46,6 +46,30 @@ static func fit(athlete: AthleteData, role: PlayerRoleDefinition) -> float:
 		total += weight * attribute_score(athlete, key)
 	return total / total_weight if total_weight > 0.0 else 0.0
 
+## Every attribute's score (attribute_score), for fit_scores: callers that fit one athlete
+## to several roles look each attribute up once (P2).
+static func scores(athlete: AthleteData) -> Dictionary:
+	# Read field by field: looking each up by name (athlete.get) was most of the cost.
+	var values := {"serve": athlete.serve, "reception": athlete.reception, "set": athlete.set, "dump": athlete.dump,
+		"spike": athlete.spike, "block": athlete.block, "speed": athlete.speed, "height": athlete.height,
+		"vertical_jump": athlete.vertical_jump, "spike_height": athlete.spike_height, "block_height": athlete.block_height,
+		"game_read": athlete.game_read, "stamina": athlete.stamina}
+	var result := {}
+	for key in ATTRIBUTE_RANGES:
+		var span: Array = ATTRIBUTE_RANGES[key]
+		result[key] = clampf((float(values[key]) - float(span[0])) / (float(span[1]) - float(span[0])) * 100.0, 0.0, 100.0)
+	return result
+
+## fit() from an athlete's scores() and a role's demands.
+static func fit_scores(athlete_scores: Dictionary, demands: Dictionary) -> float:
+	var total_weight := 0.0
+	var total := 0.0
+	for key in demands:
+		var weight := float(demands[key])
+		total_weight += weight
+		total += weight * float(athlete_scores.get(key, 0.0))
+	return total / total_weight if total_weight > 0.0 else 0.0
+
 ## The athlete's fit for each slot of the system, slot 0 to 5.
 static func fits_for(athlete: AthleteData, system: TeamSystem) -> Array[float]:
 	var fits: Array[float] = []
@@ -61,16 +85,45 @@ static func best_lineup(athletes: Array[AthleteData], system: TeamSystem) -> Arr
 	var lineup: Array[AthleteData] = []
 	if athletes.size() < 6:
 		return lineup
-	var cost: Array = []
-	for slot in range(6):
-		var row: Array[float] = []
-		var role := system.role_for_slot(slot)
-		for athlete in athletes:
-			row.append(-fit(athlete, role))
-		cost.append(row)
-	for column in assign(cost):
+	for column in assign(_cost(_scores_of(athletes), slot_demands(system))):
 		lineup.append(athletes[column])
 	return lineup
+
+## The total fit of the best lineup (best_lineup's), from the athletes' scores() and each
+## slot's demands (slot_demands): for weighing systems without building lineups (P2).
+static func best_total(athlete_scores: Array[Dictionary], demands_by_slot: Array[Dictionary]) -> float:
+	if athlete_scores.size() < demands_by_slot.size():
+		return 0.0
+	var cost := _cost(athlete_scores, demands_by_slot)
+	var total := 0.0
+	var columns := assign(cost)
+	for row in range(columns.size()):
+		total -= float(cost[row][columns[row]])
+	return total
+
+## Each slot's role demands, slot 0 to 5 (an empty one for a slot with no role).
+static func slot_demands(system: TeamSystem) -> Array[Dictionary]:
+	var demands: Array[Dictionary] = []
+	for slot in range(6):
+		var role := system.role_for_slot(slot)
+		demands.append(role.attribute_demands() if role != null else {})
+	return demands
+
+## Each athlete's scores() ({} for a missing one): each attribute looked up once (P2).
+static func _scores_of(athletes: Array[AthleteData]) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for athlete in athletes:
+		result.append(scores(athlete) if athlete != null else {})
+	return result
+
+static func _cost(athlete_scores: Array[Dictionary], demands_by_slot: Array[Dictionary]) -> Array:
+	var cost: Array = []
+	for demands in demands_by_slot:
+		var row: Array[float] = []
+		for one in athlete_scores:
+			row.append(-fit_scores(one, demands))
+		cost.append(row)
+	return cost
 
 ## Minimum-cost assignment of every row to a distinct column (rows ≤ columns): returns
 ## the column for each row. O(rows² · columns).
