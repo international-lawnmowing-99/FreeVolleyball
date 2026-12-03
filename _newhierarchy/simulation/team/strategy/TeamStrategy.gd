@@ -149,6 +149,14 @@ var block_strategy: TeamBlockStrategy
 ## The dog shot (M3), a team tactic: the share of easy serves the receiver sends straight
 ## back over on the first contact instead of passing to the setter. 0 never.
 @export_range(0.0, 1.0) var dog_shot_rate: float = 0.0
+## Decision 40(a): how much of a lunge the setter takes on to reach the second ball: 0
+## sets only balls they get to on their feet, 1 dives for anything in reach. Beyond it the
+## fallback chain takes the ball.
+@export_range(0.0, 1.0) var setter_chase: float = 0.6
+## Decision 40(b): who takes the second ball when the setter can't, in order: "libero"
+## (the acting libero), "standing_setter" (the nearest other player who can set it on their
+## feet), "anyone" (whoever can play it). The chain always ends with a free ball over.
+@export var setter_fallback: Array[String] = ["libero", "standing_setter", "anyone"]
 @export var player_to_libero_serve = []
 @export var player_to_libero_receive = []
 

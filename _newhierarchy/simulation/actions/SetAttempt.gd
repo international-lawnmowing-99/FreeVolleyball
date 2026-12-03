@@ -22,6 +22,8 @@ const FOREARM_SET_SKILL_FACTOR: float = 0.75
 ## M6d: a libero in the front zone sometimes keeps the finger set anyway (the real rule
 ## allows it; only an attack completed above the net off it is a fault, 19.3.1.4). The
 ## chance rises with the libero's setting: first guesses for M10b.
+## The share of set skill lost at the full lunge (decision 40(a)).
+const LUNGE_PENALTY: float = 0.3
 const LIBERO_FINGER_SET_BASE: float = 0.1
 const LIBERO_FINGER_SET_PER_SKILL: float = 0.25
 
@@ -38,6 +40,8 @@ func resolve() -> SetOutcome:
 		technique = "overhand"
 		libero_finger_set = true
 	var set_skill: float = float(actor.set) * (FOREARM_SET_SKILL_FACTOR if technique == "forearm" else 1.0)
+	# A set played at the end of a lunge or a dive is a worse one (decision 40(a)).
+	set_skill *= 1.0 - LUNGE_PENALTY * float(ctx.second_ball.get("lunge", 0.0)) if ctx.second_ball.get("player") == actor else 1.0
 	var error_threshold: float = 0.0 if technique == "forearm" else 100.0 * pow((set_skill / 100.0 - 1.0), 8.0)
 	var perfect_threshold: float = 100.0 - 100.0 / (1.0 + pow(2.71828, -((set_skill / 100.0) - 0.5) / 0.1))
 	ctx.chosen_set_option["libero_front_zone_overhand_set"] = libero_finger_set

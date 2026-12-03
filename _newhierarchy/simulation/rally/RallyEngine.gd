@@ -67,6 +67,12 @@ const MAX_ATTACKS_PER_RALLY: int = 25
 ## LEAVE_READ_BEST + LEAVE_READ_SPREAD (game_read 0.2 or less).
 const LEAVE_READ_BEST: float = 0.2
 const LEAVE_READ_SPREAD: float = 0.6
+## Decision 40(b): a fallback player who needs more of a lunge than this plays the second
+## ball over as a free ball instead of setting; a free ball goes this far into the other
+## court, this far over the tape.
+const FREE_BALL_LUNGE: float = 0.75
+const FREE_BALL_DEPTH: float = 6.0
+const FREE_BALL_CLEARANCE: float = 1.5
 ## The dog shot (M3): the receiver attacks the serve on the first contact, a controlled
 ## shot from below the top of the net (legal: 13.2.4 forbids attacking a serve only from
 ## the front zone above the net). Tried only on a serve this easy or easier (PassAttempt
@@ -336,7 +342,8 @@ func _after_first_contact(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 	if playable:
 		ctx.last_pass_target = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
 		ctx.time_to_set_contact = float(outcome.metadata.get("projected_flight_time", 0.0))
-		_assess_set_phase(ctx)
+		ctx.second_ball = _choose_second_ball(ctx, outcome.actor)
+		_assess_set_phase(ctx, ctx.second_ball.get("player"))
 		ctx.time_to_set_contact = 0.0
 	_record_ball_touch(ctx, outcome, phase, ctx.team_with_ball, ctx.team_without_ball)
 	_log_action(ctx, label, outcome, ctx.team_with_ball)
@@ -559,6 +566,12 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	ctx.next_phase = SimEnums.Phase.Attack
 
 	var setter: AthleteData = ctx.strategy_for(ctx.team_with_ball).choose_setter(ctx.team_with_ball_match_data, rng)
+	var chosen: AthleteData = ctx.second_ball.get("player")
+	if chosen != null and chosen != ctx.last_toucher:
+		# Decision 40: who could get to it was settled when the pass was played.
+		if bool(ctx.second_ball.get("free_ball", false)):
+			return _play_free_ball(ctx, chosen)
+		setter = chosen
 	if setter != null and setter == ctx.last_toucher:
 		# The setter took the first ball, so someone else sets: the backup, else the best
 		# hands (their roles' set priorities, M5e). The set options were read for the usual
@@ -576,6 +589,7 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	var attempt := SetAttempt.new(setter, ctx, rng)
 
 	var outcome := attempt.resolve()
+	ctx.second_ball = {}
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "set", ctx.team_with_ball, ctx.team_without_ball)
@@ -1465,6 +1479,90 @@ func _reset_sideout_assessment(ctx: RallyState) -> void:
 	ctx.chosen_blocker = null
 	ctx.available_blockers.clear()
 	ctx.available_blocker_plans.clear()
+
+## Decision 40 (a, b): who plays the second ball. The setter takes it if they can get there
+## with no more of a lunge than the manager's `setter_chase`; otherwise the fallback chain
+## in the manager's order (the libero, the nearest player who can set it on their feet,
+## anyone who can play it), and whoever plays it from the end of a long lunge plays it over
+## as a free ball. Reach is judged from where each player stood when the pass was played,
+## over its flight (MovementModel). With nobody in reach, the nearest player dives for it
+## and plays it over.
+func _choose_second_ball(ctx: RallyState, first_contact: AthleteData) -> Dictionary:
+	var match_data: TeamMatchData = ctx.team_with_ball_match_data
+	var strategy: TeamStrategy = ctx.strategy_for(ctx.team_with_ball)
+	if match_data == null or strategy == null:
+		return {}
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var origin: Vector3 = ctx.last_pass_target
+	var time: float = ctx.time_to_set_contact
+	var lunge_of := func(athlete: AthleteData) -> float:
+		var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
+		var position: Vector3 = ctx.player_tracking_states[key]["position"] if ctx.player_tracking_states.has(key) \
+			else match_data.get_phase_position_for_player(athlete, "receive", side)
+		var distance := Vector2(position.x - origin.x, position.z - origin.z).length()
+		var on_feet: float = MovementModel.distance_in(athlete, time - MovementModel.reaction_time(athlete))
+		return (distance - on_feet) / MovementModel.LUNGE_REACH
+	var setter: AthleteData = strategy.choose_setter(match_data, rng, first_contact)
+	if setter != null and setter != first_contact:
+		var lunge: float = lunge_of.call(setter)
+		if lunge <= strategy.setter_chase:
+			return {"player": setter, "lunge": clampf(lunge, 0.0, 1.0), "free_ball": false}
+	var others: Array = []
+	for athlete in match_data.court_players:
+		if athlete != null and athlete != first_contact and athlete != setter:
+			others.append([athlete, float(lunge_of.call(athlete))])
+	others.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) < float(b[1]))
+	for step in strategy.setter_fallback:
+		for pair in others:
+			var athlete: AthleteData = pair[0]
+			var lunge: float = pair[1]
+			var fits: bool
+			match step:
+				"libero":
+					fits = match_data.is_libero(athlete) and lunge < 1.0
+				"standing_setter":
+					fits = not match_data.is_libero(athlete) and lunge <= 0.0
+				_:
+					fits = lunge < 1.0
+			if fits:
+				return {"player": athlete, "lunge": clampf(lunge, 0.0, 1.0), "free_ball": lunge > FREE_BALL_LUNGE}
+	if others.is_empty():
+		return {}
+	return {"player": others[0][0], "lunge": 1.0, "free_ball": true}
+
+## A second ball nobody can set (decision 40(b)): played high and soft into the middle of
+## the other court, which plays it as a free ball.
+func _play_free_ball(ctx: RallyState, player: AthleteData) -> RallyState:
+	_log_phase(ctx, "set", "Free ball over.", ctx.team_with_ball, player)
+	if _touch_fault(ctx, player, "set"):
+		return ctx
+	var origin: Vector3 = ctx.last_pass_target if ctx.last_pass_target != Vector3.ZERO else ctx.ball_position
+	var target: Vector3 = CourtGeometry.to_world(Vector3(FREE_BALL_DEPTH, 0.0, 0.0), ctx.court_side_for(ctx.team_without_ball))
+	var over := Vector3(0.0, ctx.rules.net_height + FREE_BALL_CLEARANCE, lerpf(origin.z, target.z, 0.5))
+	var velocity: Vector3 = BallFlight.velocity_through(origin, over, target, 1.0)
+	var flight: Dictionary = BallFlight.judge(origin, velocity, 1.0, ctx.rules.net_height, AttackAttempt.DIG_CONTACT_HEIGHT)
+	var outcome := AttemptOutcome.new()
+	outcome.actor = player
+	outcome.success = true
+	outcome.terminal = false
+	outcome.metadata["action"] = "set"
+	outcome.metadata["result"] = AttemptResults.SET_FREE_BALL_OVER
+	outcome.metadata["technique"] = "forearm"
+	outcome.metadata["gravity_scale"] = 1.0
+	outcome.metadata["projected_topspin"] = 1.0
+	outcome.metadata["projected_velocity"] = _serialise_vector3(velocity)
+	outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
+	outcome.metadata["projected_flight_time"] = float(flight["end_time"])
+	ctx.event_log.add(outcome)
+	ctx.second_ball = {}
+	# It counts towards the rally's safety cap like an attack, so free balls back and forth
+	# can't go on for ever.
+	ctx.attack_count += 1
+	_record_ball_touch(ctx, outcome, "set", ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, "FREE BALL", outcome, ctx.team_with_ball)
+	ctx.incoming_flight = _flight_from_record(origin, outcome, ctx.team_with_ball)
+	_send_over_as_free_ball(ctx)
+	return ctx
 
 ## M12 change 2: only hitters who can get to their approach in time are set. From where
 ## they stand now, a hitter needs to get to the run-up start and run up in one move, then

@@ -118,6 +118,7 @@ const TACTIC_RANGES := {
 	"set_distribution": [0.0, 1.0], "front_court_sets": [0.2, 2.5], "back_court_sets": [0.2, 2.5],
 	"middle_sets": [0.2, 2.5], "outside_sets": [0.2, 2.5], "block_commit": [0.3, 1.7],
 	"dog_shot": [0.0, 1.0],
+	"setter_chase": [0.0, 1.0],
 }
 const TACTIC_CHOICES := {
 	"preferred_system": ["five_one", "six_two"], "libero_style": LiberoPlan.STYLES,

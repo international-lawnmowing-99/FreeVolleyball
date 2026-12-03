@@ -254,6 +254,13 @@ static func _plan_receive_phase(
 			ctx.last_pass_target,
 			ctx.chosen_set_option
 		)
+		if athlete == ctx.second_ball.get("player"):
+			# Decision 40 with M12 change 1: whoever plays the second ball goes to where the
+			# pass is actually going, not to the planned setting window.
+			var pass_target: Vector3 = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
+			_apply_ground_plan(state, athlete, Vector3(pass_target.x, 0.0, pass_target.z), "receive", "chase_second_ball",
+				"free_ball_over" if bool(ctx.second_ball.get("free_ball", false)) else "set_the_ball", start_time, end_time)
+			return
 		var hitter_contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
 		if athlete == ctx.chosen_set_option.get("attacker", null) and hitter_contact != Vector3.ZERO:
 			# The chosen hitter's approach may start before the set (M12): planned backwards

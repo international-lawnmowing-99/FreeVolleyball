@@ -130,8 +130,18 @@ func test_an_unwatched_match_is_coached_by_the_assistant() -> void:
 	var loop := CareerLoop.new()
 	loop.start(world, [human], 2026, 8)
 	loop.calendar.advance_until_stop(200)
-	var sim := loop.play_match_day()
-	var slot := loop.human_slot(sim)
-	check(sim.assisted_slots.has(slot), "the assistant coached")
-	check(sim.match_events().any(func(e: Dictionary) -> bool: return e.get("team") == slot and e.get("type") in ["timeout", "substitution"]),
-		"and made calls for the human club")
+	# Over a few match days (any one match may need no calls).
+	var calls := 0
+	for _day in range(4):
+		if not loop.has_match_day():
+			loop.continue_to_next_stop()
+		var sim := loop.play_match_day()
+		if sim == null:
+			continue
+		var slot := loop.human_slot(sim)
+		check(sim.assisted_slots.has(slot), "the assistant coached")
+		calls += sim.match_events().filter(func(e: Dictionary) -> bool:
+			return e.get("team") == slot and e.get("type") in ["timeout", "substitution"]).size()
+		if calls > 0:
+			break
+	check(calls > 0, "and made calls for the human club")

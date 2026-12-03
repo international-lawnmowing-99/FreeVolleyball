@@ -11,6 +11,7 @@ const LABELS := {
 	"front_court_sets": "Front-court sets", "back_court_sets": "Back-row (pipe) sets",
 	"middle_sets": "Middle sets", "outside_sets": "Outside sets", "block_commit": "Block commitment (read … commit)",
 	"dog_shot": "Dog shot (attack easy serves on the first touch)",
+	"setter_chase": "Setter chases bad passes (on their feet … dives)",
 }
 
 var loop: CareerLoop

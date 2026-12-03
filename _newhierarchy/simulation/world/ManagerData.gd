@@ -38,6 +38,8 @@ var libero_count: int = 1
 ## How often the team sends an easy serve straight back over on the first contact (the
 ## dog shot, M3): 0 never, 1 whenever the serve allows it.
 var dog_shot: float = 0.0
+## How far the setter goes for a bad pass (decision 40(a), TeamStrategy.setter_chase).
+var setter_chase: float = 0.6
 
 # --- Strategic preferences (E5) ------------------------------------------------------------
 ## 0 trusts youth, 1 buys stars.
@@ -119,6 +121,7 @@ func apply_to(team: TeamData) -> void:
 	strategy.libero_style = libero_style
 	strategy.libero_count_preference = libero_count
 	strategy.dog_shot_rate = dog_shot
+	strategy.setter_chase = setter_chase
 	strategy.timeout_after_run = int(standing_orders.get("timeout_after_run", strategy.timeout_after_run))
 	strategy.rest_tired_below = float(standing_orders.get("rest_tired_below", strategy.rest_tired_below))
 	strategy.coach_temperament = temperament
@@ -139,7 +142,7 @@ func current_team(role: String = "club") -> String:
 
 const FIELDS: Array[String] = ["id", "name", "nation_id", "is_human", "owner_id", "reputation", "temperament",
 	"preferred_system", "set_distribution", "front_court_sets", "back_court_sets", "middle_sets", "outside_sets",
-	"block_commit", "setter_opposite_double_sub", "libero_style", "libero_count", "dog_shot", "youth_vs_stars", "rest_policy",
+	"block_commit", "setter_opposite_double_sub", "libero_style", "libero_count", "dog_shot", "setter_chase", "youth_vs_stars", "rest_policy",
 	"contract_style", "standing_orders", "history"]
 
 func to_dict() -> Dictionary:

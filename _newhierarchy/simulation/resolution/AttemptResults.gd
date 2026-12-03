@@ -32,6 +32,8 @@ const SET_PERFECT := "perfect"
 const SET_IMPERFECT_OWN_SIDE := "imperfect_own_side"
 const SET_IMPERFECT_OVER_NET := "imperfect_over_net"
 const SET_FAULT := "fault"
+## Nobody could set the second ball, so it was played over high and soft (decision 40(b)).
+const SET_FREE_BALL_OVER := "free_ball_over"
 
 # Spike
 const SPIKE_ERROR := "error"
@@ -89,7 +91,7 @@ const BY_ACTION := {
 	# serve the receiver can't get to is "not_reached" like a dig.
 	"receive": FIRST_CONTACT_RESULTS,
 	"dig": FIRST_CONTACT_RESULTS,
-	"set": [SET_PERFECT, SET_IMPERFECT_OWN_SIDE, SET_IMPERFECT_OVER_NET, SET_FAULT],
+	"set": [SET_PERFECT, SET_IMPERFECT_OWN_SIDE, SET_IMPERFECT_OVER_NET, SET_FAULT, SET_FREE_BALL_OVER],
 	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY],
 	"block": [BLOCK_NO_TOUCH, BLOCK_SNICK, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
 	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT, FAULT_POSITIONAL, FAULT_BACK_ROW_ATTACK, FAULT_LIBERO_SET_ATTACK, FAULT_SERVE_DELAY,

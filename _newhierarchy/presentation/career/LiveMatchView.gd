@@ -21,7 +21,7 @@ const HIGHLIGHT := Color(1.0, 0.82, 0.3)
 const TACTIC_NAMES := {
 	"block_commit_tendency": "Block commitment", "set_distribution_preference": "Feed the best hitter",
 	"prefer_front_court_sets": "Front-court sets", "prefer_back_court_sets": "Back-row sets",
-	"prefer_middle_sets": "Middle sets", "prefer_outside_sets": "Outside sets", "dog_shot_rate": "Dog shot",
+	"prefer_middle_sets": "Middle sets", "prefer_outside_sets": "Outside sets", "dog_shot_rate": "Dog shot", "setter_chase": "Setter chases",
 }
 
 var loop: CareerLoop
