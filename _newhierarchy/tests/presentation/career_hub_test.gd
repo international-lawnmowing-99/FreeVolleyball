@@ -33,3 +33,26 @@ func test_the_hub_shows_the_career_and_continues_it() -> void:
 	check(not profile.contains("temper") and not profile.contains("potential"), "hidden traits stay hidden")
 	check_eq(CompetitionsView.competition_name("vnl"), "Volleyball Nations League", "competition names")
 	hub.free()
+
+func test_tactics_go_through_the_career_as_a_command() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["ITA"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 92
+	SimulationDirector.new().generate_game_world(world, rng)
+	var club: ClubData = world.leagues_by_nation["ITA"][0].clubs[0]
+	var loop := CareerLoop.new()
+	loop.detailed_human_leagues = false
+	loop.start(world, [club.id], 2026, 3)
+	var view := TacticsView.new()
+	view.show_career(loop, club.id)
+	(view._sliders["block_commit"] as HSlider).value = 1.6
+	view.apply_tactics()
+	check_eq(view._status.text.begins_with("Applied"), true, "applied (%s)" % view._status.text)
+	check(is_equal_approx(club.team.team_strategy.block_commit_tendency, 1.6), "the team now commits on the block")
+	check_eq(loop.command_journal.size(), 1, "journaled")
+	check(loop.submit({"type": "tactics", "club": club.id, "values": {"block_commit": 9.0}}).contains("between"), "out of range is refused")
+	check(loop.submit({"type": "tactics", "club": world.clubs[1].id, "values": {}}).contains("don't manage"), "only your own club")
+	check(loop.submit({"type": "tactics", "club": club.id, "values": {"libero_style": "goalkeeper"}}) != "", "only real choices")
+	view.free()

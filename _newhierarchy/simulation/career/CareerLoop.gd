@@ -42,6 +42,9 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 	for club in world.clubs:
 		_club_names[club.id] = club.name
 		club.team.is_human = human_clubs.has(club.id)
+		var manager := _manager_for(club.id)
+		if manager != null and human_clubs.has(club.id):
+			manager.is_human = true
 	_start_day = GameDate.from_ymd(year, SEASON_START.x, SEASON_START.y)
 	calendar = Calendar.new(_start_day)
 	_listen()
@@ -61,7 +64,7 @@ func to_dict() -> Dictionary:
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "revealed": schedule.revealed.duplicate(true),
 		"schedule_competitions": schedule_competitions, "last_outcomes": _last_outcomes.duplicate(true),
-		"previous_outcomes": _previous_outcomes.duplicate(true)}
+		"previous_outcomes": _previous_outcomes.duplicate(true), "command_journal": command_journal.duplicate(true)}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
 static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> CareerLoop:
@@ -77,6 +80,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.inbox.assign((data["inbox"] as Array).duplicate(true))
 	loop._last_outcomes = (data["last_outcomes"] as Dictionary).duplicate(true)
 	loop._previous_outcomes = (data["previous_outcomes"] as Dictionary).duplicate(true)
+	loop.command_journal.assign(data.get("command_journal", []))
 	for club in career_world.clubs:
 		loop._club_names[club.id] = club.name
 	loop.calendar = Calendar.from_dict(data["calendar"])
@@ -110,6 +114,63 @@ func _listen() -> void:
 	calendar.on("season_end", _on_season_end)
 	calendar.on("international_competition", _on_international)
 	calendar.on("club_competition", _on_club_competition)
+
+## Tactics a human manager may set from the hub (G4), with their ranges: plain values
+## sent as a command (seam 1), checked here and applied to the manager, then the team.
+const TACTIC_RANGES := {
+	"set_distribution": [0.0, 1.0], "front_court_sets": [0.2, 2.5], "back_court_sets": [0.2, 2.5],
+	"middle_sets": [0.2, 2.5], "outside_sets": [0.2, 2.5], "block_commit": [0.3, 1.7],
+}
+const TACTIC_CHOICES := {
+	"preferred_system": ["five_one", "six_two"], "libero_style": LiberoPlan.STYLES,
+	"setter_opposite_double_sub": [true, false],
+}
+## Every command the career accepted, with the day it was given (seam 4: its logical
+## position), so a career can be audited or replayed.
+var command_journal: Array[Dictionary] = []
+
+## A command from the hub's screens: {"type": "tactics", "club": id, "values": {…}}.
+## Returns "" when applied, else why not. UI code never changes the world itself.
+func submit(command: Dictionary) -> String:
+	match str(command.get("type", "")):
+		"tactics":
+			var club_id := str(command.get("club", ""))
+			if not human_clubs.has(club_id):
+				return "you don't manage that club"
+			var values: Dictionary = command.get("values", {})
+			for key in values:
+				if TACTIC_RANGES.has(key):
+					var bounds: Array = TACTIC_RANGES[key]
+					if not (values[key] is float or values[key] is int) or float(values[key]) < float(bounds[0]) or float(values[key]) > float(bounds[1]):
+						return "%s must be between %s and %s" % [key, bounds[0], bounds[1]]
+				elif TACTIC_CHOICES.has(key):
+					if not (TACTIC_CHOICES[key] as Array).has(values[key]):
+						return "%s can't be %s" % [key, str(values[key])]
+				else:
+					return "no tactic called %s" % key
+			var manager := _manager_for(club_id)
+			var team := _club_team(club_id)
+			if manager == null or team == null:
+				return "no manager for that club"
+			for key in values:
+				manager.set(key, float(values[key]) if TACTIC_RANGES.has(key) else values[key])
+			manager.apply_to(team)
+			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			return ""
+	return "unknown command"
+
+func _manager_for(club_id: String) -> ManagerData:
+	var id := str(world.manager_of.get(club_id, ""))
+	for manager in world.managers:
+		if manager.id == id:
+			return manager
+	return null
+
+func _club_team(club_id: String) -> TeamData:
+	for club in world.clubs:
+		if club.id == club_id:
+			return club.team
+	return null
 
 ## The day the career is on: the last day played (the calendar's `today` is the next day
 ## to play), or the start day before anything has been played.

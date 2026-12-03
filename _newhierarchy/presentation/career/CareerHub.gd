@@ -23,6 +23,7 @@ var _continue: Button
 var _tabs: TabContainer
 var _squad: SquadView
 var _competitions: CompetitionsView
+var _tactics: TacticsView
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -57,6 +58,9 @@ func _init() -> void:
 	_squad = SquadView.new()
 	_squad.name = "Squad"
 	tabs.add_child(_squad)
+	_tactics = TacticsView.new()
+	_tactics.name = "Tactics"
+	tabs.add_child(_tactics)
 	_competitions = CompetitionsView.new()
 	_competitions.name = "Competitions"
 	tabs.add_child(_competitions)
@@ -78,6 +82,7 @@ func _init() -> void:
 func show_career(career: CareerLoop, human_club: String) -> void:
 	loop = career
 	club_id = human_club
+	_tactics.show_career(career, human_club)
 	refresh()
 
 ## The "continue" button: on to the next stop, then redraw.
