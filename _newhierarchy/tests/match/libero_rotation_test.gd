@@ -163,7 +163,7 @@ func test_attack_faults_from_the_front_zone() -> void:
 	}
 	check(engine._attack_rule_fault(ctx, ctx.team_with_ball_match_data.court_players[2]),
 		"an attack above the net off a libero's front-zone finger set is a fault")
-	check_eq(ctx.event_log.events.back().metadata["rule"], "13.3.6", "rule recorded")
+	check_eq(ctx.event_log.events.back().metadata["rule"], "19.3.1.4", "rule recorded")
 
 # --- overlap ---
 

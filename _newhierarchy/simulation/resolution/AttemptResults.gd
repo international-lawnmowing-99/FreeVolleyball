@@ -60,7 +60,7 @@ const FAULT_FOUR_TOUCHES := "four_touches"
 const FAULT_DOUBLE_CONTACT := "double_contact"
 ## Rule faults (M6): a player out of rotation order at the serve (7.5), a back-row player
 ## attacking above the net from the front zone (13.3.3), and an attack above the net off
-## a libero's overhand set from the front zone (13.3.6).
+## a libero's overhand set from the front zone (19.3.1.4, 13.3.6; M6d).
 const FAULT_POSITIONAL := "positional"
 const FAULT_BACK_ROW_ATTACK := "back_row_attack"
 const FAULT_LIBERO_SET_ATTACK := "libero_front_zone_set_attack"

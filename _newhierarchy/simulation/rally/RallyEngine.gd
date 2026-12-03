@@ -51,6 +51,13 @@ const OVERPASS_MIN_OVER_TAPE: float = 0.2
 const OVERPASS_REACH: float = 2.0
 const OVERPASS_ATTACK_BASE: float = 0.5
 const OVERPASS_DIFFICULTY: float = 0.5
+## M6d, a hitter's awareness of a libero's front-zone finger set: the chance of missing
+## it at game_read 0, how much full score pressure and a fast transition (any rally after
+## the first attack) raise it, and how far under the tape a hitter who noticed plays it.
+const LIBERO_SET_MISS_BASE: float = 0.5
+const LIBERO_SET_MISS_PRESSURE: float = 1.0
+const LIBERO_SET_MISS_TRANSITION: float = 1.5
+const LIBERO_SET_UNDER_TAPE: float = 0.05
 ## Safety net against endless rallies: once this many attacks have been made, the next dig
 ## or cover misses. Real rallies almost never get near it; it exists so a balance bug can't
 ## hang a match.
@@ -497,6 +504,13 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 	ctx.next_phase = SimEnums.Phase.Block
 	if _touch_fault(ctx, attacker, "attack"):
 		return ctx
+	if forced_type.is_empty() and _hitter_notices_libero_set(ctx, attacker):
+		# Attacked from below the top of the net, which is legal (19.3.1.4): a soft ball over.
+		var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+		contact.y = minf(contact.y, ctx.rules.net_height - LIBERO_SET_UNDER_TAPE)
+		ctx.chosen_set_option["contact_position"] = contact
+		ctx.chosen_set_option["libero_set_noticed"] = true
+		forced_type = AttackAttempt.TYPE_TIP
 	if _attack_rule_fault(ctx, attacker):
 		return ctx
 	if _hitter_net_fault(ctx, attacker):
@@ -511,6 +525,8 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 		outcome.metadata["dump"] = true
 	if bool(ctx.chosen_set_option.get("overpass_attack", false)):
 		outcome.metadata["overpass_attack"] = true
+	if bool(ctx.chosen_set_option.get("libero_set_noticed", false)):
+		outcome.metadata["libero_set_noticed"] = true
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "attack", ctx.team_with_ball, ctx.team_without_ball)
@@ -519,6 +535,31 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 	ctx.incoming_flight = {}
 
 	return ctx
+
+## M6d: whether the hitter notices that the ball they are about to attack came from a
+## libero's finger set in the front zone (19.3.1.4), so that they take it below the top of
+## the net. False when there is nothing to notice. Missing it is likelier with a poorer
+## read, under score pressure and in a fast transition; a miss attacks it above the net,
+## which `_attack_rule_fault` then calls.
+func _hitter_notices_libero_set(ctx: RallyState, attacker: AthleteData) -> bool:
+	if attacker == null or not bool(ctx.chosen_set_option.get("libero_front_zone_overhand_set", false)):
+		return false
+	var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+	if contact == Vector3.ZERO or contact.y <= ctx.rules.net_height:
+		return false
+	return rng.randf() >= libero_set_miss_chance(ctx, attacker)
+
+## The chance a hitter misses that the set came from a libero's front-zone finger set.
+static func libero_set_miss_chance(ctx: RallyState, attacker: AthleteData) -> float:
+	var own: int = ctx.team_a_points if ctx.team_with_ball == ctx.team_a else ctx.team_b_points
+	var other: int = ctx.team_b_points if ctx.team_with_ball == ctx.team_a else ctx.team_a_points
+	var pressure: float = PressureModel.pressure(own, other, ctx.rules.points_for_set(ctx.set_number),
+		ctx.rules.is_deciding_set(ctx.set_number))
+	var chance: float = LIBERO_SET_MISS_BASE * (1.0 - clampf(float(attacker.game_read), 0.0, 1.0)) \
+		* (1.0 + LIBERO_SET_MISS_PRESSURE * pressure)
+	if ctx.attack_count > 0:
+		chance *= LIBERO_SET_MISS_TRANSITION
+	return clampf(chance, 0.0, 1.0)
 
 ## Whether the setter dumps the second ball over instead of setting (M3, decision 20): a
 ## decision, not the legacy 1-in-30 roll. Only a front-row setter whose role allows it
@@ -863,7 +904,7 @@ func _positional_fault(ctx: RallyState) -> bool:
 
 ## Attack-hit faults (M6): a back-row player whose take-off is in front of the attack
 ## line and who hits the ball above the net (13.3.3), and any attack above the net off a
-## libero's overhand finger set from the front zone (13.3.6). Contact is always above the
+## libero's overhand finger set from the front zone (19.3.1.4, 13.3.6). Contact is always above the
 ## net for a spike, so the height test only matters once M3 adds attacks below it.
 func _attack_rule_fault(ctx: RallyState, attacker: AthleteData) -> bool:
 	if attacker == null:
@@ -873,8 +914,8 @@ func _attack_rule_fault(ctx: RallyState, attacker: AthleteData) -> bool:
 	if contact == Vector3.ZERO or contact.y <= ctx.rules.net_height:
 		return false
 	if bool(ctx.chosen_set_option.get("libero_front_zone_overhand_set", false)):
-		_record_rule_fault(ctx, attacker, AttemptResults.FAULT_LIBERO_SET_ATTACK, "13.3.6",
-			ctx.team_with_ball, ctx.team_without_ball, "attack", {})
+		_record_rule_fault(ctx, attacker, AttemptResults.FAULT_LIBERO_SET_ATTACK, "19.3.1.4",
+			ctx.team_with_ball, ctx.team_without_ball, "attack", {"also_rule": "13.3.6"})
 		return true
 	if CourtCoordinateSystem.is_front_court(int(attacker.rotation_position)):
 		return false
