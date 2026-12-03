@@ -10,7 +10,7 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 |---|---|
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
 | `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim (to move to `presentation/` in R3). |
-| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline` (R1b's text printer so far). |
+| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2). |
 | `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness, A1 ageing curves). Not sim code. |
 | `_newhierarchy/tests/` | Headless tests and the runner. |
 | `Scripts/`, `Scenes/` | **Legacy** code: the 3D match scene with its own state machines, old world model, management UI. Reuse assets from it; don't add sim logic to it. |
@@ -128,6 +128,11 @@ godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- 
 # print a seeded match as a text timeline (R1b): every touch, point, set and decision
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --rallies=20
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --no-players
+
+# watch a seeded match in the 2D timeline player (R2; needs a display, so no --headless),
+# or save a screenshot of one moment
+godot -s res://_newhierarchy/tools/replay/view_match.gd -- --seed=7
+godot -s res://_newhierarchy/tools/replay/view_match.gd -- --seed=7 --rallies=3 --at=21.6 --screenshot=/tmp/court.png
 
 # generate a world and time it (W2–W5): the default world (scale 0.1, ~20k athletes) takes
 # about 9 s; --scale=1 is the full world (~67k athletes, ~30 s)

@@ -1,0 +1,190 @@
+class_name TimelineCourt2D
+extends Control
+
+## A top-down 2D court that draws one instant of a match (R2): the court and net, every
+## player (team colour, liberos in yellow, a tick for facing, the actor of the current
+## event ringed), the ball with its shadow and height, and the ground track of the flight
+## it is on. It draws only what MatchPlaybackController.state_at() gives it (AGENTS.md
+## rule 4), so it can be driven by any clock: the 2D player, a seek, a test.
+##
+## Unlike the old debug minimap, the court keeps its real proportions (18 m by 9 m), with
+## the net drawn vertically: world +X to the right, world +Z down the screen (the view from
+## above, Y towards the viewer).
+
+const COURT_LENGTH := CourtGeometry.HALF_LENGTH * 2.0
+const COURT_WIDTH := CourtGeometry.HALF_WIDTH * 2.0
+## Free zone drawn around the court, in metres (end lines, sidelines).
+const END_MARGIN := 4.0
+const SIDE_MARGIN := 3.0
+const VIEW_LENGTH := COURT_LENGTH + 2.0 * END_MARGIN
+const VIEW_WIDTH := COURT_WIDTH + 2.0 * SIDE_MARGIN
+const PLAYER_RADIUS := 0.38
+const BALL_RADIUS := 0.21
+
+const FLOOR_COLOUR := Color(0.13, 0.33, 0.5)
+const COURT_COLOUR := Color(0.85, 0.48, 0.22)
+const LINE_COLOUR := Color(0.96, 0.96, 0.94)
+const NET_COLOUR := Color(0.1, 0.1, 0.12)
+const TEAM_COLOURS := {"a": Color(0.13, 0.62, 0.95), "b": Color(0.92, 0.3, 0.27)}
+const LIBERO_COLOUR := Color(0.98, 0.86, 0.2)
+const BALL_COLOUR := Color(1.0, 0.95, 0.55)
+const TRACK_COLOUR := Color(1.0, 1.0, 1.0, 0.55)
+
+## The state being drawn (MatchPlaybackController.state_at()).
+var state: Dictionary = {}
+## The event whose ball is in flight, if any, to draw its ground track and landing spot.
+var flight: TimelineEvent = null
+## {"a": name, "b": name}.
+var team_names: Dictionary = {}
+## Athlete keys of the liberos (from the timeline's lineup events).
+var libero_keys: Dictionary = {}
+var show_names: bool = true
+
+func _ready() -> void:
+	clip_contents = true
+	if custom_minimum_size == Vector2.ZERO:
+		custom_minimum_size = Vector2(520, 300)
+
+func show_state(new_state: Dictionary, flight_event: TimelineEvent = null) -> void:
+	state = new_state
+	flight = flight_event
+	queue_redraw()
+
+## Metres to pixels for a canvas of `canvas_size` (the whole view fits, aspect kept).
+static func pixels_per_metre(canvas_size: Vector2) -> float:
+	return minf(canvas_size.x / VIEW_LENGTH, canvas_size.y / VIEW_WIDTH)
+
+## Where a world position lands on a canvas of `canvas_size`: the net's centre in the
+## middle, +X to the right, +Z down. Height (Y) is ignored.
+static func world_to_canvas(world: Vector3, canvas_size: Vector2) -> Vector2:
+	var scale := pixels_per_metre(canvas_size)
+	return canvas_size * 0.5 + Vector2(world.x, world.z) * scale
+
+## Which end each team is on, from where its players stand: {"a": -1.0 or +1.0, …}.
+static func sides_of(players: Dictionary) -> Dictionary:
+	var sums := {}
+	for key in players:
+		var player: Dictionary = players[key]
+		var slot := str(player.get("team", ""))
+		sums[slot] = float(sums.get(slot, 0.0)) + (player["position"] as Vector3).x
+	var sides := {}
+	for slot in sums:
+		sides[slot] = -1.0 if float(sums[slot]) < 0.0 else 1.0
+	return sides
+
+func _draw() -> void:
+	var scale := pixels_per_metre(size)
+	draw_rect(Rect2(Vector2.ZERO, size), FLOOR_COLOUR.darkened(0.35))
+	var view_origin := _to_canvas(Vector3(-VIEW_LENGTH / 2.0, 0.0, -VIEW_WIDTH / 2.0))
+	draw_rect(Rect2(view_origin, Vector2(VIEW_LENGTH, VIEW_WIDTH) * scale), FLOOR_COLOUR)
+	_draw_court(scale)
+	var players: Dictionary = state.get("players", {})
+	_draw_team_names(players, scale)
+	_draw_track(scale)
+	var event: TimelineEvent = state.get("event")
+	var actor := event.actor if event != null else ""
+	var keys := players.keys()
+	keys.sort()
+	for key in keys:
+		_draw_player(str(key), players[key], scale, str(key) == actor)
+	_draw_ball(scale)
+
+func _draw_court(scale: float) -> void:
+	var corner := _to_canvas(Vector3(-COURT_LENGTH / 2.0, 0.0, -COURT_WIDTH / 2.0))
+	var court := Rect2(corner, Vector2(COURT_LENGTH, COURT_WIDTH) * scale)
+	draw_rect(court, COURT_COLOUR)
+	var width := maxf(scale * 0.05, 1.0)
+	draw_rect(court, LINE_COLOUR, false, width)
+	for x in [-CourtGeometry.ATTACK_LINE, CourtGeometry.ATTACK_LINE]:
+		draw_line(_to_canvas(Vector3(x, 0.0, -COURT_WIDTH / 2.0)), _to_canvas(Vector3(x, 0.0, COURT_WIDTH / 2.0)),
+			LINE_COLOUR, width)
+	# The net runs past the sidelines to its posts; antennae stand on the sidelines.
+	var post := COURT_WIDTH / 2.0 + 1.0
+	draw_line(_to_canvas(Vector3(0.0, 0.0, -post)), _to_canvas(Vector3(0.0, 0.0, post)), NET_COLOUR, maxf(scale * 0.12, 2.0))
+	for z in [-COURT_WIDTH / 2.0, COURT_WIDTH / 2.0]:
+		draw_circle(_to_canvas(Vector3(0.0, 0.0, z)), maxf(scale * 0.1, 2.0), Color(0.95, 0.2, 0.2))
+
+func _draw_team_names(players: Dictionary, scale: float) -> void:
+	var font := get_theme_default_font()
+	var font_size := int(clampf(scale * 0.55, 10.0, 22.0))
+	for slot in sides_of(players):
+		var side: float = sides_of(players)[slot]
+		var text := str(team_names.get(slot, slot))
+		var anchor := _to_canvas(Vector3(side * (COURT_LENGTH / 2.0 + END_MARGIN / 2.0), 0.0, -COURT_WIDTH / 2.0 - SIDE_MARGIN / 2.0))
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		draw_string(font, anchor + Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			font_size, TEAM_COLOURS.get(slot, Color.WHITE))
+
+func _draw_player(key: String, player: Dictionary, scale: float, is_actor: bool) -> void:
+	var slot := str(player.get("team", ""))
+	var colour: Color = TEAM_COLOURS.get(slot, Color.GRAY)
+	var centre := _to_canvas(player["position"])
+	var radius := PLAYER_RADIUS * scale
+	if libero_keys.has(key):
+		draw_circle(centre, radius, LIBERO_COLOUR)
+		draw_circle(centre, radius * 0.6, colour)
+	else:
+		draw_circle(centre, radius, colour)
+	draw_arc(centre, radius, 0.0, TAU, 24, colour.darkened(0.5), maxf(scale * 0.04, 1.0))
+	if is_actor:
+		draw_arc(centre, radius * 1.45, 0.0, TAU, 32, Color.WHITE, maxf(scale * 0.07, 1.5))
+	# Facing: yaw 0 is +X, positive towards +Z (atan2(z, x)), which is down the screen.
+	var facing := float(player.get("facing", 0.0))
+	draw_line(centre, centre + Vector2(cos(facing), sin(facing)) * radius * 1.3, Color.WHITE, maxf(scale * 0.05, 1.0))
+	if show_names:
+		var font := get_theme_default_font()
+		var font_size := int(clampf(scale * 0.38, 8.0, 15.0))
+		var text := _short(str(player.get("name", key)))
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		draw_string(font, centre + Vector2(-width / 2.0, radius + font_size), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			font_size, Color(1, 1, 1, 0.9))
+
+func _draw_track(scale: float) -> void:
+	if flight == null or flight.ball.is_empty():
+		return
+	var duration := float(flight.ball.get("duration", 0.0))
+	if duration <= 0.0:
+		return
+	var points := PackedVector2Array()
+	var steps := 24
+	for i in range(steps + 1):
+		points.append(_to_canvas(flight.ball_position_after(duration * i / steps)))
+	for i in range(0, steps, 2):
+		draw_line(points[i], points[i + 1], TRACK_COLOUR, maxf(scale * 0.04, 1.0))
+	var end := points[points.size() - 1]
+	var arm := scale * 0.25
+	draw_line(end + Vector2(-arm, -arm), end + Vector2(arm, arm), TRACK_COLOUR, maxf(scale * 0.05, 1.0))
+	draw_line(end + Vector2(-arm, arm), end + Vector2(arm, -arm), TRACK_COLOUR, maxf(scale * 0.05, 1.0))
+
+func _draw_ball(scale: float) -> void:
+	var ball: Variant = state.get("ball")
+	if not ball is Vector3:
+		return
+	var at: Vector3 = ball
+	var ground := _to_canvas(at)
+	# The shadow sits on the floor; the ball is drawn larger the higher it is.
+	draw_circle(ground, BALL_RADIUS * scale, Color(0, 0, 0, 0.35))
+	var lift := clampf(at.y / 6.0, 0.0, 1.0)
+	var radius := BALL_RADIUS * scale * (1.0 + lift)
+	var centre := ground + Vector2(0.0, -at.y * scale * 0.25)
+	draw_circle(centre, radius, BALL_COLOUR)
+	draw_arc(centre, radius, 0.0, TAU, 20, Color(0.3, 0.25, 0.1), maxf(scale * 0.03, 1.0))
+	var font := get_theme_default_font()
+	var font_size := int(clampf(scale * 0.33, 8.0, 13.0))
+	draw_string(font, centre + Vector2(radius + 2.0, -radius), "%.1f m" % at.y, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		font_size, BALL_COLOUR)
+
+func _to_canvas(world: Vector3) -> Vector2:
+	return world_to_canvas(world, size)
+
+## "Ana Silva" → "A. Silva"; a debug prefix stays in front: "[10] Ana Silva" → "10 A. Silva".
+static func _short(full_name: String) -> String:
+	var prefix := ""
+	var name := full_name.strip_edges()
+	if name.begins_with("[") and name.find("]") > 0:
+		prefix = name.substr(1, name.find("]") - 1) + " "
+		name = name.substr(name.find("]") + 1).strip_edges()
+	var parts := name.split(" ", false)
+	if parts.size() < 2:
+		return prefix + name
+	return "%s%s. %s" % [prefix, parts[0].left(1), parts[parts.size() - 1]]

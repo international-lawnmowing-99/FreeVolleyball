@@ -36,6 +36,9 @@ var strategy_option_maps := {}
 var box_score_button: Button
 var box_score_panel: PanelContainer
 var box_score_label: Label
+var replay_window_button: Button
+var replay_window: Window
+var timeline_player: TimelinePlayer2D
 
 
 func _ready() -> void:
@@ -51,6 +54,7 @@ func _ready() -> void:
 	next_replay_frame_button.pressed.connect(_on_next_replay_frame_button_pressed)
 	_setup_strategy_ui()
 	_setup_box_score_ui()
+	_setup_replay_window()
 	_set_match_buttons_enabled(false)
 	_refresh_status_text("Ready to generate world")
 	_refresh_rally_step_text("No rally steps yet")
@@ -215,6 +219,7 @@ func _set_match_buttons_enabled(enabled: bool) -> void:
 	replay_last_point_button.disabled = not enabled
 	next_replay_frame_button.disabled = not enabled
 	box_score_button.disabled = not enabled
+	replay_window_button.disabled = not enabled
 	strategy_panel.modulate = Color(1, 1, 1, 1.0 if enabled else 0.72)
 
 ## M9 box score: a toggled overlay built in code so the scene file stays untouched.
@@ -240,6 +245,35 @@ func _setup_box_score_ui() -> void:
 	margin.add_child(box_score_label)
 	box_score_panel.add_child(margin)
 	strategy_panel.get_parent().add_child(box_score_panel)
+
+## R2: the match so far in the 2D timeline player, in its own window. It reads only the
+## timeline, so it shows whatever has been played when it is opened.
+func _setup_replay_window() -> void:
+	replay_window_button = Button.new()
+	replay_window_button.text = "2D Replay"
+	replay_window_button.pressed.connect(_on_replay_window_button_pressed)
+	play_point_button.get_parent().add_child(replay_window_button)
+	replay_window = Window.new()
+	replay_window.title = "2D replay"
+	replay_window.size = Vector2i(1100, 720)
+	replay_window.visible = false
+	replay_window.close_requested.connect(func() -> void: replay_window.hide())
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 10)
+	timeline_player = TimelinePlayer2D.new()
+	margin.add_child(timeline_player)
+	replay_window.add_child(margin)
+	add_child(replay_window)
+
+func _on_replay_window_button_pressed() -> void:
+	if sim == null:
+		return
+	timeline_player.set_timeline(sim.timeline)
+	timeline_player.controller.seek(timeline_player.controller.end_time())
+	timeline_player.jump_rally(-1)
+	replay_window.popup_centered()
 
 func _on_box_score_button_pressed() -> void:
 	box_score_panel.visible = not box_score_panel.visible

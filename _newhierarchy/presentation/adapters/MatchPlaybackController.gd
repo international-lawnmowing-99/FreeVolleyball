@@ -64,6 +64,22 @@ func seek(t: float) -> void:
 	_next_index = _first_after(time)
 	time_changed.emit(time)
 
+## Jumps to event `index` as just passed (several events can share a time, so seeking by
+## time alone can't land between them). Emits nothing; a negative index is the start.
+func seek_to_event(index: int) -> void:
+	if index < 0 or timeline.events.is_empty():
+		time = 0.0
+		_next_index = 0
+	else:
+		index = mini(index, timeline.events.size() - 1)
+		time = timeline.events[index].time
+		_next_index = index + 1
+	time_changed.emit(time)
+
+## Index of the last event passed, or -1 at the start.
+func current_index() -> int:
+	return _next_index - 1
+
 ## Jumps to the next event (emitting it) or back to the previous one.
 func step(direction: int = 1) -> void:
 	if direction >= 0:
@@ -89,12 +105,12 @@ func current_event() -> TimelineEvent:
 
 ## What the match looks like at `t`, from the timeline alone:
 ## {"time", "event" (the last event at or before t), "set", "score", "ball" (Vector3, or
-## null when no ball is in flight), "players" ({athlete key: {"team", "name", "position",
+## null when no ball is in flight), "flight" (the event whose ball that is, or null), "players" ({athlete key: {"team", "name", "position",
 ## "facing", "action"}}, moved in a straight line from one snapshot to the next within a
 ## rally)}.
 func state_at(t: float) -> Dictionary:
 	var index := _first_after(t) - 1
-	var state := {"time": t, "event": null, "set": 1, "score": [0, 0], "ball": null, "players": {}}
+	var state := {"time": t, "event": null, "set": 1, "score": [0, 0], "ball": null, "flight": null, "players": {}}
 	if index < 0:
 		return state
 	var event: TimelineEvent = timeline.events[index]
@@ -112,6 +128,7 @@ func state_at(t: float) -> Dictionary:
 			var elapsed := t - flying.time
 			if elapsed <= float(flying.ball["duration"]) + 0.0001:
 				state["ball"] = flying.ball_position_after(elapsed)
+				state["flight"] = flying
 			break
 	# Players: from the latest snapshot, heading for the next one in the same rally.
 	var from := _snapshot_at_or_before(index)
