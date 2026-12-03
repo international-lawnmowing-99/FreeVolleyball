@@ -734,13 +734,14 @@ func _build_pending_court_snapshots(rally_result: RallyState) -> Array[Dictionar
 		setup_snapshot["ball_state"] = {"position": setup_ball_position}
 	snapshots.append(setup_snapshot)
 
+	# The phase contexts are built once and never changed, so they are shared (P2).
 	for phase_context in rally_result.phase_context_history:
 		snapshots.append({
 			"phase": str(phase_context.get("phase", "")),
 			"timestamp": float(phase_context.get("timestamp", 0.0)),
-			"ball_state": phase_context.get("ball_state", {}).duplicate(true),
-			"target_position": phase_context.get("target_position", {}).duplicate(true),
-			"teams": phase_context.get("teams", []).duplicate(true)
+			"ball_state": phase_context.get("ball_state", {}),
+			"target_position": phase_context.get("target_position", {}),
+			"teams": phase_context.get("teams", [])
 		})
 
 	return snapshots
@@ -748,13 +749,15 @@ func _build_pending_court_snapshots(rally_result: RallyState) -> Array[Dictionar
 func _snapshots_for_rally_steps(raw_snapshots: Array[Dictionary], step_count: int) -> Array[Dictionary]:
 	if raw_snapshots.is_empty() or step_count <= 0:
 		return []
+	# Shared, not copied (P2): nothing changes a snapshot once it is built, and the
+	# debug views that show them copy what they keep.
 	if step_count == 1:
-		return [raw_snapshots[0].duplicate(true)]
+		return [raw_snapshots[0]]
 
 	var aligned: Array[Dictionary] = []
 	for step_index in range(step_count):
 		var raw_index := roundi(float(step_index) * float(raw_snapshots.size() - 1) / float(step_count - 1))
-		aligned.append(raw_snapshots[raw_index].duplicate(true))
+		aligned.append(raw_snapshots[raw_index])
 	return aligned
 
 func create_save_data() -> MatchSaveData:

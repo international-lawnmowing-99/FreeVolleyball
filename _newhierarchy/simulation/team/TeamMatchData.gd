@@ -273,10 +273,10 @@ func build_phase_context(
 		var player_key: String = player_key_for_athlete(athlete)
 		var tracking_key: String = "%s::%s" % [team.team_name, player_key]
 		var movement_state: Dictionary = movement_states.get(tracking_key, {})
-		var court_position: Vector3 = movement_state.get(
-			"position",
-			_phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
-		)
+		# Only work out the formation spot when the movement planner has no position (P2:
+		# as a get() default it was computed for every player of every snapshot).
+		var court_position: Vector3 = movement_state["position"] if movement_state.has("position") \
+			else _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
 		players.append(_serialise_player_context(
 			athlete,
 			court_position,

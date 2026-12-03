@@ -141,6 +141,23 @@ static func setter_for(team_match_data: TeamMatchData, phase: int = RoleExceptio
 		players = team_match_data.court_players
 	var first_contact: AthleteData = situation.get("first_contact", null)
 	var can_reach_ball: Callable = situation.get("can_reach_ball", Callable())
+	# P2: formation planning asks this about 50 times a rally with the same inputs, and
+	# within a rally the answer can't change (see behaviours_for), so it shares that cache.
+	# A reach check is a Callable that may differ between calls, so those aren't cached.
+	var cache: Variant = team_match_data.behaviour_cache if team_match_data != null else null
+	var cache_key := ""
+	if cache != null and not can_reach_ball.is_valid():
+		cache_key = "setter|%d|%d|%d|%d" % [phase, first_contact.get_instance_id() if first_contact != null else 0,
+			hash(players), hash(situation.get("in_system", true))]
+		if (cache as Dictionary).has(cache_key):
+			return cache[cache_key]
+	var setter := _choose_setter(team_match_data, phase, situation, players, first_contact, can_reach_ball)
+	if cache_key != "":
+		cache[cache_key] = setter
+	return setter
+
+static func _choose_setter(team_match_data: TeamMatchData, phase: int, situation: Dictionary, players: Array,
+		first_contact: AthleteData, can_reach_ball: Callable) -> AthleteData:
 	var by_priority := {}
 	var available: Array[AthleteData] = []
 	for athlete in players:
