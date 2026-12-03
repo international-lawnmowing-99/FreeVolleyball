@@ -56,6 +56,8 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 		world.international_circuit = InternationalCircuit.new()
 	if world.club_circuit == null:
 		world.club_circuit = ClubCircuit.new()
+	# E1/E3: every squad player on a contract, every club with its starting balance.
+	Economy.ensure_contracts(world, year, _rng, true)
 	_start_season(year)
 
 ## Plain data for a save (P1): the calendar with every event still to come, the inbox,
@@ -112,6 +114,7 @@ func _listen() -> void:
 	calendar.on("season_end", _on_season_end)
 	calendar.on("international_competition", _on_international)
 	calendar.on("club_competition", _on_club_competition)
+	calendar.on("contract_reminder", _on_contract_reminder)
 
 ## Tactics a human manager may set from the hub (G4), with their ranges: plain values
 ## sent as a command (seam 1), checked here and applied to the manager, then the team.
@@ -194,6 +197,33 @@ func submit(command: Dictionary) -> String:
 			team._sync_rotation_positions()
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return ""
+		"sign", "buy", "renew", "release":
+			# E1/E2: the manager's squad business (Economy has the rules).
+			var club_id := str(command.get("club", ""))
+			if not human_clubs.has(club_id):
+				return "you don't manage that club"
+			var club := _club(club_id)
+			var athlete := find_athlete(str(command.get("athlete", "")))
+			if athlete == null:
+				return "no such player"
+			var wage := float(command.get("wage", 0.0))
+			var seasons := int(command.get("seasons", 2))
+			var problem := ""
+			match str(command["type"]):
+				"sign":
+					problem = Economy.sign_free_agent(world, club, athlete, wage, seasons, season_year)
+				"buy":
+					problem = Economy.buy(world, club, athlete, float(command.get("fee", 0.0)), wage, seasons, season_year)
+				"renew":
+					problem = Economy.renew(club, athlete, wage, seasons, season_year)
+				"release":
+					problem = Economy.release(world, club, athlete, season_year)
+			if problem == "":
+				command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+				var what: String = {"sign": "signed", "buy": "bought", "renew": "renewed", "release": "released"}[str(command["type"])]
+				_news("squad", "%s %s %s." % [club.name, what, "%s %s" % [athlete.first_name, athlete.last_name]],
+					{"club": club_id, "athlete": athlete.athlete_id})
+			return problem
 		"match_plan":
 			# G5's pre-match: who serves first (the starting rotation) and the libero.
 			var club_id := str(command.get("club", ""))
@@ -297,6 +327,22 @@ func begin_match_day(watching: bool = true) -> MatchSimulation:
 			sim.submit_command(MatchCommand.set_lineup(slot, keys, "manager's rotation"))
 	return sim
 
+## An athlete anywhere in the world (clubs and free agents) by id, or null.
+func find_athlete(athlete_id: String) -> AthleteData:
+	for athlete in world.players:
+		if athlete.athlete_id == athlete_id:
+			return athlete
+	for athlete in world.free_agent_players:
+		if athlete.athlete_id == athlete_id:
+			return athlete
+	return null
+
+func _club(club_id: String) -> ClubData:
+	for club in world.clubs:
+		if club.id == club_id:
+			return club
+	return null
+
 ## The slot ("a" or "b") of the human club in a match day's `sim`, or "".
 func human_slot(sim: MatchSimulation) -> String:
 	for slot in ["a", "b"]:
@@ -347,6 +393,9 @@ func _start_season(year: int) -> void:
 	# (C4), and the national teams play from May to September of the season's second year.
 	ClubCircuit.schedule(calendar, year)
 	InternationalCircuit.schedule(calendar, year + 1)
+	# E1: a reminder of the contracts that end with this season, in time to renew them.
+	calendar.schedule(GameDate.from_ymd(year + 1, CONTRACT_REMINDER.x, CONTRACT_REMINDER.y), "contract_reminder",
+		{"year": year}, [], false)
 	calendar.schedule(GameDate.from_ymd(year + 1, SEASON_END.x, SEASON_END.y), "season_end",
 		{"year": year}, [Calendar.FLAG_YOUTH], true)
 	_news("season_start", "The %d/%02d season starts in October." % [year, (year + 1) % 100], {"year": year})
@@ -434,9 +483,43 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 		honours.append({"year": year, "nation": nation_id, "league": summary[nation_id]["champion"],
 			"cup": summary[nation_id]["cup"]})
 	_previous_outcomes = outcomes
-	var report := AthleteLifecycle.run_year(world, year + 1, _rng)
+	# E1/E3: the season's accounts, and contracts that end now (before the athletes' year,
+	# so free agents are there for the squads to refill from).
+	var money_news := Economy.season_end(world, year, _finishes(outcomes), human_clubs, _rng)
+	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs)
+	Economy.ensure_contracts(world, year + 1, _rng)
+	var emergency := Economy.emergency_signings(world, human_clubs, year + 1)
 	_news("year_end", "The athletes' year is done: %d retired, %d new." % [int(report.get("retired", 0)), int(report.get("entered", 0))], {})
+	for club_id in human_clubs:
+		for line in money_news.get(club_id, []) + emergency.get(club_id, []):
+			_news("finance", line, {"club": club_id})
 	_start_season(year + 1)
+
+## club id -> [tier, rank, league size] from a finished season's league tables (E3's prize
+## money).
+## The day (month, day) of the season's contract reminder.
+const CONTRACT_REMINDER := Vector2i(2, 1)
+
+func _on_contract_reminder(event: Dictionary, _calendar: Calendar) -> void:
+	var year := int(event["data"]["year"])
+	for club_id in human_clubs:
+		var ending: Array = _club(club_id).team.match_players.filter(func(a: AthleteData) -> bool: return a.contract_until <= year)
+		if ending.is_empty():
+			continue
+		_news("contracts", "Contracts ending this season: %s. Renew them in the Squad tab before 30 June, or they leave." % ", ".join(
+			ending.map(func(a: AthleteData) -> String: return "%s %s" % [a.first_name, a.last_name])), {"club": club_id})
+
+func _finishes(outcomes: Dictionary) -> Dictionary:
+	var finishes := {}
+	var tiers := {}
+	for league in world.leagues:
+		tiers[league.id] = league.tier
+	for nation_id in outcomes:
+		for league_outcome in outcomes[nation_id]["leagues"]:
+			var ranking: Array = league_outcome.get("ranking", [])
+			for index in range(ranking.size()):
+				finishes[str(ranking[index])] = [int(tiers.get(league_outcome["league"], 1)), index + 1, ranking.size()]
+	return finishes
 
 func _summary(outcomes: Dictionary) -> Dictionary:
 	var summary := {}

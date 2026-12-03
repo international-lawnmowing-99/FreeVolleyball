@@ -1,0 +1,106 @@
+extends "res://_newhierarchy/tests/framework/TestCase.gd"
+
+## E1–E3, first version: wages, contracts, signings, transfers, releases and the season's
+## accounts.
+
+var _world: SimulationWorldState
+var _loop: CareerLoop
+var _club: ClubData
+
+func before_each() -> void:
+	_world = NewCareerScreen.make_world(77, RulesProfile.Gender.MEN, ["ITA", "VAT"] as Array[String], 0.3)
+	_club = _world.leagues_by_nation["ITA"][0].clubs[1]
+	_loop = CareerLoop.new()
+	_loop.detailed_human_leagues = false
+	_loop.start(_world, [_club.id], 2026, 77)
+
+func test_everyone_starts_on_a_contract_the_club_can_afford() -> void:
+	for club in _world.clubs:
+		check(club.balance > 0.0, "%s has money in the bank" % club.name)
+		for athlete in club.team.match_players:
+			check(athlete.wage > 0.0 and athlete.contract_until >= 2026, "%s is on a contract" % athlete.last_name)
+	var bills: Array = _world.clubs.map(func(c: ClubData) -> float: return Economy.wage_bill(c) / c.budget)
+	bills.sort()
+	var median: float = bills[bills.size() / 2]
+	check(median > 0.4 and median < 1.0, "the median club spends a sensible share of its budget on wages (%.2f)" % median)
+	for athlete in _world.free_agent_players:
+		check_eq(athlete.contract_until, 0, "free agents have no contract")
+
+func test_better_players_ask_for_more() -> void:
+	var a := AthleteData.new()
+	a.birth_date = GameDate.from_ymd(2000, 1, 1)
+	var b := AthleteData.new()
+	b.birth_date = GameDate.from_ymd(2000, 1, 1)
+	for field in ["serve", "reception", "set", "spike", "block", "game_read"]:
+		a.set_indexed(NodePath(field), 50.0 if field != "game_read" else 0.5)
+		b.set_indexed(NodePath(field), 70.0 if field != "game_read" else 0.7)
+	check(Economy.wage_demand(b, 2026) > Economy.wage_demand(a, 2026), "a better player wants more")
+
+func test_signing_a_free_agent() -> void:
+	_make_room()
+	var target := _best_free_agent()
+	var demand := Economy.wage_demand(target, 2026)
+	check(_loop.submit(_command("sign", target, demand - 1000.0)).contains("wants at least"), "not for less than they ask")
+	check_eq(_loop.submit(_command("sign", target, demand)), "", "signed at their demand")
+	check(_club.team.match_players.has(target), "in the squad")
+	check_false(_world.free_agent_players.has(target), "no longer a free agent")
+	check_eq(target.contract_until, 2027, "for two seasons")
+
+func test_buying_a_player_costs_a_fee() -> void:
+	_make_room()
+	_club.balance = 50000000.0
+	var seller: ClubData = _world.leagues_by_nation["ITA"][0].clubs[3]
+	var players := seller.team.match_players.duplicate()
+	players.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() < b.overall())
+	var target: AthleteData = players[0]
+	var value := Economy.value(target, 2026)
+	var before := seller.balance
+	var command := _command("buy", target, Economy.wage_demand(target, 2026))
+	command["fee"] = value - 1000.0
+	check(_loop.submit(command).contains("want"), "not below their value")
+	command["fee"] = value
+	_club.budget = 100000000.0
+	check_eq(_loop.submit(command), "", "bought at their value")
+	check(_club.team.match_players.has(target) and not seller.team.match_players.has(target), "moved clubs")
+	check(is_equal_approx(seller.balance, before + value), "the seller is paid")
+
+func test_releasing_a_player() -> void:
+	var target: AthleteData = _club.team.match_players[0]
+	var before := _club.balance
+	check_eq(_loop.submit({"type": "release", "club": _club.id, "athlete": target.athlete_id}), "", "released")
+	check(_world.free_agent_players.has(target), "a free agent now")
+	check(_club.balance < before, "it cost something")
+
+func test_the_season_end_pays_wages_and_ends_contracts() -> void:
+	var ending: Array = _club.team.match_players.filter(func(a: AthleteData) -> bool: return a.contract_until <= 2026)
+	var renewed: AthleteData = null
+	if not ending.is_empty():
+		renewed = ending[0]
+		_club.budget = 100000000.0
+		check_eq(_loop.submit({"type": "renew", "club": _club.id, "athlete": renewed.athlete_id,
+			"wage": Economy.wage_demand(renewed, 2026), "seasons": 2}), "", "renewed")
+	var year := _loop.season_year
+	while _loop.season_year == year:
+		_loop.continue_to_next_stop()
+	check(_loop.inbox.any(func(n: Dictionary) -> bool: return str(n["text"]).begins_with("Season accounts")), "the accounts are in the news")
+	check(_loop.inbox.any(func(n: Dictionary) -> bool: return n["kind"] == "contracts") or ending.size() <= 1,
+		"with a reminder about ending contracts first")
+	if renewed != null:
+		check(_club.team.match_players.has(renewed), "a renewed player stays")
+	for athlete in ending.slice(1):
+		check_false(_club.team.match_players.has(athlete), "%s's contract ran out" % athlete.last_name)
+	check(_club.team.match_players.size() >= Economy.MIN_SQUAD, "the squad is still playable")
+	for club in _world.clubs:
+		check(club.team.match_players.size() >= 6, "%s can field a team" % club.name)
+
+func _best_free_agent() -> AthleteData:
+	var free := _world.free_agent_players.duplicate()
+	free.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return Economy.wage_demand(a, 2026) < Economy.wage_demand(b, 2026))
+	return free[0]
+
+func _make_room() -> void:
+	while _club.team.match_players.size() > 10:
+		Economy.release(_world, _club, _club.team.match_players.back(), 2026)
+
+func _command(type: String, athlete: AthleteData, wage: float) -> Dictionary:
+	return {"type": type, "club": _club.id, "athlete": athlete.athlete_id, "wage": wage, "seasons": 2}

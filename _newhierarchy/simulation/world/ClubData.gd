@@ -14,4 +14,7 @@ var reputation: float = 0.0
 var budget: float = 0.0
 ## 0..1: training and youth facilities (A2, A4).
 var facilities: float = 0.0
+## E3: money in the bank (US dollars): transfer fees and the season's income less its
+## wages go through it.
+var balance: float = 0.0
 var team: TeamData

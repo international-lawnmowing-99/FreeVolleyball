@@ -33,7 +33,9 @@ const FREE_AGENT_FACTOR := 1.5
 ## Plays the year end of `year` (the calendar year just finished): athletes' ages are
 ## taken at the end of the year before, entrants are aged as of the end of this one.
 ## Returns {"year", "retired", "entered", "players"}.
-static func run_year(world: SimulationWorldState, year: int, rng: RandomNumberGenerator) -> Dictionary:
+## `human_clubs`: clubs whose managers sign their own players (E2): the refill leaves
+## them alone.
+static func run_year(world: SimulationWorldState, year: int, rng: RandomNumberGenerator, human_clubs: Array = []) -> Dictionary:
 	var previous_year_end := GameDate.from_ymd(year - 1, 12, 31)
 	var ages := {}
 	for athlete in world.players:
@@ -44,7 +46,7 @@ static func run_year(world: SimulationWorldState, year: int, rng: RandomNumberGe
 	var changed := {}
 	var retired := _retire(world, ages, rng, changed)
 	var entered := _intake(world, year, rng, changed)
-	_refill_squads(world, changed)
+	_refill_squads(world, changed, human_clubs, year - 1)
 	_select_national_teams(world)
 	return {"year": year, "retired": retired.size(), "entered": entered, "players": world.players.size()}
 
@@ -201,9 +203,11 @@ static func _pick_academy(clubs: Array, rng: RandomNumberGenerator) -> ClubData:
 
 # --- Squads and national teams --------------------------------------------------
 
-## Clubs with room sign their nation's best free agents, top tier and best reputation
-## first (a placeholder for E1's contracts and E2's transfers), then pick a lineup.
-static func _refill_squads(world: SimulationWorldState, changed: Dictionary) -> void:
+## Clubs with room sign their nation's best free agents they can afford (E1: the wage
+## demand within the club's wage room; a club short of six signs the cheapest regardless),
+## top tier and best reputation first, then pick a lineup. Human managers' clubs sign their
+## own. `season` is the season the new contracts start in.
+static func _refill_squads(world: SimulationWorldState, changed: Dictionary, human_clubs: Array = [], season: int = 0) -> void:
 	var squad_size := _squad_size(world)
 	var free_by_nation := _by_nation(world.free_agent_players)
 	var signed := {}
@@ -218,13 +222,38 @@ static func _refill_squads(world: SimulationWorldState, changed: Dictionary) -> 
 			return a.id < b.id)
 		var free: Array = free_by_nation.get(nation_id, []).duplicate()
 		free.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return x.overall() > y.overall())
-		var next := 0
 		for club in clubs:
-			while club.team.match_players.size() < squad_size and next < free.size():
-				club.team.match_players.append(free[next])
+			if human_clubs.has(club.id):
+				continue
+			for athlete in free:
+				if club.team.match_players.size() >= squad_size:
+					break
+				if signed.has(athlete):
+					continue
+				var demand := Economy.wage_demand(athlete, season) if season > 0 else 0.0
+				var short: bool = club.team.match_players.size() < 6
+				if season > 0 and demand > Economy.wage_room(club) and not short:
+					continue
+				club.team.match_players.append(athlete)
+				if season > 0:
+					athlete.wage = demand
+					athlete.contract_until = season + 1
 				changed[club.team] = true
-				signed[free[next]] = true
-				next += 1
+				signed[athlete] = true
+	# A club still short of six (its nation ran dry) signs the best free agents anywhere.
+	var anywhere: Array = world.free_agent_players.filter(func(a: AthleteData) -> bool: return not signed.has(a))
+	anywhere.sort_custom(func(x: AthleteData, y: AthleteData) -> bool: return x.overall() > y.overall())
+	for club in world.clubs:
+		if human_clubs.has(club.id):
+			continue
+		while club.team.match_players.size() < 6 and not anywhere.is_empty():
+			var athlete: AthleteData = anywhere.pop_back()
+			club.team.match_players.append(athlete)
+			if season > 0:
+				athlete.wage = Economy.wage_demand(athlete, season)
+				athlete.contract_until = season + 1
+			changed[club.team] = true
+			signed[athlete] = true
 	if not signed.is_empty():
 		world.free_agent_players.assign(world.free_agent_players.filter(func(a: AthleteData) -> bool: return not signed.has(a)))
 	for club in world.clubs:

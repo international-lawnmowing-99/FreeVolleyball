@@ -4,7 +4,8 @@ extends VBoxContainer
 ## The squad screen (G3, first part): the human club's players with age, best role, overall
 ## and the skills a manager reads, the starting six marked; selecting a player shows their
 ## profile. Shows only what a manager may know about their own players: hidden traits
-## (temperament, potential) stay hidden (seam 5).
+## (temperament, potential) stay hidden (seam 5). Each player's contract (E1) shows too,
+## with Renew (at their wage demand, for the seasons chosen) and Release.
 
 const VISIBLE_SKILLS: Array[StringName] = [&"serve", &"reception", &"set", &"spike", &"block"]
 
@@ -19,19 +20,24 @@ var _slot_labels: Array[Label] = []
 var _slot_choices: Array[OptionButton] = []
 var _server_choice: OptionButton
 var _libero_choice: OptionButton
+var _renew_seasons: OptionButton
+var _renew: Button
+var _release: Button
+## The player selected in the list.
+var selected: AthleteData
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list = Tree.new()
-	_list.columns = 10
+	_list.columns = 12
 	_list.hide_root = true
 	_list.column_titles_visible = true
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var titles := ["", "Name", "Age", "Role", "Overall", "Serve", "Rec", "Set", "Spike", "Block"]
+	var titles := ["", "Name", "Age", "Role", "Overall", "Serve", "Rec", "Set", "Spike", "Block", "Wage", "Until"]
 	for i in range(titles.size()):
 		_list.set_column_title(i, titles[i])
 		_list.set_column_expand(i, i == 1)
-		_list.set_column_custom_minimum_width(i, [28, 260, 50, 170, 80, 60, 60, 60, 60, 60][i])
+		_list.set_column_custom_minimum_width(i, [28, 240, 50, 170, 70, 55, 55, 55, 55, 55, 80, 80][i])
 	_list.item_selected.connect(_on_selected)
 	add_child(_list)
 	var lineup_row := HBoxContainer.new()
@@ -70,6 +76,26 @@ func _init() -> void:
 	set_plan.text = "Set match plan"
 	set_plan.pressed.connect(send_match_plan)
 	plan_row.add_child(set_plan)
+	var contract_row := HBoxContainer.new()
+	contract_row.add_theme_constant_override("separation", 10)
+	add_child(contract_row)
+	var contract_label := Label.new()
+	contract_label.text = "Contract"
+	contract_row.add_child(contract_label)
+	_renew_seasons = OptionButton.new()
+	for seasons in [1, 2, 3]:
+		_renew_seasons.add_item("%d more season%s" % [seasons, "" if seasons == 1 else "s"], seasons)
+	_renew_seasons.select(1)
+	contract_row.add_child(_renew_seasons)
+	_renew = Button.new()
+	_renew.text = "Renew at their demand"
+	_renew.pressed.connect(renew_selected)
+	contract_row.add_child(_renew)
+	_release = Button.new()
+	_release.text = "Release"
+	_release.tooltip_text = "They leave as a free agent; you pay half the wages left on their contract"
+	_release.pressed.connect(release_selected)
+	contract_row.add_child(_release)
 	_profile = Label.new()
 	_profile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_profile.custom_minimum_size = Vector2(0, 70)
@@ -91,6 +117,8 @@ func show_team(team: TeamData, day: int) -> void:
 		row.set_text(4, "%.0f" % athlete.overall())
 		for i in range(VISIBLE_SKILLS.size()):
 			row.set_text(5 + i, "%.0f" % float(athlete.get(VISIBLE_SKILLS[i])))
+		row.set_text(10, Economy.money(athlete.wage))
+		row.set_text(11, season_label(athlete.contract_until))
 		row.set_metadata(0, athlete)
 	_profile.text = "%d players; ● marks the starting six. Select a player for their profile." % players.size()
 	var system := team.team_strategy.playing_system()
@@ -110,7 +138,7 @@ func show_team(team: TeamData, day: int) -> void:
 		_server_choice.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
 		_server_choice.set_item_metadata(_server_choice.item_count - 1, athlete.athlete_id)
 	_libero_choice.clear()
-	_libero_choice.add_item("The best passer")
+	_libero_choice.add_item("The coach's choice")
 	_libero_choice.set_item_metadata(0, "")
 	for athlete in team.bench_players:
 		_libero_choice.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
@@ -174,7 +202,37 @@ static func history_text(athlete: AthleteData) -> String:
 func _on_selected() -> void:
 	var item := _list.get_selected()
 	if item != null and item.get_metadata(0) is AthleteData:
-		_profile.text = profile_text(item.get_metadata(0), _day)
+		selected = item.get_metadata(0)
+		_profile.text = profile_text(selected, _day) + "\n" + contract_text(selected)
+
+## "2027/28" for the season starting in `year`; "-" for none.
+static func season_label(year: int) -> String:
+	return "%d/%02d" % [year, (year + 1) % 100] if year > 0 else "-"
+
+func contract_text(athlete: AthleteData) -> String:
+	if loop == null:
+		return ""
+	return "Contract: %s a year to the end of %s. A new one would cost %s a year." % [Economy.money(athlete.wage),
+		season_label(athlete.contract_until), Economy.money(Economy.wage_demand(athlete, loop.season_year))]
+
+## Renews the selected player at their demand, for the seasons chosen (a career command).
+func renew_selected() -> void:
+	if loop == null or selected == null:
+		return
+	var problem := loop.submit({"type": "renew", "club": club_id, "athlete": selected.athlete_id,
+		"wage": Economy.wage_demand(selected, loop.season_year), "seasons": _renew_seasons.get_selected_id()})
+	var renewed := selected
+	show_team(_team, _day)
+	_profile.text = ("Renewed: %s" % contract_text(renewed)) if problem == "" else problem
+
+func release_selected() -> void:
+	if loop == null or selected == null:
+		return
+	var name := "%s %s" % [selected.first_name, selected.last_name]
+	var problem := loop.submit({"type": "release", "club": club_id, "athlete": selected.athlete_id})
+	selected = null
+	show_team(_team, _day)
+	_profile.text = ("%s released." % name) if problem == "" else problem
 
 ## The serve order and libero chosen, as the career command (G5).
 func match_plan_command() -> Dictionary:

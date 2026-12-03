@@ -62,6 +62,10 @@ class_name AthleteData
 ## G3: the athlete's ratings at each year end, oldest first, for the profile's history:
 ## {"year", "age", "overall", and HISTORY_FIELDS}.
 @export var history: Array[Dictionary] = []
+## E1: the athlete's contract with their club: a yearly wage (US dollars) and the last
+## season it covers (the season starting in that year); 0 for none (a free agent).
+@export var wage: float = 0.0
+@export var contract_until: int = 0
 
 ## The ratings a year end records (G3).
 const HISTORY_FIELDS: Array[String] = ["serve", "reception", "set", "spike", "block", "game_read", "vertical_jump", "speed"]

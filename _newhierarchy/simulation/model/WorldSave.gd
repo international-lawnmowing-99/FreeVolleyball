@@ -41,7 +41,7 @@ static func create(world: SimulationWorldState) -> WorldSaveData:
 	var clubs: Array = []
 	for club in world.clubs:
 		clubs.append({"id": club.id, "name": club.name, "nation_id": club.nation_id, "tier": club.tier,
-			"reputation": club.reputation, "budget": club.budget, "facilities": club.facilities,
+			"reputation": club.reputation, "budget": club.budget, "facilities": club.facilities, "balance": club.balance,
 			"team": add_team.call(club.team)})
 	var leagues: Array = []
 	for league in world.leagues:
@@ -100,6 +100,7 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 		club.reputation = float(entry["reputation"])
 		club.budget = float(entry["budget"])
 		club.facilities = float(entry["facilities"])
+		club.balance = float(entry.get("balance", 0.0))
 		club.team = save.teams[int(entry["team"])]
 		world.clubs.append(club)
 		clubs_by_id[club.id] = club

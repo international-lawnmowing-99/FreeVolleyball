@@ -26,6 +26,8 @@ var _continue: Button
 var _tabs: TabContainer
 var _squad: SquadView
 var _competitions: CompetitionsView
+var _transfers: TransfersView
+var _money: Label
 var _tactics: TacticsView
 var _match_day: Label
 var _watch: Button
@@ -69,6 +71,8 @@ func _init() -> void:
 	header.add_child(menu)
 	_next = _label("", 15, DIM)
 	column.add_child(_next)
+	_money = _label("", 14, DIM)
+	column.add_child(_money)
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(tabs)
@@ -85,6 +89,9 @@ func _init() -> void:
 	_competitions = CompetitionsView.new()
 	_competitions.name = "Competitions"
 	tabs.add_child(_competitions)
+	_transfers = TransfersView.new()
+	_transfers.name = "Transfers"
+	tabs.add_child(_transfers)
 	tabs.tab_changed.connect(func(_tab: int) -> void: refresh())
 	_tabs = tabs
 	_inbox = VBoxContainer.new()
@@ -121,6 +128,7 @@ func show_career(career: CareerLoop, human_club: String) -> void:
 	loop = career
 	club_id = human_club
 	_tactics.show_career(career, human_club)
+	_transfers.show_career(career, human_club)
 	_squad.loop = career
 	_squad.club_id = human_club
 	refresh()
@@ -229,6 +237,9 @@ func refresh() -> void:
 	_club.text = club.name if club != null else club_id
 	_date.text = GameDate.describe(loop.current_day())
 	_next.text = _next_match_text()
+	if club != null:
+		_money.text = "Balance %s   ·   wages %s a year (room for %s more)   ·   budget %s a year" % [Economy.money(club.balance),
+			Economy.money(Economy.wage_bill(club)), Economy.money(maxf(Economy.wage_room(club), 0.0)), Economy.money(club.budget)]
 	var waiting := loop.match_day()
 	var watching_live := _live_in_progress()
 	_watch.visible = not waiting.is_empty() and not watching_live
@@ -262,6 +273,8 @@ func refresh() -> void:
 	if club != null:
 		_squad.show_team(club.team, loop.current_day())
 		_competitions.show_career(loop, club.nation_id, club_id)
+		if _tabs.get_current_tab_control() == _transfers:
+			_transfers.refresh()
 	var league := _league_of(club)
 	if league != "":
 		for row in loop.season.table(league):
