@@ -135,6 +135,10 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 					if target_connection != "":
 						_kicks.append(target_connection)
 			return [_reply(client, "done", {"action": type, "account": target})]
+		"invite":
+			return _invite(client, message)
+		"accept":
+			return _accept(client, message)
 		"create_room":
 			var room := create_room(int(message.get("seed", 1)))
 			return [_reply(client, "room", {"room": room.code, "slot": ""})]
@@ -162,14 +166,18 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 				return []
 			if problem != "":
 				return [_reply(client, "error", {"reason": problem})]
-			return _encode_all(room.advance())
+			var answered := _encode_all(room.advance())
+			_after_advance(room)
+			return answered
 		"advance":
 			var room: MatchRoom = rooms.get(str(message.get("room", "")))
 			if room == null:
 				return [_reply(client, "error", {"reason": "no such room"})]
 			if room.slot_of(client) == "":
 				return [_reply(client, "error", {"reason": "you are not seated in this room"})]
-			return _encode_all(room.advance())
+			var advanced := _encode_all(room.advance())
+			_after_advance(room)
+			return advanced
 	return [_reply(client, "error", {"reason": "unknown message type '%s'" % type})]
 
 ## A connection closed. Its session (and its login) stays (it may come back with its token); meanwhile
@@ -199,12 +207,92 @@ func connection_for(client: String) -> String:
 
 func create_room(seed_value: int) -> MatchRoom:
 	var teams: Array = team_source.call(seed_value)
-	var sim := MatchSimulation.new(teams[0], teams[1], seed_value, null, rules)
+	return create_room_with(teams[0], teams[1], seed_value)
+
+func create_room_with(team_a: TeamData, team_b: TeamData, seed_value: int) -> MatchRoom:
+	var sim := MatchSimulation.new(team_a, team_b, seed_value, null, rules)
 	sim.record_detail = false
 	var room := MatchRoom.new("R%04d" % _next_room, sim)
 	_next_room += 1
 	rooms[room.code] = room
 	return room
+
+# --- Lobby (N4) ---------------------------------------------------------------------
+
+## The server's world, for choosing teams in the lobby ("club:<id>" or "national:<nation>").
+var world: SimulationWorldState = null
+## The ranked ladder (N8); ranked rooms report their result to it.
+var ladder: RankedLadder = null
+## Invite code -> {"host", "team", "ranked"}.
+var invites: Dictionary = {}
+## Room code -> {"a": account, "b": account, "ranked": bool, "recorded": bool}.
+var _room_players: Dictionary = {}
+const INVITE_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+## The world's team for a lobby key, or null.
+func team_for(key: String) -> TeamData:
+	if world == null:
+		return null
+	if key.begins_with("national:"):
+		return world.national_team_by_nation.get(key.trim_prefix("national:"))
+	if key.begins_with("club:"):
+		for club in world.clubs:
+			if club.id == key.trim_prefix("club:"):
+				return club.team
+	return null
+
+func _invite(client: String, message: Dictionary) -> Array:
+	var team_key := str(message.get("team", ""))
+	if team_for(team_key) == null:
+		return [_reply(client, "error", {"reason": "no such team"})]
+	var ranked := bool(message.get("ranked", false))
+	if ranked and (account_of(client) == "" or ladder == null):
+		return [_reply(client, "error", {"reason": "ranked matches need a login and a ladder"})]
+	var code := ""
+	while code == "" or invites.has(code):
+		code = ""
+		for byte in _crypto.generate_random_bytes(6):
+			code += INVITE_ALPHABET[byte % INVITE_ALPHABET.length()]
+	invites[code] = {"host": client, "team": team_key, "ranked": ranked}
+	return [_reply(client, "invite", {"code": code})]
+
+func _accept(client: String, message: Dictionary) -> Array:
+	var code := str(message.get("code", "")).to_upper()
+	if not invites.has(code):
+		return [_reply(client, "error", {"reason": "no such invite"})]
+	var invite: Dictionary = invites[code]
+	var host := str(invite["host"])
+	if host == client:
+		return [_reply(client, "error", {"reason": "that's your own invite"})]
+	if accounts != null and accounts.blocked_between(_speaker(host), _speaker(client)):
+		return [_reply(client, "error", {"reason": "no such invite"})]
+	var guest_team := team_for(str(message.get("team", "")))
+	if guest_team == null:
+		return [_reply(client, "error", {"reason": "no such team"})]
+	var host_team := team_for(str(invite["team"]))
+	if host_team == guest_team:
+		return [_reply(client, "error", {"reason": "choose a different team from your opponent"})]
+	if bool(invite["ranked"]) and account_of(client) == "":
+		return [_reply(client, "error", {"reason": "ranked matches need a login"})]
+	invites.erase(code)
+	var room := create_room_with(host_team, guest_team, absi(hash([code, host, client])))
+	room.join(host, "a")
+	room.join(client, "b")
+	_room_players[room.code] = {"a": account_of(host), "b": account_of(client), "ranked": bool(invite["ranked"]), "recorded": false}
+	var names := room.sim.timeline.team_names.duplicate()
+	return [_reply(host, "room", {"room": room.code, "slot": "a", "team_names": names}),
+		_reply(client, "room", {"room": room.code, "slot": "b", "team_names": names})]
+
+## After a room plays on: a finished ranked match goes to the ladder, once.
+func _after_advance(room: MatchRoom) -> void:
+	var players: Dictionary = _room_players.get(room.code, {})
+	if players.is_empty() or not room.sim.match_over or bool(players["recorded"]):
+		return
+	players["recorded"] = true
+	if bool(players["ranked"]) and ladder != null and players["a"] != "" and players["b"] != "":
+		var winner := room.sim.score.get_match_winner()
+		var a_won := winner == room.sim.team_a
+		ladder.record(players["a"] if a_won else players["b"], players["b"] if a_won else players["a"])
 
 func _reply(client: String, type: String, fields: Dictionary) -> Array:
 	return [client, ServerMessages.encode(ServerMessages.make(type, fields))]
