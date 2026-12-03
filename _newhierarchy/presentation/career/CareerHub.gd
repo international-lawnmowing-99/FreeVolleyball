@@ -27,6 +27,7 @@ var _tactics: TacticsView
 var _match_day: Label
 var _watch: Button
 var _replay: TimelinePlayer2D
+var _box_score: BoxScoreView
 ## The last match played from the match day screen, for watching.
 var last_match: MatchSimulation
 
@@ -108,11 +109,17 @@ func play_and_watch() -> void:
 	last_match = loop.play_match_day()
 	if last_match != null:
 		if _replay == null:
+			var match_tab := VSplitContainer.new()
+			match_tab.name = "Match"
 			_replay = TimelinePlayer2D.new()
-			_replay.name = "Match"
-			_tabs.add_child(_replay)
+			_replay.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			match_tab.add_child(_replay)
+			_box_score = BoxScoreView.new()
+			match_tab.add_child(_box_score)
+			_tabs.add_child(match_tab)
 		_replay.set_timeline(last_match.timeline)
-		_tabs.current_tab = _replay.get_index()
+		_box_score.show_match(last_match)
+		_tabs.current_tab = _replay.get_parent().get_index()
 	refresh()
 
 ## The "continue" button: on to the next stop, then redraw.
