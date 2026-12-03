@@ -29,13 +29,20 @@ func ChooseRandom(gameWorld, mode):
 
 	var state = get_script().new(gameWorld)
 
-	if mode == Enums.ClubOrInternational.International:
-		state.continentIndex = r.randi_range(0,gameWorld.continents.size() - 1)
-		state.nationIndices[state.continentIndex] = r.randi_range(0, gameWorld.continents[state.continentIndex].nations.size() - 1)
-	else:
-		state.continentIndex = r.randi_range(0, gameWorld.continents.size() - 1)
-
-		state.nationIndices[state.continentIndex] = r.randi_range(0, gameWorld.continents[state.continentIndex].nations.size() - 1)
+	# Every nation is equally likely (decision 14, G0): picking a continent first made each
+	# of Antarctica's few nations far likelier than, say, one of Europe's many.
+	var totalNations = 0
+	for continent in gameWorld.continents:
+		totalNations += continent.nations.size()
+	var pick = r.randi_range(0, totalNations - 1)
+	for i in range(gameWorld.continents.size()):
+		var count = gameWorld.continents[i].nations.size()
+		if pick < count:
+			state.continentIndex = i
+			state.nationIndices[i] = pick
+			break
+		pick -= count
+	if mode != Enums.ClubOrInternational.International:
 		state.clubTeamIndices[state.continentIndex][state.nationIndices[state.continentIndex]] = \
 			r.randi_range(0, gameWorld.continents[state.continentIndex].nations[state.nationIndices[state.continentIndex]].league.size() - 1)
 						#(   gameWorld.continents[state.continentIndex].nations[state.nationIndices[state.continentIndex]].league.clubTeams.Count);
