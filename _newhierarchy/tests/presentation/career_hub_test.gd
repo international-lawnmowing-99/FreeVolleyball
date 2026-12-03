@@ -161,6 +161,9 @@ func test_a_match_day_can_be_watched_live() -> void:
 	check(hub.live.sim.match_events().any(func(e: Dictionary) -> bool: return e.get("type") == "timeout" and e.get("team") == hub.live.slot),
 		"the manager's timeout was taken")
 	check_false(hub._live_button.visible, "no second way into the match while it is live")
+	hub.live._stats.button_pressed = true
+	check(hub.live.box_score.visible and hub.live.box_score.get_root() != null, "the box score so far, mid-match")
+	hub.live._stats.button_pressed = false
 	hub.live._tactic.select(0)
 	hub.live._show_tactic()
 	hub.live._tactic_value.value = 1.6

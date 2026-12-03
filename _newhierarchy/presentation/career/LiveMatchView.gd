@@ -5,8 +5,9 @@ extends VBoxContainer
 ## simulated, then played back on the 2D court; between rallies the manager can call a
 ## timeout, make a substitution, change a tactic for the rest of the match or swap the
 ## acting libero (when two are designated), then play the next rally (or let them run on
-## with "Auto"). "Finish" hands the rest to the assistant. The score, sets, the rotation on court
-## and the timeouts and substitutions left stay in view, with the box score at the end.
+## with "Auto"). "Finish" hands the rest to the assistant. The score, sets, the rotation on
+## court and the timeouts and substitutions left stay in view; "Stats" shows the box score
+## so far, and it opens by itself at full time.
 ##
 ## It never changes the match itself: it asks the career loop to play and to pass on the
 ## manager's calls as plain MatchCommand data (AGENTS.md rules 4 and 5).
@@ -45,6 +46,7 @@ var _tactic_label: Label
 var _change_tactic: Button
 var _libero: OptionButton
 var _change_libero: Button
+var _stats: CheckButton
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -74,6 +76,13 @@ func _init() -> void:
 	_sub_in.custom_minimum_size = Vector2(170, 0)
 	calls.add_child(_sub_in)
 	_substitute = _button("Substitute", call_substitution, calls)
+	_stats = CheckButton.new()
+	_stats.text = "Stats"
+	_stats.tooltip_text = "The box score so far"
+	_stats.toggled.connect(func(on: bool) -> void:
+		box_score.visible = on
+		refresh())
+	calls.add_child(_stats)
 	_finish = _button("Finish", finish, calls)
 	_finish.tooltip_text = "Let your assistant coach the rest; you see the result"
 	var more := HBoxContainer.new()
@@ -115,6 +124,7 @@ func start(career: CareerLoop) -> bool:
 	slot = loop.human_slot(sim)
 	player.set_timeline(sim.timeline)
 	box_score.visible = false
+	_stats.set_pressed_no_signal(false)
 	_status.text = "Your match. Play the first rally when you're ready."
 	refresh()
 	return true
@@ -192,6 +202,8 @@ func refresh() -> void:
 		"Serving" if sim.serving_team == data.team else "Receiving", "  ".join(names),
 		ledger.timeouts_left() if ledger != null else 0, ledger.substitutions_left() if ledger != null else 0]
 	_fill_choices(data)
+	if box_score.visible:
+		box_score.show_match(sim)
 	if _tactic_label.text.is_empty():
 		_show_tactic()
 	var live := not sim.match_over
@@ -238,6 +250,7 @@ func _end(record: bool = true) -> void:
 	if record:
 		loop.finish_match_day(sim)
 	auto.button_pressed = false
+	_stats.set_pressed_no_signal(true)
 	box_score.show_match(sim)
 	box_score.visible = true
 	_status.text = "Full time."
