@@ -38,6 +38,8 @@ func generate(world: SimulationWorldState, settings: WorldGenerationSettings, se
 		world.players.append_array(athletes)
 		_build_clubs(world, nation, settings, athletes.size())
 	_assign_rosters(world, settings, nations, athletes_by_nation)
+	if not settings.injections_path.is_empty():
+		WorldInjections.apply(world, WorldInjections.load_file(settings.injections_path), athletes_by_nation, settings.squad_size)
 	for nation in nations:
 		var team := select_national_team(nation, athletes_by_nation[nation.id], settings.national_squad_size)
 		world.national_teams.append(team)

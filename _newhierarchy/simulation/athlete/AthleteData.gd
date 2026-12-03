@@ -66,6 +66,10 @@ class_name AthleteData
 ## Never shown to managers directly (G3 fog of war).
 @export var temperament: float = 0.5
 
+## Hand-authored flourishes for the presentation (W4b), such as "block_crucifix". Empty
+## for generated athletes; the sim never reads them.
+@export var presentation_tags: Array[String] = []
+
 # --- Per-match runtime (not saved) ------------------------------------------
 
 ## Position 1–6 in the rotation (1 is the server). Set on the starting six by

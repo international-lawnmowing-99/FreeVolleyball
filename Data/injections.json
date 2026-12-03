@@ -1,0 +1,20 @@
+{
+ "notes": "Hand-authored athletes, clubs and sponsors placed into every new world (W4b, WorldInjections). The ratings below are placeholders to tune; backers of the funding gimmick go in 'athletes' too. A 'clubs' entry renames a generated club: {\"nation\", \"tier\", \"index\", \"name\"}.",
+ "athletes": [
+  {
+   "id": "vatican-jesus",
+   "first_name": "Jesus",
+   "last_name": "of Nazareth",
+   "nation": "VAT",
+   "age": 33,
+   "skill": 70,
+   "ratings": {"block": 95, "height": 1.8, "vertical_jump": 0.9, "temperament": 0.05},
+   "tags": ["block_crucifix"],
+   "club": ""
+  }
+ ],
+ "clubs": [],
+ "sponsors": [
+  {"name": "Venus Packaging", "default": true}
+ ]
+}

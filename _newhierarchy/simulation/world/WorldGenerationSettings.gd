@@ -22,3 +22,5 @@ var foreign_player_cap: int = 3
 var abroad_share: float = 0.1
 var gender: RulesProfile.Gender = RulesProfile.Gender.MEN
 var national_squad_size: int = 14
+## The hand-authored athletes, clubs and sponsors placed into the world (W4b); "" for none.
+var injections_path: String = WorldInjections.DEFAULT_PATH
