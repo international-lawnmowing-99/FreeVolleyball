@@ -48,6 +48,39 @@ func test_receivers_move_on_their_read_of_the_serve() -> void:
 	check(actions.has("track_serve_read"), "receivers track their read of the serve (%s)" % str(actions.keys()))
 	check_false(actions.has("track_serve_target"), "not the server's aim")
 
+func test_the_playback_follows_each_players_path() -> void:
+	# Waypoints (M12): every touch's players carry their path to the next contact, and the
+	# playback is on that path, not on a straight line between the two snapshots.
+	var timeline := _match().timeline
+	var controller := MatchPlaybackController.new(timeline)
+	var followed := 0
+	var off_line := 0
+	for i in range(timeline.events.size() - 1):
+		var event: TimelineEvent = timeline.events[i]
+		var next: TimelineEvent = timeline.events[i + 1]
+		if event.players.is_empty() or next.players.is_empty() or next.rally != event.rally or next.time - event.time < 0.4:
+			continue
+		var middle := (event.time + next.time) / 2.0
+		var state: Dictionary = controller.state_at(middle)
+		for player in event.players:
+			var path: Array = player.get("path", [])
+			if path.is_empty():
+				continue
+			followed += 1
+			check(absf(float(path[0][0]) - event.time) < 0.2, "the path starts at its touch")
+			var shown: Vector3 = state["players"][player["athlete"]]["position"]
+			var on_line: Vector3 = (player["position"] as Vector3).lerp(_position_of(next, player["athlete"], shown), 0.5)
+			if shown.distance_to(on_line) > 0.3:
+				off_line += 1
+	check(followed > 100, "players carry paths (%d)" % followed)
+	check(off_line > 0, "and the playback follows them where they bend (%d)" % off_line)
+
+func _position_of(event: TimelineEvent, athlete: String, fallback: Vector3) -> Vector3:
+	for player in event.players:
+		if player["athlete"] == athlete:
+			return player["position"]
+	return fallback
+
 func test_the_serve_shows_the_rally_start() -> void:
 	var sim := _match()
 	var serve: TimelineEvent = sim.timeline.of_type("serve")[0]

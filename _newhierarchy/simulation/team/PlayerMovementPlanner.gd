@@ -16,6 +16,29 @@ static func initialise_rally_tracking(ctx: RallyState) -> void:
 	_initialise_team_tracking(ctx, ctx.receiving_team_match_data, ctx.court_side_for(ctx.receiving_team), false)
 	ctx.initial_player_tracking_states = _duplicate_tracking_snapshot(ctx.player_tracking_states)
 
+## No window start given: the plan's own start is the window's.
+const NO_WINDOW: float = -1.0e9
+## Seconds between the waypoints of a recorded path.
+const PATH_STEP: float = 0.15
+
+## The player's path through the window from `from_time` to `to_time`, as waypoints
+## [time, x, y, z] every PATH_STEP and at the end, for the replay to follow (M12 change 3).
+## Only when the rally records detail (the state's "record_path"). A path is never changed
+## once made (a new plan makes a new one), so snapshots share it rather than copy it.
+static func _record_path(state: Dictionary, at: Callable, from_time: float, to_time: float) -> void:
+	if not bool(state.get("record_path", false)) or to_time <= from_time:
+		state.erase("path")
+		return
+	var path: Array = []
+	var time: float = from_time
+	while time < to_time:
+		var point: Vector3 = at.call(time)
+		path.append([time, point.x, point.y, point.z])
+		time += PATH_STEP
+	var last: Vector3 = at.call(to_time)
+	path.append([to_time, last.x, last.y, last.z])
+	state["path"] = path
+
 ## M12 change 1: puts `athlete` at the contact they just made (on the ground below it), so
 ## their plan for the window that led to it ends there. Returns whether they are tracked.
 static func place_at_contact(ctx: RallyState, athlete: AthleteData, contact: Vector3) -> bool:
@@ -77,7 +100,8 @@ static func _initialise_team_tracking(ctx: RallyState, team_match_data: TeamMatc
 			"time_remaining": 0.0,
 			"distance_to_goal": 0.0,
 			"is_airborne": false,
-			"substeps": []
+			"substeps": [],
+			"record_path": ctx.record_paths
 		}
 
 		if is_serving_team and athlete == team_match_data.get_server():
@@ -149,7 +173,8 @@ static func _plan_serve_phase(
 			"serve_sequence",
 			"serve_and_recover",
 			start_time - runup_time - peak_time,
-			end_time
+			end_time,
+			start_time
 		)
 		# The rally's opening snapshot shows the server at the contact.
 		var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
@@ -264,7 +289,7 @@ static func _approach_plan(state: Dictionary, athlete: AthleteData, team_match_d
 		return
 	_apply_jump_recovery_plan(state, athlete, runup_start, geometry["takeoff_position"], geometry["contact_position"],
 		geometry["landing_position"], geometry["landing_position"], geometry["jump_height"], phase, "attack_approach",
-		"arrive_at_contact", runup_begins, end_time)
+		"arrive_at_contact", runup_begins, end_time, start_time)
 
 static func _plan_set_phase(
 	ctx: RallyState,
@@ -333,7 +358,8 @@ static func _plan_attack_phase(
 			"attack_runup_jump",
 			"spike_and_cover",
 			start_time - runup_time - peak_time,
-			end_time
+			end_time,
+			start_time
 		)
 		return
 
@@ -434,6 +460,12 @@ static func _apply_ground_plan(
 	var end_position: Vector3 = start_position.move_toward(target_position, travelled)
 	var expected_arrival_time: float = start_time + travel_time
 	state["footwork"] = MovementModel.footwork(athlete, distance) if distance > 0.001 else "set"
+	if bool(state.get("record_path", false)):
+		_record_path(state, func(time: float) -> Vector3:
+			return start_position.move_toward(target_position, MovementModel.covered_after(athlete, distance, time - start_time - reaction)),
+			start_time, end_time)
+	else:
+		state.erase("path")
 
 	state["start_position"] = start_position
 	state["position"] = end_position
@@ -474,7 +506,8 @@ static func _apply_jump_recovery_plan(
 	movement_state: String,
 	movement_intent: String,
 	start_time: float,
-	end_time: float
+	end_time: float,
+	window_start: float = NO_WINDOW
 ) -> void:
 	# Run-up and recovery with the shared movement model (M12 change 2).
 	var runup_distance: float = start_position.distance_to(takeoff_position)
@@ -486,31 +519,31 @@ static func _apply_jump_recovery_plan(
 	var recovery_distance: float = landing_position.distance_to(recovery_position)
 	var recovery_time: float = MovementModel.cover_time(athlete, recovery_distance)
 	var recovery_arrival_time: float = landing_time + recovery_time
+	var at := func(time: float) -> Vector3:
+		if time <= takeoff_time:
+			return start_position.move_toward(takeoff_position, MovementModel.covered_after(athlete, runup_distance, time - start_time))
+		if time <= contact_time:
+			var ratio_up: float = clamp((time - takeoff_time) / max(jump_peak_time, 0.01), 0.0, 1.0)
+			var rising: Vector3 = takeoff_position.lerp(contact_position, ratio_up)
+			rising.y = jump_height * sin(ratio_up * PI * 0.5)
+			return rising
+		if time <= landing_time:
+			var ratio_down: float = clamp((time - contact_time) / max(jump_peak_time, 0.01), 0.0, 1.0)
+			var falling: Vector3 = contact_position.lerp(landing_position, ratio_down)
+			falling.y = jump_height * cos(ratio_down * PI * 0.5)
+			return falling
+		return landing_position.move_toward(recovery_position, MovementModel.covered_after(athlete, recovery_distance, time - landing_time))
 	var current_time: float = end_time
-	var current_position: Vector3 = start_position
-	var active_state: String = movement_state
-	var is_airborne: bool = false
-
+	var current_position: Vector3 = at.call(current_time)
+	var active_state: String = "recover"
 	if current_time <= takeoff_time:
-		current_position = start_position.move_toward(takeoff_position,
-			MovementModel.covered_after(athlete, runup_distance, current_time - start_time))
 		active_state = "runup"
 	elif current_time <= contact_time:
-		var ratio_up: float = clamp((current_time - takeoff_time) / max(jump_peak_time, 0.01), 0.0, 1.0)
-		current_position = takeoff_position.lerp(contact_position, ratio_up)
-		current_position.y = jump_height * sin(ratio_up * PI * 0.5)
 		active_state = "jump_rise"
-		is_airborne = true
 	elif current_time <= landing_time:
-		var ratio_down: float = clamp((current_time - contact_time) / max(jump_peak_time, 0.01), 0.0, 1.0)
-		current_position = contact_position.lerp(landing_position, ratio_down)
-		current_position.y = jump_height * cos(ratio_down * PI * 0.5)
 		active_state = "jump_descent"
-		is_airborne = true
-	else:
-		current_position = landing_position.move_toward(recovery_position,
-			MovementModel.covered_after(athlete, recovery_distance, current_time - landing_time))
-		active_state = "recover"
+	var is_airborne: bool = current_time > takeoff_time and current_time <= landing_time
+	_record_path(state, at, start_time if window_start == NO_WINDOW else window_start, end_time)
 
 	state["start_position"] = start_position
 	state["position"] = current_position
@@ -733,7 +766,8 @@ static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchDa
 			"time_remaining": 0.0,
 			"distance_to_goal": 0.0,
 			"is_airborne": false,
-			"substeps": []
+			"substeps": [],
+			"record_path": ctx.record_paths
 		}
 	return ctx.player_tracking_states[key]
 

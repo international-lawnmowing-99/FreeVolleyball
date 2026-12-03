@@ -126,6 +126,12 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 		var at_contact: Array = context.get("contact_teams", []) if i == 0 else \
 			(contexts[i - 1] as Dictionary).get("teams", []) if i - 1 < contexts.size() else []
 		event.players = _players_from_context({"teams": at_contact}, origin)
+		# Each player's path from this contact to the next (M12): the planner's waypoints
+		# for the window this touch starts, on the timeline's clock.
+		var paths := _paths_from_context(context, clock)
+		for player in event.players:
+			if paths.has(player["athlete"]):
+				player["path"] = paths[player["athlete"]]
 		# The one who played it was at the ball (M12 change 1).
 		var actor_contact: Dictionary = context.get("actor_contact", {})
 		if not actor_contact.is_empty():
@@ -257,6 +263,23 @@ static func _players_from_context(context: Dictionary, ball_target: Vector3) -> 
 				"intent": str(movement.get("intent", "")),
 			})
 	return players
+
+## Athlete key -> [[time, x, y, z], …]: each player's recorded path in a touch's window,
+## with times moved onto the timeline's clock (`clock` is the rally's start).
+static func _paths_from_context(context: Dictionary, clock: float) -> Dictionary:
+	var paths := {}
+	for team_context in context.get("teams", []):
+		if not team_context is Dictionary:
+			continue
+		for player in team_context.get("players", []):
+			var path: Array = player.get("internal_state", {}).get("movement", {}).get("path", [])
+			if path.is_empty():
+				continue
+			var shifted: Array = []
+			for point in path:
+				shifted.append([clock + float(point[0]), float(point[1]), float(point[2]), float(point[3])])
+			paths[str(player.get("athlete_key", ""))] = shifted
+	return paths
 
 static func _touch_details(outcome: AttemptOutcome) -> Dictionary:
 	var details := {"success": outcome.success, "terminal": outcome.terminal}

@@ -62,6 +62,9 @@ func _compare(a: Variant, b: Variant, path: String, out: Array[String]) -> void:
 				if absf(float(a[key]) + float(b[key])) > TOLERANCE:
 					out.append("%s: %s should negate, got %s" % [child_path, a[key], b[key]])
 				continue
+			if str(key) == "path" and a[key] is Array and b[key] is Array:
+				_compare_path(a[key], b[key], child_path, out)
+				continue
 			_compare(a[key], b[key], child_path, out)
 	elif a is Array and b is Array:
 		if a.size() != b.size():
@@ -74,6 +77,16 @@ func _compare(a: Variant, b: Variant, path: String, out: Array[String]) -> void:
 	elif typeof(a) == TYPE_FLOAT or typeof(a) == TYPE_INT:
 		if absf(float(a) - float(b)) > TOLERANCE:
 			out.append("%s: %s vs %s after side swap" % [path, a, b])
+
+## A movement path's waypoints ([time, x, y, z], M12): the same times, mirrored places.
+func _compare_path(a: Array, b: Array, path: String, out: Array[String]) -> void:
+	if a.size() != b.size():
+		out.append("%s: %d waypoints vs %d after side swap" % [path, a.size(), b.size()])
+		return
+	for i in range(a.size()):
+		if absf(float(a[i][0]) - float(b[i][0])) > TOLERANCE:
+			out.append("%s[%d]: time %s vs %s after side swap" % [path, i, a[i][0], b[i][0]])
+		_compare_position(Vector3(a[i][1], a[i][2], a[i][3]), Vector3(b[i][1], b[i][2], b[i][3]), "%s[%d]" % [path, i], out)
 
 func _compare_position(a: Vector3, b: Vector3, path: String, out: Array[String]) -> void:
 	var mirrored := Vector3(-a.x, a.y, -a.z)

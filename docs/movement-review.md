@@ -151,8 +151,12 @@ the ball at contact, median and 90th percentile):
 
 - **3 (done, 2026-12-03):** each touch's players come from the snapshot taken at the end of
   the flight before, which is this touch's contact; the serve has its own, from the
-  rally's start. The set's 0.0 was an artefact of the late snapshot. Waypoints for the
-  playback (players following their planned path between contacts) are still to come.
+  rally's start. The set's 0.0 was an artefact of the late snapshot. Waypoints followed:
+  in detail mode the planner samples each plan every 0.15 s (`PlayerMovementPlanner._record_path`),
+  each touch's players carry their path to the next contact (`path`, [time, x, y, z] on
+  the timeline's clock), and `MatchPlaybackController.state_at` follows it, eased onto the
+  next snapshot. Detail mode costs about 17 % more (20.8 → 24.4 ms a rally); background
+  mode is unchanged.
 - **4 (done):** the passer plays the ball where it met them and recovers into transition
   from there (`recover_from_pass`), instead of running to the pass target. Outcomes are
   unchanged.

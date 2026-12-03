@@ -103,6 +103,7 @@ func _resolve(ctx: RallyState) -> RallyState:
 	for match_data in [ctx.serving_team_match_data, ctx.receiving_team_match_data]:
 		if match_data != null and match_data.decision_provider != null:
 			match_data.decision_provider.begin_rally()
+	ctx.record_paths = record_detail
 	PlayerMovementPlannerScript.initialise_rally_tracking(ctx)
 	_log_phase(ctx, "pre serve", "Choosing serving strategy for this rally.", ctx.serving_team, ctx.server)
 	_choose_serving_strategy(ctx)

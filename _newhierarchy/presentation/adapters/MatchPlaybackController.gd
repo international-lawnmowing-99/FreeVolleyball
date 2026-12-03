@@ -145,11 +145,36 @@ func state_at(t: float) -> Dictionary:
 				next_positions[player["athlete"]] = player["position"]
 		for player in a.players:
 			var position: Vector3 = player["position"]
-			if next_positions.has(player["athlete"]):
+			var path: Array = player.get("path", [])
+			if not path.is_empty():
+				# Along the planned path (M12), eased onto the next snapshot's position so a
+				# player placed at their contact gets there without a jump.
+				position = path_position(path, t)
+				if next_positions.has(player["athlete"]):
+					var last: Array = path.back()
+					var path_end := Vector3(float(last[1]), float(last[2]), float(last[3]))
+					position += (next_positions[player["athlete"]] - path_end) * weight
+			elif next_positions.has(player["athlete"]):
 				position = position.lerp(next_positions[player["athlete"]], weight)
 			state["players"][player["athlete"]] = {"team": player["team"], "name": player["name"],
 				"position": position, "facing": player["facing"], "action": player["action"]}
 	return state
+
+## Where a recorded path ([[time, x, y, z], …], in time order) is at `t`: between its
+## waypoints in a straight line, held at either end.
+static func path_position(path: Array, t: float) -> Vector3:
+	var first: Array = path[0]
+	if t <= float(first[0]):
+		return Vector3(float(first[1]), float(first[2]), float(first[3]))
+	for i in range(1, path.size()):
+		var b: Array = path[i]
+		if t <= float(b[0]):
+			var a: Array = path[i - 1]
+			var span: float = float(b[0]) - float(a[0])
+			var weight: float = (t - float(a[0])) / span if span > 0.0 else 1.0
+			return Vector3(float(a[1]), float(a[2]), float(a[3])).lerp(Vector3(float(b[1]), float(b[2]), float(b[3])), weight)
+	var last: Array = path.back()
+	return Vector3(float(last[1]), float(last[2]), float(last[3]))
 
 func _snapshot_at_or_before(index: int) -> int:
 	for i in range(index, -1, -1):

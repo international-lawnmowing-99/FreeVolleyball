@@ -382,7 +382,9 @@ func _serialise_player_context(
 			"contact_time": float(movement_state.get("contact_time", -1.0)),
 			"landing_time": float(movement_state.get("landing_time", -1.0)),
 			"jump_height": float(movement_state.get("jump_height", 0.0)),
-			"substeps": movement_state.get("substeps", []).duplicate(true)
+			"substeps": movement_state.get("substeps", []).duplicate(true),
+			# Shared, not copied: the planner makes a new path for each plan (P2).
+			"path": movement_state.get("path", [])
 		}
 
 	return {

@@ -68,6 +68,9 @@ var serve_target_receiver_name: String = ""
 ## whose ball it looks like), "point" (where they read it will meet them), "in" (whether
 ## they judge it in)}; empty before the serve or for a fault.
 var serve_read: Dictionary = {}
+## Whether the planner keeps each player's path as waypoints for the replay (M12): on when
+## the rally records detail.
+var record_paths: bool = false
 var serve_target_reception: float = 0.0
 var ball_position: Vector3 = Vector3.ZERO
 var ball_velocity: Vector3 = Vector3.ZERO
