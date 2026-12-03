@@ -116,6 +116,7 @@ func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
 
 func _start_season(year: int) -> void:
 	season_year = year
+	_managers_review_squads()
 	var season_seed := hash([career_seed, "season", year])
 	var play := SeasonRunner.policy_play(world, season_seed) if detailed_human_leagues else SeasonRunner.quick_play(world, season_seed)
 	var outcomes := SeasonRunner.new().run(world, play).duplicate(true)
@@ -159,6 +160,21 @@ func _on_club_competition(event: Dictionary, _calendar: Calendar) -> void:
 	_news("club_competition", "%s: %s win%s." % [entry["name"], _name(entry["champion"]),
 		"" if involved.is_empty() else " (%s finished %d)" % [_name(involved[0]), (entry["ranking"] as Array).find(involved[0]) + 1]],
 		{"competition": entry["id"], "year": year})
+
+## Before each season the AI managers set their teams up again for the squads they now
+## have (E5's system choice); human managers keep the tactics they set.
+func _managers_review_squads() -> void:
+	var by_id := {}
+	for manager in world.managers:
+		by_id[manager.id] = manager
+	for club in world.clubs:
+		var manager: ManagerData = by_id.get(world.manager_of.get(club.id, ""))
+		if manager != null and not manager.is_human and not human_clubs.has(club.id):
+			manager.apply_to(club.team)
+	for nation_id in world.national_team_by_nation:
+		var manager: ManagerData = by_id.get(world.manager_of.get("national:%s" % nation_id, ""))
+		if manager != null and not manager.is_human:
+			manager.apply_to(world.national_team_by_nation[nation_id])
 
 func _on_result(event: Dictionary, _calendar: Calendar) -> void:
 	var data: Dictionary = event["data"]

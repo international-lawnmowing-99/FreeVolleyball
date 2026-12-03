@@ -72,3 +72,24 @@ func test_standing_orders_shape_the_ai() -> void:
 	check(stage.decide_timeout(sim, "a") != null, "a run of two brings this manager's timeout")
 	a.team_strategy.timeout_after_run = 3
 	check(stage.decide_timeout(sim, "a") == null, "but not one who waits for three")
+
+func test_the_system_suits_the_squad() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var team := TeamData.new()
+	var names: Array[String] = ["Ana", "Bea"]
+	team.populate_squad(rng, names, names)
+	var fan := ManagerData.generate("M-62", "ITA", 1)
+	fan.preferred_system = "six_two"
+	for athlete in team.match_players:
+		athlete.set = 5.0
+		athlete.dump = 5.0
+	team.match_players[0].set = 99.0
+	team.match_players[0].dump = 99.0
+	check_eq(fan.choose_system(team), "five_one", "one real setter: a 5-1 even for a 6-2 fan")
+	team.match_players[1].set = 99.0
+	team.match_players[1].dump = 99.0
+	check_eq(fan.choose_system(team), "six_two", "two of them: the fan's 6-2")
+	var purist := ManagerData.generate("M-51", "ITA", 1)
+	purist.preferred_system = "five_one"
+	check_eq(purist.choose_system(team), "five_one", "and for a 5-1 manager")

@@ -75,10 +75,34 @@ static func generate(manager_id: String, nation: String, seed_value: int) -> Man
 	manager.standing_orders = {"timeout_after_run": rng.randi_range(2, 4), "rest_tired_below": snappedf(rng.randf_range(0.88, 0.95), 0.01)}
 	return manager
 
+## How much a manager's preferred system counts when choosing one for a squad (E5): the
+## other system must fit the squad this share better to be chosen instead.
+const SYSTEM_PREFERENCE := 0.03
+
+## The system this manager plays with `team`'s squad (E5): the one whose best lineup fits
+## the squad better (RoleFit), leaning SYSTEM_PREFERENCE towards their preferred one. A
+## manager who likes the 6-2 still plays a 5-1 without two setters good enough for it.
+func choose_system(team: TeamData) -> String:
+	var squad: Array[AthleteData] = []
+	squad.assign(team.match_players)
+	if squad.size() < 6:
+		return preferred_system
+	var fits := {}
+	for system_id in ["five_one", "six_two"]:
+		var system: TeamSystem = RoleTemplates.six_two_system() if system_id == "six_two" else RoleTemplates.five_one_system()
+		system.initialise_default_roles()
+		var lineup := RoleFit.best_lineup(squad, system)
+		var total := 0.0
+		for slot in range(lineup.size()):
+			total += RoleFit.fit(lineup[slot], system.role_for_slot(slot))
+		fits[system_id] = total
+	var other := "five_one" if preferred_system == "six_two" else "six_two"
+	return other if float(fits[other]) > float(fits[preferred_system]) * (1.0 + SYSTEM_PREFERENCE) else preferred_system
+
 ## Writes the tactical preferences into `team`'s strategy.
 func apply_to(team: TeamData) -> void:
 	var strategy := team.team_strategy
-	strategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER if preferred_system == "six_two" \
+	strategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER if choose_system(team) == "six_two" \
 		else TeamStrategy.SetterSystem.ONE_SETTER
 	strategy.set_distribution_preference = set_distribution
 	strategy.prefer_front_court_sets = front_court_sets
