@@ -42,15 +42,71 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 		_club_names[club.id] = club.name
 		club.team.is_human = human_clubs.has(club.id)
 	calendar = Calendar.new(GameDate.from_ymd(year, SEASON_START.x, SEASON_START.y))
-	calendar.on(SeasonSchedule.EVENT_KIND, _on_result)
-	calendar.on("season_end", _on_season_end)
-	calendar.on("international_competition", _on_international)
-	calendar.on("club_competition", _on_club_competition)
+	_listen()
 	if world.international_circuit == null:
 		world.international_circuit = InternationalCircuit.new()
 	if world.club_circuit == null:
 		world.club_circuit = ClubCircuit.new()
 	_start_season(year)
+
+## Plain data for a save (P1): the calendar with every event still to come, the inbox,
+## what has been revealed, and the loop's own random state.
+func to_dict() -> Dictionary:
+	var schedule_competitions := {}
+	for id in schedule.competitions:
+		schedule_competitions[id] = {"teams": (schedule.competitions[id]["teams"] as Array).duplicate()}
+	return {"calendar": calendar.to_dict(), "inbox": inbox.duplicate(true), "human_clubs": human_clubs.duplicate(),
+		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues,
+		"rng_state": _rng.state, "rng_seed": _rng.seed, "revealed": schedule.revealed.duplicate(true),
+		"schedule_competitions": schedule_competitions, "last_outcomes": _last_outcomes.duplicate(true),
+		"previous_outcomes": _previous_outcomes.duplicate(true)}
+
+## The loop from `data` (to_dict's) over a loaded `career_world`.
+static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> CareerLoop:
+	var loop := CareerLoop.new()
+	loop.world = career_world
+	loop.human_clubs = (data["human_clubs"] as Array).duplicate()
+	loop.season_year = int(data["season_year"])
+	loop.career_seed = int(data["career_seed"])
+	loop.detailed_human_leagues = bool(data["detailed_human_leagues"])
+	loop._rng.seed = int(data["rng_seed"])
+	loop._rng.state = int(data["rng_state"])
+	loop.inbox.assign((data["inbox"] as Array).duplicate(true))
+	loop._last_outcomes = (data["last_outcomes"] as Dictionary).duplicate(true)
+	loop._previous_outcomes = (data["previous_outcomes"] as Dictionary).duplicate(true)
+	for club in career_world.clubs:
+		loop._club_names[club.id] = club.name
+	loop.calendar = Calendar.from_dict(data["calendar"])
+	loop._listen()
+	loop.schedule.revealed = (data["revealed"] as Dictionary).duplicate(true)
+	var formats := {}
+	for league in career_world.leagues:
+		formats[league.id] = league.format
+	for id in data["schedule_competitions"]:
+		loop.schedule.competitions[id] = {"teams": (data["schedule_competitions"][id]["teams"] as Array).duplicate(),
+			"format": formats.get(id)}
+	loop.calendar.on(SeasonSchedule.EVENT_KIND, loop.schedule._on_result)
+	loop.schedule._listening = loop.calendar
+	return loop
+
+## Saves the world and this loop together (WorldSave) to a binary .res.
+func save_to(path: String) -> Error:
+	var save := WorldSave.create(world)
+	save.world["career"] = to_dict()
+	return ResourceSaver.save(save, path)
+
+static func load_from(path: String) -> CareerLoop:
+	var save: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)
+	if not save is WorldSaveData or not (save as WorldSaveData).world.has("career"):
+		push_error("CareerLoop: %s is not a career save" % path)
+		return null
+	return from_dict(WorldSave.restore(save), save.world["career"])
+
+func _listen() -> void:
+	calendar.on(SeasonSchedule.EVENT_KIND, _on_result)
+	calendar.on("season_end", _on_season_end)
+	calendar.on("international_competition", _on_international)
+	calendar.on("club_competition", _on_club_competition)
 
 ## Advances to the next stop and returns the news that came in on the way.
 func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:

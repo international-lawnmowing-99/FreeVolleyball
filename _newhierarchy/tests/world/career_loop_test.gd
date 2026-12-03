@@ -31,3 +31,33 @@ func test_continue_stops_on_match_days_and_the_season_end() -> void:
 	check_eq(GameDate.to_ymd(loop.calendar.today - 1), {"year": 2027, "month": 6, "day": 30}, "on 30 June")
 	var next := loop.continue_to_next_stop()
 	check(next.any(func(item: Dictionary) -> bool: return item["kind"] == "result"), "and the next season plays on")
+
+func test_a_saved_career_plays_on_the_same() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["ITA", "VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 62
+	SimulationDirector.new().generate_game_world(world, rng)
+	var human: String = world.leagues_by_nation["ITA"][0].clubs[1].id
+	var loop := CareerLoop.new()
+	loop.detailed_human_leagues = false
+	loop.start(world, [human], 2026, 4)
+	for _i in range(3):
+		loop.continue_to_next_stop()
+	var path := "user://career_loop_test.res"
+	check_eq(loop.save_to(path), OK, "saved")
+	var loaded := CareerLoop.load_from(path)
+	check(loaded != null, "loaded")
+	if loaded == null:
+		return
+	check_eq(loaded.calendar.today, loop.calendar.today, "on the same day")
+	check_eq(loaded.calendar.pending_count(), loop.calendar.pending_count(), "with the same events to come")
+	var original_news: Array = []
+	var loaded_news: Array = []
+	for _i in range(25):
+		original_news.append_array(loop.continue_to_next_stop().map(func(item: Dictionary) -> String: return item["text"]))
+		loaded_news.append_array(loaded.continue_to_next_stop().map(func(item: Dictionary) -> String: return item["text"]))
+	check(original_news.size() > 10, "plenty happened (%d)" % original_news.size())
+	check_eq(loaded_news, original_news, "the same news, season end and next season included")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
