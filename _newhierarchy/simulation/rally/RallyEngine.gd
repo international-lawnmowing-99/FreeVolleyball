@@ -1146,6 +1146,10 @@ func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String,
 		return
 	# Built once and shared: nothing changes a snapshot after it is recorded (P2).
 	var phase_context: Dictionary = _build_phase_context_snapshot(ctx, phase, outcome, source_team, target_team)
+	if ctx.touch_count == 1:
+		# M12: where everyone stood at the first contact (the serve), for the replay. Later
+		# touches take theirs from the snapshot before, built at the end of that flight.
+		phase_context["contact_teams"] = _contact_teams(ctx, phase, outcome, source_team, target_team)
 	ctx.phase_context = phase_context
 	ctx.phase_context_history.append(phase_context)
 	ctx.event_log.add_context_snapshot(phase_context)
@@ -1261,6 +1265,16 @@ func _build_phase_context_snapshot(ctx: RallyState, phase: String, outcome: Atte
 		"target_position": target_snapshot,
 		"teams": [source_context, target_context]
 	}
+
+## Each team's players as they stood at the rally's start (M12), from the tracking states
+## the planner set up before anyone moved.
+func _contact_teams(ctx: RallyState, phase: String, outcome: AttemptOutcome, source_team: TeamData, target_team: TeamData) -> Array:
+	var teams: Array = []
+	for pair in [[source_team, true], [target_team, false]]:
+		var match_data: TeamMatchData = _match_data_for_team(ctx, pair[0])
+		teams.append({} if match_data == null else match_data.build_phase_context(phase, ctx.court_side_for(pair[0]),
+			outcome.actor, pair[1], ctx.initial_player_tracking_states, 0.0))
+	return teams
 
 ## Where a touch without its own projected trajectory (a missed dig, a touch-rule fault)
 ## leaves the ball. Like the projected touches, the snapshot's position is where the ball

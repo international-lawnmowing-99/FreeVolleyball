@@ -120,7 +120,12 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 		if flight_time > 0.0 and outcome.metadata.has("projected_velocity"):
 			event.ball = {"origin": origin, "velocity": _vector(touch.get("velocity", {})),
 				"gravity_scale": float(touch.get("topspin", 1.0)), "duration": flight_time}
-		event.players = _players_from_context(context, end)
+		# The players as they stood at this contact (M12): the snapshot before was taken at
+		# the end of the last flight, which is this touch's contact; the first touch has its
+		# own, from the rally's start.
+		var at_contact: Array = context.get("contact_teams", []) if i == 0 else \
+			(contexts[i - 1] as Dictionary).get("teams", []) if i - 1 < contexts.size() else []
+		event.players = _players_from_context({"teams": at_contact}, origin)
 		event.details = _touch_details(outcome)
 		timeline.append(event)
 		origin = end

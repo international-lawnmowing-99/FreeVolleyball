@@ -135,6 +135,28 @@ Expected effects:
 - Background mode would also record paths, which may cost some speed.
 - Changes 3 and 4 alone fix most of the receive and dig gap without changing outcomes.
 
+## 6. Progress
+
+Measured with `tools/replay/touch_gaps.gd` (two seeded matches, metres from the toucher to
+the ball at contact, median and 90th percentile):
+
+| Touch | Before | After 3 and 4 |
+|---|---|---|
+| serve | 3.2 (3.6) | 3.0 (3.6) |
+| receive | 3.9 (5.3) | 1.9 (4.0) |
+| set | 0.0 (1.1) | 1.3 (4.1) |
+| spike | 4.8 (5.0) | 5.2 (5.3) |
+| block | 0.7 (2.0) | 0.7 (2.1) |
+| dig | 4.0 (6.5) | 1.3 (2.7) |
+
+- **3 (done, 2026-12-03):** each touch's players come from the snapshot taken at the end of
+  the flight before, which is this touch's contact; the serve has its own, from the
+  rally's start. The set's 0.0 was an artefact of the late snapshot. Waypoints for the
+  playback (players following their planned path between contacts) are still to come.
+- **4 (done):** the passer plays the ball where it met them and recovers into transition
+  from there (`recover_from_pass`), instead of running to the pass target. Outcomes are
+  unchanged.
+
 ## 5. Questions for you
 
 *Answered 2026-12-03: yes to all four.* Players arrive early and wait; the starting values

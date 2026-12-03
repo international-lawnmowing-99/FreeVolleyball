@@ -183,9 +183,14 @@ static func _plan_receive_phase(
 	is_source_team: bool
 ) -> void:
 	if is_source_team and outcome.actor == athlete:
-		var pass_target: Vector3 = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
-		var receive_contact: Vector3 = Vector3(pass_target.x, 0.0, pass_target.z)
-		_apply_ground_plan(state, athlete, receive_contact, "receive", "first_contact", "pass_ball", start_time, end_time)
+		# M12 change 4: the passer plays the ball where it met them and recovers into
+		# transition from there, rather than running after the pass.
+		var incoming: Dictionary = outcome.metadata.get("incoming_ball", {})
+		var contact: Vector3 = _vector3_from_metadata(incoming.get("position", {}), state.get("position", Vector3.ZERO))
+		state["position"] = Vector3(contact.x, 0.0, contact.z)
+		var recovery: Vector3 = _receive_transition_target(team_match_data, athlete, team_side, ctx.last_pass_target,
+			ctx.chosen_set_option)
+		_apply_ground_plan(state, athlete, recovery, "receive", "recover_from_pass", "transition_after_pass", start_time, end_time)
 		return
 
 	if is_source_team:

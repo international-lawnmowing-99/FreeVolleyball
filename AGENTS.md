@@ -137,6 +137,9 @@ godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- 
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --rallies=20
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --no-players
 
+# how far each toucher is from the ball at contact, per touch type (M12's measure)
+godot --headless -s res://_newhierarchy/tools/replay/touch_gaps.gd -- --matches=2 --seed=7
+
 # watch a seeded match in the 2D timeline player (R2; needs a display, so no --headless),
 # or save a screenshot of one moment
 godot -s res://_newhierarchy/tools/replay/view_match.gd -- --seed=7
