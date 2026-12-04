@@ -90,23 +90,33 @@ static func detailed_play(world: SimulationWorldState, season_seed: int, on_play
 	return CompetitionRunner.simulated_play(teams, rules, season_seed, on_played)
 
 ## The quick model (M11) for every match: seeded per game, deterministic.
-static func quick_play(world: SimulationWorldState, season_seed: int) -> Callable:
+## M11b: a match of a club in `watched` (club id -> true, read when each match is played)
+## also counts a box score (QuickMatchModel.play_result, the same score) and hands it to
+## `on_result` (home id, away id, game key, MatchResult), maybe on a worker thread.
+static func quick_play(world: SimulationWorldState, season_seed: int, watched: Dictionary = {}, on_result: Callable = Callable()) -> Callable:
 	var teams := {}
 	for club in world.clubs:
 		teams[club.id] = club.team
 	var rules: RulesProfile = RulesProfile.for_gender(world.generation_settings.gender if world.generation_settings != null else RulesProfile.Gender.MEN)
 	return func(home: String, away: String, game_key: String) -> Array:
-		return QuickMatchModel.play(teams[home], teams[away], rules, absi(hash("%d|%s" % [season_seed, game_key])))
+		var match_seed := absi(hash("%d|%s" % [season_seed, game_key]))
+		if on_result.is_valid() and (watched.has(home) or watched.has(away)):
+			var result := QuickMatchModel.play_result(teams[home], teams[away], rules, match_seed)
+			on_result.call(home, away, game_key, result)
+			return Array(result.set_scores)
+		return QuickMatchModel.play(teams[home], teams[away], rules, match_seed)
 
 ## The world's play policy (decision 2026-12-02): every match in a league that has a human
 ## manager's club, and any match a human manager's club plays (cups), in full detail; every
 ## other match with the quick model.
-## G3: `scouted` (club id -> true, read when each match is played, so it can change during
-## the season) adds the clubs a human manager's scouts follow, whose matches must be played
-## in detail to be watched; `on_played` goes to every detailed match (simulated_play).
-static func policy_play(world: SimulationWorldState, season_seed: int, scouted: Dictionary = {}, on_played: Callable = Callable()) -> Callable:
+## G3: `on_played` goes to every detailed match (simulated_play). M11b: a quick match of a
+## club in `scouted` (club id -> true, read when each match is played, so it can change
+## during the season: the clubs a human manager's scouts follow) counts a box score for
+## `on_quick_result` (quick_play's `on_result`), so scouted clubs no longer need detail.
+static func policy_play(world: SimulationWorldState, season_seed: int, scouted: Dictionary = {}, on_played: Callable = Callable(),
+		on_quick_result: Callable = Callable()) -> Callable:
 	var detailed := detailed_play(world, season_seed, on_played)
-	var quick := quick_play(world, season_seed)
+	var quick := quick_play(world, season_seed, scouted, on_quick_result)
 	var in_detail := {}
 	for nation_id in world.leagues_by_nation:
 		for league in world.leagues_by_nation[nation_id]:
@@ -121,7 +131,6 @@ static func policy_play(world: SimulationWorldState, season_seed: int, scouted: 
 		if club.team.is_human:
 			human[club.id] = true
 	return func(home: String, away: String, game_key: String) -> Array:
-		if (in_detail.has(home) and in_detail.has(away)) or human.has(home) or human.has(away) \
-				or scouted.has(home) or scouted.has(away):
+		if (in_detail.has(home) and in_detail.has(away)) or human.has(home) or human.has(away):
 			return detailed.call(home, away, game_key)
 		return quick.call(home, away, game_key)

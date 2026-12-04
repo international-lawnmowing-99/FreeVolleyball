@@ -9,14 +9,16 @@ extends RefCounted
 ## logistic curve fitted to the detailed engine (tools/calibration/fit_quick_model.gd).
 ## Scores follow the match's RulesProfile. Deterministic for a seed.
 ##
-## About a thousand times faster than MatchSimulation; it keeps no stats or timeline.
+## About a thousand times faster than MatchSimulation. It keeps no timeline; play_result()
+## also counts a box score (M11b, QuickMatchStats) for the matches someone watches.
 
 ## Logistic side-out curve: logit(P(side-out)) = SIDE_OUT_BIAS + SIDE_OUT_SLOPE × gap,
-## gap being receiving strength − serving strength in rating points. Fitted 2026-12-02 to
-## 3,492 detailed rallies (24 matches): side-out 49 % at an even gap, as the detailed engine
-## plays before M10b. Refit with the tool whenever the engine's balance changes.
-static var SIDE_OUT_BIAS: float = -0.0255
-static var SIDE_OUT_SLOPE: float = 0.0201
+## gap being receiving strength − serving strength in rating points. Refitted 2026-12-04
+## after M10b to 3,344 detailed rallies (20 matches): side-out 64.5 % at an even gap (it
+## was 49 % before M10b's tuning, bias -0.0255, slope 0.0201). Refit with the tool
+## whenever the engine's balance changes.
+static var SIDE_OUT_BIAS: float = 0.5993
+static var SIDE_OUT_SLOPE: float = 0.0084
 
 ## Weights of each side's strength (sum to 1).
 const RECEIVE_PASS_WEIGHT := 0.4
@@ -28,9 +30,22 @@ const DEFENCE_WEIGHT := 0.3
 ## Plays a match between two teams' starting sixes (and their liberos, if named).
 ## Returns the set scores, team a first, as Vector2i.
 static func play(team_a: TeamData, team_b: TeamData, rules: RulesProfile, seed_value: int) -> Array:
+	return _play(team_a, team_b, rules, seed_value, false)[0]
+
+## The same match as play() (the same set scores for the same seed) with a box score:
+## a MatchResult whose player lines scouts can count (M11b). Its statistics draw from
+## their own random numbers, so they never change the score.
+static func play_result(team_a: TeamData, team_b: TeamData, rules: RulesProfile, seed_value: int) -> MatchResult:
+	var played := _play(team_a, team_b, rules, seed_value, true)
+	var stats: QuickMatchStats = played[1]
+	return stats.finish(played[0], rules.sets_to_win)
+
+## [set scores, QuickMatchStats or null].
+static func _play(team_a: TeamData, team_b: TeamData, rules: RulesProfile, seed_value: int, with_stats: bool) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var sixes := [_six(team_a), _six(team_b)]
+	var stats: QuickMatchStats = QuickMatchStats.new(team_a, team_b, sixes, rules, hash([seed_value, "stats"])) if with_stats else null
 	var rotation := [0, 0]
 	var sets: Array = []
 	var sets_won := [0, 0]
@@ -45,6 +60,8 @@ static func play(team_a: TeamData, team_b: TeamData, rules: RulesProfile, seed_v
 			var gap := receive_strength(sixes[receiving], rotation[receiving]) - serve_strength(sixes[serving], rotation[serving])
 			var side_out := side_out_chance(gap)
 			var winner := receiving if rng.randf() < side_out else serving
+			if stats != null:
+				stats.rally(serving, rotation, winner)
 			points[winner] += 1
 			if winner != serving:
 				rotation[winner] = (rotation[winner] + 1) % 6
@@ -56,7 +73,7 @@ static func play(team_a: TeamData, team_b: TeamData, rules: RulesProfile, seed_v
 		set_number += 1
 		first_server = 1 - first_server
 		serving = first_server if not rules.is_deciding_set(set_number) else rng.randi() % 2
-	return sets
+	return [sets, stats]
 
 static func side_out_chance(gap: float) -> float:
 	return 1.0 / (1.0 + exp(-(SIDE_OUT_BIAS + SIDE_OUT_SLOPE * gap)))

@@ -53,6 +53,9 @@ var scouting := Scouting.new()
 ## The clubs the scouts follow, as the play policy reads them (club id -> true): the same
 ## Dictionary for the whole career, refilled when the assignments change.
 var _scouted_clubs: Dictionary = {}
+## The clubs whose matches the manager's staff watch: the human clubs and the scouted ones
+## (M11b: quick-model matches of these count a box score). Refilled with _scouted_clubs.
+var _watched_clubs: Dictionary = {}
 ## game key -> a watched match's counts, made on worker threads (P2) and recorded with the
 ## result, in calendar order.
 var _watched_lines: Dictionary = {}
@@ -63,6 +66,7 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 	human_clubs = human_club_ids.duplicate()
 	career_seed = seed_value
 	_rng.seed = hash([seed_value, "career"])
+	_sync_scouted_clubs()
 	for club in world.clubs:
 		_club_names[club.id] = club.name
 		club.team.is_human = human_clubs.has(club.id)
@@ -574,15 +578,24 @@ func _start_season(year: int) -> void:
 ## The season's play Callable: the play policy (human leagues in detail) or the quick model.
 func _play_for(year: int) -> Callable:
 	var season_seed := hash([career_seed, "season", year])
-	return SeasonRunner.policy_play(world, season_seed, _scouted_clubs, _on_played) if detailed_human_leagues \
-		else SeasonRunner.quick_play(world, season_seed)
+	return SeasonRunner.policy_play(world, season_seed, _scouted_clubs, _on_played, _on_quick_result) if detailed_human_leagues \
+		else SeasonRunner.quick_play(world, season_seed, _watched_clubs, _on_quick_result)
 
 ## G3: a detailed match has ended (maybe on a worker thread): if the manager's staff
 ## watched it (their club's or a scouted club's), its counts wait for its result.
 func _on_played(home: String, away: String, game_key: String, sim: MatchSimulation) -> void:
 	if not (_watches(home) or _watches(away)):
 		return
-	var lines := Scouting.lines_from(sim.build_match_result())
+	_keep_watched(game_key, Scouting.lines_from(sim.build_match_result()))
+
+## M11b: the same for a quick-model match of a watched club (its box score from
+## QuickMatchModel.play_result).
+func _on_quick_result(home: String, away: String, game_key: String, result: MatchResult) -> void:
+	if not (_watches(home) or _watches(away)):
+		return
+	_keep_watched(game_key, Scouting.lines_from(result))
+
+func _keep_watched(game_key: String, lines: Dictionary) -> void:
 	_watched_lock.lock()
 	_watched_lines[game_key] = lines
 	_watched_lock.unlock()
@@ -592,8 +605,12 @@ func _watches(club_id: String) -> bool:
 
 func _sync_scouted_clubs() -> void:
 	_scouted_clubs.clear()
+	_watched_clubs.clear()
 	for club_id in scouting.assignments:
 		_scouted_clubs[club_id] = true
+		_watched_clubs[club_id] = true
+	for club_id in human_clubs:
+		_watched_clubs[club_id] = true
 
 ## G3: whether the manager of `club_id` sees `athlete`'s ratings: their own players, or
 ## everyone with the all-visible option.
@@ -640,8 +657,18 @@ func _on_club_competition(event: Dictionary, _calendar: Calendar) -> void:
 	var competition: Dictionary = event["data"]
 	var year := int(GameDate.to_ymd(int(competition["start_day"]))["year"])
 	var domestic := _previous_outcomes if not _previous_outcomes.is_empty() else LiveSeason.preseason_outcomes(world)
+	# M11b: the staff watch their clubs' matches here too, played with the quick model.
+	var watched: Array = []
+	var watched_lock := Mutex.new()
+	var keep := func(_home: String, _away: String, _key: String, result: MatchResult) -> void:
+		var lines := Scouting.lines_from(result)
+		watched_lock.lock()
+		watched.append(lines)
+		watched_lock.unlock()
 	var entry := world.club_circuit.play_competition(world, year, competition, domestic,
-		SeasonRunner.quick_play(world, hash([career_seed, "clubs", year])), _rng)
+		SeasonRunner.quick_play(world, hash([career_seed, "clubs", year]), _watched_clubs, keep), _rng)
+	for lines in watched:
+		scouting.record(lines, current_day())
 	if entry.is_empty():
 		return
 	var involved := (entry["entrants"] as Array).filter(func(club_id: String) -> bool: return human_clubs.has(club_id))
@@ -926,6 +953,7 @@ func _board_review(outcomes: Dictionary, year: int) -> void:
 		_hire_ai_manager(club, year, day)
 		club.team.is_human = false
 		human_clubs.erase(sacked_human)
+		_sync_scouted_clubs()
 		first_servers.erase(sacked_human)
 		job_offers = Board.offers_for(world, vacancies, manager.reputation, 0.0, OFFERS_AFTER_SACKING, sacked_human)
 		if job_offers.size() < OFFERS_AFTER_SACKING:

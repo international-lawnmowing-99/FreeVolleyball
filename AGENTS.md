@@ -157,6 +157,8 @@ godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --scale=0.
 godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --human=ITA-C001   # the play policy, default world
 # refit the quick match model (M11) to the detailed engine after balance changes
 godot --headless -s res://_newhierarchy/tools/calibration/fit_quick_model.gd -- --matches=24
+# compare the quick model's box scores (M11b) with the detailed engine's, by role and gap
+godot --headless -s res://_newhierarchy/tools/calibration/quick_stats.gd -- --matches=16 --gaps=0,20
 godot --headless -s res://_newhierarchy/tools/season/run_season.gd -- --nations=VAT --scale=0.3 --detailed
 
 # play 20 athlete year ends on a small world (A4: ageing, retirement, intake, squads, national

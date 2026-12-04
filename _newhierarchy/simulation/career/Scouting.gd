@@ -9,9 +9,10 @@ extends RefCounted
 ## exact; nobody reports a rating. With `ratings_visible` (the "all visible" option) every
 ## player's ratings show as for the manager's own squad.
 ##
-## Only matches played in full detail have touches to count (decision 39), so a scouted
-## club's matches are played in detail (SeasonRunner.policy_play); cups and international
-## competitions played with the quick model add nothing. Plain data, saved with the career.
+## Detailed matches count their touches; quick-model matches (decision 39) count the box
+## score QuickMatchStats draws for them (M11b), so a scouted club's matches no longer need
+## detail and the club competitions count too. National-team matches add nothing yet.
+## Plain data, saved with the career.
 
 ## How many clubs the scouts can follow at once (a placeholder until scouts are staff, E3).
 const SCOUTS := 2
