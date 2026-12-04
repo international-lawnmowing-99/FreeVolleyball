@@ -100,6 +100,7 @@ func resolve() -> SetOutcome:
 		share = float(contact["share"])
 		set_quality = "imperfect"
 		outcome.metadata["contact_adjustment"] = contact["adjustment"]
+		outcome.metadata["hitter_late_by"] = float(contact.get("late_by", 0.0))
 
 	outcome.metadata["projected_velocity"] = _serialise_vector3(projected_velocity)
 	outcome.metadata["projected_topspin"] = SET_TOPSPIN
@@ -176,13 +177,14 @@ static func choose_contact(origin: Vector3, velocity: Vector3, attacker: Athlete
 			var reachable: bool = point.y <= reach + 1e-3
 			if reachable and local.x >= minimum and cost < best_cost:
 				best_cost = cost
-				best = {"position": point, "distance": local.x}
+				best = {"position": point, "distance": local.x, "late_by": maxf(shift - running, 0.0)}
 			if cost + absf(minf(local.x - minimum, 0.0)) * LATE_COST < fallback_cost:
 				fallback_cost = cost + absf(minf(local.x - minimum, 0.0)) * LATE_COST
 				fallback = {"position": point, "distance": local.x}
 		t += CONTACT_SAMPLE_STEP
 	if not best.is_empty():
-		return {"position": best["position"], "share": SpikeJump.usable_share(attacker, float(best["distance"]), back_row), "adjustment": "adjusted"}
+		return {"position": best["position"], "share": SpikeJump.usable_share(attacker, float(best["distance"]), back_row), "adjustment": "adjusted",
+			"late_by": best["late_by"]}
 	if crossed:
 		var far_time: float = BallFlight.time_to_descend_to(origin, velocity, OVER_NET_CONTACT_HEIGHT, 1.0)
 		var far_point: Vector3 = BallFlight.position_at(origin, velocity, maxf(far_time, 0.0), 1.0)

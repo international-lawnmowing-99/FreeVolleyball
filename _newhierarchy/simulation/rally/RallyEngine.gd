@@ -612,6 +612,8 @@ func _resolve_attack(ctx:RallyState) -> RallyState:
 	var attacker: AthleteData = ctx.chosen_set_option.get("attacker", null)
 	if attacker == null:
 		attacker = ctx.strategy_for(ctx.team_with_ball).choose_attacker(ctx.team_with_ball_match_data, rng)
+	if _hitter_misses_set(ctx):
+		return _rescue_bad_set(ctx, attacker)
 	_log_phase(ctx, "attack", "Executing spike.", ctx.team_with_ball, attacker)
 	return _play_attack(ctx, attacker)
 
@@ -647,6 +649,8 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 		outcome.metadata["dog_shot"] = true
 	if bool(ctx.chosen_set_option.get("libero_set_noticed", false)):
 		outcome.metadata["libero_set_noticed"] = true
+	if ctx.chosen_set_option.has("bad_set_rescue"):
+		outcome.metadata["bad_set_rescue"] = ctx.chosen_set_option["bad_set_rescue"]
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "attack", ctx.team_with_ball, ctx.team_without_ball)
@@ -1534,11 +1538,13 @@ func _choose_second_ball(ctx: RallyState, first_contact: AthleteData) -> Diction
 
 ## A second ball nobody can set (decision 40(b)): played high and soft into the middle of
 ## the other court, which plays it as a free ball.
-func _play_free_ball(ctx: RallyState, player: AthleteData) -> RallyState:
+## `from` is where it is played (default: where the pass went); `rescue` marks a free ball
+## off a set the hitter couldn't reach (decision 40(e)).
+func _play_free_ball(ctx: RallyState, player: AthleteData, from: Vector3 = Vector3.ZERO, rescue: String = "") -> RallyState:
 	_log_phase(ctx, "set", "Free ball over.", ctx.team_with_ball, player)
 	if _touch_fault(ctx, player, "set"):
 		return ctx
-	var origin: Vector3 = ctx.last_pass_target if ctx.last_pass_target != Vector3.ZERO else ctx.ball_position
+	var origin: Vector3 = from if from != Vector3.ZERO else (ctx.last_pass_target if ctx.last_pass_target != Vector3.ZERO else ctx.ball_position)
 	var target: Vector3 = CourtGeometry.to_world(Vector3(FREE_BALL_DEPTH, 0.0, 0.0), ctx.court_side_for(ctx.team_without_ball))
 	var over := Vector3(0.0, ctx.rules.net_height + FREE_BALL_CLEARANCE, lerpf(origin.z, target.z, 0.5))
 	var velocity: Vector3 = BallFlight.velocity_through(origin, over, target, 1.0)
@@ -1555,6 +1561,8 @@ func _play_free_ball(ctx: RallyState, player: AthleteData) -> RallyState:
 	outcome.metadata["projected_velocity"] = _serialise_vector3(velocity)
 	outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
 	outcome.metadata["projected_flight_time"] = float(flight["end_time"])
+	if rescue != "":
+		outcome.metadata["bad_set_rescue"] = rescue
 	ctx.event_log.add(outcome)
 	ctx.second_ball = {}
 	# It counts towards the rally's safety cap like an attack, so free balls back and forth
@@ -1565,6 +1573,158 @@ func _play_free_ball(ctx: RallyState, player: AthleteData) -> RallyState:
 	ctx.incoming_flight = _flight_from_record(origin, outcome, ctx.team_with_ball)
 	_send_over_as_free_ball(ctx)
 	return ctx
+
+## Decision 40(e): a hitter more than this late for the best point of a bad set can't make
+## it up in the air (a jump drifts about half a metre), so someone else plays it.
+const BAD_SET_LATE_TOLERANCE: float = 0.5
+## Reaction and a small hop before a down ball or a free ball off a bad set.
+const RESCUE_REACTION: float = 0.3
+const RESCUE_HOP: float = 0.15
+## A down ball is hit standing or with a small jump: no higher than the jump-set reach, and
+## at least this far above the tape to be hit over.
+const DOWN_BALL_CLEARANCE: float = 0.1
+## How much of a player's spike a down ball off a bad set keeps.
+const DOWN_BALL_SKILL: float = 0.7
+## Lowest point anyone plays a bad set over from.
+const RESCUE_FLOOR: float = 0.4
+
+## Whether the last set came out so badly that the planned hitter can't get to it.
+func _hitter_misses_set(ctx: RallyState) -> bool:
+	if ctx.event_log.events.is_empty() or bool(ctx.chosen_set_option.get("dump", false)):
+		return false
+	var set_outcome: AttemptOutcome = ctx.event_log.events.back()
+	if str(set_outcome.metadata.get("action", "")) != "set" or str(set_outcome.metadata.get("set_quality", "")) != "imperfect":
+		return false
+	var adjustment := str(set_outcome.metadata.get("contact_adjustment", ""))
+	return adjustment == "scramble" or (adjustment == "adjusted" and float(set_outcome.metadata.get("hitter_late_by", 0.0)) > BAD_SET_LATE_TOLERANCE)
+
+## Decision 40(e): the planned hitter can't reach the bad set. Another hitter who can get to
+## it in time attacks it; else whoever can get to it highest enough rolls or pushes it over
+## (a down ball); else whoever can reach it plays a free ball over; else the nearest player
+## does, at full stretch.
+func _rescue_bad_set(ctx: RallyState, planned: AthleteData) -> RallyState:
+	var set_outcome: AttemptOutcome = ctx.event_log.events.back()
+	var flight := _set_flight(set_outcome)
+	var match_data: TeamMatchData = ctx.team_with_ball_match_data
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var players: Array[AthleteData] = []
+	for athlete in match_data.court_players:
+		if athlete != null and athlete != ctx.last_toucher:
+			players.append(athlete)
+	# Another hitter.
+	var best: Dictionary = {}
+	for athlete in players:
+		if athlete == planned or match_data.is_libero(athlete):
+			continue
+		var back_row := not CourtCoordinateSystem.is_front_court(athlete.rotation_position)
+		var contact: Dictionary = SetAttempt.choose_contact(flight["origin"], flight["velocity"], athlete, side, back_row, _tracked_position(ctx, athlete))
+		if str(contact["adjustment"]) != "adjusted" or float(contact.get("late_by", 0.0)) > BAD_SET_LATE_TOLERANCE:
+			continue
+		if best.is_empty() or float(contact["late_by"]) < float(best["contact"]["late_by"]):
+			best = {"athlete": athlete, "contact": contact, "back_row": back_row}
+	if not best.is_empty():
+		var contact: Dictionary = best["contact"]
+		_move_set_end(ctx, set_outcome, flight, contact["position"])
+		ctx.chosen_set_option["attacker"] = best["athlete"]
+		ctx.chosen_set_option["attacker_name"] = _athlete_name(best["athlete"])
+		ctx.chosen_set_option["contact_position"] = contact["position"]
+		ctx.chosen_set_option["horizontal_share"] = float(contact["share"])
+		ctx.chosen_set_option["court_bucket"] = "back" if bool(best["back_row"]) else "front"
+		ctx.chosen_set_option["bad_set_rescue"] = "other_hitter"
+		_log_phase(ctx, "attack", "Another hitter takes the bad set.", ctx.team_with_ball, best["athlete"])
+		return _play_attack(ctx, best["athlete"])
+	# A down ball: rolled or pushed over from as high as they can get to it.
+	var down: Dictionary = {}
+	for athlete in players:
+		if match_data.is_libero(athlete):
+			continue
+		var back_row := not CourtCoordinateSystem.is_front_court(athlete.rotation_position)
+		var point: Dictionary = _rescue_point(ctx, flight, athlete, side, ctx.rules.net_height + DOWN_BALL_CLEARANCE,
+			maxf(float(athlete.jump_set_height), ctx.rules.net_height + DOWN_BALL_CLEARANCE), CourtGeometry.ATTACK_LINE if back_row else 0.0, true)
+		if not point.is_empty() and (down.is_empty() or float(point["position"].y) > float(down["point"]["position"].y)):
+			down = {"athlete": athlete, "point": point}
+	if not down.is_empty():
+		var position: Vector3 = down["point"]["position"]
+		_move_set_end(ctx, set_outcome, flight, position)
+		ctx.chosen_set_option["attacker"] = down["athlete"]
+		ctx.chosen_set_option["attacker_name"] = _athlete_name(down["athlete"])
+		ctx.chosen_set_option["contact_position"] = position
+		ctx.chosen_set_option["horizontal_share"] = 0.0
+		ctx.chosen_set_option["bad_set_rescue"] = "down_ball"
+		_log_phase(ctx, "attack", "Down ball off a bad set.", ctx.team_with_ball, down["athlete"])
+		return _play_attack(ctx, down["athlete"], AttackAttempt.TYPE_CONTROLLED, DOWN_BALL_SKILL * float(down["athlete"].spike))
+	# A free ball: whoever gets to it, at any playable height; the nearest at full stretch.
+	var free: Dictionary = {}
+	for athlete in players:
+		var point: Dictionary = _rescue_point(ctx, flight, athlete, side, RESCUE_FLOOR, maxf(float(athlete.standing_set_height), 2.0), 0.0, true)
+		if not point.is_empty() and (free.is_empty() or float(point["position"].y) > float(free["point"]["position"].y)):
+			free = {"athlete": athlete, "point": point}
+	if free.is_empty():
+		for athlete in players:
+			var point: Dictionary = _rescue_point(ctx, flight, athlete, side, RESCUE_FLOOR, 2.5, 0.0, false)
+			if not point.is_empty() and (free.is_empty() or float(point["gap"]) < float(free["point"]["gap"])):
+				free = {"athlete": athlete, "point": point}
+	if free.is_empty():
+		return _play_attack(ctx, planned)
+	var from: Vector3 = free["point"]["position"]
+	_move_set_end(ctx, set_outcome, flight, from)
+	ctx.chosen_set_option = {}
+	return _play_free_ball(ctx, free["athlete"], from, "free_ball")
+
+## The best point on the set's path (on our side, `min_depth` or more off the net, between
+## `low` and `high`) that `athlete` gets to from where they are: the highest one in time, or
+## with `in_time` false the one they are nearest to. {} if there is none.
+## Returns {"position", "gap"} (gap: metres short of getting there, 0 when in time).
+func _rescue_point(ctx: RallyState, flight: Dictionary, athlete: AthleteData, side: float, low: float, high: float,
+		min_depth: float, in_time: bool) -> Dictionary:
+	var origin: Vector3 = flight["origin"]
+	var velocity: Vector3 = flight["velocity"]
+	var from: Vector3 = _tracked_position(ctx, athlete)
+	var end_time: float = BallFlight.time_to_descend_to(origin, velocity, low, 1.0)
+	var best: Dictionary = {}
+	var t: float = 0.1
+	while t <= end_time:
+		var point: Vector3 = BallFlight.position_at(origin, velocity, t, 1.0)
+		var local: Vector3 = CourtGeometry.to_team_relative(point, side)
+		if point.y <= high and point.y >= low and local.x >= min_depth and absf(local.z) <= CourtGeometry.HALF_WIDTH + 1.0:
+			var distance := Vector2(point.x - from.x, point.z - from.z).length()
+			var gap: float = maxf(distance - MovementModel.distance_in(athlete, t - RESCUE_REACTION - RESCUE_HOP) - MovementModel.LUNGE_REACH, 0.0)
+			if in_time and gap <= 0.0 and (best.is_empty() or point.y > float(best["position"].y)):
+				best = {"position": point, "gap": 0.0}
+			elif not in_time and (best.is_empty() or gap < float(best["gap"])):
+				best = {"position": point, "gap": gap}
+		t += SetAttempt.CONTACT_SAMPLE_STEP
+	return best
+
+## The set's flight from its record: where it left the setter and its velocity.
+func _set_flight(set_outcome: AttemptOutcome) -> Dictionary:
+	var velocity: Vector3 = _vector3_from_metadata(set_outcome.metadata.get("projected_velocity", {}), Vector3.ZERO)
+	var duration: float = float(set_outcome.metadata.get("projected_flight_time", 0.0))
+	var arrival: Vector3 = _vector3_from_metadata(set_outcome.metadata.get("projected_target_position", {}), Vector3.ZERO)
+	var origin: Vector3 = arrival - velocity * duration - Vector3(0.0, -0.5 * BallFlight.GRAVITY * duration * duration, 0.0)
+	return {"origin": origin, "velocity": velocity, "duration": duration}
+
+## Ends the set's record where the ball is now played, and moves the rally clock with it.
+func _move_set_end(ctx: RallyState, set_outcome: AttemptOutcome, flight: Dictionary, point: Vector3) -> void:
+	var velocity: Vector3 = flight["velocity"]
+	var horizontal := Vector2(velocity.x, velocity.z).length()
+	var travelled := Vector2(point.x - flight["origin"].x, point.z - flight["origin"].z).length()
+	var time: float = travelled / horizontal if horizontal > 0.01 else float(flight["duration"])
+	set_outcome.metadata["projected_target_position"] = _serialise_vector3(point)
+	set_outcome.metadata["projected_flight_time"] = time
+	var snapshot: Dictionary = set_outcome.metadata.get("ball_snapshot", {})
+	if not snapshot.is_empty():
+		snapshot["position"] = _serialise_vector3(point)
+	ctx.ball_time += time - float(flight["duration"])
+	ctx.ball_position = point
+
+## Where a player of the team with the ball is now (tracked), else their receive spot.
+func _tracked_position(ctx: RallyState, athlete: AthleteData) -> Vector3:
+	var match_data: TeamMatchData = ctx.team_with_ball_match_data
+	var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
+	if ctx.player_tracking_states.has(key):
+		return ctx.player_tracking_states[key]["position"]
+	return match_data.get_phase_position_for_player(athlete, "receive", ctx.court_side_for(ctx.team_with_ball))
 
 ## M12 change 2: only hitters who can get to their approach in time are set. From where
 ## they stand now, a hitter needs to get to the run-up start and run up in one move, then
