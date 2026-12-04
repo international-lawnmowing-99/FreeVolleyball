@@ -193,6 +193,7 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 # the game's own screens (G1): the title screen, or the new-career screen after generating
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
+xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=settings --screenshot=/tmp/settings.png
 
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500

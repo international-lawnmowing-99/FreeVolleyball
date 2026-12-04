@@ -4,6 +4,7 @@ extends SceneTree
 ##
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
+##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=settings --screenshot=/tmp/settings.png
 
 var _screenshot := ""
 var _frames := 0
@@ -28,6 +29,8 @@ func _initialize() -> void:
 			var start: NewCareerScreen = game.screen
 			start.nation_ids.assign(nations)
 			start.generate_now(), CONNECT_DEFERRED)
+	elif which == "settings":
+		game.ready.connect(func() -> void: game.show_settings(), CONNECT_DEFERRED)
 
 func _process(_delta: float) -> bool:
 	if _screenshot.is_empty():

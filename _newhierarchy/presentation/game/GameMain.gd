@@ -2,7 +2,7 @@ class_name GameMain
 extends Control
 
 ## The game (G1): the title screen (new career, continue the latest save, load a save,
-## quit), the new-career screen, and the career hub once a career is running. The hub's
+## settings, quit), the new-career screen, and the career hub once a career is running. The hub's
 ## Save button writes the career (CareerSaves) and Menu comes back here.
 
 const BACKGROUND := Color(0.07, 0.08, 0.1)
@@ -13,10 +13,13 @@ const HIGHLIGHT := Color(1.0, 0.82, 0.3)
 ## The screen showing now.
 var screen: Control
 var hub: CareerHub
+## The game's settings (G0), loaded from user:// when the game starts.
+var settings: GameSettings
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	get_window().title = "FreeVolleyball"
+	settings = GameSettings.load_or_default()
 	show_title()
 
 func show_title() -> void:
@@ -43,8 +46,55 @@ func show_title() -> void:
 	_button("New career", show_new_career, column)
 	var load := _button("Load career", show_load, column)
 	load.disabled = saves.is_empty()
+	_button("Settings", show_settings, column)
 	_button("Quit", func() -> void: get_tree().quit(), column)
 	_show(title)
+
+## G0's settings: autosave and its interval, written to user:// as they change.
+func show_settings() -> void:
+	if settings == null:
+		settings = GameSettings.load_or_default()
+	var page := Control.new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := ColorRect.new()
+	background.color = BACKGROUND
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_child(background)
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_child(centre)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	centre.add_child(column)
+	column.add_child(_label("Settings", 28, TEXT))
+	var autosave := CheckBox.new()
+	autosave.name = "Autosave"
+	autosave.text = "Autosave the career"
+	autosave.button_pressed = settings.autosave
+	column.add_child(autosave)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	row.add_child(_label("How often", 16, DIM))
+	var interval := OptionButton.new()
+	interval.name = "Interval"
+	for days in GameSettings.AUTOSAVE_INTERVALS:
+		interval.add_item(GameSettings.AUTOSAVE_INTERVALS[days])
+		interval.set_item_metadata(interval.item_count - 1, days)
+		if days == settings.autosave_days:
+			interval.select(interval.item_count - 1)
+	interval.disabled = not settings.autosave
+	row.add_child(interval)
+	autosave.toggled.connect(func(on: bool) -> void:
+		settings.autosave = on
+		interval.disabled = not on
+		settings.save())
+	interval.item_selected.connect(func(index: int) -> void:
+		settings.autosave_days = int(interval.get_item_metadata(index))
+		settings.save())
+	column.add_child(_label("An autosave keeps one save per club, named after it, and is made after \"continue\".", 14, DIM))
+	_button("Back", show_title, column)
+	_show(page)
 
 func show_new_career() -> void:
 	var start := NewCareerScreen.new()
@@ -94,6 +144,7 @@ func open_save(name: String) -> bool:
 func open_career(loop: CareerLoop, club_id: String) -> void:
 	hub = CareerHub.new()
 	hub.threaded = true
+	hub.settings = settings
 	hub.menu_requested.connect(func() -> void:
 		if not hub.busy():
 			show_title())

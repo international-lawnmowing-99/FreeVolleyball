@@ -135,6 +135,7 @@ func _init() -> void:
 func show_career(career: CareerLoop, human_club: String) -> void:
 	loop = career
 	club_id = human_club
+	_autosave_day = career.current_day()
 	if human_club != "":
 		_tactics.show_career(career, human_club)
 		_transfers.show_career(career, human_club)
@@ -215,6 +216,7 @@ func continue_career() -> void:
 		live.finish()
 	if not threaded:
 		loop.continue_to_next_stop()
+		_autosave_if_due()
 		refresh()
 		return
 	# The round (and every other match in the world that day) is played on a thread, so the
@@ -225,6 +227,10 @@ func continue_career() -> void:
 
 ## Whether "continue" runs on a thread (the game) or right away (tests and tools).
 var threaded: bool = false
+## The game's settings (G0), for autosave; null (no autosave) in tests and tools.
+var settings: GameSettings
+## The game day of the last autosave (or of opening the career).
+var _autosave_day := 0
 var _worker: Thread
 
 func busy() -> bool:
@@ -235,7 +241,18 @@ func _process(_delta: float) -> void:
 		_worker.wait_to_finish()
 		_worker = null
 		_set_busy("")
+		_autosave_if_due()
 		refresh()
+
+## G0's autosave: after "continue", once the settings' interval has passed, the career is
+## saved under the club's autosave name (one per club, overwritten each time).
+func _autosave_if_due() -> void:
+	if settings == null or loop == null or not settings.autosave_due(loop.current_day(), _autosave_day):
+		return
+	_autosave_day = loop.current_day()
+	var error := CareerSaves.save(loop, club_id, GameSettings.autosave_name(_club_name(club_id)))
+	if error != OK:
+		push_warning("Autosave failed (error %d)." % error)
 
 func _set_busy(message: String) -> void:
 	for button in [_continue, _watch, _live_button]:
