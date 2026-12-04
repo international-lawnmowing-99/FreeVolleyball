@@ -145,7 +145,7 @@ func record_sanction(event: Dictionary) -> void:
 func record_penalty_point(winner: String) -> void:
 	var stats := result.team(winner)
 	stats.points_won += 1
-	stats.points_from_opponent_errors += 1
+	stats.points_from_penalties += 1
 
 ## Counts an applied between-rally command (a MatchCommandQueue event, M7).
 func record_command_event(event: Dictionary) -> void:
@@ -275,7 +275,8 @@ func _credit_point(events: Array, winner: String) -> void:
 		var fault_result := str(last.get("result", ""))
 		if fault_result in [AttemptResults.FAULT_BACK_ROW_ATTACK, AttemptResults.FAULT_LIBERO_SET_ATTACK]:
 			action = "spike"
-		elif fault_result in [AttemptResults.FAULT_NET_TOUCH, AttemptResults.FAULT_CENTRE_LINE]:
+		elif fault_result in [AttemptResults.FAULT_NET_TOUCH, AttemptResults.FAULT_CENTRE_LINE,
+				AttemptResults.FAULT_ATTACK_BEYOND_NET, AttemptResults.FAULT_BLOCK_BEYOND_NET]:
 			# The fault's actor made it: a hitter's counts as an attack error, a blocker's
 			# as a blocking error.
 			action = "blocking_error" if str(last.get("attempted_phase", "")) == "block" else "spike"

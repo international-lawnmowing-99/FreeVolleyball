@@ -25,6 +25,9 @@ extends Resource
 @export var points_from_aces: int = 0
 @export var points_from_blocks: int = 0
 @export var points_from_opponent_errors: int = 0
+## Penalty points from sanctions (rule 21.2): won without a rally, so no player
+## conceded them and they are neither side-outs nor break points.
+@export var points_from_penalties: int = 0
 ## Points the record can't pin on a player (engine edge cases); kept so the
 ## breakdown still sums to points_won.
 @export var points_unattributed: int = 0
@@ -104,6 +107,7 @@ func add(other: TeamMatchStats) -> void:
 	points_from_blocks += other.points_from_blocks
 	points_from_opponent_errors += other.points_from_opponent_errors
 	points_unattributed += other.points_unattributed
+	points_from_penalties += other.points_from_penalties
 	timeouts += other.timeouts
 	substitutions += other.substitutions
 	sanction_warnings += other.sanction_warnings

@@ -27,6 +27,28 @@ const BLOCKER_MOVE_LINE: float = 0.008
 ## A move along the net this long (metres) counts as fully broad.
 const BROAD_MOVE: float = 3.0
 
+## Reaching beyond the net (14.6.1): a set this close to the net (metres, contact from the
+## net) tempts the blocker to play it before the hitter does, more the closer it is and the
+## more the blocking team commits; first guesses, scaled like the other net faults.
+const EARLY_BLOCK_DISTANCE: float = 0.4
+const EARLY_BLOCK_MAX: float = 0.4
+## Attacking an overpass before it has crossed (13.3.1): the share of eager hitters at
+## game_read 0 (none at 1).
+const OVERPASS_EARLY_MAX: float = 0.12
+
+## The chance a blocker plays a set meeting the hitter `contact_distance` metres off the net
+## in the hitters' space, before the attack hit; `commit` is the blocking team's
+## block_commit_tendency (1 is neutral).
+static func early_block_chance(contact_distance: float, commit: float) -> float:
+	if contact_distance >= EARLY_BLOCK_DISTANCE:
+		return 0.0
+	var closeness := 1.0 - clampf(contact_distance, 0.0, EARLY_BLOCK_DISTANCE) / EARLY_BLOCK_DISTANCE
+	return EARLY_BLOCK_MAX * closeness * closeness * clampf(commit, 0.3, 1.7)
+
+## The chance an overpass attacker hits the ball before it has crossed the net.
+static func overpass_early_chance(game_read: float) -> float:
+	return OVERPASS_EARLY_MAX * (1.0 - clampf(game_read, 0.0, 1.0))
+
 ## {"net": chance, "centre_line": chance} for a hitter meeting the ball `contact_distance`
 ## metres from the net.
 static func hitter_chances(athlete: AthleteData, contact_distance: float, imperfect_set: bool) -> Dictionary:

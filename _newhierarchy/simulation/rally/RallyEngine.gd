@@ -51,6 +51,20 @@ const OVERPASS_MIN_OVER_TAPE: float = 0.2
 const OVERPASS_REACH: float = 2.0
 const OVERPASS_ATTACK_BASE: float = 0.5
 const OVERPASS_DIFFICULTY: float = 0.5
+## M6b (10.3): a ball in the net drops just on the team's own side, where it is played
+## from about this height.
+const NET_REBOUND_DEPTH: float = 0.4
+const NET_SAVE_HEIGHT: float = 0.6
+## A ball played back up (out of the net, back through the external space) goes to about
+## here in the team's own court, rising this far above where it was played.
+const PLAY_BACK_DEPTH: float = 3.5
+const PLAY_BACK_HEIGHT: float = 1.2
+const PLAY_BACK_RISE: float = 2.5
+## 10.1.2: the chaser plays the ball at this height, after running round the post.
+const EXTERNAL_PLAY_HEIGHT: float = 0.8
+const POST_CLEARANCE: float = 1.0
+## A blocker can reach over for a ball at least this far above the tape (14.6.1).
+const REACH_OVER_MIN_HEIGHT: float = 0.2
 ## M6d, a hitter's awareness of a libero's front-zone finger set: the chance of missing
 ## it at game_read 0, how much full score pressure and a fast transition (any rally after
 ## the first attack) raise it, and how far under the tape a hitter who noticed plays it.
@@ -355,6 +369,17 @@ func _after_first_contact(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 		ctx.incoming_flight = {}
 	elif result in AttemptResults.OVERPASS_IN_PLAY or result == AttemptResults.PASS_OVERPASS_OUT:
 		ctx.incoming_flight = _flight_from_record(origin, outcome, ctx.team_with_ball)
+		if _crossed_outside_antennae(ctx, ctx.incoming_flight):
+			# M6b (8.4.3, 10.1.2): out of the crossing space. A first hit may be chased into
+			# the opponents' free zone and played back the same way; otherwise it is out.
+			if not _chase_through_external_space(ctx, outcome):
+				_ball_lands(ctx, {"out_kind": "outside_antenna", "rule": "8.4.3"})
+				# Out the moment it crossed, wherever it comes down: the other team's point.
+				var landed: AttemptOutcome = ctx.event_log.events.back()
+				landed.metadata["result"] = AttemptResults.LANDING_OUT
+				landed.point_winner = ctx.team_without_ball
+				ctx.point_winner = ctx.team_without_ball
+			return
 		_send_over_as_free_ball(ctx)
 		if result == AttemptResults.PASS_ATTACKABLE_OVERPASS:
 			_plan_overpass_attack(ctx)
@@ -541,6 +566,8 @@ func _plan_overpass_attack(ctx: RallyState) -> void:
 		"set_difficulty": OVERPASS_DIFFICULTY,
 		"horizontal_share": SpikeJump.FRONT_HORIZONTAL_SHARE,
 		"overpass_attack": true,
+		# M6b (13.3.1): an eager hitter meets it before it has fully crossed.
+		"reached_over": rng.randf() < NetFaults.overpass_early_chance(float(attacker.game_read)),
 	}
 	# The overpass's record ran on to where a dig would have met it; it ends at the attack.
 	if not ctx.event_log.events.is_empty():
@@ -635,6 +662,8 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 		return ctx
 	if _hitter_net_fault(ctx, attacker):
 		return ctx
+	if _reaches_beyond_net(ctx, attacker):
+		return ctx
 	ctx.attack_count += 1
 	var attempt := AttackAttempt.new(attacker, ctx, rng)
 	attempt.forced_type = forced_type
@@ -651,6 +680,8 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 		outcome.metadata["libero_set_noticed"] = true
 	if ctx.chosen_set_option.has("bad_set_rescue"):
 		outcome.metadata["bad_set_rescue"] = ctx.chosen_set_option["bad_set_rescue"]
+	if _ball_out_of_net(ctx, attacker, outcome):
+		return ctx
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
 	_record_ball_touch(ctx, outcome, "attack", ctx.team_with_ball, ctx.team_without_ball)
@@ -1132,6 +1163,191 @@ func _block_rule_fault(ctx: RallyState, blocker: AthleteData, outcome: AttemptOu
 		{"moved_along_net": moved})
 	return true
 
+## M6b, reaching beyond the net: an overpass attacked before it has crossed (13.3.1, the
+## attackers' fault), or a set so tight that the blocker plays it in the hitters' space
+## before the attack hit (14.6.1, the blockers' fault). Returns true if the rally ended.
+func _reaches_beyond_net(ctx: RallyState, attacker: AthleteData) -> bool:
+	if bool(ctx.chosen_set_option.get("reached_over", false)):
+		_record_rule_fault(ctx, attacker, AttemptResults.FAULT_ATTACK_BEYOND_NET, "13.3.1", ctx.team_with_ball, ctx.team_without_ball,
+			"attack", {"also_rule": "11.4.1"})
+		return true
+	var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+	if contact == Vector3.ZERO or contact.y <= ctx.rules.net_height:
+		return false
+	var distance: float = _closest_set_approach(ctx, contact)
+	var blocking: TeamStrategy = ctx.strategy_for(ctx.team_without_ball)
+	var chance: float = NetFaults.early_block_chance(distance, blocking.block_commit_tendency if blocking != null else 1.0) * net_fault_scale
+	if chance <= 0.0 or rng.randf() >= chance:
+		return false
+	var blocker: AthleteData = ctx.chosen_blocker
+	if blocker == null:
+		blocker = SetPlayAnalysisScript.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)
+	if blocker == null or not CourtCoordinateSystem.is_front_court(int(blocker.rotation_position)):
+		return false
+	_record_rule_fault(ctx, blocker, AttemptResults.FAULT_BLOCK_BEYOND_NET, "14.6.1", ctx.team_without_ball, ctx.team_with_ball,
+		"block", {"also_rule": "14.3", "contact_distance": distance})
+	return true
+
+## How close to the net (metres, on the attackers' side) the ball came between the set and
+## the hitter's contact while high enough over the tape for a blocker to reach over for it:
+## the set's path for a set, else the contact itself.
+func _closest_set_approach(ctx: RallyState, contact: Vector3) -> float:
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var closest: float = CourtGeometry.to_team_relative(contact, side).x
+	var set_outcome: AttemptOutcome = null if ctx.event_log.events.is_empty() else ctx.event_log.events.back()
+	if set_outcome == null or str(set_outcome.metadata.get("action", "")) != "set" or not set_outcome.metadata.has("projected_velocity"):
+		return closest
+	var flight := _set_flight(set_outcome)
+	var t: float = 0.0
+	while t <= float(flight["duration"]):
+		var point: Vector3 = BallFlight.position_at(flight["origin"], flight["velocity"], t, 1.0)
+		if point.y >= ctx.rules.net_height + REACH_OVER_MIN_HEIGHT:
+			closest = minf(closest, CourtGeometry.to_team_relative(point, side).x)
+		t += SetAttempt.CONTACT_SAMPLE_STEP
+	return closest
+
+## M6b (rule 10.3): a ball driven into the net drops off it, and while the team still has a
+## touch left a team-mate (not the player who drove it there) may play it out of the net.
+## The rebound is damped: it falls almost straight down just on the team's own side. The
+## save is played up if two touches are left (and a third player sends it over as a free
+## ball), else straight over as a free ball. Returns true if the ball was saved.
+func _ball_out_of_net(ctx: RallyState, attacker: AthleteData, outcome: AttemptOutcome) -> bool:
+	if outcome.success or str(outcome.metadata.get("error_kind", "")) != "net" or ctx.team_touches >= MAX_TEAM_TOUCHES:
+		return false
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var at_net: Vector3 = _vector3_from_metadata(outcome.metadata.get("projected_target_position", {}), ctx.ball_position)
+	if at_net.y < NET_SAVE_HEIGHT or not BallFlight.inside_antennae(at_net):
+		return false
+	var rebound: Vector3 = CourtGeometry.to_world(Vector3(NET_REBOUND_DEPTH, NET_SAVE_HEIGHT, CourtGeometry.to_team_relative(at_net, side).z), side)
+	var drop: float = sqrt(2.0 * (at_net.y - NET_SAVE_HEIGHT) / BallFlight.GRAVITY)
+	var available: float = float(outcome.metadata.get("projected_flight_time", 0.0)) + drop
+	var saver: AthleteData = _first_to(ctx, rebound, available, [attacker])
+	if saver == null:
+		return false
+	outcome.terminal = false
+	outcome.point_winner = null
+	outcome.metadata["result"] = AttemptResults.SPIKE_INTO_NET
+	outcome.metadata["rule"] = "10.3"
+	ctx.event_log.add(outcome)
+	_record_ball_touch(ctx, outcome, "attack", ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, "INTO THE NET", outcome, ctx.team_with_ball)
+	ctx.ball_time += drop
+	ctx.ball_position = rebound
+	ctx.chosen_set_option = {}
+	_play_back_up(ctx, saver, rebound, "out_of_net")
+	return true
+
+## Plays a ball that can't be set normally back up into the team's own court (a dig out of
+## the net, a ball chased back through the external space), then over as a free ball: by
+## `player` straight away if it is the team's last touch, else by the nearest team-mate.
+func _play_back_up(ctx: RallyState, player: AthleteData, from: Vector3, kind: String) -> void:
+	if ctx.team_touches + 1 >= MAX_TEAM_TOUCHES:
+		_play_free_ball(ctx, player, from, kind)
+		return
+	if _touch_fault(ctx, player, "dig"):
+		return
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var target: Vector3 = CourtGeometry.to_world(Vector3(PLAY_BACK_DEPTH, PLAY_BACK_HEIGHT, 0.0), side)
+	var over := Vector3(lerpf(from.x, target.x, 0.5), maxf(from.y, PLAY_BACK_HEIGHT) + PLAY_BACK_RISE, lerpf(from.z, target.z, 0.5))
+	var velocity: Vector3 = BallFlight.velocity_through(from, over, target, 1.0)
+	var time: float = BallFlight.time_to_descend_to(from, velocity, PLAY_BACK_HEIGHT, 1.0)
+	var lifted := AttemptOutcome.new()
+	lifted.actor = player
+	lifted.success = true
+	lifted.terminal = false
+	lifted.metadata["action"] = "dig"
+	lifted.metadata["result"] = AttemptResults.PASS_PLAYABLE
+	lifted.metadata[kind] = true
+	lifted.metadata["flight_origin"] = _serialise_vector3(from)
+	lifted.metadata["gravity_scale"] = 1.0
+	lifted.metadata["projected_topspin"] = 1.0
+	lifted.metadata["projected_velocity"] = _serialise_vector3(velocity)
+	lifted.metadata["projected_target_position"] = _serialise_vector3(target)
+	lifted.metadata["projected_flight_time"] = time
+	ctx.event_log.add(lifted)
+	_record_ball_touch(ctx, lifted, "dig", ctx.team_with_ball, ctx.team_without_ball)
+	_log_action(ctx, "PLAYED BACK UP", lifted, ctx.team_with_ball)
+	var next: AthleteData = _first_to(ctx, target, time, [player])
+	if next == null:
+		next = _nearest_to(ctx, target, [player])
+	_play_free_ball(ctx, next, target, kind)
+
+## The team-mate (not in `excluding`) who can get to `point` soonest, if any can within
+## `time` seconds (running after reacting, then a lunge).
+func _first_to(ctx: RallyState, point: Vector3, time: float, excluding: Array) -> AthleteData:
+	var best: AthleteData = null
+	var best_gap: float = 0.0
+	for athlete in ctx.team_with_ball_match_data.court_players:
+		if athlete == null or excluding.has(athlete):
+			continue
+		var from: Vector3 = _tracked_position(ctx, athlete)
+		var distance := Vector2(point.x - from.x, point.z - from.z).length()
+		var gap: float = distance - MovementModel.distance_in(athlete, time - MovementModel.reaction_time(athlete)) - MovementModel.LUNGE_REACH
+		if gap <= 0.0 and (best == null or gap < best_gap):
+			best = athlete
+			best_gap = gap
+	return best
+
+func _nearest_to(ctx: RallyState, point: Vector3, excluding: Array) -> AthleteData:
+	var best: AthleteData = null
+	var best_distance: float = INF
+	for athlete in ctx.team_with_ball_match_data.court_players:
+		if athlete == null or excluding.has(athlete):
+			continue
+		var from: Vector3 = _tracked_position(ctx, athlete)
+		var distance := Vector2(point.x - from.x, point.z - from.z).length()
+		if distance < best_distance:
+			best = athlete
+			best_distance = distance
+	return best
+
+## Whether a ball sent over crosses the net's plane outside the antennae (8.4.3).
+func _crossed_outside_antennae(ctx: RallyState, flight: Dictionary) -> bool:
+	if flight.is_empty():
+		return false
+	var crossing: Dictionary = BallFlight.net_crossing(flight["origin"], flight["velocity"], ctx.rules.net_height, float(flight["gravity_scale"]))
+	return not crossing.is_empty() and not BallFlight.inside_antennae(crossing["position"])
+
+## M6b (10.1.2): a first-hit ball gone over outside the antennae may be chased into the
+## opponents' free zone, round the post, and played back through the external space on
+## the same side; the team then plays it over properly. Returns true if someone got to it.
+func _chase_through_external_space(ctx: RallyState, outcome: AttemptOutcome) -> bool:
+	if ctx.team_touches >= MAX_TEAM_TOUCHES:
+		return false
+	var flight: Dictionary = ctx.incoming_flight
+	var side: float = ctx.court_side_for(ctx.team_with_ball)
+	var played_at: float = BallFlight.time_to_descend_to(flight["origin"], flight["velocity"], EXTERNAL_PLAY_HEIGHT, float(flight["gravity_scale"]))
+	if played_at <= 0.0:
+		return false
+	var point: Vector3 = BallFlight.position_at(flight["origin"], flight["velocity"], played_at, float(flight["gravity_scale"]))
+	var point_local: Vector3 = CourtGeometry.to_team_relative(point, side)
+	var post_local := Vector3(0.0, 0.0, signf(point_local.z) * (CourtGeometry.HALF_WIDTH + POST_CLEARANCE))
+	var chaser: AthleteData = null
+	var best_gap: float = INF
+	for athlete in ctx.team_with_ball_match_data.court_players:
+		if athlete == null or athlete == outcome.actor:
+			continue
+		var from_local: Vector3 = CourtGeometry.to_team_relative(_tracked_position(ctx, athlete), side)
+		var path: float = Vector2(from_local.x, from_local.z).distance_to(Vector2(post_local.x, post_local.z)) \
+			+ Vector2(post_local.x, post_local.z).distance_to(Vector2(point_local.x, point_local.z))
+		var gap: float = path - MovementModel.distance_in(athlete, played_at - MovementModel.reaction_time(athlete)) - MovementModel.LUNGE_REACH
+		if gap <= 0.0 and gap < best_gap:
+			chaser = athlete
+			best_gap = gap
+	if chaser == null:
+		return false
+	# The ball's record ends where the chaser plays it.
+	outcome.metadata["projected_target_position"] = _serialise_vector3(point)
+	outcome.metadata["projected_flight_time"] = played_at
+	var snapshot: Dictionary = outcome.metadata.get("ball_snapshot", {})
+	if not snapshot.is_empty():
+		snapshot["position"] = _serialise_vector3(point)
+	ctx.ball_position = point
+	ctx.incoming_flight = {}
+	ctx.chosen_set_option = {}
+	_play_back_up(ctx, chaser, point, "external_space")
+	return true
+
 ## One roll for both net faults: "" for none.
 func _net_fault_roll(chances: Dictionary) -> String:
 	var roll := rng.randf()
@@ -1539,7 +1755,8 @@ func _choose_second_ball(ctx: RallyState, first_contact: AthleteData) -> Diction
 ## A second ball nobody can set (decision 40(b)): played high and soft into the middle of
 ## the other court, which plays it as a free ball.
 ## `from` is where it is played (default: where the pass went); `rescue` marks a free ball
-## off a set the hitter couldn't reach (decision 40(e)).
+## off a set the hitter couldn't reach ("free_ball", decision 40(e)), or one played out of
+## the net or back through the external space ("out_of_net", "external_space", M6b).
 func _play_free_ball(ctx: RallyState, player: AthleteData, from: Vector3 = Vector3.ZERO, rescue: String = "") -> RallyState:
 	_log_phase(ctx, "set", "Free ball over.", ctx.team_with_ball, player)
 	if _touch_fault(ctx, player, "set"):
@@ -1561,8 +1778,11 @@ func _play_free_ball(ctx: RallyState, player: AthleteData, from: Vector3 = Vecto
 	outcome.metadata["projected_velocity"] = _serialise_vector3(velocity)
 	outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
 	outcome.metadata["projected_flight_time"] = float(flight["end_time"])
-	if rescue != "":
+	if rescue == "free_ball":
 		outcome.metadata["bad_set_rescue"] = rescue
+	elif rescue != "":
+		# M6b: "out_of_net" or "external_space".
+		outcome.metadata[rescue] = true
 	ctx.event_log.add(outcome)
 	ctx.second_ball = {}
 	# It counts towards the rally's safety cap like an attack, so free balls back and forth

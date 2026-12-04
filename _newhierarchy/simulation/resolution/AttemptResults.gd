@@ -38,6 +38,8 @@ const SET_FREE_BALL_OVER := "free_ball_over"
 # Spike
 const SPIKE_ERROR := "error"
 const SPIKE_IN_PLAY := "in_play"
+## M6b (rule 10.3): driven into the net with team touches left and played out of it.
+const SPIKE_INTO_NET := "into_net"
 
 # Block
 const BLOCK_NO_TOUCH := "no_touch"
@@ -73,6 +75,10 @@ const FAULT_SERVE_DELAY := "serve_delay"
 const FAULT_NET_TOUCH := "net_touch"
 const FAULT_CENTRE_LINE := "centre_line"
 const FAULT_ILLEGAL_BLOCK := "illegal_block"
+## M6b: attacking a ball before it has crossed into your own space (13.3.1, 11.4.1).
+const FAULT_ATTACK_BEYOND_NET := "attack_beyond_net"
+## M6b: blocking in the opponents' space before their attack hit (14.6.1, 14.3).
+const FAULT_BLOCK_BEYOND_NET := "block_beyond_net"
 
 const PASS_RESULTS: Array[String] = [
 	PASS_PERFECT, PASS_PLAYABLE, PASS_SHANK, PASS_FAULT,
@@ -92,10 +98,10 @@ const BY_ACTION := {
 	"receive": FIRST_CONTACT_RESULTS,
 	"dig": FIRST_CONTACT_RESULTS,
 	"set": [SET_PERFECT, SET_IMPERFECT_OWN_SIDE, SET_IMPERFECT_OVER_NET, SET_FAULT, SET_FREE_BALL_OVER],
-	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY],
+	"spike": [SPIKE_ERROR, SPIKE_IN_PLAY, SPIKE_INTO_NET],
 	"block": [BLOCK_NO_TOUCH, BLOCK_SNICK, BLOCK_DEFLECTION, BLOCK_REFLECTION, BLOCK_KILL, BLOCK_ERROR],
 	"fault": [FAULT_FOUR_TOUCHES, FAULT_DOUBLE_CONTACT, FAULT_POSITIONAL, FAULT_BACK_ROW_ATTACK, FAULT_LIBERO_SET_ATTACK, FAULT_SERVE_DELAY,
-		FAULT_NET_TOUCH, FAULT_CENTRE_LINE, FAULT_ILLEGAL_BLOCK],
+		FAULT_NET_TOUCH, FAULT_CENTRE_LINE, FAULT_ILLEGAL_BLOCK, FAULT_ATTACK_BEYOND_NET, FAULT_BLOCK_BEYOND_NET],
 	"landing": [LANDING_IN, LANDING_OUT],
 	# A serve clipping the tape and rolling over (engine record; the serve itself is in play).
 	"net_cord": [NET_CORD_OVER],

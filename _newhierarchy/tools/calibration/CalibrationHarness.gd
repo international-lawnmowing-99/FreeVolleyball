@@ -37,7 +37,7 @@ const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran", "Gia"
 const TEAM_FIELDS: Array[StringName] = [
 	&"points_won", &"serve_rallies", &"break_points", &"receive_rallies", &"side_outs",
 	&"points_from_kills", &"points_from_aces", &"points_from_blocks",
-	&"points_from_opponent_errors", &"points_unattributed", &"timeouts", &"substitutions",
+	&"points_from_opponent_errors", &"points_from_penalties", &"points_unattributed", &"timeouts", &"substitutions",
 	&"timeout_pre_receive_rallies", &"timeout_pre_side_outs",
 	&"timeout_next_receive_rallies", &"timeout_next_side_outs",
 	&"run_no_timeout_receive_rallies", &"run_no_timeout_side_outs",

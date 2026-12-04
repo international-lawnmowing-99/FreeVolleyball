@@ -56,9 +56,9 @@ func format_box_score() -> String:
 
 func _format_team(stats: TeamMatchStats) -> String:
 	var lines: Array[String] = []
-	lines.append("%s   points %d (kills %d, aces %d, blocks %d, opp. errors %d, other %d)" % [
+	lines.append("%s   points %d (kills %d, aces %d, blocks %d, opp. errors %d, penalties %d, other %d)" % [
 		stats.team_name, stats.points_won, stats.points_from_kills, stats.points_from_aces,
-		stats.points_from_blocks, stats.points_from_opponent_errors, stats.points_unattributed
+		stats.points_from_blocks, stats.points_from_opponent_errors, stats.points_from_penalties, stats.points_unattributed
 	])
 	lines.append("  side-out %s (%d/%d)   break-point %s (%d/%d)   attack %s" % [
 		_percent(stats.side_out_rate()), stats.side_outs, stats.receive_rallies,

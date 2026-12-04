@@ -49,7 +49,7 @@ func test_a_penalty_is_a_point_and_service_to_the_opponents() -> void:
 	for slot in ["a", "b"]:
 		var team := result.team(slot)
 		check_eq(team.points_from_kills + team.points_from_aces + team.points_from_blocks
-			+ team.points_from_opponent_errors + team.points_unattributed, team.points_won, "%s: the box score adds up" % slot)
+			+ team.points_from_opponent_errors + team.points_from_penalties + team.points_unattributed, team.points_won, "%s: the box score adds up" % slot)
 
 func test_expulsion_and_disqualification_remove_the_player() -> void:
 	var sim := _sim(502)
@@ -101,7 +101,7 @@ func test_forced_outbursts_keep_the_match_whole_and_seeded() -> void:
 	for slot in ["a", "b"]:
 		var team := result.team(slot)
 		check_eq(team.points_from_kills + team.points_from_aces + team.points_from_blocks
-			+ team.points_from_opponent_errors + team.points_unattributed, team.points_won, "%s: the box score adds up" % slot)
+			+ team.points_from_opponent_errors + team.points_from_penalties + team.points_unattributed, team.points_won, "%s: the box score adds up" % slot)
 
 func test_seeded_matches_see_sanctions_rarely() -> void:
 	var total := 0

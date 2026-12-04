@@ -139,7 +139,9 @@ func test_seeded_match_box_score_reconciles() -> void:
 	for set_score in result.set_scores:
 		total_points += set_score.x + set_score.y
 	check_eq(result.total_rallies, sim.rally_number, "one record per rally")
-	check_eq(total_points, sim.rally_number, "set scores cover every rally")
+	# A sanction's penalty point (21.2) is won without a rally.
+	var penalties: int = result.team_a.points_from_penalties + result.team_b.points_from_penalties
+	check_eq(total_points, sim.rally_number + penalties, "set scores cover every rally and penalty")
 	check_eq(result.winner_slot, "a" if sim.score.get_match_winner() == team_a else "b", "winner")
 	check_eq(result.team_a.team_name, "Alpha", "team name")
 
@@ -151,7 +153,7 @@ func test_seeded_match_box_score_reconciles() -> void:
 			won_in_sets += set_score.x if slot == "a" else set_score.y
 		check_eq(team.points_won, won_in_sets, "%s points vs set scores" % slot)
 		check_eq(team.points_from_kills + team.points_from_aces + team.points_from_blocks
-			+ team.points_from_opponent_errors + team.points_unattributed, team.points_won,
+			+ team.points_from_opponent_errors + team.points_from_penalties + team.points_unattributed, team.points_won,
 			"%s point breakdown" % slot)
 		check_eq(team.player_total(&"kills"), team.points_from_kills, "%s kills" % slot)
 		check_eq(team.player_total(&"aces"), team.points_from_aces, "%s aces" % slot)
@@ -161,7 +163,7 @@ func test_seeded_match_box_score_reconciles() -> void:
 		check_eq(opponent_errors, team.points_from_opponent_errors, "%s points from opponent errors" % slot)
 		check(team.player_total(&"block_solos") + team.player_total(&"block_assists") >= team.points_from_blocks,
 			"%s every block point has a blocker" % slot)
-		check_eq(team.side_outs + team.break_points, team.points_won, "%s side-outs + break points" % slot)
+		check_eq(team.side_outs + team.break_points + team.points_from_penalties, team.points_won, "%s side-outs + break points" % slot)
 		check_eq(team.serve_rallies + team.receive_rallies, sim.rally_number, "%s rally phases" % slot)
 		check_eq(team.player_total(&"serve_attempts"), team.serve_rallies, "%s one serve per serving rally" % slot)
 		# Every serve in play is received unless the receivers left it to land: if it lands
