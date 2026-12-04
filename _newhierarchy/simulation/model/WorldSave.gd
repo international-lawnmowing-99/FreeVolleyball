@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Saving and loading a whole world (P1). `create()` turns a SimulationWorldState into a
 ## WorldSaveData; `restore()` builds a fresh SimulationWorldState from one. Save it with
-## `ResourceSaver.save(save, "user://….res")` (binary: floats are kept exactly) and load
-## it with `ResourceLoader.load()`; `save_to()` and `load_from()` do both.
+## `write(save, "user://….res")` (binary: floats are kept exactly) and load it with
+## `ResourceLoader.load()`; `save_to()` and `load_from()` do both.
 ##
 ## Kept: the generation settings, every athlete, every team (squad, court order, bench,
 ## strategy and system), clubs, league tiers with their formats, national teams, the
@@ -88,7 +88,11 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 	world.players.assign(_athletes(data.get("players", []), by_id))
 	world.free_agent_players.assign(_athletes(data.get("free_agents", []), by_id))
 	world.retired_players.assign(_athletes(data.get("retired", []), by_id))
-	for team in save.teams:
+	var builtin: Dictionary = data.get("builtin_systems", {})
+	for index in range(save.teams.size()):
+		var team: TeamData = save.teams[index]
+		if team.active_system == null and builtin.has(str(index)):
+			team.active_system = builtin_system(str(builtin[str(index)]))
 		relink_team(team)
 	var clubs_by_id := {}
 	for entry in data.get("clubs", []):
@@ -140,7 +144,44 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 	return world
 
 static func save_to(world: SimulationWorldState, path: String) -> Error:
-	return ResourceSaver.save(create(world), path)
+	return write(create(world), path)
+
+## Writes `save` to `path`. A team playing an unchanged built-in system (the 5-1, 6-2 or
+## 4-2, as RoleTemplates makes them) is saved as the system's id, rebuilt on loading: those
+## copies were most of a world save (P1). The teams keep their systems; they are only taken
+## off while the file is written.
+static func write(save: WorldSaveData, path: String) -> Error:
+	var builtin := {}
+	var taken := {}
+	var fresh := {}
+	for id in [RoleTemplates.FIVE_ONE_ID, RoleTemplates.SIX_TWO_ID, RoleTemplates.FOUR_TWO_ID]:
+		fresh[id] = builtin_system(id).to_dict()
+	for index in range(save.teams.size()):
+		var team: TeamData = save.teams[index]
+		var system := team.active_system
+		# to_dict() leaves out the tactical positions, which nothing edits yet.
+		if system != null and fresh.has(system.id) and system.to_dict() == fresh[system.id]:
+			builtin[str(index)] = system.id
+			taken[index] = system
+			team.active_system = null
+	save.world["builtin_systems"] = builtin
+	var error := ResourceSaver.save(save, path)
+	for index in taken:
+		save.teams[index].active_system = taken[index]
+	save.world.erase("builtin_systems")
+	return error
+
+## A fresh copy of the built-in system with `id` that a save may name instead of keeping
+## (write()), or null for any other id.
+static func builtin_system(id: String) -> TeamSystem:
+	match id:
+		RoleTemplates.FIVE_ONE_ID:
+			return RoleTemplates.five_one_system()
+		RoleTemplates.SIX_TWO_ID:
+			return RoleTemplates.six_two_system()
+		RoleTemplates.FOUR_TWO_ID:
+			return RoleTemplates.four_two_system()
+	return null
 
 static func load_from(path: String) -> SimulationWorldState:
 	var save: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)

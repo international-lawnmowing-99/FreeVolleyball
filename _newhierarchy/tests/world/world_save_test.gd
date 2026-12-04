@@ -57,6 +57,24 @@ func test_an_old_save_loads_as_an_empty_world() -> void:
 	check(world.clubs.is_empty() and world.players.is_empty(), "and nothing else")
 	check_eq(old.version, WorldSaveData.VERSION, "migrated")
 
+## Teams playing an unchanged built-in system are saved as its id and rebuilt; a changed
+## or custom system is saved whole; and the world keeps its systems while saving.
+func test_built_in_systems_are_saved_by_id() -> void:
+	var world := _world()
+	var custom := RoleTemplates.five_one_system()
+	custom.display_name = "Our 5-1"
+	world.clubs[0].team.active_system = custom
+	world.clubs[1].team.active_system = RoleTemplates.six_two_system()
+	var plain: TeamSystem = world.clubs[2].team.active_system
+	check_eq(WorldSave.save_to(world, PATH), OK, "saved")
+	check(world.clubs[2].team.active_system == plain, "the world keeps its systems")
+	var loaded := WorldSave.load_from(PATH)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	check_eq(loaded.clubs[0].team.active_system.display_name, "Our 5-1", "a changed built-in is kept whole")
+	check_eq(loaded.clubs[1].team.active_system.to_dict(), RoleTemplates.six_two_system().to_dict(), "a built-in 6-2 is rebuilt")
+	check_eq(loaded.clubs[2].team.active_system.to_dict(), plain.to_dict(), "and the 5-1")
+	check(loaded.clubs[2].team.active_system != loaded.clubs[3].team.active_system, "each team its own copy")
+
 func _world() -> SimulationWorldState:
 	var world := SimulationWorldState.new()
 	world.generation_settings = WorldGenerationSettings.new()

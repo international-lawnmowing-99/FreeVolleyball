@@ -146,7 +146,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 func save_to(path: String) -> Error:
 	var save := WorldSave.create(world)
 	save.world["career"] = to_dict()
-	return ResourceSaver.save(save, path)
+	return WorldSave.write(save, path)
 
 static func load_from(path: String) -> CareerLoop:
 	var save: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)
