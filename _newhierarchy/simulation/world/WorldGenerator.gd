@@ -138,6 +138,7 @@ func _build_clubs(world: SimulationWorldState, nation: NationData, settings: Wor
 		league.nation_id = nation.id
 		league.tier = tier
 		league.foreign_player_cap = settings.foreign_player_cap
+		league.transfer_windows = TransferWindows.for_nation(nation.id)
 		var in_tier := club_count / tier_count + (1 if tier < club_count % tier_count else 0)
 		for _i in range(in_tier):
 			number += 1

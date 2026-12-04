@@ -118,6 +118,8 @@ func test_match_day_play_and_watch() -> void:
 	hub.show_career(loop, club_id)
 	check_false(hub._watch.visible, "no match to watch before the match day")
 	hub.continue_career()
+	while not loop.has_match_day() and loop.current_day() < GameDate.from_ymd(2027, 1, 1):
+		hub.continue_career()
 	check(loop.has_match_day() and hub._watch.visible, "on the match day the match waits, with a button to watch it")
 	check(hub._match_day.text.begins_with("Match day"), "and says so (%s)" % hub._match_day.text)
 	hub.play_and_watch()
@@ -170,7 +172,7 @@ func test_the_match_plan_sets_the_rotation_and_libero() -> void:
 	var libero: AthleteData = club.team.bench_players.back()
 	check_eq(loop.submit({"type": "match_plan", "club": club.id, "server": server.athlete_id, "libero": libero.athlete_id}), "", "accepted")
 	check(loop.submit({"type": "match_plan", "club": club.id, "server": libero.athlete_id, "libero": ""}).contains("starting six"), "the server must start")
-	loop.calendar.advance_until_stop(200)
+	loop.advance_to_match_day()
 	var sim := loop.play_match_day()
 	var slot := "a" if sim.team_a == club.team else "b"
 	var lineups := sim.timeline.of_type("lineup").filter(func(e: TimelineEvent) -> bool: return str(e.team) == slot)
@@ -190,7 +192,7 @@ func test_a_match_day_can_be_watched_live() -> void:
 	var club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
 	var loop := CareerLoop.new()
 	loop.start(world, [club.id], 2026, 7)
-	loop.continue_to_next_stop()
+	loop.advance_to_match_day()
 	var hub := CareerHub.new()
 	hub.show_career(loop, club.id)
 	check(hub._live_button.visible, "a Watch live button on match day")

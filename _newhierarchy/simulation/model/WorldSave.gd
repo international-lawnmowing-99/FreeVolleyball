@@ -48,7 +48,7 @@ static func create(world: SimulationWorldState) -> WorldSaveData:
 		leagues.append({"id": league.id, "nation_id": league.nation_id, "tier": league.tier,
 			"clubs": league.clubs.map(func(club: ClubData) -> String: return club.id),
 			"format": league.format, "foreign_player_cap": league.foreign_player_cap,
-			"promotion_places": league.promotion_places})
+			"promotion_places": league.promotion_places, "transfer_windows": league.transfer_windows.duplicate(true)})
 	var national := {}
 	for nation_id in world.national_team_by_nation:
 		national[nation_id] = add_team.call(world.national_team_by_nation[nation_id])
@@ -114,6 +114,8 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 		league.format = entry["format"]
 		league.foreign_player_cap = int(entry["foreign_player_cap"])
 		league.promotion_places = int(entry["promotion_places"])
+		league.transfer_windows = (entry["transfer_windows"] as Array).duplicate(true) if entry.has("transfer_windows") \
+			else TransferWindows.for_nation(league.nation_id)
 		world.leagues.append(league)
 		if not world.leagues_by_nation.has(league.nation_id):
 			var nation_leagues: Array[LeagueData] = []

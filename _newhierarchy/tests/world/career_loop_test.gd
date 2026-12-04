@@ -17,7 +17,11 @@ func test_continue_stops_on_match_days_and_the_season_end() -> void:
 	loop.start(world, [human], 2026, 9)
 	check_eq(str(loop.inbox[0]["kind"]), "season_start", "the season is announced")
 	var news := loop.continue_to_next_stop()
-	check(GameDate.to_ymd(loop.calendar.today - 1)["month"] >= 10, "the first stop is in the season, not before")
+	check(news.any(func(item: Dictionary) -> bool: return item["kind"] == "transfer_window"), "the first stop is the transfer window's closing")
+	# Italy's windows (Data/transfer_windows.json) stop the career a few times in the summer.
+	while not news.any(func(item: Dictionary) -> bool: return item["kind"] == "result") and loop.current_day() < GameDate.from_ymd(2027, 1, 1):
+		news = loop.continue_to_next_stop()
+	check(GameDate.to_ymd(loop.calendar.today - 1)["month"] >= 10, "the first match stop is in the season")
 	check(news.any(func(item: Dictionary) -> bool: return item["kind"] == "result"), "with the human club's result in the news")
 	var stops := 1
 	while not loop.inbox.any(func(item: Dictionary) -> bool: return item["kind"] == "year_end") and stops < 200:
@@ -31,6 +35,9 @@ func test_continue_stops_on_match_days_and_the_season_end() -> void:
 	check_eq(loop.season_year, 2027, "the next season is scheduled")
 	check_eq(GameDate.to_ymd(loop.calendar.today - 1), {"year": 2027, "month": 6, "day": 30}, "on 30 June")
 	var next := loop.continue_to_next_stop()
+	check(next.any(func(item: Dictionary) -> bool: return item["kind"] == "transfer_window"), "the summer window comes first")
+	while not next.any(func(item: Dictionary) -> bool: return item["kind"] == "result") and loop.season_year == 2027 and loop.current_day() < GameDate.from_ymd(2028, 1, 1):
+		next = loop.continue_to_next_stop()
 	check(next.any(func(item: Dictionary) -> bool: return item["kind"] == "result"), "and the next season plays on")
 
 func test_a_saved_career_plays_on_the_same() -> void:
@@ -74,7 +81,7 @@ func test_the_match_day_waits_to_be_played() -> void:
 	var human: String = world.leagues_by_nation["VAT"][0].clubs[0].id
 	var loop := CareerLoop.new()
 	loop.start(world, [human], 2026, 5)
-	loop.calendar.advance_until_stop(200)
+	loop.advance_to_match_day()
 	check(loop.has_match_day(), "the calendar stops on the match day with the match waiting")
 	var waiting := loop.match_day()
 	check(waiting["home"] == human or waiting["away"] == human, "the human club's match")
@@ -99,7 +106,7 @@ func test_a_match_day_can_be_played_a_rally_at_a_time() -> void:
 	var human: String = world.leagues_by_nation["VAT"][0].clubs[0].id
 	var loop := CareerLoop.new()
 	loop.start(world, [human], 2026, 8)
-	loop.calendar.advance_until_stop(200)
+	loop.advance_to_match_day()
 	check(loop.has_match_day(), "a match day")
 	var sim := loop.begin_match_day()
 	var slot := loop.human_slot(sim)
@@ -129,7 +136,7 @@ func test_an_unwatched_match_is_coached_by_the_assistant() -> void:
 	var human: String = world.leagues_by_nation["VAT"][0].clubs[0].id
 	var loop := CareerLoop.new()
 	loop.start(world, [human], 2026, 8)
-	loop.calendar.advance_until_stop(200)
+	loop.advance_to_match_day()
 	# Over a few match days (any one match may need no calls).
 	var calls := 0
 	for _day in range(4):

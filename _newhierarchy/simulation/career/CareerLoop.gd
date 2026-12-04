@@ -138,6 +138,7 @@ func _listen() -> void:
 	calendar.on("international_competition", _on_international)
 	calendar.on("club_competition", _on_club_competition)
 	calendar.on("contract_reminder", _on_contract_reminder)
+	calendar.on("transfer_window", _on_transfer_window)
 
 ## Tactics a human manager may set from the hub (G4), with their ranges: plain values
 ## sent as a command (seam 1), checked here and applied to the manager, then the team.
@@ -242,6 +243,10 @@ func submit(command: Dictionary) -> String:
 			var wage := float(command.get("wage", 0.0))
 			var seasons := int(command.get("seasons", 2))
 			var problem := ""
+			if str(command["type"]) in ["sign", "buy"]:
+				problem = Economy.window_problem(world, club, current_day())
+				if problem != "":
+					return problem
 			match str(command["type"]):
 				"sign":
 					problem = Economy.sign_free_agent(world, club, athlete, wage, seasons, season_year)
@@ -380,6 +385,16 @@ func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
 	calendar.advance_until_stop(max_days)
 	return inbox.slice(before)
 
+## Advances through any other stops (E2's transfer windows, news) to the next match day.
+## Returns the news that came in on the way.
+func advance_to_match_day(max_stops: int = 20) -> Array[Dictionary]:
+	var news: Array[Dictionary] = []
+	for _i in range(max_stops):
+		if has_match_day():
+			break
+		news.append_array(continue_to_next_stop())
+	return news
+
 ## G5: the human club's match waiting for its match day, or {}.
 func match_day() -> Dictionary:
 	return season.awaiting[0] if season != null and not season.awaiting.is_empty() else {}
@@ -510,6 +525,7 @@ func _start_season(year: int) -> void:
 	calendar.schedule(GameDate.from_ymd(year + 1, SEASON_END.x, SEASON_END.y), "season_end",
 		{"year": year}, [Calendar.FLAG_YOUTH], true)
 	_news("season_start", "The %d/%02d season starts in October." % [year, (year + 1) % 100], {"year": year})
+	_schedule_transfer_windows(year)
 	_set_expectations(year)
 
 ## The season's play Callable: the play policy (human leagues in detail) or the quick model.
@@ -650,6 +666,41 @@ func _transfer_news(transfers: Array) -> void:
 ## money).
 ## The day (month, day) of the season's contract reminder.
 const CONTRACT_REMINDER := Vector2i(2, 1)
+
+## E2: news (and a stop) when each human club's transfer window opens and a week before it
+## closes, for the season starting on 1 July `year`.
+func _schedule_transfer_windows(year: int) -> void:
+	var nations := {}
+	for club_id in human_clubs:
+		var league := Economy.league_of(world, _club(club_id))
+		if league != null:
+			nations[league.nation_id] = league.transfer_windows
+	for nation_id in nations:
+		for window in TransferWindows.in_season(nations[nation_id], year):
+			var data := {"nation": nation_id, "name": window["name"], "closes": window["closes"]}
+			data["phase"] = "open"
+			if int(window["opens"]) > calendar.today:
+				calendar.schedule(window["opens"], "transfer_window", data, [], true)
+			elif int(window["closes"]) >= calendar.today:
+				_on_transfer_window({"data": data}, calendar)
+			var reminder := int(window["closes"]) - TransferWindows.CLOSING_REMINDER_DAYS
+			if reminder > int(window["opens"]) and reminder >= calendar.today:
+				data["phase"] = "closing"
+				calendar.schedule(reminder, "transfer_window", data, [], true)
+
+func _on_transfer_window(event: Dictionary, _calendar: Calendar) -> void:
+	var data: Dictionary = event["data"]
+	if not human_clubs.any(func(club_id: String) -> bool: return _club(club_id).nation_id == str(data["nation"])):
+		return
+	var closes := GameDate.describe(int(data["closes"]))
+	var text: String = "The %s is open until %s: sign players in the Transfers tab." % [data["name"], closes] if data["phase"] == "open" \
+		else "The %s closes in %d days, on %s." % [data["name"], TransferWindows.CLOSING_REMINDER_DAYS, closes]
+	_news("transfer_window", text, data.duplicate())
+
+## E2: the transfer window line for the hub.
+func transfer_window_text(club_id: String) -> String:
+	var league := Economy.league_of(world, _club(club_id))
+	return TransferWindows.describe(league.transfer_windows, current_day()) if league != null else ""
 
 func _on_contract_reminder(event: Dictionary, _calendar: Calendar) -> void:
 	var year := int(event["data"]["year"])

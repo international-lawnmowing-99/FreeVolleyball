@@ -112,7 +112,9 @@ func test_a_system_for_one_match() -> void:
 	check_eq(loaded.match_systems, {club_id: "custom-1"}, "the plan is saved")
 	check_eq(loaded.human_manager().systems, loop.human_manager().systems, "and the playbook")
 	check_eq(loaded._club_team(club_id).team_strategy.playing_system().display_name, "Saturday special", "and the team's system")
-	var news := loop.continue_to_next_stop()
+	var news: Array[Dictionary] = []
+	while not news.any(func(item: Dictionary) -> bool: return item["kind"] == "result") and loop.current_day() < GameDate.from_ymd(2027, 1, 1):
+		news.append_array(loop.continue_to_next_stop())
 	check(news.any(func(item: Dictionary) -> bool: return item["kind"] == "result"), "the match is played")
 	check(loop.match_systems.is_empty(), "the plan is used up")
 	check_eq(team.team_strategy.playing_system().id, RoleTemplates.FIVE_ONE_ID, "the usual system is back")

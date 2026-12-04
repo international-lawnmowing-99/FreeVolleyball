@@ -109,6 +109,15 @@ static func signing_problem(world: SimulationWorldState, club: ClubData, athlete
 		return "%s won't drop to a club this far below %s" % [athlete.last_name, current.name]
 	return ""
 
+## E2: why `club` can't sign anyone on `day` (its league's transfer window is shut), or "".
+static func window_problem(world: SimulationWorldState, club: ClubData, day: int) -> String:
+	var league := league_of(world, club)
+	if league == null or league.transfer_windows.is_empty():
+		return ""
+	if TransferWindows.open_on(league.transfer_windows, day).is_empty():
+		return TransferWindows.describe(league.transfer_windows, day)
+	return ""
+
 ## Signs a free agent. Returns "" or why not.
 static func sign_free_agent(world: SimulationWorldState, club: ClubData, athlete: AthleteData, wage: float, seasons: int, year: int) -> String:
 	if not world.free_agent_players.has(athlete):

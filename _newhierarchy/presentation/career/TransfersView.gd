@@ -120,7 +120,8 @@ func refresh() -> void:
 	var squad_size: int = loop.world.generation_settings.squad_size if loop.world.generation_settings != null else 14
 	_money.text = "Balance %s   |   wages %s a year of %s allowed (%s room)   |   squad %d of %d" % [
 		Economy.money(club.balance), Economy.money(Economy.wage_bill(club)), Economy.money(club.budget * Economy.WAGE_SHARE),
-		Economy.money(maxf(Economy.wage_room(club), 0.0)), club.team.match_players.size(), squad_size]
+		Economy.money(maxf(Economy.wage_room(club), 0.0)), club.team.match_players.size(), squad_size] \
+		+ "\n" + loop.transfer_window_text(club_id)
 	_list.clear()
 	var root := _list.create_item()
 	var year := loop.season_year
