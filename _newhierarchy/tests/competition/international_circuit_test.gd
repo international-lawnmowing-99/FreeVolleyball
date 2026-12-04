@@ -111,6 +111,9 @@ func test_the_vnl_plays_twelve_each() -> void:
 	var entry := circuit.play_competition(_world, 2026, InternationalCircuit.competitions_in(2026)[0],
 		InternationalCircuit.quick_play(_world, 3), rng)
 	check_eq((entry["entrants"] as Array).size(), InternationalCircuit.VNL_SIZE, "eighteen teams")
+	check((entry["entrants"] as Array).has(entry["host"]), "the Final Eight's host is a member")
+	var host_rank := (entry["ranking"] as Array).find(entry["host"])
+	check(host_rank >= 0 and host_rank < 8, "and plays the Final Eight (finished %d)" % (host_rank + 1))
 	var played := {}
 	for team in entry["entrants"]:
 		played[team] = 0

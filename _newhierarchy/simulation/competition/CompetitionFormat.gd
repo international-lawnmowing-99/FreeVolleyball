@@ -6,7 +6,8 @@ extends Resource
 ##
 ## Stages run in order, each taking the teams the last one sent through:
 ##   {"type": "round_robin", "double": bool, "advance": n (0: everyone),
-##    "rounds": r (optional: only the first r rounds, a partial round robin)}
+##    "rounds": r (optional: only the first r rounds, a partial round robin),
+##    "host": id (optional: through whatever its place, taking the last place through)}
 ##   {"type": "pools", "pools": n, "double": bool, "advance_per_pool": k,
 ##    "best_of_rank": r, "best_count": m}   (the best m teams placed r-th also go through)
 ##   {"type": "knockout", "best_of": [games per round, first round first],

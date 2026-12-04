@@ -115,8 +115,17 @@ static func _round_robin(format: CompetitionFormat, stage: Dictionary, stage_ind
 	var advance := int(stage.get("advance", 0))
 	if advance <= 0 or advance > order.size():
 		advance = order.size()
+	var through := order.slice(0, advance)
+	var eliminated := order.slice(advance)
+	# A host guaranteed a place (the VNL Final Eight's) takes the last one if it finished
+	# outside them.
+	var host := str(stage.get("host", ""))
+	if host != "" and eliminated.has(host):
+		eliminated.erase(host)
+		eliminated.push_front(through.pop_back())
+		through.append(host)
 	return {"type": "round_robin", "results": results, "tables": [table], "ranking": order,
-		"through": order.slice(0, advance), "eliminated": order.slice(advance)}
+		"through": through, "eliminated": eliminated}
 
 static func _pools(format: CompetitionFormat, stage: Dictionary, stage_index: int, teams: Array, play: Callable) -> Dictionary:
 	var pools := Fixtures.serpentine(teams, int(stage.get("pools", 2)))

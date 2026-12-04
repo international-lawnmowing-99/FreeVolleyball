@@ -8,8 +8,10 @@ extends RefCounted
 ## The cycle follows FIVB's 2025–2028 calendar and the 2025/26 editions (real-world data,
 ## user 2026-12-03):
 ## - **Nations League (VNL)** every year: VNL_SIZE members, twelve matches each, then a Final
-##   Eight (from 10 June; from 20 May in an Olympic year, as in 2024). The last is replaced
-##   by the highest-ranked nation not in it.
+##   Eight (from 10 June; from 20 May in an Olympic year, as in 2024). The Final Eight's
+##   host, drawn from the members, plays it even when it finishes outside the top eight
+##   (it takes the eighth place). The last is replaced by the highest-ranked nation not
+##   in it.
 ## - **Olympic Games** every four years (OLYMPIC_YEAR_ANCHOR, +4, …), from mid-July (LA28:
 ##   15–30 July): the host, the continental champions from two years before, the top three
 ##   of the previous year's World Championship not already in, then the top three of the
@@ -24,8 +26,7 @@ extends RefCounted
 ## - **Multi-sport games** (MULTI_SPORT): the Asian Games two years before an Olympics
 ##   (2026: from 27 September) and the Pan American Games the year before (2027: from
 ##   24 July), weighted in the ranking as continental cups.
-## Not yet: the VNL's guaranteed Final Eight place for its host, the African Games and the
-## continental Olympic qualifiers (NORCECA's in 2026). Every random roll (hosts) uses the
+## Not yet: the African Games and the continental Olympic qualifiers (NORCECA's in 2026). Every random roll (hosts) uses the
 ## RNG passed in.
 
 const OLYMPIC_YEAR_ANCHOR := 2028
@@ -134,12 +135,15 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	if vnl_members.is_empty():
 		vnl_members.assign(_ranked_nations(world).slice(0, VNL_SIZE))
 	var id := str(competition["id"])
-	# The VNL tours several countries, so it has no single host.
-	var host := "" if id == "vnl" else _pick_host(world, _confederations(competition), rng)
-	var teams := entrants(world, competition, year, host)
+	# The VNL tours several countries; its host is the Final Eight's, drawn from the members.
+	var host := _pick_vnl_host(world, rng) if id == "vnl" else _pick_host(world, _confederations(competition), rng)
+	var teams := entrants(world, competition, year, "" if id == "vnl" else host)
 	if teams.size() < 2:
 		return {}
 	var format := _format_for(competition, teams.size(), _gender(world))
+	if id == "vnl" and teams.has(host):
+		# The Final Eight's host plays it whatever its place (CompetitionRunner's "host").
+		format.stages[0]["host"] = host
 	var prefix := "%d|%s|" % [year, id]
 	var keyed := func(home: String, away: String, game_key: String) -> Array:
 		return play.call(home, away, prefix + game_key)
@@ -253,6 +257,14 @@ func _ranked_nations(world: SimulationWorldState) -> Array[String]:
 			return x > y
 		return a < b)
 	return nations
+
+## The VNL Final Eight's host: one of the best-ranked members (HOST_POOL_SHARE of them).
+func _pick_vnl_host(world: SimulationWorldState, rng: RandomNumberGenerator) -> String:
+	var members := _ranked_nations(world).filter(func(id: String) -> bool: return vnl_members.has(id))
+	if members.is_empty():
+		return ""
+	var pool := members.slice(0, maxi(ceili(members.size() * HOST_POOL_SHARE), 1))
+	return pool[rng.randi_range(0, pool.size() - 1)]
 
 func _pick_host(world: SimulationWorldState, confederations: Array, rng: RandomNumberGenerator) -> String:
 	var eligible := _ranked_nations(world).filter(func(id: String) -> bool:

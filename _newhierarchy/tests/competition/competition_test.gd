@@ -161,6 +161,23 @@ func test_a_round_robin_with_the_match_engine() -> void:
 	check_eq(replayed, first["sets"], "same competition seed, same result")
 
 
+## C5: the VNL Final Eight's host plays it from whatever place it finished in.
+func test_a_host_is_guaranteed_a_place() -> void:
+	var teams: Array = []
+	for i in range(12):
+		teams.append("T%02d" % i)
+	var format := CompetitionFormat.nations_league()
+	format.stages[0]["rounds"] = 0
+	format.stages[0]["host"] = "T10"
+	var outcome := CompetitionRunner.run(format, teams, _stronger_seed_wins(teams))
+	var first: Dictionary = outcome["stages"][0]
+	check_eq(first["through"], ["T00", "T01", "T02", "T03", "T04", "T05", "T06", "T10"], "the top seven and the host")
+	check_eq((first["eliminated"] as Array)[0], "T07", "the eighth makes way")
+	check_eq((first["ranking"] as Array)[10], "T10", "the table itself is unchanged")
+	format.stages[0]["host"] = "T03"
+	first = CompetitionRunner.run(format, teams, _stronger_seed_wins(teams))["stages"][0]
+	check_eq(first["through"], ["T00", "T01", "T02", "T03", "T04", "T05", "T06", "T07"], "a host in the top eight changes nothing")
+
 ## The team earlier in `teams` always wins 3-1 (25-20 sets).
 func _stronger_seed_wins(teams: Array) -> Callable:
 	return func(home: String, away: String, _key: String) -> Array:
