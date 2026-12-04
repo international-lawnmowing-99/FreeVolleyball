@@ -47,6 +47,16 @@ var board_confidence: Dictionary = {}
 ## take one before the career goes on (`job_offers_required`); otherwise they are optional.
 var job_offers: Array = []
 var job_offers_required: bool = false
+## G3: what the human manager knows of other clubs' players (counted in watched matches),
+## and whether every rating is visible anyway.
+var scouting := Scouting.new()
+## The clubs the scouts follow, as the play policy reads them (club id -> true): the same
+## Dictionary for the whole career, refilled when the assignments change.
+var _scouted_clubs: Dictionary = {}
+## game key -> a watched match's counts, made on worker threads (P2) and recorded with the
+## result, in calendar order.
+var _watched_lines: Dictionary = {}
+var _watched_lock := Mutex.new()
 
 func start(career_world: SimulationWorldState, human_club_ids: Array, year: int, seed_value: int) -> void:
 	world = career_world
@@ -81,7 +91,7 @@ func to_dict() -> Dictionary:
 		"first_servers": first_servers.duplicate(), "match_systems": match_systems.duplicate(), "honours": honours.duplicate(true),
 		"human_manager_id": human_manager_id, "expectations": expectations.duplicate(true),
 		"board_confidence": board_confidence.duplicate(), "job_offers": job_offers.duplicate(),
-		"job_offers_required": job_offers_required}
+		"job_offers_required": job_offers_required, "scouting": scouting.to_dict()}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
 static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> CareerLoop:
@@ -106,6 +116,8 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.board_confidence = (data.get("board_confidence", {}) as Dictionary).duplicate()
 	loop.job_offers = (data.get("job_offers", []) as Array).duplicate()
 	loop.job_offers_required = bool(data.get("job_offers_required", false))
+	loop.scouting = Scouting.from_dict(data.get("scouting", {}))
+	loop._sync_scouted_clubs()
 	if loop.human_manager_id == "" and not loop.human_clubs.is_empty():
 		var manager := loop._manager_for(str(loop.human_clubs[0]))
 		loop.human_manager_id = manager.id if manager != null else ""
@@ -302,6 +314,36 @@ func submit(command: Dictionary) -> String:
 				_apply_manager(club_id)
 				command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return problem
+		"scout":
+			# G3: send the scouts to follow a club's matches, or call them back.
+			var club_id := str(command.get("club", ""))
+			if not human_clubs.has(club_id):
+				return "you don't manage that club"
+			var target := str(command.get("target", ""))
+			if _club(target) == null:
+				return "no such club"
+			if human_clubs.has(target):
+				return "you see your own club's matches already"
+			if bool(command.get("on", true)):
+				if scouting.assignments.has(target):
+					return "your scouts already follow %s" % _name(target)
+				if scouting.assignments.size() >= Scouting.SCOUTS:
+					return "your %d scouts are all busy" % Scouting.SCOUTS
+				scouting.assignments.append(target)
+			else:
+				if not scouting.assignments.has(target):
+					return "your scouts don't follow %s" % _name(target)
+				scouting.assignments.erase(target)
+			_sync_scouted_clubs()
+			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			return ""
+		"ratings_visible":
+			# G3's option: every player's ratings visible, without scouting.
+			if not command.get("on") is bool:
+				return "on is true or false"
+			scouting.ratings_visible = command["on"]
+			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			return ""
 		"take_job":
 			var club_id := str(command.get("club", ""))
 			if not job_offers.has(club_id):
@@ -501,6 +543,7 @@ func finish_match_day(sim: MatchSimulation) -> void:
 		if slot != "" and not sim.assisted_slots.has(slot):
 			sim.assisted_slots.append(slot)
 		sim.play_match()
+	scouting.record(Scouting.lines_from(sim.build_match_result()), current_day())
 	var sets: Array = []
 	for set_score in sim.score.previous_set_scores:
 		sets.append(Vector2i(int(set_score[sim.team_a]), int(set_score[sim.team_b])))
@@ -531,7 +574,49 @@ func _start_season(year: int) -> void:
 ## The season's play Callable: the play policy (human leagues in detail) or the quick model.
 func _play_for(year: int) -> Callable:
 	var season_seed := hash([career_seed, "season", year])
-	return SeasonRunner.policy_play(world, season_seed) if detailed_human_leagues else SeasonRunner.quick_play(world, season_seed)
+	return SeasonRunner.policy_play(world, season_seed, _scouted_clubs, _on_played) if detailed_human_leagues \
+		else SeasonRunner.quick_play(world, season_seed)
+
+## G3: a detailed match has ended (maybe on a worker thread): if the manager's staff
+## watched it (their club's or a scouted club's), its counts wait for its result.
+func _on_played(home: String, away: String, game_key: String, sim: MatchSimulation) -> void:
+	if not (_watches(home) or _watches(away)):
+		return
+	var lines := Scouting.lines_from(sim.build_match_result())
+	_watched_lock.lock()
+	_watched_lines[game_key] = lines
+	_watched_lock.unlock()
+
+func _watches(club_id: String) -> bool:
+	return human_clubs.has(club_id) or _scouted_clubs.has(club_id)
+
+func _sync_scouted_clubs() -> void:
+	_scouted_clubs.clear()
+	for club_id in scouting.assignments:
+		_scouted_clubs[club_id] = true
+
+## G3: whether the manager of `club_id` sees `athlete`'s ratings: their own players, or
+## everyone with the all-visible option.
+func can_see_ratings(athlete: AthleteData, club_id: String) -> bool:
+	if scouting.ratings_visible:
+		return true
+	var club := _club(club_id)
+	return club != null and club.team.match_players.has(athlete)
+
+## G3 (seam 5): what the manager of `club_id` may know about `athlete`, as plain data:
+## public facts always, ratings only when can_see_ratings, and the scouts' counts.
+func athlete_view(athlete: AthleteData, club_id: String) -> Dictionary:
+	var current := Economy.club_of(world, athlete)
+	var view := {"id": athlete.athlete_id, "name": "%s %s" % [athlete.first_name, athlete.last_name],
+		"age": athlete.age_on(current_day()), "nation": athlete.nationality_id,
+		"club": current.name if current != null else "", "club_id": current.id if current != null else "",
+		"height": athlete.height, "spike_reach": athlete.spike_height, "block_reach": athlete.block_height,
+		"wage_demand": Economy.wage_demand(athlete, season_year), "value": Economy.value(athlete, season_year),
+		"contract_until": athlete.contract_until, "scouted": scouting.report_for(athlete.athlete_id)}
+	if can_see_ratings(athlete, club_id):
+		view["ratings"] = {"overall": athlete.overall(), "serve": athlete.serve, "reception": athlete.reception,
+			"set": athlete.set, "spike": athlete.spike, "block": athlete.block}
+	return view
 
 ## A national-team competition on its first day: played whole (with the quick model, as
 ## national teams are until the play policy covers them, decision 39), with its podium as
@@ -587,6 +672,12 @@ func _managers_review_squads() -> void:
 		(pair[0] as ManagerData).apply_to(pair[1] as TeamData, (pair[0] as ManagerData).choose_system(pair[1] as TeamData, candidates))
 
 func _on_result(data: Dictionary) -> void:
+	_watched_lock.lock()
+	var lines: Dictionary = _watched_lines.get(data["key"], {})
+	_watched_lines.erase(data["key"])
+	_watched_lock.unlock()
+	if not lines.is_empty():
+		scouting.record(lines, current_day())
 	if not (human_clubs.has(data["home"]) or human_clubs.has(data["away"])):
 		return
 	for club_id in [data["home"], data["away"]]:
@@ -907,6 +998,8 @@ func _move_human_to(club_id: String) -> void:
 	manager.apply_to(club.team)
 	club.team.is_human = true
 	human_clubs = [club_id]
+	scouting.assignments.erase(club_id)
+	_sync_scouted_clubs()
 	board_confidence[club_id] = Board.START_CONFIDENCE
 	job_offers.clear()
 	job_offers_required = false

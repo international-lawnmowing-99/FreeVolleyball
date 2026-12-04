@@ -82,12 +82,12 @@ func _promote_and_relegate(world: SimulationWorldState, leagues: Array, tables: 
 			league.clubs.append(club)
 
 ## Every match in full detail, with match-local seeds (ROADMAP 8.1).
-static func detailed_play(world: SimulationWorldState, season_seed: int) -> Callable:
+static func detailed_play(world: SimulationWorldState, season_seed: int, on_played: Callable = Callable()) -> Callable:
 	var teams := {}
 	for club in world.clubs:
 		teams[club.id] = club.team
 	var rules: RulesProfile = RulesProfile.for_gender(world.generation_settings.gender if world.generation_settings != null else RulesProfile.Gender.MEN)
-	return CompetitionRunner.simulated_play(teams, rules, season_seed)
+	return CompetitionRunner.simulated_play(teams, rules, season_seed, on_played)
 
 ## The quick model (M11) for every match: seeded per game, deterministic.
 static func quick_play(world: SimulationWorldState, season_seed: int) -> Callable:
@@ -101,8 +101,11 @@ static func quick_play(world: SimulationWorldState, season_seed: int) -> Callabl
 ## The world's play policy (decision 2026-12-02): every match in a league that has a human
 ## manager's club, and any match a human manager's club plays (cups), in full detail; every
 ## other match with the quick model.
-static func policy_play(world: SimulationWorldState, season_seed: int) -> Callable:
-	var detailed := detailed_play(world, season_seed)
+## G3: `scouted` (club id -> true, read when each match is played, so it can change during
+## the season) adds the clubs a human manager's scouts follow, whose matches must be played
+## in detail to be watched; `on_played` goes to every detailed match (simulated_play).
+static func policy_play(world: SimulationWorldState, season_seed: int, scouted: Dictionary = {}, on_played: Callable = Callable()) -> Callable:
+	var detailed := detailed_play(world, season_seed, on_played)
 	var quick := quick_play(world, season_seed)
 	var in_detail := {}
 	for nation_id in world.leagues_by_nation:
@@ -118,6 +121,7 @@ static func policy_play(world: SimulationWorldState, season_seed: int) -> Callab
 		if club.team.is_human:
 			human[club.id] = true
 	return func(home: String, away: String, game_key: String) -> Array:
-		if (in_detail.has(home) and in_detail.has(away)) or human.has(home) or human.has(away):
+		if (in_detail.has(home) and in_detail.has(away)) or human.has(home) or human.has(away) \
+				or scouted.has(home) or scouted.has(away):
 			return detailed.call(home, away, game_key)
 		return quick.call(home, away, game_key)

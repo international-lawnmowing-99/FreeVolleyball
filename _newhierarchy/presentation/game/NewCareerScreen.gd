@@ -25,6 +25,8 @@ var world: SimulationWorldState
 var nation_ids: Array[String] = []
 var seed_value: int = 0
 var _gender: OptionButton
+## G3's option: every player's ratings visible (off: scouting).
+var _all_visible: CheckBox
 var _size: OptionButton
 var _seed: SpinBox
 var _generate: Button
@@ -70,6 +72,10 @@ func _init() -> void:
 	_seed.value = 1 + int(Time.get_unix_time_from_system()) % 999999
 	world_row.add_child(_seed)
 	_generate = _button("Generate world", generate, world_row)
+	_all_visible = CheckBox.new()
+	_all_visible.text = "Show every player's ratings"
+	_all_visible.tooltip_text = "Off: you know other clubs' players from what your staff count in the matches they watch"
+	world_row.add_child(_all_visible)
 	_status = _label("Generate a world to choose your club.", 15, HIGHLIGHT)
 	column.add_child(_status)
 	var pick_row := HBoxContainer.new()
@@ -215,6 +221,7 @@ func start() -> void:
 	var club_id := str(item.get_metadata(0))
 	var loop := CareerLoop.new()
 	loop.detailed_human_leagues = true
+	loop.scouting.ratings_visible = _all_visible.button_pressed
 	if not threaded:
 		loop.start(world, [club_id], START_YEAR, seed_value)
 		started.emit(loop, club_id)

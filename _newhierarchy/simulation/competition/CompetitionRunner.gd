@@ -47,12 +47,16 @@ static func run(format: CompetitionFormat, teams: Array, play: Callable) -> Dict
 ## A `play` Callable backed by MatchSimulation: each match has its own seed from the
 ## competition seed and the game key (ROADMAP 8.1: match-local seeds), and plays under
 ## the format's RulesProfile.
-static func simulated_play(teams_by_id: Dictionary, rules: RulesProfile, competition_seed: int) -> Callable:
+## `on_played` (optional) is called with (home, away, game key, the MatchSimulation) once
+## each match ends, possibly on a worker thread (G3's scouting counts touches with it).
+static func simulated_play(teams_by_id: Dictionary, rules: RulesProfile, competition_seed: int, on_played: Callable = Callable()) -> Callable:
 	return func(home: String, away: String, game_key: String) -> Array:
 		var match_seed := absi(hash("%d|%s" % [competition_seed, game_key])) % 2147483647
 		var sim := MatchSimulation.new(teams_by_id[home], teams_by_id[away], match_seed, null, rules)
 		sim.record_detail = false  # nobody watches a background match (P2)
 		sim.play_match()
+		if on_played.is_valid():
+			on_played.call(home, away, game_key, sim)
 		var sets: Array = []
 		for set_score in sim.score.previous_set_scores:
 			sets.append(Vector2i(int(set_score[sim.team_a]), int(set_score[sim.team_b])))

@@ -6,6 +6,13 @@ extends VBoxContainer
 ## transfer value, and sign a free agent or bid for a player. Everything goes to the career
 ## loop as a command; Economy's rules decide (AGENTS.md rule 5). Shows the club's balance,
 ## wage bill and room, and how full the squad is.
+##
+## G3: a player's ratings show only when the career says the manager may see them
+## (`CareerLoop.athlete_view`): otherwise the list shows public facts (height, spike and
+## block reach, contract) and how many of their matches the club's staff have watched, and
+## selecting them shows the scouts' counts. The overall filter needs the all-visible
+## option, and the list is sorted by transfer value instead of overall. "Scout" sends the
+## scouts to follow the selected player's club.
 
 const RESULTS_SHOWN := 150
 
@@ -23,6 +30,9 @@ var _seasons: OptionButton
 var _act: Button
 var _status: Label
 var selected: AthleteData
+var _scouts: Label
+var _scout: Button
+var _all_visible: CheckBox
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -54,17 +64,32 @@ func _init() -> void:
 	search.pressed.connect(refresh)
 	filters.add_child(search)
 	_list = Tree.new()
-	_list.columns = 9
+	_list.columns = 13
 	_list.hide_root = true
 	_list.column_titles_visible = true
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var titles := ["Name", "Age", "Nation", "Club", "Role", "Overall", "Wants", "Value", "Until"]
+	var titles := ["Name", "Age", "Nation", "Club", "Role", "Height", "Spike", "Block", "Overall", "Watched", "Wants", "Value", "Until"]
 	for i in range(titles.size()):
 		_list.set_column_title(i, titles[i])
 		_list.set_column_expand(i, i == 0 or i == 3)
-		_list.set_column_custom_minimum_width(i, [220, 50, 70, 200, 170, 70, 90, 90, 80][i])
+		_list.set_column_custom_minimum_width(i, [220, 50, 70, 200, 170, 70, 70, 70, 70, 80, 90, 90, 80][i])
 	_list.item_selected.connect(_on_selected)
 	add_child(_list)
+	var scouting := HBoxContainer.new()
+	scouting.add_theme_constant_override("separation", 10)
+	add_child(scouting)
+	_scouts = _text("")
+	scouting.add_child(_scouts)
+	_scout = Button.new()
+	_scout.text = "Scout their club"
+	_scout.disabled = true
+	_scout.tooltip_text = "Your scouts watch every match of the selected player's club and count every touch"
+	_scout.pressed.connect(toggle_scouting)
+	scouting.add_child(_scout)
+	_all_visible = CheckBox.new()
+	_all_visible.text = "Show every player's ratings"
+	_all_visible.toggled.connect(set_all_visible)
+	scouting.add_child(_all_visible)
 	var offer := HBoxContainer.new()
 	offer.add_theme_constant_override("separation", 10)
 	add_child(offer)
@@ -107,10 +132,16 @@ func search() -> Array:
 				pool.append_array(other.team.match_players)
 	var role := "" if _role.selected <= 0 else _role.get_item_text(_role.selected)
 	var year := loop.season_year
+	var visible := loop.scouting.ratings_visible
 	var found := pool.filter(func(a: AthleteData) -> bool:
-		return a.overall() >= _min_overall.value and Economy.wage_demand(a, year) <= _max_wage.value \
+		return (not visible or a.overall() >= _min_overall.value) and Economy.wage_demand(a, year) <= _max_wage.value \
 			and (role == "" or SquadView.best_role(a) == role))
-	found.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
+	if visible:
+		found.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
+	else:
+		# Ratings are unknown: by what the market says they're worth.
+		found.sort_custom(func(a: AthleteData, b: AthleteData) -> bool:
+			return Economy.value(a, year) > Economy.value(b, year) or (Economy.value(a, year) == Economy.value(b, year) and a.athlete_id < b.athlete_id))
 	return found.slice(0, RESULTS_SHOWN)
 
 func refresh() -> void:
@@ -133,11 +164,17 @@ func refresh() -> void:
 		row.set_text(2, athlete.nationality_id)
 		row.set_text(3, current.name if current != null else "free agent")
 		row.set_text(4, SquadView.best_role(athlete))
-		row.set_text(5, "%.0f" % athlete.overall())
-		row.set_text(6, Economy.money(Economy.wage_demand(athlete, year)))
-		row.set_text(7, Economy.money(asking_fee(athlete)))
-		row.set_text(8, SquadView.season_label(athlete.contract_until))
+		var view := loop.athlete_view(athlete, club_id)
+		row.set_text(5, "%.2f" % view["height"])
+		row.set_text(6, "%.2f" % view["spike_reach"])
+		row.set_text(7, "%.2f" % view["block_reach"])
+		row.set_text(8, "%.0f" % view["ratings"]["overall"] if view.has("ratings") else "?")
+		row.set_text(9, str(view["scouted"].get("matches", 0)))
+		row.set_text(10, Economy.money(Economy.wage_demand(athlete, year)))
+		row.set_text(11, Economy.money(asking_fee(athlete)))
+		row.set_text(12, SquadView.season_label(athlete.contract_until))
 		row.set_metadata(0, athlete)
+	_refresh_scouting()
 
 ## What the player's club asks (twice their value for one of its best six); 0 for a free agent.
 func asking_fee(athlete: AthleteData) -> float:
@@ -161,8 +198,10 @@ func select(athlete: AthleteData) -> void:
 	_fee.editable = not free
 	_act.disabled = false
 	_act.text = "Sign" if free else "Bid"
-	_status.text = "%s: %s wants %s a year%s." % [athlete.last_name, SquadView.best_role(athlete),
-		Economy.money(_wage.value), "" if free else ", and the club asks %s" % Economy.money(_fee.value)]
+	_status.text = "%s: %s wants %s a year%s.\n%s" % [athlete.last_name, SquadView.best_role(athlete),
+		Economy.money(_wage.value), "" if free else ", and the club asks %s" % Economy.money(_fee.value),
+		scouting_text(loop.athlete_view(athlete, club_id))]
+	_refresh_scouting()
 
 ## Sends the offer as a career command and shows the answer.
 func make_offer() -> String:
@@ -179,6 +218,45 @@ func make_offer() -> String:
 		_act.disabled = true
 	refresh()
 	return problem
+
+## What the manager knows of a player beyond the list: physical data, the scouts' counts
+## and, when visible, the ratings.
+static func scouting_text(view: Dictionary) -> String:
+	var text := "%.2f m tall, spike reach %.2f m, block reach %.2f m. %s" % [view["height"], view["spike_reach"],
+		view["block_reach"], Scouting.summary(view["scouted"])]
+	if view.has("ratings"):
+		var r: Dictionary = view["ratings"]
+		text += " Ratings: serve %.0f, reception %.0f, set %.0f, spike %.0f, block %.0f." % [r["serve"], r["reception"], r["set"], r["spike"], r["block"]]
+	return text
+
+## The scouts' clubs, and the Scout button for the selected player's club.
+func _refresh_scouting() -> void:
+	var names: Array = loop.scouting.assignments.map(func(id: String) -> String: return loop._name(id))
+	_scouts.text = "Scouts (%d of %d): %s" % [names.size(), Scouting.SCOUTS, "none" if names.is_empty() else ", ".join(names)]
+	_all_visible.set_block_signals(true)
+	_all_visible.button_pressed = loop.scouting.ratings_visible
+	_all_visible.set_block_signals(false)
+	_min_overall.editable = loop.scouting.ratings_visible
+	_min_overall.tooltip_text = "" if loop.scouting.ratings_visible else "Ratings are unknown until you show every player's ratings"
+	var target := Economy.club_of(loop.world, selected) if selected != null else null
+	_scout.disabled = target == null or target.id == club_id
+	if target != null:
+		_scout.text = ("Stop scouting %s" if loop.scouting.assignments.has(target.id) else "Scout %s") % target.name
+
+## Sends the scouts to the selected player's club, or calls them back.
+func toggle_scouting() -> String:
+	var target := Economy.club_of(loop.world, selected) if selected != null else null
+	if target == null:
+		return "no club to scout"
+	var on := not loop.scouting.assignments.has(target.id)
+	var problem := loop.submit({"type": "scout", "club": club_id, "target": target.id, "on": on})
+	_status.text = problem if problem != "" else ("Your scouts will watch %s's matches." % target.name if on else "Your scouts stop following %s." % target.name)
+	_refresh_scouting()
+	return problem
+
+func set_all_visible(on: bool) -> void:
+	loop.submit({"type": "ratings_visible", "on": on})
+	refresh()
 
 func _club() -> ClubData:
 	for club in loop.world.clubs:
