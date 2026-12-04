@@ -141,14 +141,17 @@ func show_career(career: CareerLoop, human_club: String) -> void:
 	_squad.loop = career
 	_squad.club_id = human_club
 	refresh()
+	if career.has_saved_match():
+		# P1: the save held a match day half-played: back to the Live tab where it was.
+		_open_live().resume(career)
+		_show_tab(live)
+		refresh()
 
-## Saves the career under the club's name (G1). A live match still going is finished by
-## the assistant first, so the save never holds half a match.
+## Saves the career under the club's name (G1). A live match still going is saved where
+## it is (P1: its seed and the manager's commands), and a loaded save picks it up there.
 func save_career() -> Error:
 	if loop == null or busy():
 		return ERR_BUSY if busy() else ERR_UNCONFIGURED
-	if _live_in_progress():
-		live.finish()
 	var club: ClubData = null
 	for each in loop.world.clubs:
 		if each.id == club_id:
@@ -184,14 +187,24 @@ func play_and_watch() -> void:
 func watch_live() -> void:
 	if loop == null or not loop.has_match_day():
 		return
+	if _open_live().start(loop):
+		_show_tab(live)
+	refresh()
+
+## Brings `page` to the front. A tab added this frame isn't on the tab bar until the
+## container has updated, so the switch is made again once it has.
+func _show_tab(page: Control) -> void:
+	_tabs.current_tab = page.get_index()
+	_tabs.set_deferred("current_tab", page.get_index())
+
+## The Live tab, made the first time it is needed.
+func _open_live() -> LiveMatchView:
 	if live == null:
 		live = LiveMatchView.new()
 		live.name = "Live"
 		live.finished.connect(func(_sim: MatchSimulation) -> void: refresh())
 		_tabs.add_child(live)
-	if live.start(loop):
-		_tabs.current_tab = live.get_index()
-	refresh()
+	return live
 
 ## The "continue" button: on to the next stop, then redraw. A live match still going is
 ## finished by the assistant first, so it isn't played twice.

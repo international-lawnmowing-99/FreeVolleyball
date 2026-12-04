@@ -60,6 +60,12 @@ var _watched_clubs: Dictionary = {}
 ## result, in calendar order.
 var _watched_lines: Dictionary = {}
 var _watched_lock := Mutex.new()
+## P1: the match day being played rally by rally (begin_match_day's), kept for a save until
+## finish_match_day; and a loaded save's half-played match (match_snapshot's), until
+## resume_match_day rebuilds it.
+var live_match: MatchSimulation
+var saved_match: Dictionary = {}
+var _live_key := ""
 
 func start(career_world: SimulationWorldState, human_club_ids: Array, year: int, seed_value: int) -> void:
 	world = career_world
@@ -95,7 +101,8 @@ func to_dict() -> Dictionary:
 		"first_servers": first_servers.duplicate(), "match_systems": match_systems.duplicate(), "honours": honours.duplicate(true),
 		"human_manager_id": human_manager_id, "expectations": expectations.duplicate(true),
 		"board_confidence": board_confidence.duplicate(), "job_offers": job_offers.duplicate(),
-		"job_offers_required": job_offers_required, "scouting": scouting.to_dict()}
+		"job_offers_required": job_offers_required, "scouting": scouting.to_dict(),
+		"live_match": match_snapshot(live_match) if live_match != null else saved_match.duplicate(true)}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
 static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> CareerLoop:
@@ -122,6 +129,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.job_offers_required = bool(data.get("job_offers_required", false))
 	loop.scouting = Scouting.from_dict(data.get("scouting", {}))
 	loop._sync_scouted_clubs()
+	loop.saved_match = (data.get("live_match", {}) as Dictionary).duplicate(true)
 	if loop.human_manager_id == "" and not loop.human_clubs.is_empty():
 		var manager := loop._manager_for(str(loop.human_clubs[0]))
 		loop.human_manager_id = manager.id if manager != null else ""
@@ -477,15 +485,9 @@ func begin_match_day(watching: bool = true) -> MatchSimulation:
 	var data := match_day()
 	if data.is_empty() or not detailed_human_leagues:
 		return null
-	var home := _club_team(data["home"])
-	var away := _club_team(data["away"])
-	var season_seed := hash([career_seed, "season", season_year])
-	var match_seed := absi(hash("%d|%s" % [season_seed, data["key"]])) % 2147483647
-	var sim := MatchSimulation.new(home, away, match_seed, null, RulesProfile.for_gender(world.gender))
+	var sim := _match_day_sim(data, watching)
 	for slot in ["a", "b"]:
 		var club_id := str(data["home"] if slot == "a" else data["away"])
-		if not watching and human_clubs.has(club_id):
-			sim.assisted_slots.append(slot)
 		var server := str(first_servers.get(club_id, ""))
 		var six: Array[AthleteData] = sim.match_data_for_slot(slot).court_players
 		var offset := -1
@@ -497,6 +499,69 @@ func begin_match_day(watching: bool = true) -> MatchSimulation:
 			for athlete in TeamMatchData.rotated(six, offset):
 				keys.append(MatchStatsRecorder.athlete_key(athlete))
 			sim.submit_command(MatchCommand.set_lineup(slot, keys, "manager's rotation"))
+	live_match = sim
+	_live_key = str(data["key"])
+	return sim
+
+## The match day's MatchSimulation before any command: its seed comes from the career and
+## the match's key, so it is the same match every time it is made.
+func _match_day_sim(data: Dictionary, watching: bool) -> MatchSimulation:
+	var home := _club_team(data["home"])
+	var away := _club_team(data["away"])
+	var season_seed := hash([career_seed, "season", season_year])
+	var match_seed := absi(hash("%d|%s" % [season_seed, data["key"]])) % 2147483647
+	var sim := MatchSimulation.new(home, away, match_seed, null, RulesProfile.for_gender(world.gender))
+	for slot in ["a", "b"]:
+		var club_id := str(data["home"] if slot == "a" else data["away"])
+		if not watching and human_clubs.has(club_id):
+			sim.assisted_slots.append(slot)
+	return sim
+
+## P1: a match day being played as plain data, for a save: which match, how far it has
+## gone and the manager's commands (seed and journal rebuild it, N0). {} when there is
+## nothing to keep: no match, a finished one, or one waiting on an in-rally decision.
+func match_snapshot(sim: MatchSimulation) -> Dictionary:
+	var data := match_day()
+	if sim == null or sim.match_over or data.is_empty() or not sim.awaiting_decision.is_empty() \
+			or not sim.decision_journal.is_empty() or (sim == live_match and str(data["key"]) != _live_key):
+		return {}
+	var assisted: Array = []
+	for slot in sim.assisted_slots:
+		assisted.append(slot)
+	return {"key": data["key"], "rally_number": sim.rally_number, "assisted": assisted,
+		"journal": sim.command_journal.duplicate(true)}
+
+## Whether a loaded career has a match day saved half-played (resume_match_day plays on).
+func has_saved_match() -> bool:
+	return not saved_match.is_empty() and has_match_day() and str(match_day()["key"]) == str(saved_match["key"])
+
+## P1: rebuilds the match day a save held half-played, at the rally it had reached, or
+## returns null if there is none. The world is as it was when the match began (a match
+## writes nothing to the world until its result), so the replay is the same match.
+func resume_match_day() -> MatchSimulation:
+	if not has_saved_match() or not detailed_human_leagues:
+		saved_match = {}
+		return null
+	var sim := _match_day_sim(match_day(), true)
+	for slot in saved_match.get("assisted", []):
+		if not sim.assisted_slots.has(str(slot)):
+			sim.assisted_slots.append(str(slot))
+	var journal: Array = saved_match.get("journal", [])
+	var target := int(saved_match.get("rally_number", 0))
+	var submitted := -1
+	var guard := 0
+	while sim.rally_number < target and not sim.match_over and guard < 1000:
+		if submitted != sim.rally_number:
+			sim.submit_journal_for_next_rally(journal)
+			submitted = sim.rally_number
+		sim.play_point()
+		guard += 1
+	# Commands queued for the rally the save was waiting on.
+	if submitted != sim.rally_number:
+		sim.submit_journal_for_next_rally(journal)
+	_live_key = str(saved_match["key"])
+	saved_match = {}
+	live_match = sim
 	return sim
 
 ## An athlete anywhere in the world (clubs and free agents) by id, or null.
@@ -548,6 +613,9 @@ func finish_match_day(sim: MatchSimulation) -> void:
 			sim.assisted_slots.append(slot)
 		sim.play_match()
 	scouting.record(Scouting.lines_from(sim.build_match_result()), current_day())
+	if live_match == sim:
+		live_match = null
+	saved_match = {}
 	var sets: Array = []
 	for set_score in sim.score.previous_set_scores:
 		sets.append(Vector2i(int(set_score[sim.team_a]), int(set_score[sim.team_b])))

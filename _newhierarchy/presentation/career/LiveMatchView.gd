@@ -118,14 +118,26 @@ func _init() -> void:
 ## Starts watching the career's waiting match day. Returns false if there is none.
 func start(career: CareerLoop) -> bool:
 	loop = career
-	sim = loop.begin_match_day()
+	return _show_match(loop.begin_match_day(), "Your match. Play the first rally when you're ready.")
+
+## P1: picks up the match a loaded save held half-played, at the rally it had reached.
+## Returns false if the save held none.
+func resume(career: CareerLoop) -> bool:
+	loop = career
+	if not _show_match(loop.resume_match_day(), "Your match, resumed. Play the next rally when you're ready."):
+		return false
+	player.controller.seek(player.controller.end_time())
+	return true
+
+func _show_match(match_sim: MatchSimulation, message: String) -> bool:
+	sim = match_sim
 	if sim == null:
 		return false
 	slot = loop.human_slot(sim)
 	player.set_timeline(sim.timeline)
 	box_score.visible = false
 	_stats.set_pressed_no_signal(false)
-	_status.text = "Your match. Play the first rally when you're ready."
+	_status.text = message
 	refresh()
 	return true
 
