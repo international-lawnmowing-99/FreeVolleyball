@@ -94,6 +94,28 @@ func test_aggression_disqualifies_at_once() -> void:
 	check_eq(removals.size(), 1, "through the removal chain")
 	check_eq(str(removals[0].get("removal", "")), Sanctions.DISQUALIFICATION, "for disqualification")
 
+## Bench players can lose their temper too; an expelled one just leaves the bench.
+func test_bench_players_can_be_sanctioned() -> void:
+	var sim := _sim(507)
+	sim.sanction_scale = 3000.0
+	var calm := {}
+	for athlete in sim.team_a_match_data.court_players + sim.team_b_match_data.court_players:
+		athlete.temperament = 0.0
+		calm[MatchStatsRecorder.athlete_key(athlete)] = true
+	sim.team_a_match_data.strategy.coach_temperament = 0.0
+	sim.team_b_match_data.strategy.coach_temperament = 0.0
+	for _i in range(6):
+		sim.play_point()
+	var benched := sim.match_events().filter(func(e: Dictionary) -> bool:
+		return e.get("type") == "sanction" and e.get("reason") == "bench temper")
+	check(not benched.is_empty(), "a bench player was sanctioned")
+	check(sim.match_events().filter(func(e: Dictionary) -> bool:
+		return e.get("type") == "sanction" and calm.has(str(e.get("member", "")))).is_empty(), "the calm starters kept theirs")
+	var expelled := benched.filter(func(e: Dictionary) -> bool: return e["sanction"] in [Sanctions.EXPULSION, Sanctions.DISQUALIFICATION])
+	for event in expelled:
+		var data := sim.match_data_for_slot(str(event["team"]))
+		check_false(data.is_available(data.find_athlete(str(event["member"]))), "an expelled bench player can't come on")
+
 func test_a_rejected_substitution_is_a_delay() -> void:
 	var sim := _sim(504)
 	sim.play_point()

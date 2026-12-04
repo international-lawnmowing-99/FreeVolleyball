@@ -59,6 +59,8 @@ const CONDUCT_WEIGHTS := {MINOR: 0.6, DELAY: 0.15, RUDE: 0.18, OFFENSIVE: 0.06, 
 ## Being stuffed repeatedly (the GDD's trigger): each kill block a hitter has run into in
 ## the last STUFF_WINDOW rallies after the first adds STUFF_WEIGHT, up to STUFF_CAP of them.
 ## First guesses, like the rest.
+## A bench player's share of a court player's outburst chance (same temper and score).
+const BENCH_SHARE: float = 0.3
 const STUFF_WEIGHT: float = 1.5
 const STUFF_CAP: int = 3
 const STUFF_WINDOW: int = 8

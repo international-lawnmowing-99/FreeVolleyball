@@ -665,6 +665,19 @@ func _check_misconduct() -> void:
 					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "temper")
 			if match_over:
 				return
+		# Bench players (16, 21.1: every team member can be sanctioned), less wound up by a
+		# game they aren't playing; an expelled or disqualified one just becomes unavailable.
+		for athlete in data.bench_players.duplicate():
+			if athlete == null or not data.is_available(athlete):
+				continue
+			var bench_chance := Sanctions.outburst_chance(float(athlete.temperament), pressure, run_against) \
+				* Sanctions.BENCH_SHARE * sanction_scale
+			# No draw for a member who can't blow up, so calm benches leave the others' draws as they were.
+			if bench_chance > 0.0 and sanction_rng.randf() < bench_chance:
+				impose_sanction(slot, MatchStatsRecorder.athlete_key(athlete),
+					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "bench temper")
+			if match_over:
+				return
 		# The coach on the bench (E4's manager): one more temper, sanctioned like a player's
 		# but with nobody to take off (an expelled coach leaves the bench, a record only).
 		var coach_temper := float(data.team.team_strategy.coach_temperament)
