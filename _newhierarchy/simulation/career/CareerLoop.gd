@@ -1064,14 +1064,41 @@ func _hire_ai_manager(club: ClubData, year: int, day: int) -> ManagerData:
 	var old := _manager_for(club.id)
 	if old != null and not old.is_human:
 		old.leave_job("club", day)
-	var manager := ManagerData.generate("M-%s-%d" % [club.id, year], club.nation_id, hash([career_seed, "manager", club.id, year]))
-	manager.reputation = clampf(club.reputation * 0.8 + 0.1, 0.0, 1.0)
+	var wanted := clampf(club.reputation * 0.8 + 0.1, 0.0, 1.0)
+	var manager := _unemployed_manager_for(club, wanted, day)
+	if manager == null:
+		manager = ManagerData.generate("M-%s-%d" % [club.id, year], club.nation_id, hash([career_seed, "manager", club.id, year]))
+		manager.reputation = wanted
+		world.managers.append(manager)
 	manager.take_job(club.id, "club", day)
-	world.managers.append(manager)
 	world.manager_of[club.id] = manager.id
 	manager.apply_to(club.team)
 	board_confidence[club.id] = Board.START_CONFIDENCE
 	return manager
+
+## E6: an AI manager out of work whom the club would hire: no job at all, never at this
+## club before, and with a reputation within REHIRE_BAND of what the club looks for (not
+## more than that above it), the best reputation first, ties by id. Null if nobody fits.
+## Managers sacked this day stay out for now (they are only just available).
+func _unemployed_manager_for(club: ClubData, wanted: float, day: int) -> ManagerData:
+	var best: ManagerData = null
+	for manager in world.managers:
+		if manager.is_human or manager.current_team("club") != "" or manager.current_team("national") != "":
+			continue
+		if absf(manager.reputation - wanted) > REHIRE_BAND or manager.history.is_empty():
+			continue
+		var fits := true
+		for job in manager.history:
+			if str(job["team"]) == club.id or int(job["to_day"]) >= day:
+				fits = false
+		if not fits:
+			continue
+		if best == null or manager.reputation > best.reputation or (manager.reputation == best.reputation and manager.id < best.id):
+			best = manager
+	return best
+
+## How far an out-of-work manager's reputation may be from what a club looks for (E6).
+const REHIRE_BAND := 0.1
 
 ## The human manager takes the job at `club_id` (E6): their old club, if any, hires an AI
 ## manager; the new club's manager leaves; the season's matches follow the manager.
