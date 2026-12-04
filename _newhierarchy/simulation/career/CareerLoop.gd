@@ -78,7 +78,7 @@ func to_dict() -> Dictionary:
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues, "hold_match_days": hold_match_days,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "season": season.to_dict(),
 		"previous_outcomes": _previous_outcomes.duplicate(true), "command_journal": command_journal.duplicate(true),
-		"first_servers": first_servers.duplicate(), "honours": honours.duplicate(true),
+		"first_servers": first_servers.duplicate(), "match_systems": match_systems.duplicate(), "honours": honours.duplicate(true),
 		"human_manager_id": human_manager_id, "expectations": expectations.duplicate(true),
 		"board_confidence": board_confidence.duplicate(), "job_offers": job_offers.duplicate(),
 		"job_offers_required": job_offers_required}
@@ -99,6 +99,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop._previous_outcomes = (data["previous_outcomes"] as Dictionary).duplicate(true)
 	loop.command_journal.assign(data.get("command_journal", []))
 	loop.first_servers = (data.get("first_servers", {}) as Dictionary).duplicate()
+	loop.match_systems = (data.get("match_systems", {}) as Dictionary).duplicate()
 	loop.honours.assign(data.get("honours", []))
 	loop.human_manager_id = str(data.get("human_manager_id", ""))
 	loop.expectations = (data.get("expectations", {}) as Dictionary).duplicate(true)
@@ -146,8 +147,9 @@ const TACTIC_RANGES := {
 	"dog_shot": [0.0, 1.0],
 	"setter_chase": [0.0, 1.0],
 }
+## `preferred_system` is checked against the manager's systems (ManagerData.has_system).
 const TACTIC_CHOICES := {
-	"preferred_system": ["five_one", "six_two"], "libero_style": LiberoPlan.STYLES,
+	"libero_style": LiberoPlan.STYLES,
 	"setter_opposite_double_sub": [true, false],
 }
 ## Every command the career accepted, with the day it was given (seam 4: its logical
@@ -156,6 +158,11 @@ var command_journal: Array[Dictionary] = []
 ## G5: club id -> the athlete id who serves first in the club's matches ("" for the AI's
 ## choice of rotation).
 var first_servers: Dictionary = {}
+## G4: club id -> the system id the club plays in its next match only (the match plan);
+## the manager's usual system comes back once that match's result is in.
+var match_systems: Dictionary = {}
+## G4: how many systems a manager's playbook holds.
+const PLAYBOOK_SIZE := 20
 ## P2: whether each round of the domestic season is played on worker threads (LiveSeason).
 ## The results are the same either way.
 var parallel_rounds: bool = true
@@ -180,6 +187,10 @@ func submit(command: Dictionary) -> String:
 				elif TACTIC_CHOICES.has(key):
 					if not (TACTIC_CHOICES[key] as Array).has(values[key]):
 						return "%s can't be %s" % [key, str(values[key])]
+				elif key == "preferred_system":
+					var owner := _manager_for(club_id)
+					if not values[key] is String or owner == null or not owner.has_system(values[key]):
+						return "no system called %s" % str(values[key])
 				else:
 					return "no tactic called %s" % key
 			var manager := _manager_for(club_id)
@@ -188,7 +199,7 @@ func submit(command: Dictionary) -> String:
 				return "no manager for that club"
 			for key in values:
 				manager.set(key, float(values[key]) if TACTIC_RANGES.has(key) else values[key])
-			manager.apply_to(team)
+			_apply_manager(club_id)
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return ""
 		"lineup":
@@ -258,10 +269,34 @@ func submit(command: Dictionary) -> String:
 			var libero := str(command.get("libero", ""))
 			if libero != "" and not team.bench_players.any(func(a: AthleteData) -> bool: return a.athlete_id == libero):
 				return "the libero must come from the bench"
+			var system_id := str(command.get("system", ""))
+			var manager := _manager_for(club_id)
+			if system_id != "" and (manager == null or not manager.has_system(system_id)):
+				return "no system called %s" % system_id
 			first_servers[club_id] = server
 			team.team_strategy.libero_choice = libero
+			if command.has("system"):
+				if system_id == "":
+					match_systems.erase(club_id)
+				else:
+					match_systems[club_id] = system_id
+				_apply_manager(club_id)
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return ""
+		"save_system", "delete_system":
+			# G4: the manager's playbook (systems as plain data, TeamSystem.to_dict()).
+			var club_id := str(command.get("club", ""))
+			if not human_clubs.has(club_id):
+				return "you don't manage that club"
+			var manager := _manager_for(club_id)
+			if manager == null:
+				return "no manager for that club"
+			var problem := _save_system(manager, command) if str(command["type"]) == "save_system" \
+				else _delete_system(manager, club_id, str(command.get("system_id", "")))
+			if problem == "":
+				_apply_manager(club_id)
+				command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			return problem
 		"take_job":
 			var club_id := str(command.get("club", ""))
 			if not job_offers.has(club_id):
@@ -270,6 +305,50 @@ func submit(command: Dictionary) -> String:
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return ""
 	return "unknown command"
+
+## Adds a system to the playbook, or replaces the one with its id. A new system gets the
+## next free "custom-<n>" id here, so ids never depend on the client or the clock.
+func _save_system(manager: ManagerData, command: Dictionary) -> String:
+	var data: Variant = command.get("system")
+	var problem := TeamSystem.problem_with(data)
+	if problem != "":
+		return problem
+	var entry := TeamSystem.from_dict(data).to_dict()
+	var existing: Variant = manager.playbook_entry(entry["id"])
+	if existing != null:
+		manager.systems[manager.systems.find(existing)] = entry
+		return ""
+	if manager.systems.size() >= PLAYBOOK_SIZE:
+		return "the playbook holds %d systems" % PLAYBOOK_SIZE
+	var number := 1
+	while manager.playbook_entry("custom-%d" % number) != null:
+		number += 1
+	entry["id"] = "custom-%d" % number
+	manager.systems.append(entry)
+	return ""
+
+## Removes a system from the playbook; a club that was going to play it plays the 5-1.
+func _delete_system(manager: ManagerData, club_id: String, system_id: String) -> String:
+	var entry: Variant = manager.playbook_entry(system_id)
+	if entry == null:
+		return "no system called %s in your playbook" % system_id
+	manager.systems.erase(entry)
+	if manager.preferred_system == system_id:
+		manager.preferred_system = "five_one"
+	if str(match_systems.get(club_id, "")) == system_id:
+		match_systems.erase(club_id)
+	return ""
+
+## Sets a human club up the way its manager wants, with the match plan's system for the
+## next match on top (G4).
+func _apply_manager(club_id: String) -> void:
+	var manager := _manager_for(club_id)
+	var team := _club_team(club_id)
+	if manager == null or team == null:
+		return
+	manager.apply_to(team)
+	if match_systems.has(club_id):
+		manager.play_system(team, str(match_systems[club_id]))
 
 func _manager_for(club_id: String) -> ManagerData:
 	var id := str(world.manager_of.get(club_id, ""))
@@ -494,6 +573,11 @@ func _managers_review_squads() -> void:
 func _on_result(data: Dictionary) -> void:
 	if not (human_clubs.has(data["home"]) or human_clubs.has(data["away"])):
 		return
+	for club_id in [data["home"], data["away"]]:
+		if match_systems.has(club_id):
+			# G4: the match plan's system was for this match only.
+			match_systems.erase(club_id)
+			_apply_manager(club_id)
 	var sets: Array = data["sets"]
 	var home_sets := 0
 	for set_score in sets:
@@ -762,6 +846,7 @@ func _move_human_to(club_id: String) -> void:
 		_hire_ai_manager(old, season_year, day)
 		old.team.is_human = false
 		first_servers.erase(old_id)
+		match_systems.erase(old_id)
 	var club := _club(club_id)
 	var previous := _manager_for(club_id)
 	if previous != null:

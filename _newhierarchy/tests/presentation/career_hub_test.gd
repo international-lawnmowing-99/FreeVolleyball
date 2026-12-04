@@ -59,6 +59,51 @@ func test_tactics_go_through_the_career_as_a_command() -> void:
 	check(loop.submit({"type": "tactics", "club": club.id, "values": {"libero_style": "goalkeeper"}}) != "", "only real choices")
 	view.free()
 
+## G4: the Tactics tab saves a system from the editor to the playbook, chooses it and
+## deletes it, all as commands; the Squad tab's match plan picks a system for one match.
+func test_systems_from_the_tactics_and_squad_tabs() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 93
+	SimulationDirector.new().generate_game_world(world, rng)
+	var club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
+	var loop := CareerLoop.new()
+	loop.detailed_human_leagues = false
+	loop.hold_match_days = false
+	loop.start(world, [club.id], 2026, 3)
+	var view := TacticsView.new()
+	view.show_career(loop, club.id)
+	check_eq(view._system.item_count, 3, "the three built-in systems")
+	check(view._delete_system.disabled, "built-ins can't be deleted")
+	var ours := RoleTemplates.four_two_system()
+	ours.display_name = "Our 4-2"
+	check_eq(view.save_system(ours.to_dict()), "", "saved from the editor")
+	check_eq(view._system.item_count, 4, "and listed")
+	view._system.select(3)
+	view._refresh_delete()
+	check_eq(view.selected_system_id(), "custom-1", "chosen")
+	check(not view._delete_system.disabled, "a playbook system can be deleted")
+	view.apply_tactics()
+	check_eq(club.team.team_strategy.playing_system().display_name, "Our 4-2", "the team plays it")
+	var squad := SquadView.new()
+	squad.loop = loop
+	squad.club_id = club.id
+	squad.show_team(club.team, loop.current_day())
+	check(str(squad._system_choice.get_item_text(0)).contains("Our 4-2"), "the usual system named in the match plan")
+	squad._system_choice.select(1)
+	check_eq(str(squad.match_plan_command()["system"]), "five_one", "a 5-1 for the next match")
+	squad.send_match_plan()
+	check_eq(club.team.team_strategy.playing_system().id, RoleTemplates.FIVE_ONE_ID, "planned")
+	check_eq(squad._slot_labels[0].text, club.team.team_strategy.playing_system().role_for_slot(0).display_name, "the lineup's slots follow")
+	view._system.select(3)
+	view.delete_selected_system()
+	check_eq(loop.human_manager().systems.size(), 0, "deleted")
+	check_eq(view._system.item_count, 3, "and gone from the list")
+	view.free()
+	squad.free()
+
 func test_match_day_play_and_watch() -> void:
 	var world := SimulationWorldState.new()
 	world.generation_settings = WorldGenerationSettings.new()

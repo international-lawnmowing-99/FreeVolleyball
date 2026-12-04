@@ -20,6 +20,8 @@ var _slot_labels: Array[Label] = []
 var _slot_choices: Array[OptionButton] = []
 var _server_choice: OptionButton
 var _libero_choice: OptionButton
+## G4: the system for the next match only ("" plays the manager's usual one).
+var _system_choice: OptionButton
 var _renew_seasons: OptionButton
 var _renew: Button
 var _release: Button
@@ -72,6 +74,13 @@ func _init() -> void:
 	_libero_choice = OptionButton.new()
 	_libero_choice.custom_minimum_size = Vector2(190, 0)
 	plan_row.add_child(_libero_choice)
+	var system_label := Label.new()
+	system_label.text = "System"
+	plan_row.add_child(system_label)
+	_system_choice = OptionButton.new()
+	_system_choice.custom_minimum_size = Vector2(190, 0)
+	_system_choice.tooltip_text = "The system for the next match only; your usual one is set in Tactics"
+	plan_row.add_child(_system_choice)
 	var set_plan := Button.new()
 	set_plan.text = "Set match plan"
 	set_plan.pressed.connect(send_match_plan)
@@ -137,6 +146,7 @@ func show_team(team: TeamData, day: int) -> void:
 	for athlete in team.court_players:
 		_server_choice.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
 		_server_choice.set_item_metadata(_server_choice.item_count - 1, athlete.athlete_id)
+	_show_system_choices()
 	_libero_choice.clear()
 	_libero_choice.add_item("The coach's choice")
 	_libero_choice.set_item_metadata(0, "")
@@ -234,11 +244,31 @@ func release_selected() -> void:
 	show_team(_team, _day)
 	_profile.text = ("%s released." % name) if problem == "" else problem
 
+## The usual system first, then every system the manager can play, the next match's marked.
+func _show_system_choices() -> void:
+	_system_choice.clear()
+	var manager: ManagerData = loop._manager_for(club_id) if loop != null else null
+	if manager == null:
+		return
+	var usual := manager.preferred_system
+	for choice in manager.system_choices():
+		if choice[0] == usual:
+			usual = choice[1]
+	_system_choice.add_item("Usual (%s)" % usual)
+	_system_choice.set_item_metadata(0, "")
+	var planned := str(loop.match_systems.get(club_id, ""))
+	for choice in manager.system_choices():
+		_system_choice.add_item(str(choice[1]))
+		_system_choice.set_item_metadata(_system_choice.item_count - 1, choice[0])
+		if choice[0] == planned:
+			_system_choice.select(_system_choice.item_count - 1)
+
 ## The serve order and libero chosen, as the career command (G5).
 func match_plan_command() -> Dictionary:
 	return {"type": "match_plan", "club": club_id,
 		"server": str(_server_choice.get_item_metadata(maxi(_server_choice.selected, 0))),
-		"libero": str(_libero_choice.get_item_metadata(maxi(_libero_choice.selected, 0)))}
+		"libero": str(_libero_choice.get_item_metadata(maxi(_libero_choice.selected, 0))),
+		"system": str(_system_choice.get_item_metadata(_system_choice.selected)) if _system_choice.selected >= 0 else ""}
 
 func send_match_plan() -> void:
 	if loop == null:

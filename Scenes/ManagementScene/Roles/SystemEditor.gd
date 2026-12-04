@@ -14,6 +14,13 @@ const ROTATION_POSITIONS := [
 	Vector2(0.28, 0.25), Vector2(0.28, 0.76), Vector2(0.50, 0.84)
 ]
 const TOUCH_NAMES := ["Pass", "Set", "Attack"]
+
+## G4, career mode: the editor works on a copy of the manager's playbook and never writes
+## a team, a career or `user://systems.tres` itself. Saving emits the system as plain data
+## (`TeamSystem.to_dict()`), and the screen that opened the editor sends it to the career
+## as a command, then shows the answer with `show_saved()`.
+signal system_saved(data: Dictionary)
+var career_mode := false
 const ROLE_KEYS := ["receive", "set", "attack", "block", "defend"]
 
 var team: TeamData
@@ -143,6 +150,40 @@ func configure_for_team(new_team: TeamData, new_career: SavedCareer = null) -> v
 	if selected_system != null:
 		_refresh_controls_from_system(selected_system)
 
+## Opens the editor on the career's playbook (G4): `playbook` holds copies of the
+## manager's systems; the built-in systems are listed beside them as starting points.
+func open_for_playbook(playbook: Array[TeamSystem], select_id: String = "") -> void:
+	career_mode = true
+	team = null
+	career = null
+	set_playbook(playbook, select_id)
+	for path in ["Margin/Root/Content/Library/Load", "Margin/Root/Content/Library/SaveLibrary", "Margin/Root/Content/Library/Use"]:
+		get_node(path).visible = false
+	$Margin/Root/Content/Library/SavedHeading.text = "Your playbook"
+	# Opened over the career hub: hide the screen beneath and keep its clicks.
+	$Backdrop.color.a = 1.0
+	$Backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	show()
+
+## Replaces the listed playbook (after the career accepted a save) and selects `select_id`.
+func set_playbook(playbook: Array[TeamSystem], select_id: String = "") -> void:
+	library = SystemCatalogue.new()
+	selected_system = null
+	for system in playbook:
+		library.systems.append(system)
+		if system.id == select_id:
+			selected_system = system
+	draft = null
+	editing_original = null
+	_refresh_system_lists()
+	_set_editing(false)
+	if selected_system != null:
+		_refresh_controls_from_system(selected_system)
+
+## The career's answer to a save: "" when the system is in the playbook.
+func show_saved(problem: String) -> void:
+	status.text = "Saved to your playbook." if problem == "" else "Not saved: %s" % problem
+
 func open_for_team(new_team: TeamData, new_career: SavedCareer = null) -> void:
 	configure_for_team(new_team, new_career)
 	show()
@@ -191,6 +232,9 @@ func _save_system() -> void:
 	if draft == null:
 		return
 	_write_controls_to_draft()
+	if career_mode:
+		system_saved.emit(draft.to_dict())
+		return
 	library.add_or_replace(draft)
 	selected_system = draft
 	if team != null and team.active_system != null and editing_original != null and team.active_system.id == editing_original.id:
@@ -211,9 +255,12 @@ func _save_system_copy() -> void:
 	draft = draft.duplicate_system()
 	editing_original = null
 	_save_system()
-	status.text = "System saved as a copy."
+	if not career_mode:
+		status.text = "System saved as a copy."
 
 func _load_library() -> void:
+	if career_mode:
+		return
 	if ResourceLoader.exists(SYSTEM_LIBRARY_PATH):
 		var loaded = ResourceLoader.load(SYSTEM_LIBRARY_PATH, "", ResourceLoader.CACHE_MODE_REPLACE)
 		if loaded is SystemCatalogue:
@@ -223,6 +270,8 @@ func _load_library() -> void:
 	_refresh_system_lists()
 
 func _save_library() -> void:
+	if career_mode:
+		return
 	if library == null:
 		library = SystemCatalogue.new()
 	ResourceSaver.save(library, SYSTEM_LIBRARY_PATH)

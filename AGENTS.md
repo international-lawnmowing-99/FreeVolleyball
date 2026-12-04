@@ -180,6 +180,8 @@ godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 # screenshot of it after a few presses of "continue"
 godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
+# the Tactics tab's system editor (G4)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --systems --screenshot=/tmp/systems.png
 # the match day watched live (R6), 8 rallies in
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --screenshot=/tmp/live.png
 

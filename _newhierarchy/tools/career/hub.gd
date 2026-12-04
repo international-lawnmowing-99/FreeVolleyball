@@ -9,6 +9,7 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=30 --tab=2 --screenshot=/tmp/competitions.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --watch --screenshot=/tmp/match.png  # match day, watched
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --screenshot=/tmp/systems.png  # the system editor (G4)
 
 var _screenshot := ""
 var _frames := 0
@@ -16,6 +17,8 @@ var _tab := 0
 var _watch := false
 ## --live=N: watch the match day live and play N rallies before the screenshot.
 var _live := -1
+## --systems: open the Tactics tab's system editor (G4).
+var _systems := false
 
 func _initialize() -> void:
 	var settings := WorldGenerationSettings.new()
@@ -36,6 +39,8 @@ func _initialize() -> void:
 			_watch = true
 		elif arg.begins_with("--live="):
 			_live = int(arg.trim_prefix("--live="))
+		elif arg == "--systems":
+			_systems = true
 		elif arg.begins_with("--tab="):
 			_tab = int(arg.trim_prefix("--tab="))
 		elif arg.begins_with("--screenshot="):
@@ -65,6 +70,9 @@ func _initialize() -> void:
 		hub.live.player.controller.pause()
 		hub.live.player.controller.seek(hub.live.player.controller.end_time() - 1.0)
 		hub.live.player.refresh()
+	elif _systems:
+		hub._tabs.current_tab = 2
+		hub._tactics.open_editor.call_deferred()
 	elif _watch:
 		hub.play_and_watch()
 		hub._replay.controller.seek(40.0)

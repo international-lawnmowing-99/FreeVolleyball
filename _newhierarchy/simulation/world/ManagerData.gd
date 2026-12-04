@@ -23,8 +23,12 @@ var reputation: float = 0.5
 var temperament: float = 0.5
 
 # --- Tactical preferences (read by the match engine through TeamStrategy) ----------------
-## "five_one" or "six_two".
+## The system the team plays: a built-in id (BUILTIN_SYSTEMS) or the id of one of the
+## manager's own `systems` (G4). AI managers use "five_one" or "six_two".
 var preferred_system: String = "five_one"
+## G4: the manager's playbook, their own systems as plain data (`TeamSystem.to_dict()`),
+## which go with them from job to job.
+var systems: Array = []
 ## 0 spreads the sets around, 1 feeds the best hitter (M3b).
 var set_distribution: float = 0.55
 var front_court_sets: float = 1.15
@@ -89,17 +93,18 @@ const SYSTEM_PREFERENCE := 0.03
 ## The system this manager plays with `team`'s squad (E5): the one whose best lineup fits
 ## the squad better (RoleFit), leaning SYSTEM_PREFERENCE towards their preferred one. A
 ## manager who likes the 6-2 still plays a 5-1 without two setters good enough for it.
-func choose_system(team: TeamData, systems: Dictionary = {}) -> String:
-	if team.match_players.size() < 6:
+## A human manager's choice is final (G4).
+func choose_system(team: TeamData, candidates: Dictionary = {}) -> String:
+	if is_human or team.match_players.size() < 6 or not ["five_one", "six_two"].has(preferred_system):
 		return preferred_system
-	if systems.is_empty():
-		systems = candidate_systems()
+	if candidates.is_empty():
+		candidates = candidate_systems()
 	var athlete_scores: Array[Dictionary] = []
 	for athlete in team.match_players:
 		athlete_scores.append(RoleFit.scores(athlete))
 	var fits := {}
-	for system_id in systems:
-		fits[system_id] = RoleFit.best_total(athlete_scores, systems[system_id])
+	for system_id in candidates:
+		fits[system_id] = RoleFit.best_total(athlete_scores, candidates[system_id])
 	var other := "five_one" if preferred_system == "six_two" else "six_two"
 	return other if float(fits[other]) > float(fits[preferred_system]) * (1.0 + SYSTEM_PREFERENCE) else preferred_system
 
@@ -119,8 +124,7 @@ func apply_to(team: TeamData, system_id: String = "") -> void:
 	var strategy := team.team_strategy
 	if system_id == "":
 		system_id = choose_system(team)
-	strategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER if system_id == "six_two" \
-		else TeamStrategy.SetterSystem.ONE_SETTER
+	play_system(team, system_id)
 	strategy.set_distribution_preference = set_distribution
 	strategy.prefer_front_court_sets = front_court_sets
 	strategy.prefer_back_court_sets = back_court_sets
@@ -135,6 +139,67 @@ func apply_to(team: TeamData, system_id: String = "") -> void:
 	strategy.timeout_after_run = int(standing_orders.get("timeout_after_run", strategy.timeout_after_run))
 	strategy.rest_tired_below = float(standing_orders.get("rest_tired_below", strategy.rest_tired_below))
 	strategy.coach_temperament = temperament
+
+## The built-in systems a manager can play, by id, as RoleTemplates builds them.
+const BUILTIN_SYSTEMS := {"five_one": "5-1", "six_two": "6-2", "four_two": "4-2"}
+
+## Whether `system_id` is a built-in system or one in this manager's playbook.
+func has_system(system_id: String) -> bool:
+	return BUILTIN_SYSTEMS.has(system_id) or playbook_entry(system_id) != null
+
+## The playbook's entry (plain data) for `system_id`, or null.
+func playbook_entry(system_id: String) -> Variant:
+	for entry in systems:
+		if str(entry.get("id", "")) == system_id:
+			return entry
+	return null
+
+## Every system this manager can choose, as [id, name] pairs: the built-ins, then the
+## playbook.
+func system_choices() -> Array:
+	var choices: Array = []
+	for system_id in BUILTIN_SYSTEMS:
+		choices.append([system_id, BUILTIN_SYSTEMS[system_id]])
+	for entry in systems:
+		choices.append([str(entry["id"]), str(entry["name"])])
+	return choices
+
+## The system `system_id` names, built fresh, or null.
+func build_system(system_id: String) -> TeamSystem:
+	match system_id:
+		"five_one":
+			return RoleTemplates.five_one_system()
+		"six_two":
+			return RoleTemplates.six_two_system()
+		"four_two":
+			return RoleTemplates.four_two_system()
+	var entry: Variant = playbook_entry(system_id)
+	return TeamSystem.from_dict(entry) if entry != null else null
+
+## Gives `team` the system `system_id` (G4). The 5-1 and the 6-2 work as they always have
+## (the built-in 5-1, turned into the 6-2 by the two-setter flag, TeamStrategy.playing_system),
+## so AI teams are unchanged; any other system becomes the team's active system, with the
+## two-setter flag on when it has two main setters. An unknown id plays the 5-1.
+func play_system(team: TeamData, system_id: String) -> void:
+	var strategy := team.team_strategy
+	var system: TeamSystem = null
+	if system_id != "five_one" and system_id != "six_two":
+		system = build_system(system_id)
+	if system == null:
+		if team.active_system == null or team.active_system.id != RoleTemplates.FIVE_ONE_ID:
+			team.active_system = RoleTemplates.five_one_system()
+		strategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER if system_id == "six_two" \
+			else TeamStrategy.SetterSystem.ONE_SETTER
+	else:
+		team.active_system = system
+		var setters := 0
+		for slot in range(6):
+			if system.role_for_slot(slot).set_priority == PlayerRoleDefinition.SetPriority.PRIMARY:
+				setters += 1
+		strategy.preferred_setter_system = TeamStrategy.SetterSystem.TWO_SETTER if setters >= 2 \
+			else TeamStrategy.SetterSystem.ONE_SETTER
+	team.active_system.initialise_default_roles()
+	strategy.configure_system(team.active_system)
 
 ## Starts a job on `day`; `team_key` is a club id or "national:<nation>".
 func take_job(team_key: String, role: String, day: int) -> void:
@@ -159,7 +224,7 @@ func current_team(role: String = "club") -> String:
 const FIELDS: Array[String] = ["id", "name", "nation_id", "is_human", "owner_id", "reputation", "temperament",
 	"preferred_system", "set_distribution", "front_court_sets", "back_court_sets", "middle_sets", "outside_sets",
 	"block_commit", "setter_opposite_double_sub", "libero_style", "libero_count", "dog_shot", "setter_chase", "youth_vs_stars", "rest_policy",
-	"contract_style", "standing_orders", "history"]
+	"contract_style", "standing_orders", "history", "systems"]
 
 func to_dict() -> Dictionary:
 	var data := {}

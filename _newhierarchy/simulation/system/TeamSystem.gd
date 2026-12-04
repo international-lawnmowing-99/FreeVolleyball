@@ -193,6 +193,149 @@ func _rotation_exception(slot: int, rotation: int) -> PlayerRoleException:
 			return exception
 	return null
 
+## The highest value each behaviour field may take (G4: checking a system sent as a
+## command); bool fields are marked `true`, and `block_can_shift_to` holds lanes.
+const FIELD_LIMITS := {
+	"receive_priority": 2, "receive_zone": 3, "receive_preparation": 2,
+	"set_priority": 3, "can_dump": true,
+	"front_attack_lane": 4, "back_attack_lane": 4, "decoy_lane": 4,
+	"block_lane": 4, "block_mode": 2, "block_can_shift_to": 4, "drop_off_net": true,
+	"defensive_slot": 4, "cover_slot": 4, "free_ball_slot": 4,
+}
+
+## The system as plain data (G4): what a manager's playbook saves and what the hub sends
+## in a command (seam 1), so no object reference ever leaves the career. The tactical
+## positions aren't included: no editor changes them, so every system plays the defaults.
+func to_dict() -> Dictionary:
+	initialise_default_roles()
+	var roles: Array = []
+	for role in slot_roles:
+		var entry := {"id": role.id, "name": role.display_name, "behaviours": role.behaviours()}
+		if role.out_of_system != null and not role.out_of_system.is_empty():
+			entry["out_of_system"] = {"hold_position": role.out_of_system.hold_position, "changes": role.out_of_system.changes.duplicate(true)}
+		roles.append(entry)
+	var rules: Array = []
+	for exception in exceptions:
+		if exception != null:
+			rules.append({"slot": exception.slot, "rotations": exception.rotations.duplicate(), "phases": exception.phases,
+				"hold_position": exception.hold_position, "changes": exception.changes.duplicate(true)})
+	return {"id": id, "name": display_name, "guide": guide_text,
+		"touches": [first_touch, second_touch, third_touch], "roles": roles, "exceptions": rules}
+
+## Builds a system from `to_dict()`'s data. Check it with `problem_with()` first when it
+## came from outside the career.
+static func from_dict(data: Dictionary) -> TeamSystem:
+	var system := TeamSystem.new()
+	system.id = str(data.get("id", ""))
+	system.display_name = str(data.get("name", "New system"))
+	system.guide_text = str(data.get("guide", ""))
+	var touches: Array = data.get("touches", [0, 1, 2])
+	system.first_touch = int(touches[0])
+	system.second_touch = int(touches[1])
+	system.third_touch = int(touches[2])
+	system.slot_roles.clear()
+	for entry in data.get("roles", []):
+		var role := RoleDefinition.new()
+		role.id = str(entry.get("id", ""))
+		role.display_name = str(entry.get("name", ""))
+		var behaviours: Dictionary = entry.get("behaviours", {})
+		for field in behaviours:
+			role.set(field, _field_value(field, behaviours[field]))
+		if entry.has("out_of_system"):
+			var patch := RoleBehaviourPatch.new()
+			patch.hold_position = bool(entry["out_of_system"].get("hold_position", false))
+			patch.changes = _typed_changes(entry["out_of_system"].get("changes", {}))
+			role.out_of_system = patch
+		system.slot_roles.append(role)
+	for rule in data.get("exceptions", []):
+		var exception := PlayerRoleException.new()
+		exception.slot = int(rule.get("slot", 0))
+		exception.rotations.clear()
+		for rotation in rule.get("rotations", []):
+			exception.rotations.append(int(rotation))
+		exception.phases = int(rule.get("phases", PlayerRoleException.Phase.ALL))
+		exception.hold_position = bool(rule.get("hold_position", false))
+		exception.changes = _typed_changes(rule.get("changes", {}))
+		system.exceptions.append(exception)
+	system.initialise_default_roles()
+	return system
+
+## Why `data` isn't a system `from_dict()` can build, or "" when it is: six roles, known
+## behaviour fields with values in range, exceptions for real slots, rotations and phases.
+static func problem_with(data: Variant) -> String:
+	if not data is Dictionary:
+		return "a system is a dictionary"
+	var name := str(data.get("name", "")).strip_edges()
+	if name == "" or name.length() > 40:
+		return "a system needs a name of up to 40 characters"
+	var touches: Variant = data.get("touches", [0, 1, 2])
+	if not touches is Array or touches.size() != 3 or touches.any(func(t: Variant) -> bool: return not t is int or t < 0 or t > 2):
+		return "the three touch goals are 0 (pass), 1 (set) or 2 (attack)"
+	var roles: Variant = data.get("roles", [])
+	if not roles is Array or roles.size() != 6:
+		return "a system has six roles"
+	for entry in roles:
+		if not entry is Dictionary or not entry.get("behaviours", {}) is Dictionary:
+			return "each role is a dictionary with its behaviours"
+		var problem := _changes_problem(entry["behaviours"])
+		if problem == "" and entry.has("out_of_system"):
+			problem = "out of system is a dictionary" if not entry["out_of_system"] is Dictionary \
+				else _changes_problem(entry["out_of_system"].get("changes", {}))
+		if problem != "":
+			return problem
+	var rules: Variant = data.get("exceptions", [])
+	if not rules is Array or rules.size() > 200:
+		return "a system has up to 200 exceptions"
+	for rule in rules:
+		if not rule is Dictionary:
+			return "each exception is a dictionary"
+		var slot: Variant = rule.get("slot", -1)
+		if not slot is int or slot < 0 or slot > 5:
+			return "an exception's slot is 0 to 5"
+		var rotations: Variant = rule.get("rotations", [])
+		if not rotations is Array or rotations.any(func(r: Variant) -> bool: return not r is int or r < 1 or r > 6):
+			return "an exception's rotations are 1 to 6"
+		var phases: Variant = rule.get("phases", PlayerRoleException.Phase.ALL)
+		if not phases is int or phases < 1 or phases > PlayerRoleException.Phase.ALL:
+			return "an exception's phases are flags from 1 to 7"
+		var problem := _changes_problem(rule.get("changes", {}))
+		if problem != "":
+			return problem
+	return ""
+
+static func _changes_problem(changes: Variant) -> String:
+	if not changes is Dictionary:
+		return "behaviour changes are a dictionary"
+	for field in changes:
+		if not FIELD_LIMITS.has(field):
+			return "no behaviour called %s" % str(field)
+		var value: Variant = changes[field]
+		var limit: Variant = FIELD_LIMITS[field]
+		if limit is bool:
+			if not value is bool:
+				return "%s is true or false" % field
+		elif field == "block_can_shift_to":
+			if not value is Array or value.any(func(v: Variant) -> bool: return not v is int or v < 0 or v > int(limit)):
+				return "%s is a list of lanes" % field
+		elif not value is int or value < 0 or value > int(limit):
+			return "%s must be between 0 and %d" % [field, int(limit)]
+	return ""
+
+## A field's value as the role stores it (an Array[int] for the shift lanes).
+static func _field_value(field: String, value: Variant) -> Variant:
+	if field == "block_can_shift_to":
+		var lanes: Array[int] = []
+		for lane in value:
+			lanes.append(int(lane))
+		return lanes
+	return value
+
+static func _typed_changes(changes: Dictionary) -> Dictionary:
+	var typed := {}
+	for field in changes:
+		typed[str(field)] = _field_value(str(field), changes[field])
+	return typed
+
 func duplicate_system() -> TeamSystem:
 	var copy: TeamSystem = duplicate(true)
 	copy.id = ""
