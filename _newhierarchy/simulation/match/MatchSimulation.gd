@@ -62,6 +62,9 @@ var last_point_winner_slot: String = ""
 ## The team on the current scoring run in this set, and its length.
 var run_slot: String = ""
 var run_length: int = 0
+## Athlete key -> the rally numbers in which a kill block stopped their attack (P6).
+var stuffed_rallies: Dictionary = {}
+var _stuffs_counted: Dictionary = {}
 ## Commands applied at the decision point before the rally being played.
 var last_decision_events: Array[Dictionary] = []
 
@@ -506,6 +509,7 @@ func _commit_pending_rally() -> Dictionary:
 	last_point_winner_slot = winner_slot
 
 	stats_recorder.record_rally_state(rally_result)
+	_remember_stuffs(rally_result.rally_number)
 	condition_tracker.record_rally(rally_result, team_a_match_data, team_b_match_data)
 	var score_before := [rally_result.team_a_points, rally_result.team_b_points]
 	var score_event: Dictionary = score.award_point(rally_result.point_winner)
@@ -654,7 +658,8 @@ func _check_misconduct() -> void:
 		for athlete in data.court_players.duplicate():
 			if athlete == null or not data.is_available(athlete):
 				continue
-			var chance := Sanctions.outburst_chance(float(athlete.temperament), pressure, run_against) * sanction_scale
+			var chance := Sanctions.outburst_chance(float(athlete.temperament), pressure, run_against,
+				_recent_stuffs(MatchStatsRecorder.athlete_key(athlete))) * sanction_scale
 			if sanction_rng.randf() < chance:
 				impose_sanction(slot, MatchStatsRecorder.athlete_key(athlete),
 					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "temper")
@@ -667,6 +672,28 @@ func _check_misconduct() -> void:
 			impose_sanction(slot, COACH_MEMBER, Sanctions.draw_conduct(sanction_rng, coach_temper), "coach temper")
 			if match_over:
 				return
+
+## Notes whose attacks the rally just recorded was blocked for a point (the box score's
+## `attacks_blocked`, so it agrees with the stats however the block point came about).
+func _remember_stuffs(number: int) -> void:
+	for slot in ["a", "b"]:
+		for line in stats_recorder.result.team(slot).players:
+			var key: String = line.athlete_id
+			var seen := int(_stuffs_counted.get(key, 0))
+			for _new in range(line.attacks_blocked - seen):
+				var stuffs: Array = stuffed_rallies.get(key, [])
+				stuffs.append(number)
+				stuffed_rallies[key] = stuffs
+			_stuffs_counted[key] = line.attacks_blocked
+
+## How many kill blocks `key`'s attacks have run into in the last Sanctions.STUFF_WINDOW
+## rallies (P6's "stuffed repeatedly" trigger).
+func _recent_stuffs(key: String) -> int:
+	var count := 0
+	for number in stuffed_rallies.get(key, []):
+		if int(number) > rally_number - Sanctions.STUFF_WINDOW:
+			count += 1
+	return count
 
 ## Records a conduct by a team member (`member` is an athlete key, or "" for the team)
 ## and applies the sanction the scale gives: a point and service to the opponents for a

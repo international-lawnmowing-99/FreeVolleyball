@@ -56,10 +56,20 @@ const RUN_CAP: int = 6
 ## with (0.5 + temperament).
 const CONDUCT_WEIGHTS := {MINOR: 0.6, DELAY: 0.15, RUDE: 0.18, OFFENSIVE: 0.06, AGGRESSION: 0.01}
 
-static func outburst_chance(temperament: float, pressure: float, run_against: int) -> float:
+## Being stuffed repeatedly (the GDD's trigger): each kill block a hitter has run into in
+## the last STUFF_WINDOW rallies after the first adds STUFF_WEIGHT, up to STUFF_CAP of them.
+## First guesses, like the rest.
+const STUFF_WEIGHT: float = 1.5
+const STUFF_CAP: int = 3
+const STUFF_WINDOW: int = 8
+
+## The chance a member with `temperament` loses their temper before a rally: score
+## `pressure` (0-1), the opponents' run against their team, and (players only) how often
+## they have just been stuffed.
+static func outburst_chance(temperament: float, pressure: float, run_against: int, stuffed: int = 0) -> float:
 	var temper: float = pow(clampf(temperament, 0.0, 1.0) / 0.5, 3.0)
 	return OUTBURST_BASE * temper * (1.0 + PRESSURE_WEIGHT * clampf(pressure, 0.0, 1.0)
-		+ RUN_WEIGHT * float(mini(run_against, RUN_CAP)))
+		+ RUN_WEIGHT * float(mini(run_against, RUN_CAP)) + STUFF_WEIGHT * float(clampi(stuffed - 1, 0, STUFF_CAP)))
 
 static func draw_conduct(rng: RandomNumberGenerator, temperament: float) -> String:
 	var severe: float = 0.5 + clampf(temperament, 0.0, 1.0)

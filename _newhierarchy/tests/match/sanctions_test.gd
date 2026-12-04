@@ -30,6 +30,25 @@ func test_outbursts_follow_temperament_pressure_and_runs() -> void:
 	check(Sanctions.outburst_chance(0.5, 0.0, 5) > Sanctions.outburst_chance(0.5, 0.0, 0), "during a run against")
 	check(Sanctions.outburst_chance(0.5, 0.0, 0) < 0.001, "rare at an even temper")
 
+## The GDD's "stuffed repeatedly" trigger: kill blocks a hitter has just run into.
+func test_being_stuffed_repeatedly_raises_the_temper() -> void:
+	var calm := Sanctions.outburst_chance(0.7, 0.2, 0)
+	check_eq(Sanctions.outburst_chance(0.7, 0.2, 0, 1), calm, "one stuff is part of the game")
+	check(Sanctions.outburst_chance(0.7, 0.2, 0, 3) > calm * 2.0, "three in a short spell are not")
+	check_eq(Sanctions.outburst_chance(0.7, 0.2, 0, 10), Sanctions.outburst_chance(0.7, 0.2, 0, 1 + Sanctions.STUFF_CAP), "capped")
+
+func test_a_match_counts_who_was_stuffed() -> void:
+	var sim := _sim(77)
+	sim.record_detail = false
+	for _i in range(60):
+		sim.play_point()
+	var blocks := sim.build_match_result().team_a.player_total(&"attacks_blocked") + sim.build_match_result().team_b.player_total(&"attacks_blocked")
+	var counted := 0
+	for key in sim.stuffed_rallies:
+		counted += (sim.stuffed_rallies[key] as Array).size()
+	check_eq(counted, blocks, "every stuffed attack is remembered against its hitter")
+
+
 func test_a_penalty_is_a_point_and_service_to_the_opponents() -> void:
 	var sim := _sim(501)
 	sim.play_point()
