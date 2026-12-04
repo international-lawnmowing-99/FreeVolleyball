@@ -1,40 +1,123 @@
 class_name CompetitionsView
-extends TabContainer
+extends VBoxContainer
 
-## Competition and world browsing (G6), in five tabs:
-## - **Tables:** every league tier of the human club's nation, so far.
-## - **Fixtures:** the club's results this season in every competition, and its next match.
-## - **Brackets:** the knockout rounds so far (the national cup and the league play-offs).
-## - **World ranking:** the national teams' ranking (C6), the club's nation marked.
-## - **Champions:** the club and national-team competitions the world has recorded (C4,
-##   C5) and every season's domestic champions and cup winners (CareerLoop.honours).
-## It only reads the career (AGENTS.md rule 4).
+## Competition and world browsing (G6), in five tabs under a nation and club choice:
+## - **Tables:** every league tier of the chosen nation, so far.
+## - **Fixtures:** the chosen club's results this season in every competition, and its next
+##   match.
+## - **Brackets:** the chosen nation's knockout rounds so far (its cup and its top league's
+##   play-offs).
+## - **World ranking:** the national teams' ranking (C6), the manager's nation marked.
+## - **Champions:** the chosen nation's champions and cup winners of every season
+##   (CareerLoop.honours), and the club and national-team competitions the world has
+##   recorded (C4, C5).
+## The choice starts at the manager's own nation and club and stays put while the career
+## goes on. It only reads the career (AGENTS.md rule 4).
 
 const RANKING_SHOWN := 40
 
+var _nations: OptionButton
+var _clubs: OptionButton
+var _pages: TabContainer
 var _tables: RichTextLabel
 var _fixtures: RichTextLabel
 var _brackets: RichTextLabel
 var _ranking: RichTextLabel
 var _champions: RichTextLabel
+var _loop: CareerLoop
+var _home_nation := ""
+var _home_club := ""
+## What is being browsed: "" until the first show_career, then the manager's own.
+var browsed_nation := ""
+var browsed_club := ""
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 10)
+	add_child(bar)
+	var nation_label := Label.new()
+	nation_label.text = "Nation"
+	bar.add_child(nation_label)
+	_nations = OptionButton.new()
+	_nations.item_selected.connect(func(index: int) -> void:
+		browse(str(_nations.get_item_metadata(index)), ""))
+	bar.add_child(_nations)
+	var club_label := Label.new()
+	club_label.text = "Club"
+	bar.add_child(club_label)
+	_clubs = OptionButton.new()
+	_clubs.item_selected.connect(func(index: int) -> void:
+		browse(browsed_nation, str(_clubs.get_item_metadata(index))))
+	bar.add_child(_clubs)
+	_pages = TabContainer.new()
+	_pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_pages)
 	_tables = _page("Tables")
 	_fixtures = _page("Fixtures")
 	_brackets = _page("Brackets")
 	_ranking = _page("World ranking")
 	_champions = _page("Champions")
 
+## Shows the career, browsing the manager's own nation and club the first time (or when
+## the manager's club changes) and whatever was chosen since otherwise.
 func show_career(loop: CareerLoop, nation_id: String, club_id: String = "") -> void:
+	_loop = loop
+	if browsed_nation == "" or club_id != _home_club:
+		browsed_nation = nation_id
+		browsed_club = club_id
+	_home_nation = nation_id
+	_home_club = club_id
+	_refresh()
+
+## Browses another nation (and one of its clubs: "" for the manager's own club when it is
+## in that nation, else the nation's first).
+func browse(nation_id: String, club_id: String = "") -> void:
+	if _loop == null or not _loop.world.leagues_by_nation.has(nation_id):
+		return
+	browsed_nation = nation_id
+	browsed_club = club_id
+	_refresh()
+
+func _refresh() -> void:
 	var names := {}
-	for club in loop.world.clubs:
+	for club in _loop.world.clubs:
 		names[club.id] = club.name
-	_tables.text = tables_text(loop, nation_id, names)
-	_fixtures.text = fixtures_text(loop, club_id, names)
-	_brackets.text = brackets_text(loop, nation_id, names)
-	_ranking.text = ranking_text(loop, nation_id)
-	_champions.text = champions_text(loop, nation_id, names)
+	var clubs := clubs_of(_loop, browsed_nation)
+	if not clubs.has(browsed_club):
+		browsed_club = _home_club if clubs.has(_home_club) else (str(clubs[0]) if not clubs.is_empty() else "")
+	_fill_choices(clubs, names)
+	_tables.text = tables_text(_loop, browsed_nation, names)
+	_fixtures.text = fixtures_text(_loop, browsed_club, names)
+	_brackets.text = brackets_text(_loop, browsed_nation, names)
+	_ranking.text = ranking_text(_loop, _home_nation)
+	_champions.text = champions_text(_loop, browsed_nation, names)
+
+func _fill_choices(clubs: Array, names: Dictionary) -> void:
+	_nations.clear()
+	var nation_ids: Array = _loop.world.leagues_by_nation.keys()
+	nation_ids.sort()
+	nation_ids.erase(_home_nation)
+	nation_ids.push_front(_home_nation)
+	for nation_id in nation_ids:
+		_nations.add_item(str(nation_id))
+		_nations.set_item_metadata(_nations.item_count - 1, nation_id)
+		if nation_id == browsed_nation:
+			_nations.select(_nations.item_count - 1)
+	_clubs.clear()
+	for club_id in clubs:
+		_clubs.add_item(str(names.get(club_id, club_id)))
+		_clubs.set_item_metadata(_clubs.item_count - 1, club_id)
+		if club_id == browsed_club:
+			_clubs.select(_clubs.item_count - 1)
+
+## A nation's clubs, tier by tier, each tier as its league lists them.
+static func clubs_of(loop: CareerLoop, nation_id: String) -> Array:
+	var ids: Array = []
+	for league in loop.world.leagues_by_nation.get(nation_id, []):
+		for club in league.clubs:
+			ids.append(club.id)
+	return ids
 
 static func tables_text(loop: CareerLoop, nation_id: String, names: Dictionary) -> String:
 	var lines: PackedStringArray = []
@@ -195,5 +278,5 @@ func _page(title: String) -> RichTextLabel:
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	text.add_theme_font_size_override("normal_font_size", 14)
 	text.add_theme_font_size_override("bold_font_size", 15)
-	add_child(text)
+	_pages.add_child(text)
 	return text

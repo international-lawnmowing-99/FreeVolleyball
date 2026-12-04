@@ -252,6 +252,18 @@ func test_competitions_can_be_browsed() -> void:
 	check(view._brackets.text.contains("Cup"), "and the brackets tab")
 	check(view._ranking.text.contains("1. "), "the world ranking")
 	check(view._champions.text.contains("league: ") and view._champions.text.contains("cup: "), "domestic champions by season")
+	# Other nations can be browsed too, and the choice stays while the career goes on.
+	var italian: ClubData = world.leagues_by_nation["ITA"][0].clubs[2]
+	view.browse("ITA", italian.id)
+	check(view._tables.text.contains(world.leagues_by_nation["ITA"][0].clubs[0].name), "another nation's tables")
+	check(view._fixtures.text.contains(italian.name) and not view._fixtures.text.contains(club.name + " "), "another club's fixtures")
+	check_eq(view._nations.get_item_metadata(view._nations.selected), "ITA", "the nation chosen")
+	check(view._champions.text.begins_with("[b]ITA[/b]"), "its champions")
+	check(view._ranking.text.contains("1. "), "the ranking stays")
+	view.show_career(loop, "VAT", club.id)
+	check_eq(view.browsed_club, italian.id, "a refresh keeps the choice")
+	view.browse("ITA")
+	check_eq(view.browsed_club, world.leagues_by_nation["ITA"][0].clubs[0].id, "a nation alone shows its first club")
 	var honour: Dictionary = loop.honours.filter(func(h: Dictionary) -> bool: return h["nation"] == "VAT")[0]
 	check_eq(int(honour["year"]), 2026, "the 2026/27 season's honours")
 	var saved := CareerLoop.from_dict(world, loop.to_dict())
