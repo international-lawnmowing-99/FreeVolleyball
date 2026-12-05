@@ -142,8 +142,18 @@ was done, why, and how it measured at the time.
 | G4 | Tactics | done | 2026-12-03 → 2026-12-04 | Per-manager playbooks of systems, the legacy editor in a career mode, a system per match. Open: G4.1–G4.3. |
 | G5 | Match day | done | 2026-12-03 | Lineup and match plan, watch in 2D with the box score, quick or instant result. |
 | G6 | Competition & world browsing | done | 2026-12-03 → 2026-12-04 | Tables, fixtures, brackets, world ranking and champions for any nation and club. Open: G6.1. |
+| G6.1 | Club and international tables and brackets | partial | 2026-12-05 | Every club and national-team competition keeps its tables and bracket, shown on a Competitions page. Open: G6.1 (a drawn bracket). |
 
-### Phase 8: Persistence, performance, polish
+#### G6.1 · Tables and brackets for the club and international competitions
+*partial (what is left is in ROADMAP.md) · 2026-12-05*
+
+**Summary.** Every club and national-team competition keeps its tables and bracket, shown on a Competitions page. Open: G6.1 (a drawn bracket).
+
+**Landed.** `simulation/competition/CompetitionSummary.gd` turns a `CompetitionRunner` outcome into plain data small enough to save: per stage, the pools' tables (played, won, lost, points, sets) or the knockout's rounds of ties (both teams, each game's score from the first-named side, the winner) and the bronze match. `ClubCircuit` and `InternationalCircuit` keep it in each history entry (`"stages"`), so it is saved with the world; editions played before this have none and say so. The hub's Competitions tab has a sixth page, **Club and international**: the latest edition of every club and national-team competition, newest first, with its host, winner, tables and knockout rounds named Final, Semi-finals, Quarter-finals or Round of N, the browsed nation's clubs or national team in bold. `tools/career/hub.gd` takes `--page=N` to open a Competitions page for a screenshot (checked by eye under xvfb). **Not done:** a drawn bracket instead of lists, for these and the domestic cups. Tests: `tests/competition/competition_test.gd` (the summary of an Olympic tournament, and that it survives JSON), `tests/presentation/career_hub_test.gd` (the page after a season; the summary is in the circuit's save).
+
+**Plan as written.** Drawn brackets; tables and brackets for the club and international competitions (only their champions are kept now).
+
+## Phase 8: Persistence, performance, polish
 
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
@@ -1006,7 +1016,7 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 
 **Summary.** Tables, fixtures, brackets, world ranking and champions for any nation and club. Open: G6.1.
 
-**Landed.** Done, 2026-12-03: the hub's Competitions tab (`presentation/career/CompetitionsView.gd`) has Tables (every tier of the club's nation so far), Fixtures (the club's results this season in every competition, and its next match), Brackets (the cup and the top league's play-offs, round by round, a series' games together), World ranking (the national teams, the club's nation marked) and Champions (every season's domestic champions and cup winners, kept in `CareerLoop.honours` and saved, and the club and international competitions' champions). Tests: `tests/presentation/career_hub_test.gd`. **Other nations, 2026-12-04:** a Nation and a Club choice above the tabs browse any nation's tables, brackets and domestic champions and any club's fixtures; the choice starts at the manager's own and stays while the career goes on (`CompetitionsView.browse()`, checked by screenshot under xvfb). **Not done:** a drawn bracket rather than a list, and the club and national-team competitions' own tables and brackets (only their champions are kept).
+**Landed.** Done, 2026-12-03: the hub's Competitions tab (`presentation/career/CompetitionsView.gd`) has Tables (every tier of the club's nation so far), Fixtures (the club's results this season in every competition, and its next match), Brackets (the cup and the top league's play-offs, round by round, a series' games together), World ranking (the national teams, the club's nation marked) and Champions (every season's domestic champions and cup winners, kept in `CareerLoop.honours` and saved, and the club and international competitions' champions). Tests: `tests/presentation/career_hub_test.gd`. **Other nations, 2026-12-04:** a Nation and a Club choice above the tabs browse any nation's tables, brackets and domestic champions and any club's fixtures; the choice starts at the manager's own and stays while the career goes on (`CompetitionsView.browse()`, checked by screenshot under xvfb). **Not done:** a drawn bracket rather than a list, and the club and national-team competitions' own tables and brackets (only their champions are kept; *since* G6.1, 2026-12-05, they are).
 
 **Plan as written.** Add tables, fixtures, brackets, world rankings and historical champions.
 

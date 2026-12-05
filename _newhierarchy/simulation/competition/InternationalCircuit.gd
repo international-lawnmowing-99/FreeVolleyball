@@ -63,7 +63,7 @@ const HOST_POOL_SHARE := 0.4
 var ranking := WorldRanking.new()
 var vnl_members: Array[String] = []
 ## "year|competition id" -> {"entrants" (seeding order), "host", "ranking" (final order),
-## "champion", "start_day"}.
+## "champion", "start_day", "stages" (its tables and bracket, CompetitionSummary; G6.1)}.
 var history: Dictionary = {}
 
 static func is_olympic_year(year: int) -> bool:
@@ -150,7 +150,8 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	var outcome := CompetitionRunner.run(format, teams, keyed)
 	ranking.apply_all(outcome["results"], str(competition["kind"]))
 	var entry := {"year": year, "id": id, "entrants": teams, "host": host, "ranking": outcome["ranking"],
-		"champion": outcome["champion"], "start_day": competition["start_day"]}
+		"champion": outcome["champion"], "start_day": competition["start_day"],
+		"stages": CompetitionSummary.compact(outcome)}
 	history["%d|%s" % [year, id]] = entry
 	return entry
 

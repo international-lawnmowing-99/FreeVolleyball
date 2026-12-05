@@ -1,13 +1,16 @@
 class_name CompetitionsView
 extends VBoxContainer
 
-## Competition and world browsing (G6), in five tabs under a nation and club choice:
+## Competition and world browsing (G6), in six tabs under a nation and club choice:
 ## - **Tables:** every league tier of the chosen nation, so far.
 ## - **Fixtures:** the chosen club's results this season in every competition, and its next
 ##   match.
 ## - **Brackets:** the chosen nation's knockout rounds so far (its cup and its top league's
 ##   play-offs).
 ## - **World ranking:** the national teams' ranking (C6), the manager's nation marked.
+## - **Club and international:** the latest edition of every club and national-team
+##   competition (C4, C5): its pools' tables and its knockout rounds (G6.1), the chosen
+##   nation's teams in bold.
 ## - **Champions:** the chosen nation's champions and cup winners of every season
 ##   (CareerLoop.honours), and the club and national-team competitions the world has
 ##   recorded (C4, C5).
@@ -23,6 +26,7 @@ var _tables: RichTextLabel
 var _fixtures: RichTextLabel
 var _brackets: RichTextLabel
 var _ranking: RichTextLabel
+var _circuits: RichTextLabel
 var _champions: RichTextLabel
 var _loop: CareerLoop
 var _home_nation := ""
@@ -57,6 +61,7 @@ func _init() -> void:
 	_fixtures = _page("Fixtures")
 	_brackets = _page("Brackets")
 	_ranking = _page("World ranking")
+	_circuits = _page("Club and international")
 	_champions = _page("Champions")
 
 ## Shows the career, browsing the manager's own nation and club the first time (or when
@@ -91,6 +96,7 @@ func _refresh() -> void:
 	_fixtures.text = fixtures_text(_loop, browsed_club, names)
 	_brackets.text = brackets_text(_loop, browsed_nation, names)
 	_ranking.text = ranking_text(_loop, _home_nation)
+	_circuits.text = circuits_text(_loop, browsed_nation, names)
 	_champions.text = champions_text(_loop, browsed_nation, names)
 
 func _fill_choices(clubs: Array, names: Dictionary) -> void:
@@ -246,6 +252,79 @@ static func champions_text(loop: CareerLoop, nation_id: String, names: Dictionar
 		var title := str(entry.get("name", competition_name(str(entry["id"]))))
 		lines.append("  %d %s: %s" % [int(entry["year"]), title, names.get(entry["champion"], entry["champion"])])
 	return "\n".join(lines)
+
+## The latest edition of each club and national-team competition, newest first: its tables
+## and bracket from the circuit's history (CompetitionSummary). Teams of `nation_id` (the
+## national team, or its clubs) are in bold.
+static func circuits_text(loop: CareerLoop, nation_id: String, names: Dictionary) -> String:
+	var latest := {}
+	for circuit in [loop.world.international_circuit, loop.world.club_circuit]:
+		if circuit == null:
+			continue
+		for entry in circuit.history.values():
+			var id := str(entry["id"])
+			if not latest.has(id) or int(entry["start_day"]) > int(latest[id]["start_day"]):
+				latest[id] = entry
+	if latest.is_empty():
+		return "None yet: the first club and international competitions are later in the season."
+	var entries: Array = latest.values()
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["start_day"]) > int(b["start_day"]))
+	var own := {nation_id: true}
+	for club in clubs_of(loop, nation_id):
+		own[club] = true
+	var team_name := func(team: String) -> String:
+		var shown := str(names.get(team, team))
+		return "[b]%s[/b]" % shown if own.has(team) else shown
+	var lines: PackedStringArray = []
+	for entry in entries:
+		var title := str(entry.get("name", competition_name(str(entry["id"]))))
+		var host := str(entry.get("host", ""))
+		lines.append("[b]%s %d[/b]%s: won by %s" % [title, int(entry["year"]),
+			(" (hosted by %s)" % team_name.call(host)) if host != "" else "", team_name.call(str(entry["champion"]))])
+		var stages: Array = entry.get("stages", [])
+		if stages.is_empty():
+			lines.append("  (no tables kept for this edition)")
+		for stage in stages:
+			lines.append_array(_stage_lines(stage, team_name))
+		lines.append("")
+	return "\n".join(lines)
+
+static func _stage_lines(stage: Dictionary, team_name: Callable) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if str(stage.get("type", "")) == "knockout":
+		var rounds: Array = stage.get("rounds", [])
+		for index in range(rounds.size()):
+			lines.append("  %s" % knockout_round_name(index, rounds.size()))
+			for tie in rounds[index]:
+				lines.append("    %s v %s  %s  → %s" % [team_name.call(str(tie["home"])), team_name.call(str(tie["away"])),
+					", ".join(tie["games"]), team_name.call(str(tie["winner"]))])
+		if stage.has("third_place"):
+			var bronze: Dictionary = stage["third_place"]
+			lines.append("  Third place: %s v %s  %s  → %s" % [team_name.call(str(bronze["home"])),
+				team_name.call(str(bronze["away"])), ", ".join(bronze["games"]), team_name.call(str(bronze["winner"]))])
+		return lines
+	var tables: Array = stage.get("tables", [])
+	for index in range(tables.size()):
+		if tables.size() > 1:
+			lines.append("  Pool %s" % char(65 + index))
+		var rank := 0
+		for row in tables[index]:
+			rank += 1
+			lines.append("    %d. %s  %d-%d, %d pts, sets %d-%d" % [rank, team_name.call(str(row["team"])), int(row["wins"]),
+				int(row["losses"]), int(row["points"]), int(row["sets_won"]), int(row["sets_lost"])])
+	return lines
+
+## "Final", "Semi-finals", "Quarter-finals", "Round of 16", … for round `index` (0 first) of
+## `total`, by the bracket's size (a first round with byes keeps its bracket's name).
+static func knockout_round_name(index: int, total: int) -> String:
+	match total - index:
+		1:
+			return "Final"
+		2:
+			return "Semi-finals"
+		3:
+			return "Quarter-finals"
+	return "Round of %d" % int(pow(2, total - index))
 
 ## "3-1" from a result's set scores.
 static func score_text(sets: Array) -> String:

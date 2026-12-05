@@ -71,7 +71,8 @@ const KNOCKOUT_POINTS := 1.0
 const CHAMPION_POINTS := 2.0
 const COEFFICIENT_YEARS := 5
 
-## "year|id" -> {"year", "id", "name", "entrants", "host", "ranking", "champion", "start_day"}.
+## "year|id" -> {"year", "id", "name", "entrants", "host", "ranking", "champion", "start_day",
+## "stages" (its tables and bracket, CompetitionSummary; G6.1)}.
 var history: Dictionary = {}
 ## Year (as a string, for saving) -> {club id: coefficient points earned that year in its
 ## continental competition}. The Club World Championship earns none.
@@ -132,7 +133,8 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 		if not qualifying.is_empty():
 			_earn_points(year, [], {"results": qualifying, "champion": ""})
 	var entry := {"year": year, "id": id, "name": competition["name"], "entrants": teams, "host": host,
-		"ranking": outcome["ranking"], "champion": outcome["champion"], "start_day": competition["start_day"]}
+		"ranking": outcome["ranking"], "champion": outcome["champion"], "start_day": competition["start_day"],
+		"stages": CompetitionSummary.compact(outcome)}
 	history["%d|%s" % [year, id]] = entry
 	return entry
 

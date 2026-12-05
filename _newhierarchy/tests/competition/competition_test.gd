@@ -91,6 +91,27 @@ func test_first_round_keeps_pools_apart() -> void:
 	var stuck := Fixtures.knockout_first_round_apart(["A1", "A2"], {"A1": 0, "A2": 0})
 	check_eq(stuck, [["A1", "A2"]], "with nowhere to swap, the pair stays")
 
+func test_a_competition_summary_keeps_tables_and_bracket() -> void:
+	var teams: Array = []
+	for i in range(1, 13):
+		teams.append("T%02d" % i)
+	var run := CompetitionRunner.run(CompetitionFormat.olympics(), teams, _stronger_seed_wins(teams))
+	var stages := CompetitionSummary.compact(run)
+	check_eq(stages.size(), 2, "pools, then the knockout")
+	var pools: Dictionary = stages[0]
+	check_eq(pools["type"], "pools", "pools first")
+	check_eq((pools["tables"] as Array).size(), 3, "three pools")
+	var first_row: Dictionary = pools["tables"][0][0]
+	check_eq([first_row["team"], first_row["wins"], first_row["losses"], first_row["points"]], ["T01", 3, 0, 9], "T01 tops pool A")
+	var knockout: Dictionary = stages[1]
+	var sizes: Array = (knockout["rounds"] as Array).map(func(ties: Array) -> int: return ties.size())
+	check_eq(sizes, [4, 2, 1], "quarter-finals, semi-finals, final")
+	var final: Dictionary = knockout["rounds"][2][0]
+	check_eq(final["winner"], "T01", "T01 wins the final")
+	check_eq(final["games"], ["3-1"] if final["home"] == "T01" else ["1-3"], "one game, from the first-named side")
+	check(knockout.has("third_place"), "and a bronze match")
+	check_eq(JSON.parse_string(JSON.stringify(stages)).size(), 2, "plain data a save can keep")
+
 func test_series() -> void:
 	var series := Series.new("H", "L", 5)
 	check_eq(series.wins_needed(), 3, "best of five: three wins")

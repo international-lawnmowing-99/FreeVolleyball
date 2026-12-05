@@ -271,7 +271,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | G4.1 | The legacy match-UI tactic editors (serve, receive and block options; docs/legacy-inventory.md §8), each edit a `MatchCommand`. | todo | — |
 | G4.2 | Editing tactical positions and serving formations in systems; M6c's screening warning needs a serving formation before anything can trigger it. | todo | — |
 | G4.3 | A system per opponent, kept as standing orders. | todo | — |
-| G6.1 | Drawn brackets; tables and brackets for the club and international competitions (only their champions are kept now). | todo | — |
+| G6.1 | Drawn brackets (the Brackets and Club and international pages list rounds as text). | partial | — |
 
 **Phase 8: Persistence, performance, polish**
 
