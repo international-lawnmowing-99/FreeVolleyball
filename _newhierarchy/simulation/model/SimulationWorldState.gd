@@ -36,6 +36,8 @@ var manager_of: Dictionary = {}
 ## Hand-authored sponsors from the injections file (W4b), as plain data, for E3; the one
 ## marked "default" sponsors clubs that have no other.
 var sponsors: Array[Dictionary] = []
+## Loans in force (E2, decision 61): plain data, one per athlete (Loans.gd).
+var loans: Array[Dictionary] = []
 
 ## The hidden per-save timeout effect (M7c). Drawn once at new game; matches
 ## take it from here. Null until drawn or loaded.

@@ -147,3 +147,5 @@ here so they can be found.
 59. **E5 is done** (2026-12-05) when AI managers sign, keep and start players by their preferences (youth or stars, contract style), and a seeded run over several seasons shows it: youth-minded clubs end up younger, star-minded ones stronger now.
 
 60. **E2 next: AI bids first** (2026-12-05): AI clubs bid for the human's players, as inbox decisions to accept or reject; loans come later.
+
+61. **Loans** (2026-12-06): loans go every way: AI clubs ask to borrow the human's players (as inbox decisions, like bids), AI clubs lend to each other, and the human loans players in and out. The borrower pays the whole wage and a loan fee. A loan lasts to the season's end with no recall, and a loaned player may play against his parent club. A loan may carry an option to buy, a sweetener that makes the deal more attractive to the other side. (Real volleyball loans are at most one league season, by FIVB's transfer rules, and mostly send young players down a division.)

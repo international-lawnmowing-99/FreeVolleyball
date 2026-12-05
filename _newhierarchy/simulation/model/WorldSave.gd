@@ -71,6 +71,7 @@ static func create(world: SimulationWorldState) -> WorldSaveData:
 		"sponsors": world.sponsors.duplicate(true),
 		"managers": world.managers.map(func(manager: ManagerData) -> Dictionary: return manager.to_dict()),
 		"manager_of": world.manager_of.duplicate(),
+		"loans": world.loans.duplicate(true),
 	}
 	return save
 
@@ -141,6 +142,7 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 	for manager in data.get("managers", []):
 		world.managers.append(ManagerData.from_dict(manager))
 	world.manager_of = (data.get("manager_of", {}) as Dictionary).duplicate()
+	world.loans.assign((data.get("loans", []) as Array).duplicate(true))
 	return world
 
 static func save_to(world: SimulationWorldState, path: String) -> Error:

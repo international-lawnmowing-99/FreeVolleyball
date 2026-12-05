@@ -93,8 +93,9 @@ static func signing_problem(world: SimulationWorldState, club: ClubData, athlete
 	if club.team.match_players.has(athlete):
 		return "already in the squad"
 	var squad_size := world.generation_settings.squad_size if world.generation_settings != null else 14
-	if club.team.match_players.size() >= squad_size:
-		return "the squad is full (%d)" % squad_size
+	# E2 (decision 61): players out on loan keep their places for their return.
+	if Loans.squad_places(world, club) >= squad_size:
+		return "the squad is full (%d, counting players out on loan)" % squad_size
 	if wage < wage_demand(athlete, year):
 		return "%s wants at least %s a year" % [athlete.last_name, money(wage_demand(athlete, year))]
 	if wage > wage_room(club):
@@ -136,6 +137,9 @@ static func buy(world: SimulationWorldState, club: ClubData, athlete: AthleteDat
 		return "%s has no club: sign them as a free agent" % athlete.last_name
 	if seller == club:
 		return "already in the squad"
+	var loan := Loans.loan_of(world, athlete.athlete_id)
+	if not loan.is_empty():
+		return "%s is on loan: ask the parent club once the loan ends" % athlete.last_name
 	var asking := value(athlete, year) * (2.0 if is_core(seller, athlete) else 1.0)
 	if fee < asking:
 		return "%s want %s for %s" % [seller.name, money(asking), athlete.last_name]
@@ -168,6 +172,8 @@ static func renew(club: ClubData, athlete: AthleteData, wage: float, seasons: in
 static func release(world: SimulationWorldState, club: ClubData, athlete: AthleteData, year: int) -> String:
 	if not club.team.match_players.has(athlete):
 		return "not in the squad"
+	if Loans.on_loan(world, athlete):
+		return "%s is here on loan until the season's end" % athlete.last_name
 	var left := maxi(athlete.contract_until - year + 1, 0)
 	club.balance -= athlete.wage * left * RELEASE_SHARE
 	club.team.match_players.erase(athlete)
@@ -493,6 +499,8 @@ static func ai_bids(world: SimulationWorldState, club: ClubData, year: int, huma
 	for athlete: AthleteData in squad.slice(0, AI_BID_LOOK):
 		if bids.size() >= AI_BIDS_AT_ONCE:
 			break
+		if Loans.on_loan(world, athlete):
+			continue
 		var asking := value(athlete, year) * (2.0 if is_core(club, athlete) else 1.0)
 		var wage := wage_demand(athlete, year)
 		var keen: Array = []
@@ -519,9 +527,9 @@ static func ai_bids(world: SimulationWorldState, club: ClubData, year: int, huma
 ## releasing its weakest player (that wage frees up too), or "".
 static func _bid_problem(world: SimulationWorldState, buyer: ClubData, athlete: AthleteData, wage: float, year: int) -> String:
 	var squad_size := world.generation_settings.squad_size if world.generation_settings != null else 14
-	if buyer.team.match_players.size() < squad_size:
+	if Loans.squad_places(world, buyer) < squad_size:
 		return signing_problem(world, buyer, athlete, wage, year)
-	var worst := _weakest(buyer)
+	var worst := _weakest(buyer, world)
 	buyer.team.match_players.erase(worst)
 	var problem := signing_problem(world, buyer, athlete, wage, year)
 	buyer.team.match_players.append(worst)
@@ -531,9 +539,9 @@ static func _bid_problem(world: SimulationWorldState, buyer: ClubData, athlete: 
 ## wages left, as AI transfers do), so it can sign another. Nothing for a squad with room.
 static func make_room(world: SimulationWorldState, club: ClubData, year: int) -> void:
 	var squad_size := world.generation_settings.squad_size if world.generation_settings != null else 14
-	if club.team.match_players.size() < squad_size:
+	if Loans.squad_places(world, club) < squad_size:
 		return
-	var worst := _weakest(club)
+	var worst := _weakest(club, world)
 	club.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
 	club.team.match_players.erase(worst)
 	worst.wage = 0.0
@@ -541,8 +549,11 @@ static func make_room(world: SimulationWorldState, club: ClubData, year: int) ->
 	world.free_agent_players.append(worst)
 	_after_leaving(club)
 
-static func _weakest(club: ClubData) -> AthleteData:
-	return club.team.match_players.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
+## A club's weakest player, never one here on loan (he isn't the club's to release).
+static func _weakest(club: ClubData, world: SimulationWorldState = null) -> AthleteData:
+	var own: Array = club.team.match_players.filter(func(a: AthleteData) -> bool:
+		return world == null or not Loans.on_loan(world, a))
+	return own.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
 		return a if a.overall() < low.overall() or (a.overall() == low.overall() and a.athlete_id < low.athlete_id) else low)
 
 ## Whether an AI club's league lets it sign `athlete` (the market checks the rest of

@@ -149,9 +149,8 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **E2** Loans.
-2. **E5** Star-minded clubs stronger now (decision 59's other half: needs a livelier market; ask), season goals.
-3. **P2** A time budget per in-game day and background pre-simulation.
+1. **E5** Star-minded clubs stronger now (decision 59's other half: needs a livelier market; ask), season goals.
+2. **P2** A time budget per in-game day and background pre-simulation.
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
 
@@ -389,8 +388,8 @@ something opponents erode:
 - **Done when:** to agree. Numbers so far are placeholders.
 
 #### E2 · Transfers
-`partial` · landed: the Transfers tab, AI transfers at the season's end, transfer windows, AI bids for the human's players (CHANGELOG E2)
-- **Left:** loans (next, decision 60); naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
+`partial` · landed: the Transfers tab, AI transfers at the season's end, transfer windows, AI bids for the human's players, loans (CHANGELOG E2)
+- **Left:** AI clubs offering their own spare players to the human on loan; naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
   national-team pay or a move to another country stops it; national-team eligibility follows);
   Italy's late-registration rule and the extra registration each Italian team may make until
   20 March are in the data but not enforced; AI clubs don't use winter windows; league-specific

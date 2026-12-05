@@ -284,6 +284,8 @@ func submit(command: Dictionary) -> String:
 				problem = Economy.window_problem(world, club, current_day())
 				if problem != "":
 					return problem
+			if str(command["type"]) == "renew" and Loans.on_loan(world, athlete):
+				return "%s is here on loan: his parent club holds his contract" % athlete.last_name
 			match str(command["type"]):
 				"sign":
 					problem = Economy.sign_free_agent(world, club, athlete, wage, seasons, season_year)
@@ -391,6 +393,8 @@ func submit(command: Dictionary) -> String:
 			var problem := Economy.window_problem(world, club, current_day())
 			if problem != "":
 				return problem
+			if str(bid.get("kind", "transfer")) == "loan":
+				return _accept_loan_request(bid, club, athlete, command)
 			var buyer := _club(str(bid["buyer"]))
 			# A full squad releases its weakest player first, as it planned when it bid.
 			if Economy._bid_problem(world, buyer, athlete, float(bid["wage"]), season_year) != "":
@@ -406,6 +410,8 @@ func submit(command: Dictionary) -> String:
 			_news("squad", "%s sold %s %s to %s for %s." % [club.name, athlete.first_name, athlete.last_name, buyer.name,
 				Economy.money(float(bid["fee"]))], {"club": club.id, "athlete": athlete.athlete_id})
 			return ""
+		"loan_out", "loan_in", "exercise_option":
+			return _loan_command(command)
 		"take_job":
 			var club_id := str(command.get("club", ""))
 			if not job_offers.has(club_id):
@@ -886,6 +892,8 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	_previous_outcomes = outcomes
 	# E1/E3: the season's accounts, and contracts that end now (before the athletes' year,
 	# so free agents are there for the squads to refill from).
+	# E2 (decision 61): loans end first, so the players are home for their contracts.
+	_loan_end_news(Loans.end_season(world, year, human_clubs))
 	var money_news := Economy.season_end(world, year, _finishes(outcomes), human_clubs, _rng)
 	_board_review(outcomes, year)
 	var transfers := Economy.ai_transfers(world, year + 1, human_clubs, _rng)
@@ -893,6 +901,9 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs)
 	Economy.ensure_contracts(world, year + 1, _rng)
 	var emergency := Economy.emergency_signings(world, human_clubs, year + 1, _rng)
+	var ai_loans := Loans.ai_loans(world, year + 1, human_clubs, _rng)
+	if not ai_loans.is_empty():
+		_news("transfers", "%d young players go out on loan for the season." % ai_loans.size(), {})
 	_news("year_end", "The athletes' year is done: %d retired, %d new." % [int(report.get("retired", 0)), int(report.get("entered", 0))], {})
 	for club_id in human_clubs:
 		for line in money_news.get(club_id, []) + emergency.get(club_id, []):
@@ -979,6 +990,18 @@ func _raise_bids(nation_id: String, closes: int) -> void:
 			_news("bid", "%s bid %s for %s %s (wage %s). Accept or reject it in the Transfers tab before %s." % [
 				_name(str(bid["buyer"])), Economy.money(float(bid["fee"])), athlete.first_name, athlete.last_name,
 				Economy.money(float(bid["wage"])), GameDate.describe(closes)], entry.duplicate())
+		# E2 (decision 61): and lower clubs ask to borrow its youngsters.
+		for request in Loans.ai_requests(world, club, season_year, human_clubs, _rng):
+			if pending_bids.any(func(b: Dictionary) -> bool: return b["athlete"] == request["athlete"] and b["buyer"] == request["borrower"]):
+				continue
+			var athlete := find_athlete(str(request["athlete"]))
+			var entry := {"id": "bid-%d" % _next_bid, "kind": "loan", "buyer": request["borrower"], "athlete": request["athlete"],
+				"fee": request["fee"], "option": request["option"], "wage": athlete.wage, "club": club_id, "closes": closes}
+			_next_bid += 1
+			pending_bids.append(entry)
+			_news("bid", "%s ask to borrow %s %s for the season, for a fee of %s%s. Accept or reject it in the Transfers tab before %s." % [
+				_name(str(request["borrower"])), athlete.first_name, athlete.last_name, Economy.money(float(request["fee"])),
+				Loans.option_text(float(request["option"])), GameDate.describe(closes)], entry.duplicate())
 
 ## The bids waiting for an answer for `club_id`'s players, lapsed ones left out.
 func bids_for(club_id: String) -> Array[Dictionary]:
@@ -1238,3 +1261,105 @@ func _move_human_to(club_id: String) -> void:
 	var expectation: Dictionary = expectations.get(club_id, {})
 	_news("new_job", "You are the new manager of %s.%s" % [club.name, "" if expectation.is_empty() else
 		" The board's target: %s." % expectation["text"]], {"club": club_id})
+
+## E2 (decision 61): accepting an AI club's request to borrow one of the manager's players.
+func _accept_loan_request(request: Dictionary, club: ClubData, athlete: AthleteData, command: Dictionary) -> String:
+	var problem := Economy.window_problem(world, club, current_day())
+	if problem != "":
+		return problem
+	var borrower := _club(str(request["buyer"]))
+	problem = Loans.borrow_problem(world, borrower, athlete, float(request["fee"]), season_year, true)
+	if problem == "" and club.team.match_players.size() <= Economy.MIN_SQUAD:
+		problem = "you'd have fewer than %d players" % (Economy.MIN_SQUAD)
+	if problem != "":
+		pending_bids.erase(request)
+		return "the loan fell through: %s" % problem
+	Loans.start(world, club, borrower, athlete, float(request["fee"]), float(request["option"]), season_year, true)
+	pending_bids = pending_bids.filter(func(b: Dictionary) -> bool: return b["athlete"] != request["athlete"])
+	command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+	_news("squad", "%s loaned %s %s to %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
+		borrower.name, Economy.money(float(request["fee"])), Loans.option_text(float(request["option"]))],
+		{"club": club.id, "athlete": athlete.athlete_id})
+	return ""
+
+## E2 (decision 61): the manager's own loans. "loan_out" {club, athlete, fee, option, borrower
+## (optional: the most reputable interested club otherwise)}; "loan_in" {club, athlete, fee,
+## option}; "exercise_option" {club, athlete}. Fees and options are money; option 0 is none.
+func _loan_command(command: Dictionary) -> String:
+	var club_id := str(command.get("club", ""))
+	if not human_clubs.has(club_id):
+		return "you don't manage that club"
+	var club := _club(club_id)
+	var athlete := find_athlete(str(command.get("athlete", "")))
+	if athlete == null:
+		return "no such player"
+	var kind := str(command["type"])
+	var fee := float(command.get("fee", 0.0))
+	var option := maxf(float(command.get("option", 0.0)), 0.0)
+	var text := ""
+	if kind == "exercise_option":
+		var loan := Loans.loan_of(world, athlete.athlete_id)
+		if loan.is_empty() or loan["borrower"] != club_id:
+			return "%s isn't here on loan" % athlete.last_name
+		var problem := Loans.exercise(world, athlete.athlete_id, season_year)
+		if problem != "":
+			return problem
+		text = "%s took up the option and bought %s %s from %s for %s." % [club.name, athlete.first_name, athlete.last_name,
+			_name(str(loan["parent"])), Economy.money(float(loan["option"]))]
+	else:
+		if Loans.on_loan(world, athlete):
+			return "%s is already on loan" % athlete.last_name
+		var problem := Economy.window_problem(world, club, current_day())
+		if problem != "":
+			return problem
+		if kind == "loan_out":
+			if not club.team.match_players.has(athlete):
+				return "not in your squad"
+			if club.team.match_players.size() <= Economy.MIN_SQUAD:
+				return "you'd have fewer than %d players" % Economy.MIN_SQUAD
+			var keen := Loans.interested(world, club, athlete, fee, option, season_year, human_clubs)
+			var borrower: ClubData = null
+			for candidate in keen:
+				if candidate.id == str(command.get("borrower", candidate.id)):
+					borrower = candidate
+					break
+			if borrower == null:
+				return "no club will take %s on loan for a fee of %s%s" % [athlete.last_name, Economy.money(fee),
+					"" if option > 0.0 else " (an option to buy might tempt one)"]
+			Loans.start(world, club, borrower, athlete, fee, option, season_year, true)
+			text = "%s loaned %s %s to %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
+				borrower.name, Economy.money(fee), Loans.option_text(option)]
+		else:
+			var parent := Economy.club_of(world, athlete)
+			if parent == null:
+				return "%s has no club: sign them as a free agent" % athlete.last_name
+			if parent == club:
+				return "already in the squad"
+			if human_clubs.has(parent.id):
+				return "that club is managed by a person"
+			problem = Loans.lend_problem(world, parent, athlete, fee, option, season_year)
+			if problem == "":
+				problem = Loans.borrow_problem(world, club, athlete, fee, season_year)
+			if problem != "":
+				return problem
+			Loans.start(world, parent, club, athlete, fee, option, season_year)
+			text = "%s borrowed %s %s from %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
+				parent.name, Economy.money(fee), Loans.option_text(option)]
+	command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+	_news("squad", text, {"club": club_id, "athlete": athlete.athlete_id})
+	return ""
+
+## News of the loans that ended at the season's end, for the human clubs.
+func _loan_end_news(ended: Dictionary) -> void:
+	for what in ["bought", "returned"]:
+		for loan in ended[what]:
+			for side in ["parent", "borrower"]:
+				var club_id := str(loan[side])
+				if not human_clubs.has(club_id):
+					continue
+				var athlete := find_athlete(str(loan["athlete"]))
+				var athlete_name := "%s %s" % [athlete.first_name, athlete.last_name] if athlete != null else str(loan["athlete"])
+				var line := "%s took up the option to buy %s from %s for %s." % [_name(str(loan["borrower"])), athlete_name,
+					_name(str(loan["parent"])), Economy.money(float(loan["option"]))] if what == "bought" \
+					else "%s's loan at %s is over: back to %s." % [athlete_name, _name(str(loan["borrower"])), _name(str(loan["parent"]))]
+				_news("squad", line, {"club": club_id, "athlete": str(loan["athlete"])})

@@ -85,7 +85,8 @@ func test_the_season_end_pays_wages_and_ends_contracts() -> void:
 	check(_loop.inbox.any(func(n: Dictionary) -> bool: return str(n["text"]).begins_with("Season accounts")), "the accounts are in the news")
 	check(_loop.inbox.any(func(n: Dictionary) -> bool: return n["kind"] == "contracts") or ending.size() <= 1,
 		"with a reminder about ending contracts first")
-	if renewed != null:
+	# (unless the athletes' year retired them, which the random draws may do at any age)
+	if renewed != null and not _world.retired_players.has(renewed):
 		check(_club.team.match_players.has(renewed), "a renewed player stays")
 	for athlete in ending.slice(1):
 		check_false(_club.team.match_players.has(athlete), "%s's contract ran out" % athlete.last_name)
