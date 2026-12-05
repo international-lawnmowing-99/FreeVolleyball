@@ -143,7 +143,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0, G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, performance, balance, retiring legacy, polish | P1, P4.1, P6 done; P2 partial | all |
+| **8. Persistence, performance, polish** | Save/load, performance, balance, retiring legacy, polish | P1, P4.1, P4.2, P6 done; P2 partial | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
 
 ## 5. Next up
@@ -154,7 +154,6 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
 2. **E5** AI squad building and lineups (rest rotation waits for A3).
 3. **E2** Loans and AI bids for the human's players.
 4. **P2** A time budget per in-game day and background pre-simulation.
-5. **P4.2** Fill or archive the stub flow stages.
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
 
@@ -282,7 +281,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | P2b | Native sim core (spec below). | idea | P2 |
 | P3 | Balance passes (spec below). | todo | — |
 | P4 | Remove legacy (spec below). | late | R7 |
-| P4.2 | Fill or archive the stub flow stages (spec below). | todo | — |
 | P5 | Calendar display in local calendars (spec below). | late | — |
 | P6.1 | Suspensions for later matches after a disqualification (C2's competition rules). | todo | — |
 | P7 | Revisit simultaneous contacts (spec below). | late | — |
@@ -332,7 +330,8 @@ before starting.
 
 #### A2 · Training
 `ask-first` (decision 52)
-- **Scope as first planned:** `TrainingStage` (a stub today) for time split per player by skill
+- **Scope as first planned:** a training stage (the old `TrainingStage` stub went in P4.2) for a
+  weekly schedule around fixtures, travel and recovery, and time split per player by skill
   focus, physical training (jump, speed, acceleration, arm swing; needed from about 28 to slow
   decline), load, and the connection (chemistry) bonus. Setter–hitter connection allows riskier
   quick sets off bad passes. Clubs only; national teams don't train long-term. A1's training age
@@ -369,7 +368,8 @@ something opponents erode:
 
 #### A3 · Form and injuries
 `ask-first` (decision 52)
-- **Scope as first planned:** `PlayerConditionStage` (a stub today). Form comes from stacked sine
+- **Scope as first planned:** a condition stage (the old `PlayerConditionStage` stub went in P4.2).
+  Form comes from stacked sine
   waves plus a separate training/match-performance term. Injuries are either *acute* (out for a set
   time) or *ongoing niggles* (reduced physicals and higher acute risk while the player pushes
   through). Risk depends on load and age. A physio shortens recovery (E3).
@@ -396,7 +396,9 @@ something opponents erode:
 #### E1 · Contracts and free agency
 `partial` · landed: wages, contract ends, AI renewals, the human's Renew and Release (CHANGELOG E1)
 - **Left:** negotiation beyond the player's demand, promises (playing time), happiness, agents.
-  `WorldBootstrapStage`'s `negotiate_contracts` TODOs were the original hook (see P4.2). Retirement
+  The first plan (the old `negotiate_contracts` stub, removed in P4.2): clubs' spending priorities
+  against each athlete's goals, promises, wage demand and expected court time; happiness and the
+  wish to re-sign from the offer's quality and whether promises were kept. Retirement
   driven by contract (A4 retires by age and ability only).
 - **Done when:** to agree. Numbers so far are placeholders.
 
@@ -406,7 +408,8 @@ something opponents erode:
   naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
   national-team pay or a move to another country stops it; national-team eligibility follows);
   Italy's late-registration rule and the extra registration each Italian team may make until
-  20 March are in the data but not enforced; AI clubs don't use winter windows.
+  20 March are in the data but not enforced; AI clubs don't use winter windows; league-specific
+  foreign-player caps.
 - **Done when:** to agree.
 
 #### E3 · Finances
@@ -418,6 +421,7 @@ something opponents erode:
     prize money for the club competitions (C4).
   - *Costs:* coach salary, stadium overheads and upgrades, facilities spending.
   - *Staff:* physio, assistant coaches, fitness coach, scouts (G3's two scouts are a placeholder).
+  - The club's budget split between training, facilities, staff, scouting and operations.
   - Board expectations beyond E6's league target.
 - **Done when:** to agree.
 
@@ -430,7 +434,12 @@ something opponents erode:
 #### E5 · AI manager decisions
 `partial` · landed: system choice by squad fit (CHANGELOG E5)
 - **Left:** squad building, lineup and rest rotation (waits for A3), and season goals, all driven by
-  the manager's preferences (E4).
+  the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
+  (the squad from fatigue, injuries and fit; libero use; the starting rotation; serve targets such
+  as a weak passer or the libero; receive plans and play calls); *season planning* (a goal such as
+  a top-half finish or a semi-final, sponsor and fan expectations, depth and contingency lineups,
+  minutes for young players, resting stars to peak for decisive matches); and *after each match*,
+  the result against the goal, morale, and the next training focus (with A2).
 - **Done when:** to agree.
 
 #### E6 · Manager job market
@@ -484,16 +493,6 @@ something opponents erode:
 - **Scope:** archive whatever in `Scripts/` and `Scenes/` has been superseded
   (docs/legacy-inventory.md) and promote `_newhierarchy/` to the top level.
 - **Done when:** to agree.
-
-#### P4.2 · Fill or archive the stub flow stages
-`todo`
-- **Scope:** `simulation/flow/stages/` still has stubs that only log and hold TODOs:
-  `WorldBootstrapStage`, `NationalProgrammeStage`, `SeasonPlanningStage`, `TrainingStage`,
-  `PlayerConditionStage`, `MatchPreparationStage` and `MatchReviewStage`. Their work has moved
-  elsewhere (`WorldGenerator`, `AthleteLifecycle`, `InternationalCircuit`, `Board`, `CareerLoop`) or
-  belongs to open chunks (A2, A3, E1). For each, move its TODOs to the chunk that owns them, then
-  delete the stub or point it at the real code.
-- **Done when:** no stage is a stub, `SimulationDirector` runs only real stages, and the tests pass.
 
 #### P5 · Calendar display
 `late` (fun)
