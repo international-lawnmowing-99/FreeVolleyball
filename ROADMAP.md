@@ -150,12 +150,11 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **C3.1** Clash checks between the domestic, club and international calendars.
-2. **G0** The one-off game and tournament modes.
-3. **E5** AI squad building and lineups (rest rotation waits for A3).
-4. **E2** Loans and AI bids for the human's players.
-5. **P2** A time budget per in-game day and background pre-simulation.
-6. **P4.2** Fill or archive the stub flow stages.
+1. **G0** The one-off game and tournament modes.
+2. **E5** AI squad building and lineups (rest rotation waits for A3).
+3. **E2** Loans and AI bids for the human's players.
+4. **P2** A time budget per in-game day and background pre-simulation.
+5. **P4.2** Fill or archive the stub flow stages.
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
 
@@ -171,6 +170,13 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 - **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
   the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
 - **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
+- **C3.2** The Club World Championship (16–21 December) spans a league Sunday: should the entrants'
+  league matches be postponed (as real leagues do), the whole league pause, or the clubs play
+  both? The same goes for the African club championship and late play-offs. And are
+  `CalendarClashes.SPANS`' competition lengths right?
+- **C5.5** The year before an Olympics the Pan American Games start (24 July) while the VNL runs
+  (to early August): do the American VNL members send a second team, skip the Games, or should
+  a date move?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
   variation goes), docs/replay-viewer.md §8 (live layout, how long to keep timelines, replays from
@@ -225,11 +231,12 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | - | - | - | - |
 | C2.1 | Knockout draws that keep teams from the same pool apart (brackets follow the qualifying order now). | todo | — |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
-| C3.1 | Clash checks between the domestic (`SeasonSchedule`), club (`ClubCircuit`) and international (`InternationalCircuit`) calendars. | todo | — |
+| C3.2 | Resolve club-competition clashes that `CalendarClashes` reports: the Club World Championship spans a league Sunday for its entrants (and the African championship the play-offs). Postpone the entrants' matches, pause the league, or play on (section 6). | blocked:user | — |
 | C5.1 | The other multi-sport games: African, European, Pacific, Arab and Commonwealth Games. | todo | — |
 | C5.2 | Qualification tournaments, such as the continental Olympic qualifiers. | todo | — |
 | C5.3 | The real VNL's weekly pools (one twelve-round stage now). | todo | — |
-| C5.4 | National-team call-ups and rest around the club season. | todo | — |
+| C5.4 | National-team call-ups and rest around the club season; `CalendarClashes`' `national_team` kind checks them. | todo | — |
+| C5.5 | The Pan American Games overlap the VNL the year before an Olympics: send a second team, skip one, or move a date (section 6). | blocked:user | — |
 | C6.1 | Check the ranking constants against the current FIVB document; tune the club-coefficient points (first guesses). | todo | — |
 
 **Phase 5: Athlete lifecycle**

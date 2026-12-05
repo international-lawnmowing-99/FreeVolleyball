@@ -1,0 +1,96 @@
+extends "res://_newhierarchy/tests/framework/TestCase.gd"
+
+## C3.1: clash checks between the domestic, club and international calendars
+## (CalendarClashes), and the domestic calendar keeping off its own cup days.
+
+var _world: SimulationWorldState
+var _outcomes: Dictionary
+
+func before_each() -> void:
+	if _world != null:
+		return
+	_world = SimulationWorldState.new()
+	_world.generation_settings = WorldGenerationSettings.new()
+	_world.generation_settings.nation_ids.assign(["ITA", "BRA", "CHN", "VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61
+	SimulationDirector.new().generate_game_world(_world, rng)
+	_outcomes = SeasonRunner.new().run(_world, SeasonRunner.quick_play(_world, 62)).duplicate(true)
+
+func test_spans_follow_the_real_editions() -> void:
+	var club := ClubCircuit.competitions_in(2026)
+	var world_champs: Dictionary = club[0]
+	check_eq(world_champs["id"], "club_world_championship", "the Club World Championship comes first")
+	check_eq(CalendarClashes.span_of(world_champs), Vector2i(GameDate.from_ymd(2026, 12, 16), GameDate.from_ymd(2026, 12, 21)),
+		"16 to 21 December")
+	var cev: Dictionary = club.filter(func(c: Dictionary) -> bool: return c["id"] == "club_CEV")[0]
+	check_eq(CalendarClashes.span_of(cev), Vector2i(GameDate.from_ymd(2027, 5, 16), GameDate.from_ymd(2027, 5, 17)),
+		"the CEV Final Four ends on its day")
+	var vnl_2027: Dictionary = InternationalCircuit.competitions_in(2027)[0]
+	var vnl_2028: Dictionary = InternationalCircuit.competitions_in(2028)[0]
+	var span_2027 := CalendarClashes.span_of(vnl_2027)
+	var span_2028 := CalendarClashes.span_of(vnl_2028)
+	check_eq(span_2027.y - span_2027.x + 1, CalendarClashes.SPANS["vnl"], "a VNL runs into August")
+	check_eq(span_2028.y - span_2028.x + 1, CalendarClashes.SPANS["vnl_olympic"], "and is shorter in an Olympic year")
+	check(span_2028.y < CalendarClashes.span_of(InternationalCircuit.competitions_in(2028)[1]).x,
+		"the Olympic-year VNL is over before the Olympics")
+
+func test_every_kind_of_clash_is_found() -> void:
+	var domestic := [
+		{"day": 100, "home": "A", "away": "B", "competition": "L1"},
+		{"day": 100, "home": "A", "away": "C", "competition": "CUP"},
+		{"day": 200, "home": "C", "away": "D", "competition": "L1"},
+		{"day": 300, "home": "E", "away": "F", "competition": "L1"},
+	]
+	var club_entries := [{"id": "club_X", "span": Vector2i(198, 203), "teams": ["C", "Z"]}]
+	var international := [
+		{"id": "vnl", "span": Vector2i(290, 320), "teams": ["N1", "N2"]},
+		{"id": "games", "span": Vector2i(315, 330), "teams": ["N2", "N3"]},
+	]
+	var squads := {"N1": {"F": 2, "Q": 1}, "N3": {"E": 1}}
+	var clashes := CalendarClashes.find(domestic, club_entries, international, squads)
+	check_eq(CalendarClashes.count_by_kind(clashes),
+		{"same_day": 1, "club_competition": 1, "national_team": 1, "international_overlap": 1}, "one of each")
+	check_eq(clashes[0], {"kind": "same_day", "team": "A", "day": 100, "competition": "L1", "other": "CUP"},
+		"club A plays twice on day 100")
+	check_eq(clashes[1], {"kind": "club_competition", "team": "C", "day": 200, "competition": "club_X", "other": "L1"},
+		"club C has a league match during its club competition")
+	check_eq(clashes[2], {"kind": "national_team", "team": "N1", "day": 300, "competition": "vnl", "other": "F"},
+		"N1's players at F are wanted by both")
+	check_eq(clashes[3]["kind"], "international_overlap", "N2 is in two competitions at once")
+	check_eq(clashes[3]["team"], "N2", "and it is N2")
+	check_eq(clashes[3]["day"], 315, "from the day they overlap")
+	check(CalendarClashes.find([], [], [], {}).is_empty(), "nothing to check, no clashes")
+
+func test_the_domestic_calendar_does_not_clash_with_itself() -> void:
+	for year in [2026, 2027, 2028]:
+		var matches := CalendarClashes.domestic_matches(_outcomes, year)
+		check(not matches.is_empty(), "the season has matches")
+		var clashes := CalendarClashes.find(matches, [], [], {})
+		check(clashes.is_empty(), "no club plays twice on a day in %d/%02d (%s)" % [year, (year + 1) % 100,
+			str(clashes.slice(0, 3))])
+		for match in matches:
+			if not str(match["competition"]).ends_with("-CUP"):
+				check(not SeasonSchedule.is_cup_day(year, int(match["day"])),
+					"the league keeps off the cup's days (%s)" % GameDate.iso(int(match["day"])))
+
+func test_the_cup_cadence_stops_at_the_final_four() -> void:
+	var finals := SeasonSchedule.cup_finals_day(2026)
+	var first := SeasonSchedule.first_weekday_on_or_after(GameDate.from_ymd(2026, SeasonSchedule.CUP_START.x,
+		SeasonSchedule.CUP_START.y), SeasonSchedule.CUP_WEEKDAY)
+	check(SeasonSchedule.is_cup_midweek(2026, first), "the first cup Wednesday")
+	var after := first
+	while after < finals:
+		after += SeasonSchedule.CUP_DAYS_BETWEEN
+	check(not SeasonSchedule.is_cup_midweek(2026, after), "no cup Wednesday after the Final Four")
+	check(SeasonSchedule.is_cup_finals_weekend(2026, finals) and SeasonSchedule.is_cup_finals_weekend(2026, finals + 1),
+		"the Final Four is a weekend")
+
+func test_squad_clubs_count_national_team_players() -> void:
+	var squads := CalendarClashes.squad_clubs(_world)
+	var italy: Dictionary = squads.get("ITA", {})
+	var total := 0
+	for club in italy:
+		total += int(italy[club])
+	check(total > 0, "Italy's national team players play for clubs")
+	check(total <= (_world.national_team_by_nation["ITA"] as TeamData).match_players.size(), "no more than its squad")

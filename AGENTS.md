@@ -180,6 +180,9 @@ godot --headless -s res://_newhierarchy/tools/world/run_international.gd -- --ye
 # competitions, Club World Championship) with the quick model and print the podiums
 godot --headless -s res://_newhierarchy/tools/world/run_club_competitions.gd -- --years=2
 
+# clashes between a season's domestic, club and international calendars (C3.1)
+godot --headless -s res://_newhierarchy/tools/calendar/clash_report.gd -- --year=2026 --examples=5
+
 # generate a world, save it, load it back and print times and file size (P1)
 godot --headless -s res://_newhierarchy/tools/world/save_world.gd -- --scale=0.1
 
