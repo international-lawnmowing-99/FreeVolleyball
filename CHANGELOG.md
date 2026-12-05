@@ -102,8 +102,18 @@ was done, why, and how it measured at the time.
 | C4 | Continental club competitions | done | 2026-12-03 | Real-world club calendar via `ClubCircuit`: Club World Championship and the CEV, AVC, CSV and CAVB competitions. |
 | C5 | International calendar | done | 2026-12-03 → 2026-12-04 | VNL (18 teams, Final Eight), Olympics, World Championship, continental championships, Asian and Pan American Games on real dates. Open: C5.1–C5.4. |
 | C6 | Rankings | done | 2026-12-02 → 2026-12-03 | FIVB-style national ranking; club and association coefficients for seeding. Open: C6.1. |
+| C6.1 | Ranking constants checked against the FIVB | partial | 2026-12-05 | Method confirmed; 2026 weights and the winner's 0.01 minimum applied. Open: C6.1 (club coefficients), C6.2. |
 
-### Phase 5: Athlete lifecycle
+#### C6.1 · Check the ranking constants against the FIVB's documents
+*partial (what is left is in ROADMAP.md) · 2026-12-05*
+
+**Summary.** Method confirmed; 2026 weights and the winner's 0.01 minimum applied. Open: C6.1 (club coefficients), C6.2.
+
+**Landed.** Checked `WorldRanking` against the FIVB's "World Ranking: how it works" and "Volleyball World Ranking Examples", Szczecinski and Roatis's analysis of the FIVB ranking (arXiv 2408.01603, 2024) and Wikipedia's "FIVB Senior World Rankings" (citing the FIVB Board decisions of 13 April 2025 and 27 February 2026). Confirmed: Δ = 8 × gap / 1000, cut-points ±1.06, ±0.394 and 0, result values ±2, ±1.5, ±1, points = (result − expected) × weight / 8, zero-sum. Changed: the weights to those in force from 2026 (World Championship 45 → 50, continental championships 35 → 40; new `continental_event` 30 and `zonal_event` 20 for later competitions; the unused `world_cup` and `world_championship_qualification` gone), and a winner never loses points: when the formula would, the winner gains 0.01 and the loser loses 0.01 (`MIN_CHANGE`). **Not done:** the club coefficients are still first guesses (no published target to check them against), and the FIVB counts neither friendlies nor multi-sport games, which still carry weights here (C6.2). Tests: `tests/competition/world_ranking_test.gd`.
+
+**Plan as written.** Check the ranking constants against the current FIVB document; tune the club-coefficient points (first guesses).
+
+## Phase 5: Athlete lifecycle
 
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
@@ -841,7 +851,7 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 
 **Summary.** FIVB-style national ranking; club and association coefficients for seeding. Open: C6.1.
 
-**Landed.** Done for national teams. `simulation/competition/WorldRanking.gd`, modelled on the FIVB World Ranking: the points gap (x 8/1000) shifts a standard normal cut at -1.06, -0.394, 0, 0.394, 1.06 into the probabilities of 0-3 ... 3-0 (values -2, -1.5, -1, +1, +1.5, +2); the expected result is their weighted sum, and each team moves by (actual - expected) x match weight / 8, zero-sum. Match weights are data (friendly 10 up to Olympics 50); the constants should be checked against the current FIVB document. Club coefficients, added 2026-12-03 for C4 (`ClubCircuit`): 2 points a continental match won, 1 for each knockout match played and 2 for the title, kept per year; a club's coefficient is its points over the last five years and an association's is, per year, its clubs' points over how many it entered, summed. They decide the continental places and the seeding. The points are first guesses. Tests: `tests/competition/world_ranking_test.gd`, `tests/competition/club_circuit_test.gd`.
+**Landed.** Done for national teams. `simulation/competition/WorldRanking.gd`, modelled on the FIVB World Ranking: the points gap (x 8/1000) shifts a standard normal cut at -1.06, -0.394, 0, 0.394, 1.06 into the probabilities of 0-3 ... 3-0 (values -2, -1.5, -1, +1, +1.5, +2); the expected result is their weighted sum, and each team moves by (actual - expected) x match weight / 8, zero-sum. Match weights are data (friendly 10 up to Olympics 50); the constants should be checked against the current FIVB document (*since* C6.1, 2026-12-05: checked, with the 2026 weights and the winner's minimum). Club coefficients, added 2026-12-03 for C4 (`ClubCircuit`): 2 points a continental match won, 1 for each knockout match played and 2 for the title, kept per year; a club's coefficient is its points over the last five years and an association's is, per year, its clubs' points over how many it entered, summed. They decide the continental places and the seeding. The points are first guesses. Tests: `tests/competition/world_ranking_test.gd`, `tests/competition/club_circuit_test.gd`.
 
 **Plan as written.** A national ranking points system (Elo-like or similar to the real one), plus club coefficients if needed for seeding.
 

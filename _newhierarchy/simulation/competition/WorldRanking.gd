@@ -10,10 +10,17 @@ extends RefCounted
 ## normal distribution cut at CUTPOINTS into the probabilities of those six results, so
 ## the expected result is Σ P × value. After the match the home team gains
 ## (actual − expected) × weight / 8 and the away team loses the same: the system is
-## zero-sum. Weights are data (MATCH_WEIGHTS), from friendlies up to the Olympics.
+## zero-sum. A team that wins never loses points: when the formula would take points off
+## the winner, the winner gains MIN_CHANGE and the loser loses it. Weights are data
+## (MATCH_WEIGHTS), from friendlies up to the Olympics.
 ##
-## The cut-points, values and weights follow the published FIVB method as I understand
-## it; they are data here so they can be checked and changed without touching the maths.
+## Checked against the FIVB's documents (C6.1, 2026-12-05): "FIVB World Ranking: how it
+## works" (Δ = 8 × (WRS1 − WRS2) / 1000; WR points = WR value × MWF / 8; the result values)
+## and "Volleyball World Ranking Examples" (a winner can't lose points; the minimum 0.01).
+## The cut-points ±1.06, ±0.394 and 0 are the FIVB's (Szczecinski and Roatis, "FIVB
+## ranking: misstep in the right direction", 2024). The weights are those in force from
+## 2026: in 2025 the FIVB raised the World Championship to 50, continental championships to
+## 40 and annual continental events to 30, and added zonal events (20 since 2026).
 
 const CUTPOINTS: Array[float] = [-1.06, -0.394, 0.0, 0.394, 1.06]
 ## Results worst to best, from the home team's side.
@@ -21,17 +28,24 @@ const RESULTS: Array[String] = ["0-3", "1-3", "2-3", "3-2", "3-1", "3-0"]
 const RESULT_VALUES: Array[float] = [-2.0, -1.5, -1.0, 1.0, 1.5, 2.0]
 const GAP_SCALE: float = 8.0 / 1000.0
 const WEIGHT_DIVISOR: float = 8.0
+## Before 2025: World Championship 45, continental championships 35, annual continental
+## events 10, the Challenger Cup 20, Olympic qualifiers and the World Cup 35, continental
+## championship qualifiers 17.5. Olympic qualification keeps 35 (the 2025 table has no line
+## for it). The FIVB counts neither friendlies nor multi-sport games ("continental_cup" here,
+## the Asian and Pan American Games); they keep a weight for now (C6.2 asks).
 const MATCH_WEIGHTS := {
 	"olympics": 50.0,
-	"world_championship": 45.0,
-	"world_cup": 40.0,
+	"world_championship": 50.0,
 	"nations_league": 40.0,
-	"continental_championship": 35.0,
+	"continental_championship": 40.0,
 	"olympic_qualification": 35.0,
-	"world_championship_qualification": 30.0,
+	"continental_event": 30.0,
+	"zonal_event": 20.0,
 	"continental_cup": 20.0,
 	"friendly": 10.0,
 }
+## The least a winner gains and a loser loses.
+const MIN_CHANGE: float = 0.01
 const DEFAULT_WEIGHT: float = 10.0
 
 ## team id -> ranking points.
@@ -75,6 +89,10 @@ func apply(result: Dictionary, kind: String = "friendly") -> float:
 	var away := str(result["away"])
 	var expected := expected_result(points_of(home) - points_of(away))
 	var change := (RESULT_VALUES[index] - expected) * float(MATCH_WEIGHTS.get(kind, DEFAULT_WEIGHT)) / WEIGHT_DIVISOR
+	if RESULT_VALUES[index] > 0.0:
+		change = maxf(change, MIN_CHANGE)
+	else:
+		change = minf(change, -MIN_CHANGE)
 	points[home] = points_of(home) + change
 	points[away] = points_of(away) - change
 	return change

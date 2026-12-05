@@ -173,6 +173,8 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
   league matches be postponed (as real leagues do), the whole league pause, or the clubs play
   both? The same goes for the African club championship and late play-offs. And are
   `CalendarClashes.SPANS`' competition lengths right?
+- **C6.2** The FIVB gives no ranking points for multi-sport games (Asian and Pan American Games)
+  or friendlies; ours weigh them 20 and 10. Drop them to 0 to match, or keep them?
 - **C5.5** The year before an Olympics the Pan American Games start (24 July) while the VNL runs
   (to early August): do the American VNL members send a second team, skip the Games, or should
   a date move?
@@ -234,7 +236,8 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | C5.3 | The real VNL's weekly pools (one twelve-round stage now). | todo | — |
 | C5.4 | National-team call-ups and rest around the club season; `CalendarClashes`' `national_team` kind checks them. | todo | — |
 | C5.5 | The Pan American Games overlap the VNL the year before an Olympics: send a second team, skip one, or move a date (section 6). | blocked:user | — |
-| C6.1 | Check the ranking constants against the current FIVB document; tune the club-coefficient points (first guesses). | todo | — |
+| C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | partial | targets |
+| C6.2 | The FIVB gives no ranking points for multi-sport games (Asian, Pan American) or friendlies; ours weigh them 20 and 10. Follow the FIVB? (section 6) | blocked:user | — |
 
 **Phase 5: Athlete lifecycle**
 

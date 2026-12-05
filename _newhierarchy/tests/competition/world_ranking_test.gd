@@ -30,6 +30,23 @@ func test_updates_are_zero_sum_and_reward_upsets() -> void:
 		"the Olympics weigh more than a friendly")
 	check_eq(ranking.apply({"home": "a", "away": "b", "sets": [Vector2i(25, 20)]}), 0.0, "an unfinished result changes nothing")
 
+func test_a_winner_never_loses_points() -> void:
+	# C6.1: a heavy favourite expects more than a 3-2, so the formula alone would take points
+	# off it for winning 3-2; the FIVB gives it the minimum instead.
+	var ranking := WorldRanking.new()
+	ranking.points = {"strong": 1000.0, "weak": 0.0}
+	check(WorldRanking.expected_result(1000.0) > 1.0, "the favourite expects better than a 3-2")
+	check_eq(ranking.apply(_result("strong", "weak", 3, 2), "olympics"), WorldRanking.MIN_CHANGE, "it still gains 0.01")
+	check(is_equal_approx(ranking.points_of("weak"), -WorldRanking.MIN_CHANGE), "and the loser loses 0.01")
+	var away_win := ranking.apply(_result("weak", "strong", 2, 3), "olympics")
+	check_eq(away_win, -WorldRanking.MIN_CHANGE, "the same when the favourite is the away team")
+
+func test_weights_follow_the_2026_table() -> void:
+	check_eq(WorldRanking.MATCH_WEIGHTS["world_championship"], 50.0, "World Championship 50")
+	check_eq(WorldRanking.MATCH_WEIGHTS["continental_championship"], 40.0, "continental championships 40")
+	check_eq(WorldRanking.MATCH_WEIGHTS["nations_league"], 40.0, "VNL 40")
+	check_eq(WorldRanking.MATCH_WEIGHTS["olympics"], 50.0, "Olympics 50")
+
 func test_ranking_settles_on_strength() -> void:
 	var ranking := WorldRanking.new()
 	var teams := ["T1", "T2", "T3", "T4"]
