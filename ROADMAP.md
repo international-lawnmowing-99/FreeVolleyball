@@ -292,7 +292,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | ID | What | Status | Needs |
 | - | - | - | - |
 | N1.1 | The headless server export preset (section 6). | blocked:user | — |
-| N2.1 | TLS (`wss://`; `listen()` takes `TLSOptions`, or a reverse proxy), session expiry, a protocol document beyond `ServerMessages`' header. | todo | — |
+| N2.1 | TLS in practice: `listen()` takes `TLSOptions` but nothing sets up a certificate or tests `wss://` (or document the reverse-proxy route). Session expiry and docs/protocol.md are done. | partial | — |
 | N4 | Head-to-head match: the client side (spec below). | partial | R6 |
 | N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby. | todo | N4 |
 | N8.1 | How long a rating period is (a server setting); the official global ladder (N13). | todo | — |
@@ -550,6 +550,7 @@ something opponents erode:
 | `docs/timeouts.md` | The timeout research and the model M7c built. |
 | `docs/legacy-inventory.md` | Every legacy file and what happens to it. |
 | `docs/multiplayer.md` | Multiplayer design and the specs of chunks N5 on. |
+| `docs/protocol.md` | The server's wire protocol as the code has it (N2.1). |
 | `docs/animation.md` | IK and procedural animation, and chunks V0–V9. |
 | `docs/replay-viewer.md` | Rewind, slow motion and cameras, and chunks R8–R16. |
 | `docs/role-model.md`, `docs/movement-review.md`, `docs/spike-contact.md` | Designs behind M5, M12 and M2c's spike contact. |

@@ -7,11 +7,8 @@ extends RefCounted
 ## so Vector3s and floats cross exactly and nothing executable can. Messages over
 ## MAX_BYTES are refused.
 ##
-## Client to server: hello {protocol, timeline}, create_room {seed, teams?}, join
-## {room, slot}, command {room, command: MatchCommand.to_dict()}, answer {room, answer},
-## advance {room}. Server to client: welcome, error {reason}, room {room, slot}, events
-## {room, events: [TimelineEvent.to_dict()]}, decision {room, request}, command_result
-## {room, problem}, match_end {room, sets: [a, b]}.
+## Every message type, its fields and replies are in docs/protocol.md (N2.1): sessions,
+## accounts, the lobby's invites, rooms, commands and decisions, chat and moderation.
 
 const PROTOCOL_VERSION := 1
 const MAX_BYTES := 256 * 1024

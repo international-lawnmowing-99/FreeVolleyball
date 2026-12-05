@@ -104,16 +104,7 @@ was done, why, and how it measured at the time.
 | C6 | Rankings | done | 2026-12-02 → 2026-12-03 | FIVB-style national ranking; club and association coefficients for seeding. Open: C6.1. |
 | C6.1 | Ranking constants checked against the FIVB | partial | 2026-12-05 | Method confirmed; 2026 weights and the winner's 0.01 minimum applied. Open: C6.1 (club coefficients), C6.2. |
 
-#### C6.1 · Check the ranking constants against the FIVB's documents
-*partial (what is left is in ROADMAP.md) · 2026-12-05*
-
-**Summary.** Method confirmed; 2026 weights and the winner's 0.01 minimum applied. Open: C6.1 (club coefficients), C6.2.
-
-**Landed.** Checked `WorldRanking` against the FIVB's "World Ranking: how it works" and "Volleyball World Ranking Examples", Szczecinski and Roatis's analysis of the FIVB ranking (arXiv 2408.01603, 2024) and Wikipedia's "FIVB Senior World Rankings" (citing the FIVB Board decisions of 13 April 2025 and 27 February 2026). Confirmed: Δ = 8 × gap / 1000, cut-points ±1.06, ±0.394 and 0, result values ±2, ±1.5, ±1, points = (result − expected) × weight / 8, zero-sum. Changed: the weights to those in force from 2026 (World Championship 45 → 50, continental championships 35 → 40; new `continental_event` 30 and `zonal_event` 20 for later competitions; the unused `world_cup` and `world_championship_qualification` gone), and a winner never loses points: when the formula would, the winner gains 0.01 and the loser loses 0.01 (`MIN_CHANGE`). **Not done:** the club coefficients are still first guesses (no published target to check them against), and the FIVB counts neither friendlies nor multi-sport games, which still carry weights here (C6.2). Tests: `tests/competition/world_ranking_test.gd`.
-
-**Plan as written.** Check the ranking constants against the current FIVB document; tune the club-coefficient points (first guesses).
-
-## Phase 5: Athlete lifecycle
+### Phase 5: Athlete lifecycle
 
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
@@ -144,16 +135,7 @@ was done, why, and how it measured at the time.
 | G6 | Competition & world browsing | done | 2026-12-03 → 2026-12-04 | Tables, fixtures, brackets, world ranking and champions for any nation and club. Open: G6.1. |
 | G6.1 | Club and international tables and brackets | partial | 2026-12-05 | Every club and national-team competition keeps its tables and bracket, shown on a Competitions page. Open: G6.1 (a drawn bracket). |
 
-#### G6.1 · Tables and brackets for the club and international competitions
-*partial (what is left is in ROADMAP.md) · 2026-12-05*
-
-**Summary.** Every club and national-team competition keeps its tables and bracket, shown on a Competitions page. Open: G6.1 (a drawn bracket).
-
-**Landed.** `simulation/competition/CompetitionSummary.gd` turns a `CompetitionRunner` outcome into plain data small enough to save: per stage, the pools' tables (played, won, lost, points, sets) or the knockout's rounds of ties (both teams, each game's score from the first-named side, the winner) and the bronze match. `ClubCircuit` and `InternationalCircuit` keep it in each history entry (`"stages"`), so it is saved with the world; editions played before this have none and say so. The hub's Competitions tab has a sixth page, **Club and international**: the latest edition of every club and national-team competition, newest first, with its host, winner, tables and knockout rounds named Final, Semi-finals, Quarter-finals or Round of N, the browsed nation's clubs or national team in bold. `tools/career/hub.gd` takes `--page=N` to open a Competitions page for a screenshot (checked by eye under xvfb). **Not done:** a drawn bracket instead of lists, for these and the domestic cups. Tests: `tests/competition/competition_test.gd` (the summary of an Olympic tournament, and that it survives JSON), `tests/presentation/career_hub_test.gd` (the page after a season; the summary is in the circuit's save).
-
-**Plan as written.** Drawn brackets; tables and brackets for the club and international competitions (only their champions are kept now).
-
-## Phase 8: Persistence, performance, polish
+### Phase 8: Persistence, performance, polish
 
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
@@ -170,6 +152,7 @@ was done, why, and how it measured at the time.
 | N0 | Command journal replay test (can be done any time) | done | 2026-12-02 | A match rebuilds from seed and command journal to the same hash. |
 | N1 | Dedicated server shell | done | 2026-12-03 | Rooms, loopback clients, a server-owned `MatchSimulation`. Open: N1.1. |
 | N2 | Protocol & transport | done | 2026-12-03 | WebSocket server on localhost: sessions, reconnect and resume, size and rate limits. Open: N2.1. |
+| N2.1 | Server hardening | partial | 2026-12-05 | Sessions expire after 24 h disconnected; docs/protocol.md documents every message. Open: N2.1 (TLS in practice). |
 | N3 | Accounts | done | 2026-12-03 | Accounts with PBKDF2 passwords, expiring tokens, mute and block lists. |
 | N4 | Head-to-head match, full speed | partial | 2026-12-03 | Lobby with invite codes, ranked results to the ladder, the between-rally decision clock. |
 | N7 | Points-budget teams | done | 2026-12-03 | One public price function; the server re-prices uploaded squads. Open: N7.1. |
@@ -865,6 +848,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 
 **Plan as written.** A national ranking points system (Elo-like or similar to the real one), plus club coefficients if needed for seeding.
 
+### C6.1 · Check the ranking constants against the FIVB's documents
+*partial (what is left is in ROADMAP.md) · 2026-12-05*
+
+**Summary.** Method confirmed; 2026 weights and the winner's 0.01 minimum applied. Open: C6.1 (club coefficients), C6.2.
+
+**Landed.** Checked `WorldRanking` against the FIVB's "World Ranking: how it works" and "Volleyball World Ranking Examples", Szczecinski and Roatis's analysis of the FIVB ranking (arXiv 2408.01603, 2024) and Wikipedia's "FIVB Senior World Rankings" (citing the FIVB Board decisions of 13 April 2025 and 27 February 2026). Confirmed: Δ = 8 × gap / 1000, cut-points ±1.06, ±0.394 and 0, result values ±2, ±1.5, ±1, points = (result − expected) × weight / 8, zero-sum. Changed: the weights to those in force from 2026 (World Championship 45 → 50, continental championships 35 → 40; new `continental_event` 30 and `zonal_event` 20 for later competitions; the unused `world_cup` and `world_championship_qualification` gone), and a winner never loses points: when the formula would, the winner gains 0.01 and the loser loses 0.01 (`MIN_CHANGE`). **Not done:** the club coefficients are still first guesses (no published target to check them against), and the FIVB counts neither friendlies nor multi-sport games, which still carry weights here (C6.2). Tests: `tests/competition/world_ranking_test.gd`.
+
+**Plan as written.** Check the ranking constants against the current FIVB document; tune the club-coefficient points (first guesses).
+
 ## Phase 5: Athlete lifecycle
 
 ### A1 · Ageing & potential
@@ -1020,6 +1012,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 
 **Plan as written.** Add tables, fixtures, brackets, world rankings and historical champions.
 
+### G6.1 · Tables and brackets for the club and international competitions
+*partial (what is left is in ROADMAP.md) · 2026-12-05*
+
+**Summary.** Every club and national-team competition keeps its tables and bracket, shown on a Competitions page. Open: G6.1 (a drawn bracket).
+
+**Landed.** `simulation/competition/CompetitionSummary.gd` turns a `CompetitionRunner` outcome into plain data small enough to save: per stage, the pools' tables (played, won, lost, points, sets) or the knockout's rounds of ties (both teams, each game's score from the first-named side, the winner) and the bronze match. `ClubCircuit` and `InternationalCircuit` keep it in each history entry (`"stages"`), so it is saved with the world; editions played before this have none and say so. The hub's Competitions tab has a sixth page, **Club and international**: the latest edition of every club and national-team competition, newest first, with its host, winner, tables and knockout rounds named Final, Semi-finals, Quarter-finals or Round of N, the browsed nation's clubs or national team in bold. `tools/career/hub.gd` takes `--page=N` to open a Competitions page for a screenshot (checked by eye under xvfb). **Not done:** a drawn bracket instead of lists, for these and the domestic cups. Tests: `tests/competition/competition_test.gd` (the summary of an Olympic tournament, and that it survives JSON), `tests/presentation/career_hub_test.gd` (the page after a season; the summary is in the circuit's save).
+
+**Plan as written.** Drawn brackets; tables and brackets for the club and international competitions (only their champions are kept now).
+
 ## Phase 8: Persistence, performance, polish
 
 ### P1 · Save/load
@@ -1078,6 +1079,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 An expelled or disqualified player leaves through M7d's chain, which can leave the team incomplete. Delays (rule 16) belong here too: a team's first delay in a match is a delay warning, and every later one is a delay penalty (point and service). Delays come from temperament and from requests the ledger rejects as illegal (16.1.3). Sanctions are applied between rallies, and those given before or between sets count in the next set (16.2.4, 21.5). Each is a timeline event (R1) and a box-score line (M9). *Done:* a test forces each level and checks the point, the removal and the record; long seeded runs show cards rarely enough that each one is a talking point.
 
 ## Phase 9: Multiplayer
+
+### N2.1 · TLS, session expiry and a protocol document
+*partial (what is left is in ROADMAP.md) · 2026-12-05*
+
+**Summary.** Sessions expire after 24 h disconnected; docs/protocol.md documents every message. Open: N2.1 (TLS in practice).
+
+**Landed.** `RoomManager.SESSION_EXPIRY` (24 hours, a first guess): `tick()` (on the transport's clock) calls `expire_sessions()`, which forgets a session that has stayed disconnected that long, with its token, greeting and login, so the token no longer resumes it; its seats stay with the AI cover. A session that comes back in time is untouched, and a connected one never expires. `docs/protocol.md` is the protocol as the code has it: transport and encoding, the session (hello, tokens, resuming with `have`, expiry), every client and server message with its fields and replies, the lobby's invites and team keys, rooms, the decision clock and chat; `ServerMessages`' outdated header now points to it. **Not done:** TLS beyond `listen()`'s `TLSOptions` parameter (no certificate setup or test; a reverse proxy is the other route). Tests: `tests/server/session_expiry_test.gd`.
+
+**Plan as written.** TLS (`wss://`; `listen()` takes `TLSOptions`, or a reverse proxy), session expiry, a protocol document beyond `ServerMessages`' header.
 
 ### N0 · Command journal replay test (can be done any time)
 *done · 2026-12-02*
