@@ -11,6 +11,9 @@ extends VBoxContainer
 ##
 ## It never changes the match itself: it asks the career loop to play and to pass on the
 ## manager's calls as plain MatchCommand data (AGENTS.md rules 4 and 5).
+##
+## G0: `watch()` shows a match outside a career (the one-off game, a tournament): the calls go
+## to the match as MatchCommands for the player's side, or, watching neutral, there are none.
 
 signal finished(sim: MatchSimulation)
 
@@ -26,6 +29,10 @@ const TACTIC_NAMES := {
 
 var loop: CareerLoop
 var sim: MatchSimulation
+## G0: whether the player coaches a side (false: watching a match outside a career).
+var coaching: bool = true
+## The rows of calls, hidden when only watching.
+var _calls_rows: Array[Control] = []
 ## The human club's side in the match ("a" or "b").
 var slot: String = ""
 var player: TimelinePlayer2D
@@ -67,11 +74,16 @@ func _init() -> void:
 	auto.tooltip_text = "Play rally after rally until you pause"
 	calls.add_child(auto)
 	_timeout = _button("Timeout", call_timeout, calls)
-	calls.add_child(_label("Sub off", 14, DIM))
+	_calls_rows.append(_timeout)
+	var sub_off_label := _label("Sub off", 14, DIM)
+	calls.add_child(sub_off_label)
+	_calls_rows.append(sub_off_label)
 	_sub_out = OptionButton.new()
 	_sub_out.custom_minimum_size = Vector2(170, 0)
 	calls.add_child(_sub_out)
-	calls.add_child(_label("on", 14, DIM))
+	var sub_on_label := _label("on", 14, DIM)
+	calls.add_child(sub_on_label)
+	_calls_rows.append(sub_on_label)
 	_sub_in = OptionButton.new()
 	_sub_in.custom_minimum_size = Vector2(170, 0)
 	calls.add_child(_sub_in)
@@ -88,6 +100,7 @@ func _init() -> void:
 	var more := HBoxContainer.new()
 	more.add_theme_constant_override("separation", 10)
 	add_child(more)
+	_calls_rows.append(more)
 	more.add_child(_label("Tactic", 14, DIM))
 	_tactic = OptionButton.new()
 	for key in TACTIC_NAMES:
@@ -129,11 +142,23 @@ func resume(career: CareerLoop) -> bool:
 	player.controller.seek(player.controller.end_time())
 	return true
 
-func _show_match(match_sim: MatchSimulation, message: String) -> bool:
+## G0: shows a match outside a career. `human_slot` ("a", "b") is the side the player coaches;
+## "" only watches (the scoreline reads from the home side, and there are no calls).
+func watch(match_sim: MatchSimulation, human_slot: String, message: String = "") -> bool:
+	loop = null
+	coaching = human_slot != ""
+	for control in _calls_rows:
+		control.visible = coaching
+	for control in [_sub_out, _sub_in, _substitute]:
+		control.visible = coaching
+	return _show_match(match_sim, message if message != "" else "Play the first rally when you're ready.",
+		human_slot if coaching else "a")
+
+func _show_match(match_sim: MatchSimulation, message: String, human_slot: String = "") -> bool:
 	sim = match_sim
 	if sim == null:
 		return false
-	slot = loop.human_slot(sim)
+	slot = loop.human_slot(sim) if loop != null else human_slot
 	player.set_timeline(sim.timeline)
 	box_score.visible = false
 	_stats.set_pressed_no_signal(false)
@@ -184,7 +209,12 @@ func finish() -> void:
 	if sim == null:
 		return
 	if not sim.match_over:
-		loop.finish_match_day(sim)
+		if loop != null:
+			loop.finish_match_day(sim)
+		else:
+			if coaching and not sim.assisted_slots.has(slot):
+				sim.assisted_slots.append(slot)
+			sim.play_match()
 		player.timeline_grew()
 		_end(false)
 	refresh()
@@ -255,11 +285,20 @@ func _show_tactic() -> void:
 	_tactic_label.text = "%.2f" % _tactic_value.value
 
 func _send(command: Dictionary, done: String) -> void:
-	var problem := loop.submit_match_command(sim, command)
+	var problem := ""
+	if loop != null:
+		problem = loop.submit_match_command(sim, command)
+	elif not coaching or sim.match_over:
+		problem = "you're only watching" if not coaching else "the match is over"
+	elif str(command.get("team", "")) != slot:
+		problem = "you can only coach your own team"
+	else:
+		var parsed := MatchCommand.from_dict(command)
+		problem = sim.submit_command(parsed) if parsed != null else "not a match command"
 	_status.text = done if problem == "" else problem
 
 func _end(record: bool = true) -> void:
-	if record:
+	if record and loop != null:
 		loop.finish_match_day(sim)
 	auto.button_pressed = false
 	_stats.set_pressed_no_signal(true)

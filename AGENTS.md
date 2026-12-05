@@ -210,6 +210,9 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=settings --screenshot=/tmp/settings.png
+# the game modes (G0): the one-off game's picker and its match live, a tournament set up and finished
+xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=one_off --screenshot=/tmp/one_off.png
+xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=tournament_done --screenshot=/tmp/tournament_done.png
 
 # the sim's debug harness (R3) after a few points, for a screenshot
 xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png

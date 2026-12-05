@@ -131,7 +131,7 @@ was done, why, and how it measured at the time.
 
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
-| G0 | Main menu & game modes | partial | 2026-12-03 → 2026-12-04 | Settings with autosave and its interval; the Antarctica bias in random picks fixed. |
+| G0 | Main menu & game modes | done | 2026-12-03 → 2026-12-05 | Settings with autosave; the Antarctica fix; the one-off game and the tournament mode (presets, custom formats, a team from a save). |
 | G1 | Career start | partial | 2026-12-04 | `GameMain`: title screen, new career (gender, world size, seed, nation, club), saves under `user://saves/`. |
 | G2 | Management hub | done | 2026-12-03 → 2026-12-04 | `CareerLoop` (calendar, inbox, continue to the next stop) and the hub; parallel rounds and a faster year end. |
 | G3 | Squad & player screens | done | 2026-12-03 → 2026-12-04 | Squad list, profiles with six years of ratings, scouting with fog of war (`Scouting`, `athlete_view`). |
@@ -999,11 +999,13 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 ## Phase 7: Manager game loop and UI
 
 ### G0 · Main menu & game modes
-*partial (what is left is in ROADMAP.md) · 2026-12-03 → 2026-12-04*
+*done · 2026-12-03 → 2026-12-05*
 
-**Summary.** Settings with autosave and its interval; the Antarctica bias in random picks fixed.
+**Summary.** Settings with autosave; the Antarctica fix; the one-off game and the tournament mode (presets, custom formats, a team from a save).
 
-**Landed.** Settings, 2026-12-04: the title screen has Settings (`GameMain.show_settings`): autosave on or off and how often (every stop, week or month of game time; weekly by default), kept in `user://settings.cfg` (`presentation/game/GameSettings.gd`); the hub autosaves after "continue" once the interval has passed, one save per club named `<club>_autosave`, listed and loaded like any other. Checked by screenshot (`tools/game/screens.gd --screen=settings`). Tests: `tests/presentation/settings_test.gd`. **Not done:** the one-off game and tournament modes.
+**Landed.** The game modes, 2026-12-05 (decision 58). The title screen offers "One-off game" and "Tournament". `simulation/modes/OneOffGame.gd` names teams by key (`club:<id>`, `national:<nation>`), lists them by nation, picks at random nation first and then team (every nation as likely), evaluates a team (its starting six's overall, skills and height, and its best player) and makes the match, marking the coached side human so the AI leaves its calls alone (`release()` undoes it); national teams play under a senior FIVB event's rules. `presentation/game/OneOffScreen.gd` generates a world on a thread, picks each side by nation and team or at random, shows both evaluations, and lets the player coach either side or just watch; the match is shown live in `LiveMatchView`, which now works without a career (`watch()`; coaching only the human's side). `simulation/modes/TournamentMode.gd` runs the Olympics, the VNL, the Champions League or a custom format (4 to 32 club or national teams, pools, how many go through, the knockout's series) round by round with `CompetitionProgress`: the player's matches wait to be watched live or played at once, the rest are played with the quick model, and a team from a career save can take a place (`SAVE_KEY`). `presentation/game/TournamentScreen.gd` sets it up, plays on to the player's next match and shows the standings and the bracket with the player's team in bold. Checked by screenshot (`tools/game/screens.gd --screen=one_off|one_off_live|tournament|tournament_done`). Tests: `tests/modes/game_modes_test.gd`.
+
+**Landed.** Settings, 2026-12-04: the title screen has Settings (`GameMain.show_settings`): autosave on or off and how often (every stop, week or month of game time; weekly by default), kept in `user://settings.cfg` (`presentation/game/GameSettings.gd`); the hub autosaves after "continue" once the interval has passed, one save per club named `<club>_autosave`, listed and loaded like any other. Checked by screenshot (`tools/game/screens.gd --screen=settings`). Tests: `tests/presentation/settings_test.gd`.
 
 **Landed.** The Antarctica bug is fixed, 2026-12-03: the legacy `PlayerChoiceState.ChooseRandom` now picks every nation with equal chance instead of a continent first; it compiles only inside the legacy scenes (it needs the `Console` autoload), so it was checked by an editor import, not a test.
 

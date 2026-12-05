@@ -49,9 +49,8 @@ international tournaments; matches are simulated first and *replayed* by the gra
   (decision 39), a generated world of 222 nations, domestic seasons, club and international
   competitions on real-world calendars, ageing, intake and retirement, first versions of
   contracts, transfers, finances, AI managers and the job market, and a headless server with
-  head-to-head logic.
-- **Not yet:** training, form and injuries (A2, A3: ask first); national-team careers and the one-off
-  and tournament modes (G0, G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
+  head-to-head logic. The title screen also offers a one-off game and a tournament mode (G0).
+- **Not yet:** training, form and injuries (A2, A3: ask first); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
   multiplayer clients and shared worlds (N4 on).
 - **Code:** `_newhierarchy/` is about 40k lines of GDScript. The legacy `Scripts/` and `Scenes/`
   (about 11.5k) still hold the 3D match scene, its assets and the system editor the career uses.
@@ -142,7 +141,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **4. Calendar & competitions** | Daily calendar, formats, domestic, club and international competitions, rankings | Done; follow-ups | 3, 1 |
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
-| **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0, G1 partial | 1–6 |
+| **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
 | **8. Persistence, performance, polish** | Save/load, performance, balance, retiring legacy, polish | P1, P4.1, P4.2, P6 done; P2 partial | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
 
@@ -150,10 +149,9 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **G0** The one-off game and tournament modes (done when: decision 58).
+1. **E2** Loans.
 2. **E5** Star-minded clubs stronger now (decision 59's other half: needs a livelier market; ask), season goals.
-3. **E2** Loans.
-4. **P2** A time budget per in-game day and background pre-simulation.
+3. **P2** A time budget per in-game day and background pre-simulation.
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
 
@@ -255,7 +253,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| G0 | Main menu and game modes (spec below). | partial | — |
 | G1 | Career start (spec below). | partial | E6 for national-team modes |
 | G4.1 | The legacy match-UI tactic editors (serve, receive and block options; docs/legacy-inventory.md §8), each edit a `MatchCommand`. | todo | — |
 | G4.2 | Editing tactical positions and serving formations in systems; M6c's screening warning needs a serving formation before anything can trigger it. | todo | — |
@@ -440,16 +437,6 @@ something opponents erode:
   G1); board goals beyond the league (cups, finances, youth); out-of-work managers' reputations
   fading. Numbers are first guesses.
 - **Done when:** to agree.
-
-#### G0 · Main menu and game modes
-`partial` · landed: settings with autosave, the Antarctica fix (CHANGELOG G0)
-- **Left:** the one-off game (pick two teams or random, with team evaluations; random picks weighted
-  by nation) and the tournament mode (pick the Olympics, VNL, Champions League or a custom format,
-  and optionally use a team from a save), both from the title screen (`GameMain`).
-- **Done when** (decision 58): the title screen offers both modes, each played to the end: the
-  one-off game (two teams chosen or random, random weighted by nation, with team evaluations, watched
-  live) and the tournament (the Olympics, VNL or Champions League format, or a custom format, with
-  world teams or a team from a save).
 
 #### G1 · Career start
 `partial` · landed: the club game from `GameMain` (CHANGELOG G1)

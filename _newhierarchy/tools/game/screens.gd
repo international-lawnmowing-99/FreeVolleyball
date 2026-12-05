@@ -5,6 +5,12 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=settings --screenshot=/tmp/settings.png
+## G0's modes: the one-off game's screen, a one-off match 8 rallies in, a tournament's setup,
+## and a tournament played to its end:
+##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=one_off --nations=ITA,BRA,POL --screenshot=/tmp/one_off.png
+##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=one_off_live --nations=ITA,BRA --screenshot=/tmp/one_off_live.png
+##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=tournament --screenshot=/tmp/tournament.png
+##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=tournament_done --nations=ITA,BRA,POL,USA,JPN,FRA,ARG,SRB,TUR,IRI,CUB,CAN --screenshot=/tmp/tournament_done.png
 
 var _screenshot := ""
 var _frames := 0
@@ -31,6 +37,33 @@ func _initialize() -> void:
 			start.generate_now(), CONNECT_DEFERRED)
 	elif which == "settings":
 		game.ready.connect(func() -> void: game.show_settings(), CONNECT_DEFERRED)
+	elif which in ["one_off", "one_off_live"]:
+		game.ready.connect(func() -> void:
+			game.show_one_off()
+			game.one_off.threaded = false
+			game.one_off.nation_ids.assign(nations)
+			game.one_off.generate()
+			if which == "one_off_live":
+				game.one_off.start()
+				for _i in range(8):
+					game.live.next_rally()
+				game.live.player.controller.pause()
+				game.live.player.controller.seek(game.live.player.controller.end_time() - 1.0)
+				game.live.player.refresh(), CONNECT_DEFERRED)
+	elif which in ["tournament", "tournament_done"]:
+		game.ready.connect(func() -> void:
+			game.show_tournament()
+			var screen: TournamentScreen = game.tournament
+			screen.threaded = false
+			screen.nation_ids.assign(nations)
+			screen.generate()
+			if which == "tournament_done":
+				screen.choose_format("olympics")
+				screen.choose_team("national:" + nations[0])
+				screen.start()
+				while not screen.tournament.is_finished():
+					screen.play_on()
+					screen.play_waiting_now(), CONNECT_DEFERRED)
 
 func _process(_delta: float) -> bool:
 	if _screenshot.is_empty():
