@@ -137,3 +137,54 @@ func test_ai_clubs_buy_from_weaker_clubs_in_the_summer() -> void:
 	check_eq(_club.team.match_players, before[_club.id][1], "the human club's squad is untouched")
 	if transfers.size() > 1:
 		check(float(transfers[0]["fee"]) >= float(transfers[1]["fee"]), "biggest fee first")
+
+## E2 (decision 60): AI clubs bid for the human club's players, within their means, and the
+## manager accepts or rejects as career commands.
+func test_ai_clubs_bid_for_the_human_clubs_players() -> void:
+	var bids: Array[Dictionary] = []
+	var rng := RandomNumberGenerator.new()
+	for seed_value in range(1, 40):
+		rng.seed = seed_value
+		bids = Economy.ai_bids(_world, _club, 2026, [_club.id], rng)
+		if not bids.is_empty():
+			break
+	if not check(not bids.is_empty(), "some club bids within 40 tries"):
+		return
+	var athletes := {}
+	var buyers := {}
+	for bid in bids:
+		var athlete := _loop.find_athlete(str(bid["athlete"]))
+		check(_club.team.match_players.has(athlete), "for one of the club's players")
+		check(not athletes.has(bid["athlete"]) and not buyers.has(bid["buyer"]), "each bid a different player and club")
+		athletes[bid["athlete"]] = true
+		buyers[bid["buyer"]] = true
+		var asking := Economy.value(athlete, 2026) * (2.0 if Economy.is_core(_club, athlete) else 1.0)
+		check(float(bid["fee"]) >= asking, "at least the asking price")
+		var buyer: ClubData = _world.clubs.filter(func(c: ClubData) -> bool: return c.id == bid["buyer"])[0]
+		check(float(bid["fee"]) <= buyer.balance, "and one the buyer can pay")
+	check(_club.team.match_players.has(_loop.find_athlete(str(bids[0]["athlete"]))), "asking changes nothing")
+
+func test_a_bid_is_accepted_or_rejected() -> void:
+	var closes := GameDate.from_ymd(2026, 9, 30)
+	for _try in range(40):
+		_loop._raise_bids(_club.nation_id, closes)
+		if _loop.bids_for(_club.id).size() >= 1:
+			break
+	var bids := _loop.bids_for(_club.id)
+	if not check(not bids.is_empty(), "bids arrive"):
+		return
+	check(_loop.inbox.any(func(item: Dictionary) -> bool: return item["kind"] == "bid"), "as news")
+	var saved := CareerLoop.from_dict(_world, _loop.to_dict())
+	check_eq(saved.pending_bids.size(), _loop.pending_bids.size(), "and in the save")
+	var bid: Dictionary = bids[0]
+	var athlete := _loop.find_athlete(str(bid["athlete"]))
+	var balance := _club.balance
+	check_eq(_loop.submit({"type": "accept_bid", "bid": bid["id"]}), "", "accepted")
+	check(not _club.team.match_players.has(athlete), "the player leaves")
+	check(Economy.club_of(_world, athlete).id == str(bid["buyer"]), "for the bidding club")
+	check_eq(_club.balance, balance + float(bid["fee"]), "and the fee comes in")
+	check(_loop.bids_for(_club.id).all(func(b: Dictionary) -> bool: return b["athlete"] != bid["athlete"]), "other bids for them lapse")
+	check(_loop.submit({"type": "accept_bid", "bid": bid["id"]}) != "", "a bid is answered once")
+	for other in _loop.bids_for(_club.id):
+		check_eq(_loop.submit({"type": "reject_bid", "bid": other["id"]}), "", "a rejection")
+	check(_loop.bids_for(_club.id).is_empty(), "leaves nothing waiting")

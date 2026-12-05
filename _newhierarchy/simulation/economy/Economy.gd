@@ -388,6 +388,90 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 
 ## Whether an AI club's league lets it sign `athlete` (the market checks the rest of
 ## signing_problem itself): the foreign-player cap, counting `leaving` out.
+## E2 (decision 60): AI clubs' bids for a human club's players. Each check, with this chance,
+## up to AI_BIDS_AT_ONCE clubs bid for different players.
+const AI_BID_CHANCE := 0.6
+const AI_BIDS_AT_ONCE := 2
+## A bid is the asking price (twice the value for one of the seller's best six) raised by
+## up to this share, so a good offer is worth a thought.
+const AI_BID_PREMIUM := 0.25
+## How many of a human club's players AI clubs look at, best first.
+const AI_BID_LOOK := 8
+
+## Bids AI clubs would make now for `club`'s players: [{"buyer", "athlete" (ids), "fee",
+## "wage"}], each for a different player and from a different club. A buyer must want the
+## player (they beat its weakest starter by AI_UPGRADE), afford the fee (at most
+## AI_FEE_SHARE of its balance) and the wage, and be a club the player would join
+## (signing_problem()); a full squad would release its weakest player to make room, as in
+## the summer's AI transfers (make_room()). Nothing is bid while the seller would drop to
+## MIN_SQUAD + 1 or fewer. Pure: it changes nothing.
+static func ai_bids(world: SimulationWorldState, club: ClubData, year: int, human_clubs: Array,
+		rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var bids: Array[Dictionary] = []
+	if club.team.match_players.size() <= MIN_SQUAD + 1 or rng.randf() >= AI_BID_CHANCE:
+		return bids
+	var squad: Array = club.team.match_players.duplicate()
+	squad.sort_custom(func(a: AthleteData, b: AthleteData) -> bool:
+		return a.overall() > b.overall() if a.overall() != b.overall() else a.athlete_id < b.athlete_id)
+	var buyers: Array = world.clubs.filter(func(other: ClubData) -> bool:
+		return other != club and not human_clubs.has(other.id) and other.balance > 0.0 and not other.team.court_players.is_empty())
+	buyers.sort_custom(func(a: ClubData, b: ClubData) -> bool: return a.id < b.id)
+	var used_buyers := {}
+	for athlete: AthleteData in squad.slice(0, AI_BID_LOOK):
+		if bids.size() >= AI_BIDS_AT_ONCE:
+			break
+		var asking := value(athlete, year) * (2.0 if is_core(club, athlete) else 1.0)
+		var wage := wage_demand(athlete, year)
+		var keen: Array = []
+		for buyer: ClubData in buyers:
+			if used_buyers.has(buyer.id):
+				continue
+			var weakest := INF
+			for starter in buyer.team.court_players:
+				weakest = minf(weakest, starter.overall())
+			if athlete.overall() < weakest + AI_UPGRADE or asking > buyer.balance * AI_FEE_SHARE:
+				continue
+			if _bid_problem(world, buyer, athlete, wage, year) != "":
+				continue
+			keen.append(buyer)
+		if keen.is_empty():
+			continue
+		var buyer: ClubData = keen[rng.randi_range(0, keen.size() - 1)]
+		var fee := snappedf(minf(asking * (1.0 + rng.randf() * AI_BID_PREMIUM), buyer.balance * AI_FEE_SHARE), 1000.0)
+		used_buyers[buyer.id] = true
+		bids.append({"buyer": buyer.id, "athlete": athlete.athlete_id, "fee": maxf(fee, asking), "wage": wage})
+	return bids
+
+## Why `buyer` couldn't sign `athlete` at `wage`, counting the room a full squad makes by
+## releasing its weakest player (that wage frees up too), or "".
+static func _bid_problem(world: SimulationWorldState, buyer: ClubData, athlete: AthleteData, wage: float, year: int) -> String:
+	var squad_size := world.generation_settings.squad_size if world.generation_settings != null else 14
+	if buyer.team.match_players.size() < squad_size:
+		return signing_problem(world, buyer, athlete, wage, year)
+	var worst := _weakest(buyer)
+	buyer.team.match_players.erase(worst)
+	var problem := signing_problem(world, buyer, athlete, wage, year)
+	buyer.team.match_players.append(worst)
+	return problem
+
+## A full squad releases its weakest player to free agency (paying RELEASE_SHARE of the
+## wages left, as AI transfers do), so it can sign another. Nothing for a squad with room.
+static func make_room(world: SimulationWorldState, club: ClubData, year: int) -> void:
+	var squad_size := world.generation_settings.squad_size if world.generation_settings != null else 14
+	if club.team.match_players.size() < squad_size:
+		return
+	var worst := _weakest(club)
+	club.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
+	club.team.match_players.erase(worst)
+	worst.wage = 0.0
+	worst.contract_until = 0
+	world.free_agent_players.append(worst)
+	_after_leaving(club)
+
+static func _weakest(club: ClubData) -> AthleteData:
+	return club.team.match_players.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
+		return a if a.overall() < low.overall() or (a.overall() == low.overall() and a.athlete_id < low.athlete_id) else low)
+
 static func _ai_may_sign(world: SimulationWorldState, club: ClubData, athlete: AthleteData, leaving: AthleteData) -> bool:
 	var league := league_of(world, club)
 	if league != null and league.foreign_player_cap > 0 and athlete.nationality_id != club.nation_id:

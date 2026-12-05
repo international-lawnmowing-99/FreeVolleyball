@@ -17,6 +17,8 @@ var _frames := 0
 var _tab := 0
 ## --page=N: the page of the Competitions tab to show (G6: 4 is "Club and international").
 var _page := -1
+## --until-bid: press "continue" (up to 60 times) until an AI club has bid for the club's players (E2).
+var _until_bid := false
 var _watch := false
 ## --live=N: watch the match day live and play N rallies before the screenshot.
 var _live := -1
@@ -46,6 +48,8 @@ func _initialize() -> void:
 			_systems = true
 		elif arg.begins_with("--page="):
 			_page = int(arg.trim_prefix("--page="))
+		elif arg == "--until-bid":
+			_until_bid = true
 		elif arg.begins_with("--tab="):
 			_tab = int(arg.trim_prefix("--tab="))
 		elif arg.begins_with("--screenshot="):
@@ -62,6 +66,11 @@ func _initialize() -> void:
 	loop.start(world, [club_id], 2026, seed_value)
 	for _i in range(stops):
 		loop.continue_to_next_stop()
+	if _until_bid:
+		for _i in range(60):
+			if not loop.bids_for(club_id).is_empty():
+				break
+			loop.continue_to_next_stop()
 	root.size = Vector2i(1280, 820)
 	root.title = "FreeVolleyball: career hub"
 	var hub := CareerHub.new()

@@ -54,6 +54,11 @@ var scouting := Scouting.new()
 ## -> MatchTimeline.to_dict(), kept in the save for replays. Other matches aren't kept: a
 ## replay of one is played again from its seed and inputs while the sim version is current.
 var replays: Dictionary = {}
+## E2 (decision 60): AI clubs' bids for the human clubs' players, waiting for an answer:
+## {"id", "club" (the human's), "buyer", "athlete", "fee", "wage", "closes" (the window's
+## last day; the bid lapses after it)}. Raised when a window opens and a week before it shuts.
+var pending_bids: Array[Dictionary] = []
+var _next_bid: int = 1
 ## The clubs the scouts follow, as the play policy reads them (club id -> true): the same
 ## Dictionary for the whole career, refilled when the assignments change.
 var _scouted_clubs: Dictionary = {}
@@ -106,6 +111,7 @@ func to_dict() -> Dictionary:
 		"human_manager_id": human_manager_id, "expectations": expectations.duplicate(true),
 		"board_confidence": board_confidence.duplicate(), "job_offers": job_offers.duplicate(),
 		"job_offers_required": job_offers_required, "scouting": scouting.to_dict(), "replays": replays.duplicate(true),
+		"pending_bids": pending_bids.duplicate(true), "next_bid": _next_bid,
 		"live_match": match_snapshot(live_match) if live_match != null else saved_match.duplicate(true)}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
@@ -127,6 +133,8 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.match_systems = (data.get("match_systems", {}) as Dictionary).duplicate()
 	loop.honours.assign(data.get("honours", []))
 	loop.replays = (data.get("replays", {}) as Dictionary).duplicate(true)
+	loop.pending_bids.assign(data.get("pending_bids", []))
+	loop._next_bid = int(data.get("next_bid", 1))
 	loop.human_manager_id = str(data.get("human_manager_id", ""))
 	loop.expectations = (data.get("expectations", {}) as Dictionary).duplicate(true)
 	loop.board_confidence = (data.get("board_confidence", {}) as Dictionary).duplicate()
@@ -360,6 +368,43 @@ func submit(command: Dictionary) -> String:
 				return "on is true or false"
 			scouting.ratings_visible = command["on"]
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			return ""
+		"accept_bid", "reject_bid":
+			# E2 (decision 60): the answer to an AI club's bid for one of the manager's players.
+			var bid: Dictionary = {}
+			for pending in pending_bids:
+				if pending["id"] == str(command.get("bid", "")):
+					bid = pending
+			if bid.is_empty() or int(bid["closes"]) < current_day():
+				return "no such bid (it may have lapsed)"
+			if not human_clubs.has(str(bid["club"])):
+				return "you don't manage that club"
+			var athlete := find_athlete(str(bid["athlete"]))
+			var club := _club(str(bid["club"]))
+			if str(command["type"]) == "reject_bid":
+				pending_bids.erase(bid)
+				command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+				return ""
+			if athlete == null or not club.team.match_players.has(athlete):
+				pending_bids.erase(bid)
+				return "that player isn't in your squad any more"
+			var problem := Economy.window_problem(world, club, current_day())
+			if problem != "":
+				return problem
+			var buyer := _club(str(bid["buyer"]))
+			# A full squad releases its weakest player first, as it planned when it bid.
+			if Economy._bid_problem(world, buyer, athlete, float(bid["wage"]), season_year) != "":
+				pending_bids.erase(bid)
+				return "the bid fell through: %s can't sign them now" % buyer.name
+			Economy.make_room(world, buyer, season_year)
+			problem = Economy.buy(world, buyer, athlete, float(bid["fee"]), float(bid["wage"]), 2, season_year)
+			if problem != "":
+				pending_bids.erase(bid)
+				return "the bid fell through: %s" % problem
+			pending_bids = pending_bids.filter(func(b: Dictionary) -> bool: return b["athlete"] != bid["athlete"])
+			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			_news("squad", "%s sold %s %s to %s for %s." % [club.name, athlete.first_name, athlete.last_name, buyer.name,
+				Economy.money(float(bid["fee"]))], {"club": club.id, "athlete": athlete.athlete_id})
 			return ""
 		"take_job":
 			var club_id := str(command.get("club", ""))
@@ -912,6 +957,37 @@ func _on_transfer_window(event: Dictionary, _calendar: Calendar) -> void:
 	var text: String = "The %s is open until %s: sign players in the Transfers tab." % [data["name"], closes] if data["phase"] == "open" \
 		else "The %s closes in %d days, on %s." % [data["name"], TransferWindows.CLOSING_REMINDER_DAYS, closes]
 	_news("transfer_window", text, data.duplicate())
+	_raise_bids(str(data["nation"]), int(data["closes"]))
+
+## E2 (decision 60): AI clubs bid for the players of the human clubs in `nation_id` whose
+## window is open until `closes`; each bid is news and waits for accept_bid or reject_bid.
+func _raise_bids(nation_id: String, closes: int) -> void:
+	for club_id in human_clubs:
+		var club := _club(club_id)
+		if club == null or club.nation_id != nation_id:
+			continue
+		for bid in Economy.ai_bids(world, club, season_year, human_clubs, _rng):
+			var athlete := find_athlete(str(bid["athlete"]))
+			if pending_bids.any(func(b: Dictionary) -> bool: return b["athlete"] == bid["athlete"] and b["buyer"] == bid["buyer"]):
+				continue
+			var entry := bid.duplicate()
+			entry["id"] = "bid-%d" % _next_bid
+			_next_bid += 1
+			entry["club"] = club_id
+			entry["closes"] = closes
+			pending_bids.append(entry)
+			_news("bid", "%s bid %s for %s %s (wage %s). Accept or reject it in the Transfers tab before %s." % [
+				_name(str(bid["buyer"])), Economy.money(float(bid["fee"])), athlete.first_name, athlete.last_name,
+				Economy.money(float(bid["wage"])), GameDate.describe(closes)], entry.duplicate())
+
+## The bids waiting for an answer for `club_id`'s players, lapsed ones left out.
+func bids_for(club_id: String) -> Array[Dictionary]:
+	var today := current_day()
+	var out: Array[Dictionary] = []
+	for bid in pending_bids:
+		if bid["club"] == club_id and int(bid["closes"]) >= today:
+			out.append(bid)
+	return out
 
 ## E2: the transfer window line for the hub.
 func transfer_window_text(club_id: String) -> String:

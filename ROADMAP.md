@@ -150,9 +150,9 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **G0** The one-off game and tournament modes.
-2. **E5** AI squad building and lineups (rest rotation waits for A3).
-3. **E2** Loans and AI bids for the human's players.
+1. **G0** The one-off game and tournament modes (done when: decision 58).
+2. **E5** AI squad building and lineups by preference (done when: decision 59; rest rotation waits for A3).
+3. **E2** Loans.
 4. **P2** A time budget per in-game day and background pre-simulation.
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
@@ -389,9 +389,8 @@ something opponents erode:
 - **Done when:** to agree. Numbers so far are placeholders.
 
 #### E2 · Transfers
-`partial` · landed: the Transfers tab, AI transfers at the season's end, transfer windows (CHANGELOG E2)
-- **Left:** loans; AI bids for the human's players, arriving as stop events (from G2's plan);
-  naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
+`partial` · landed: the Transfers tab, AI transfers at the season's end, transfer windows, AI bids for the human's players (CHANGELOG E2)
+- **Left:** loans (next, decision 60); naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
   national-team pay or a move to another country stops it; national-team eligibility follows);
   Italy's late-registration rule and the extra registration each Italian team may make until
   20 March are in the data but not enforced; AI clubs don't use winter windows; league-specific
@@ -426,7 +425,9 @@ something opponents erode:
   a top-half finish or a semi-final, sponsor and fan expectations, depth and contingency lineups,
   minutes for young players, resting stars to peak for decisive matches); and *after each match*,
   the result against the goal, morale, and the next training focus (with A2).
-- **Done when:** to agree.
+- **Done when** (decision 59): AI managers sign, keep and start players by their preferences (youth
+  or stars, contract style), and a seeded run over several seasons shows it: youth-minded clubs end
+  up younger, star-minded ones stronger now.
 
 #### E6 · Manager job market
 `partial` · landed: boards, targets, sackings, offers, rehiring (CHANGELOG E6)
@@ -441,7 +442,10 @@ something opponents erode:
 - **Left:** the one-off game (pick two teams or random, with team evaluations; random picks weighted
   by nation) and the tournament mode (pick the Olympics, VNL, Champions League or a custom format,
   and optionally use a team from a save), both from the title screen (`GameMain`).
-- **Done when:** to agree.
+- **Done when** (decision 58): the title screen offers both modes, each played to the end: the
+  one-off game (two teams chosen or random, random weighted by nation, with team evaluations, watched
+  live) and the tournament (the Olympics, VNL or Champions League format, or a custom format, with
+  world teams or a team from a save).
 
 #### G1 · Career start
 `partial` · landed: the club game from `GameMain` (CHANGELOG G1)

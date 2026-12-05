@@ -13,6 +13,9 @@ extends VBoxContainer
 ## selecting them shows the scouts' counts. The overall filter needs the all-visible
 ## option, and the list is sorted by transfer value instead of overall. "Scout" sends the
 ## scouts to follow the selected player's club.
+##
+## E2 (decision 60): AI clubs' bids for the club's players are listed at the top, each with
+## Accept and Reject, which go to the career as accept_bid and reject_bid commands.
 
 const RESULTS_SHOWN := 150
 
@@ -33,12 +36,15 @@ var selected: AthleteData
 var _scouts: Label
 var _scout: Button
 var _all_visible: CheckBox
+var _bids: VBoxContainer
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 8)
 	_money = Label.new()
 	add_child(_money)
+	_bids = VBoxContainer.new()
+	add_child(_bids)
 	var filters := HBoxContainer.new()
 	filters.add_theme_constant_override("separation", 10)
 	add_child(filters)
@@ -153,6 +159,7 @@ func refresh() -> void:
 		Economy.money(club.balance), Economy.money(Economy.wage_bill(club)), Economy.money(club.budget * Economy.WAGE_SHARE),
 		Economy.money(maxf(Economy.wage_room(club), 0.0)), club.team.match_players.size(), squad_size] \
 		+ "\n" + loop.transfer_window_text(club_id)
+	_refresh_bids()
 	_list.clear()
 	var root := _list.create_item()
 	var year := loop.season_year
@@ -175,6 +182,43 @@ func refresh() -> void:
 		row.set_text(12, SquadView.season_label(athlete.contract_until))
 		row.set_metadata(0, athlete)
 	_refresh_scouting()
+
+## The bids for the club's players, each a line with Accept and Reject.
+func _refresh_bids() -> void:
+	for child in _bids.get_children():
+		_bids.remove_child(child)
+		child.queue_free()
+	var bids := loop.bids_for(club_id)
+	if bids.is_empty():
+		return
+	var title := Label.new()
+	title.text = "Bids for your players"
+	_bids.add_child(title)
+	for bid in bids:
+		var row := HBoxContainer.new()
+		var athlete := loop.find_athlete(str(bid["athlete"]))
+		var buyer := ""
+		for club in loop.world.clubs:
+			if club.id == str(bid["buyer"]):
+				buyer = club.name
+		var line := Label.new()
+		line.text = "%s: %s for %s %s (wage %s), until %s" % [buyer, Economy.money(float(bid["fee"])),
+			athlete.first_name if athlete != null else "?", athlete.last_name if athlete != null else str(bid["athlete"]),
+			Economy.money(float(bid["wage"])), GameDate.describe(int(bid["closes"]))]
+		row.add_child(line)
+		for answer in [["Accept", "accept_bid"], ["Reject", "reject_bid"]]:
+			var button := Button.new()
+			button.text = answer[0]
+			button.pressed.connect(answer_bid.bind(str(bid["id"]), answer[1]))
+			row.add_child(button)
+		_bids.add_child(row)
+
+## Answers a bid ("accept_bid" or "reject_bid") through the career; returns "" or why not.
+func answer_bid(bid_id: String, kind: String) -> String:
+	var problem := loop.submit({"type": kind, "bid": bid_id})
+	_status.text = problem if problem != "" else ("Sold." if kind == "accept_bid" else "Bid rejected.")
+	refresh()
+	return problem
 
 ## What the player's club asks (twice their value for one of its best six); 0 for a free agent.
 func asking_fee(athlete: AthleteData) -> float:
