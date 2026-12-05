@@ -74,6 +74,10 @@ const COEFFICIENT_YEARS := 5
 ## "year|id" -> {"year", "id", "name", "entrants", "host", "ranking", "champion", "start_day",
 ## "stages" (its tables and bracket, CompetitionSummary; G6.1)}.
 var history: Dictionary = {}
+## "year|club_world_championship" -> {"host", "entrants"}: the Club World Championship drawn
+## at the season's start (draw_club_world()), so the leagues of the nations taking part can
+## pause for it (C3.2, decision 53). Used and dropped when it is played.
+var drawn: Dictionary = {}
 ## Year (as a string, for saving) -> {club id: coefficient points earned that year in its
 ## continental competition}. The Club World Championship earns none.
 var coefficient_points: Dictionary = {}
@@ -114,9 +118,16 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 		play: Callable, rng: RandomNumberGenerator) -> Dictionary:
 	var id := str(competition["id"])
 	var host := ""
-	if id == "club_world_championship":
-		host = _pick_host(world, domestic, year, rng)
-	var teams := entrants(world, competition, year, domestic, host)
+	var teams: Array[String] = []
+	var key := "%d|%s" % [year, id]
+	if drawn.has(key):
+		host = str(drawn[key]["host"])
+		teams.assign(drawn[key]["entrants"])
+		drawn.erase(key)
+	else:
+		if id == "club_world_championship":
+			host = _pick_host(world, domestic, year, rng)
+		teams = entrants(world, competition, year, domestic, host)
 	if teams.size() < 2:
 		return {}
 	var prefix := "%d|%s|" % [year, id]
@@ -137,6 +148,23 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 		"stages": CompetitionSummary.compact(outcome)}
 	history["%d|%s" % [year, id]] = entry
 	return entry
+
+## Draws the Club World Championship of the season starting in `year` now (its host and
+## entrants, from `domestic` and the continental finals already played), keeps it for when
+## it is played, and returns {"host", "entrants", "span": Vector2i, "nations": [nation ids
+## with a club in it]}.
+func draw_club_world(world: SimulationWorldState, year: int, domestic: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var competition: Dictionary = competitions_in(year)[0]
+	var host := _pick_host(world, domestic, year, rng)
+	var teams := entrants(world, competition, year, domestic, host)
+	drawn["%d|%s" % [year, competition["id"]]] = {"host": host, "entrants": teams.duplicate()}
+	var nations: Array = []
+	for club_id in teams:
+		var nation := _club_nation(world, club_id)
+		if nation != "" and not nations.has(nation):
+			nations.append(nation)
+	nations.sort()
+	return {"host": host, "entrants": teams, "span": CalendarClashes.span_of(competition), "nations": nations}
 
 ## Who plays `competition` in `year`, in seeding order.
 func entrants(world: SimulationWorldState, competition: Dictionary, year: int, domestic: Dictionary,
@@ -260,12 +288,14 @@ func association_coefficient(nation_id: String, year: int, nation_of: Dictionary
 	return total
 
 func to_dict() -> Dictionary:
-	return {"history": history.duplicate(true), "coefficient_points": coefficient_points.duplicate(true)}
+	return {"history": history.duplicate(true), "coefficient_points": coefficient_points.duplicate(true),
+		"drawn": drawn.duplicate(true)}
 
 static func from_dict(data: Dictionary) -> ClubCircuit:
 	var circuit := ClubCircuit.new()
 	circuit.history = (data.get("history", {}) as Dictionary).duplicate(true)
 	circuit.coefficient_points = (data.get("coefficient_points", {}) as Dictionary).duplicate(true)
+	circuit.drawn = (data.get("drawn", {}) as Dictionary).duplicate(true)
 	return circuit
 
 # --- internals ---------------------------------------------------------------

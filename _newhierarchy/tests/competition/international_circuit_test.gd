@@ -178,3 +178,38 @@ func _check_unique_and_seeded(teams: Array, ranked: Array) -> void:
 	for i in range(1, teams.size()):
 		in_order = in_order and ranked.find(teams[i - 1]) < ranked.find(teams[i])
 	check(in_order, "seeded by ranking")
+
+## C5.5, decision 54: the Pan American Games overlap the VNL, so VNL members send second
+## teams; the Asian Games don't overlap it, so nobody does there. Neither gives ranking points.
+func test_vnl_members_send_second_teams_to_the_pan_american_games() -> void:
+	var circuit := InternationalCircuit.new()
+	circuit.seed_ranking(_world)
+	_world.international_circuit = circuit
+	circuit.vnl_members.assign(["USA", "BRA", "ARG", "CAN", "CUB", "ITA"])
+	var pan_am: Dictionary = InternationalCircuit.competitions_in(2027).filter(func(c: Dictionary) -> bool:
+		return c["id"] == "pan_american_games")[0]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var points_before := circuit.ranking.points.duplicate()
+	var entry := circuit.play_competition(_world, 2027, pan_am, InternationalCircuit.quick_play(_world, 9), rng)
+	var entrants: Array = entry["entrants"]
+	var second := entrants.filter(func(t: String) -> bool: return t.ends_with(InternationalCircuit.SECOND_TEAM_SUFFIX))
+	check(not second.is_empty(), "VNL members send second teams (%s)" % str(entrants))
+	for team in second:
+		var nation := str(team).trim_suffix(InternationalCircuit.SECOND_TEAM_SUFFIX)
+		check(circuit.vnl_members.has(nation), "%s is a VNL member" % nation)
+		var b: TeamData = circuit.second_teams[team]
+		var a: TeamData = _world.national_team_by_nation[nation]
+		check(not b.match_players.any(func(x: AthleteData) -> bool: return a.match_players.has(x)),
+			"%s's second team has none of the national squad" % nation)
+	for team in entrants:
+		if not str(team).ends_with(InternationalCircuit.SECOND_TEAM_SUFFIX):
+			check(not circuit.vnl_members.has(team), "%s isn't in the VNL, so it sends its national team" % team)
+	check_eq(circuit.ranking.points, points_before, "the Games give no ranking points")
+	var asian: Dictionary = InternationalCircuit.competitions_in(2026).filter(func(c: Dictionary) -> bool:
+		return c["id"] == "asian_games")[0]
+	circuit.vnl_members.assign(["JPN", "CHN", "IRI"])
+	var asia := circuit.play_competition(_world, 2026, asian, InternationalCircuit.quick_play(_world, 9), rng)
+	check(not (asia["entrants"] as Array).any(func(t: String) -> bool: return t.ends_with("/B")),
+		"the Asian Games (September) don't overlap the VNL: national teams")
+	_world.international_circuit = null

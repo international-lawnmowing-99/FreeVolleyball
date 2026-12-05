@@ -78,7 +78,7 @@ func table(competition_id: String) -> Array:
 ## Gives each result a match day: one per round slot, in the order the runner played them
 ## (a stage's rounds, a series' games, the bronze match with the final), on the dates of a
 ## `kind` ("league" or "cup") of the season starting in `year`.
-static func date_results(results: Array, kind: String, year: int) -> Array:
+static func date_results(results: Array, kind: String, year: int, paused: Array = []) -> Array:
 	var slots: Array = []
 	var slot_of := {}
 	for result in results:
@@ -101,6 +101,7 @@ static func date_results(results: Array, kind: String, year: int) -> Array:
 			day = cup_slot_day(year, round_number(result), total_rounds)
 		else:
 			day = league_slot_day(year, stage, last_day, last_stage, regular_total - regular_played)
+			day = skip_pauses(day, paused, year, stage, regular_total - regular_played)
 		if stage == 0:
 			regular_played += 1
 		days.append(day)
@@ -148,6 +149,21 @@ static func league_slot_day(year: int, stage: int, last_day: int, last_stage: in
 		if not is_cup_day(year, day):
 			return day
 		day += 1
+	return day
+
+## A league slot day moved past any of `paused` (first and last days, Vector2i) it falls in:
+## the next slot after the pause (C3.2, decision 53: a nation with a club in the Club World
+## Championship plays no league round during it). `stage` and `regular_left` as for
+## league_slot_day().
+static func skip_pauses(day: int, paused: Array, year: int, stage: int, regular_left: int = 0) -> int:
+	var moved := true
+	while moved:
+		moved = false
+		for span in paused:
+			var pause := span as Vector2i
+			if day >= pause.x and day <= pause.y:
+				day = league_slot_day(year, stage, pause.y, stage, regular_left)
+				moved = true
 	return day
 
 ## Whether the cup may be playing on `day`, so the league keeps off it: an early-round

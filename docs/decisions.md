@@ -131,3 +131,11 @@ here so they can be found.
 51. **Fog of war: scouted by default** (2026-12-04, G3), with an option to see everything. Scouts are exact because they only count touches; nobody reports a rating.
 
 52. **Training (A2) and form and injuries (A3) wait** (2026-12-03). When they come up, ask the user many clarifying questions before designing anything.
+
+53. **The Club World Championship pauses the league** (2026-12-05, C3.2): a nation with a club in the Club World Championship plays no league round during it (16–21 December); everyone else plays on.
+
+54. **The Pan American Games get second teams** (2026-12-05, C5.5): in the year before an Olympics, when the Games overlap the VNL, a VNL member sends a second team (its best players not in the national squad), as real federations do.
+
+55. **Ranking points follow the FIVB** (2026-12-05, C6.2): multi-sport games (the Asian and Pan American Games) and friendlies give no world-ranking points.
+
+56. **Other teams' replays are regenerated, not kept** (2026-12-05, P1.1): a save keeps the timelines of the human managers' own matches only; any other match is replayed from its seed and inputs when wanted, while the sim version that played it is current.

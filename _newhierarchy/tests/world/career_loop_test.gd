@@ -93,6 +93,12 @@ func test_the_match_day_waits_to_be_played() -> void:
 	check_false(loop.has_match_day(), "nothing waits any more")
 	var table := loop.season.table(world.leagues_by_nation["VAT"][0].id)
 	check(table.any(func(row: Dictionary) -> bool: return str(row["team"]) == human and int(row["played"]) == 1), "the table counts it")
+	# P1.1, decision 56: the human club's match keeps its timeline, in the save too.
+	var kept := loop.replay(str(waiting["key"]))
+	check(kept != null and kept.content_hash() == sim.timeline.content_hash(), "its replay is kept")
+	check_eq(loop.replays.size(), 1, "and only the human club's")
+	var loaded := CareerLoop.from_dict(world, loop.to_dict())
+	check(loaded.replay(str(waiting["key"])) != null, "saved with the career")
 
 func test_a_match_day_can_be_played_a_rally_at_a_time() -> void:
 	# R6's core: the screen plays points, the manager calls a timeout between them, and the

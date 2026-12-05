@@ -100,5 +100,5 @@ Suggested order: R8 → R9 → R12 (a usable rewind with good cameras) → R10 �
 ## 8. Still open
 
 1. **Default layout for live watching:** a single broadcast view with instant replays, or broadcast plus a small coach's-view inset.
-2. **How long to keep timelines** for other teams' matches, given they can mostly be regenerated.
+2. ~~How long to keep timelines~~ for other teams' matches: not at all, they are regenerated (decision 56, 2026-12-05).
 3. **Whether replay files from a different sim version** should play with a warning or be refused.

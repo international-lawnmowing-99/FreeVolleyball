@@ -3,7 +3,8 @@ extends SceneTree
 ## Clash report (C3.1): generates a world, plays a domestic season with the quick model, the
 ## club competitions it qualifies for and the next year's international competitions, then
 ## prints the clashes CalendarClashes finds between them, by kind, with examples. The same
-## season stands in for both the qualifying season and the one the clubs then play in.
+## season stands in for both the qualifying season and the one the clubs then play in. The
+## leagues of nations with a club at the Club World Championship pause for it (decision 53).
 ##
 ##   godot --headless -s res://_newhierarchy/tools/calendar/clash_report.gd
 ##   godot --headless -s res://_newhierarchy/tools/calendar/clash_report.gd -- --year=2027 --scale=0.1 --examples=5
@@ -35,7 +36,15 @@ func _initialize() -> void:
 	world.international_circuit = InternationalCircuit.new()
 	world.international_circuit.run_year(world, year + 1, InternationalCircuit.quick_play(world, seed_value), rng)
 
-	var matches := CalendarClashes.domestic_matches(domestic, year)
+	# Decision 53: the leagues of nations with a club at the Club World Championship pause.
+	var paused := {}
+	var club_world: Dictionary = world.club_circuit.history.get("%d|club_world_championship" % year, {})
+	if not club_world.is_empty():
+		var span := CalendarClashes.span_of(ClubCircuit.competitions_in(year)[0])
+		for club in world.clubs:
+			if (club_world["entrants"] as Array).has(club.id):
+				paused[club.nation_id] = [span]
+	var matches := CalendarClashes.domestic_matches(domestic, year, paused)
 	var clashes := CalendarClashes.find(matches, CalendarClashes.club_entries(world.club_circuit, year),
 		CalendarClashes.international_entries(world.international_circuit, year + 1), CalendarClashes.squad_clubs(world))
 	var last_day := 0

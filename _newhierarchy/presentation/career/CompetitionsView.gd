@@ -273,8 +273,10 @@ static func circuits_text(loop: CareerLoop, nation_id: String, names: Dictionary
 	for club in clubs_of(loop, nation_id):
 		own[club] = true
 	var team_name := func(team: String) -> String:
-		var shown := str(names.get(team, team))
-		return "[b]%s[/b]" % shown if own.has(team) else shown
+		# A second team ("BRA/B", decision 54) shows as "BRA B" and counts as its nation's.
+		var nation := team.trim_suffix(InternationalCircuit.SECOND_TEAM_SUFFIX)
+		var shown := str(names.get(team, team)) if nation == team else "%s B" % nation
+		return "[b]%s[/b]" % shown if own.has(nation) else shown
 	var lines: PackedStringArray = []
 	for entry in entries:
 		var title := str(entry.get("name", competition_name(str(entry["id"]))))

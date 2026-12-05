@@ -25,7 +25,9 @@ extends RefCounted
 ##   of the year before, the rest by ranking, 32 in eight pools of four and a round of 16.
 ## - **Multi-sport games** (MULTI_SPORT): the Asian Games two years before an Olympics
 ##   (2026: from 27 September) and the Pan American Games the year before (2027: from
-##   24 July), weighted in the ranking as continental cups.
+##   24 July). They give no ranking points (decision 55). When one overlaps the VNL (the Pan
+##   American Games do), each VNL member sends its second team (decision 54): its best
+##   players outside the national squad, entered as "<nation>/B" (SECOND_TEAM_SUFFIX).
 ## Not yet: the African Games and the continental Olympic qualifiers (NORCECA's in 2026). Every random roll (hosts) uses the
 ## RNG passed in.
 
@@ -65,6 +67,10 @@ var vnl_members: Array[String] = []
 ## "year|competition id" -> {"entrants" (seeding order), "host", "ranking" (final order),
 ## "champion", "start_day", "stages" (its tables and bracket, CompetitionSummary; G6.1)}.
 var history: Dictionary = {}
+## The second teams of the competition being played, "<nation>/B" -> TeamData (decision 54).
+## Built when a competition needs them and not saved: a regenerated team is the same.
+var second_teams: Dictionary = {}
+const SECOND_TEAM_SUFFIX := "/B"
 
 static func is_olympic_year(year: int) -> bool:
 	return posmod(year - OLYMPIC_YEAR_ANCHOR, 4) == 0
@@ -93,7 +99,7 @@ static func competitions_in(year: int) -> Array[Dictionary]:
 	for id in MULTI_SPORT:
 		var games: Dictionary = MULTI_SPORT[id]
 		if posmod(year - OLYMPIC_YEAR_ANCHOR, 4) == 4 - int(games["before"]):
-			var entry := _competition(id, "continental_cup", year, games["start"])
+			var entry := _competition(id, "multi_sport", year, games["start"])
 			entry["confederations"] = (games["confederations"] as Array).duplicate()
 			list.append(entry)
 	# In date order; on the same day, as listed (stable).
@@ -140,6 +146,7 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	var teams := entrants(world, competition, year, "" if id == "vnl" else host)
 	if teams.size() < 2:
 		return {}
+	teams = _with_second_teams(world, competition, year, teams)
 	var format := _format_for(competition, teams.size(), _gender(world))
 	if id == "vnl" and teams.has(host):
 		# The Final Eight's host plays it whatever its place (CompetitionRunner's "host").
@@ -226,8 +233,22 @@ func seed_ranking(world: SimulationWorldState) -> void:
 static func quick_play(world: SimulationWorldState, circuit_seed: int) -> Callable:
 	var teams: Dictionary = world.national_team_by_nation
 	var rules := RulesProfile.fivb_senior_event(_gender(world))
+	# Second teams ("<nation>/B", decision 54) are built on first use and kept for this
+	# Callable; the same world gives the same second team as the circuit's.
+	# Round robins may play on worker threads (P2), so the cache is locked.
+	var seconds := {}
+	var lock := Mutex.new()
+	var team_for := func(id: String) -> TeamData:
+		if teams.has(id):
+			return teams[id]
+		lock.lock()
+		if not seconds.has(id):
+			seconds[id] = second_team(world, id.trim_suffix(SECOND_TEAM_SUFFIX))
+		var team: TeamData = seconds[id]
+		lock.unlock()
+		return team
 	return func(home: String, away: String, game_key: String) -> Array:
-		return QuickMatchModel.play(teams[home], teams[away], rules, absi(hash("%d|%s" % [circuit_seed, game_key])))
+		return QuickMatchModel.play(team_for.call(home), team_for.call(away), rules, absi(hash("%d|%s" % [circuit_seed, game_key])))
 
 func to_dict() -> Dictionary:
 	return {"ranking": ranking.to_dict(), "vnl_members": vnl_members.duplicate(), "history": history.duplicate(true)}
@@ -240,6 +261,48 @@ static func from_dict(data: Dictionary) -> InternationalCircuit:
 	return circuit
 
 # --- internals ---------------------------------------------------------------
+
+## `teams` with each VNL member replaced by its second team, when `competition` is a
+## multi-sport games whose span overlaps the year's VNL (decision 54); unchanged otherwise.
+## A nation without six more players keeps its national team.
+func _with_second_teams(world: SimulationWorldState, competition: Dictionary, year: int, teams: Array[String]) -> Array[String]:
+	second_teams.clear()
+	if not MULTI_SPORT.has(str(competition["id"])):
+		return teams
+	var games := CalendarClashes.span_of(competition)
+	var vnl := CalendarClashes.span_of(competitions_in(year)[0])
+	if games.x > vnl.y or vnl.x > games.y:
+		return teams
+	var out: Array[String] = []
+	for nation_id in teams:
+		var team := second_team(world, nation_id) if vnl_members.has(nation_id) else null
+		if team == null:
+			out.append(nation_id)
+			continue
+		second_teams[nation_id + SECOND_TEAM_SUFFIX] = team
+		out.append(nation_id + SECOND_TEAM_SUFFIX)
+	return out
+
+## A nation's second team: chosen like the national team (WorldGenerator) from its players
+## outside the national squad, best first. Null when there aren't six of them.
+static func second_team(world: SimulationWorldState, nation_id: String) -> TeamData:
+	var first: TeamData = world.national_team_by_nation.get(nation_id)
+	var taken := {}
+	if first != null:
+		for athlete in first.match_players:
+			taken[athlete] = true
+	var pool: Array = world.players.filter(func(a: AthleteData) -> bool:
+		return a.nationality_id == nation_id and not taken.has(a))
+	if pool.size() < 6:
+		return null
+	pool.sort_custom(func(x: AthleteData, y: AthleteData) -> bool:
+		return x.overall() > y.overall() or (x.overall() == y.overall() and x.athlete_id < y.athlete_id))
+	var squad_size := world.generation_settings.national_squad_size if world.generation_settings != null else 14
+	var team := WorldGenerator.select_national_team(world.nations.get_nation(nation_id), pool, squad_size)
+	if team.court_players.size() < 6:
+		return null
+	team.team_name += " B"
+	return team
 
 static func _competition(id: String, kind: String, year: int, start: Vector2i) -> Dictionary:
 	return {"id": id, "kind": kind, "start_day": GameDate.from_ymd(year, start.x, start.y), "confederation": ""}

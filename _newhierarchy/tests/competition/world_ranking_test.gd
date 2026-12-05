@@ -27,7 +27,7 @@ func test_updates_are_zero_sum_and_reward_upsets() -> void:
 	var light := WorldRanking.new()
 	light.points = {"strong": 400.0, "weak": 100.0}
 	check(absf(heavy.apply(_result("weak", "strong", 3, 1), "olympics")) > absf(light.apply(_result("weak", "strong", 3, 1), "friendly")),
-		"the Olympics weigh more than a friendly")
+		"the Olympics weigh more than a friendly (which counts nothing)")
 	check_eq(ranking.apply({"home": "a", "away": "b", "sets": [Vector2i(25, 20)]}), 0.0, "an unfinished result changes nothing")
 
 func test_a_winner_never_loses_points() -> void:
@@ -46,6 +46,12 @@ func test_weights_follow_the_2026_table() -> void:
 	check_eq(WorldRanking.MATCH_WEIGHTS["continental_championship"], 40.0, "continental championships 40")
 	check_eq(WorldRanking.MATCH_WEIGHTS["nations_league"], 40.0, "VNL 40")
 	check_eq(WorldRanking.MATCH_WEIGHTS["olympics"], 50.0, "Olympics 50")
+	# C6.2, decision 55: multi-sport games and friendlies don't count.
+	var ranking := WorldRanking.new()
+	ranking.points = {"a": 300.0, "b": 100.0}
+	check_eq(ranking.apply(_result("b", "a", 3, 0), "multi_sport"), 0.0, "a multi-sport upset moves nothing")
+	check_eq(ranking.apply(_result("b", "a", 3, 0), "friendly"), 0.0, "nor does a friendly")
+	check_eq(ranking.points_of("a"), 300.0, "the points stay")
 
 func test_ranking_settles_on_strength() -> void:
 	var ranking := WorldRanking.new()

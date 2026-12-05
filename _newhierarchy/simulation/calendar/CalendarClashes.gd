@@ -182,15 +182,16 @@ static func squad_clubs(world: SimulationWorldState) -> Dictionary:
 	return result
 
 ## Every domestic match of SeasonRunner `outcomes` for the season starting in `year`, dated
-## as SeasonSchedule dates them, as matches for find().
-static func domestic_matches(outcomes: Dictionary, year: int) -> Array:
+## as SeasonSchedule dates them, as matches for find(). `paused` is LiveSeason's (nation ->
+## [Vector2i]): the leagues keep off those days.
+static func domestic_matches(outcomes: Dictionary, year: int, paused: Dictionary = {}) -> Array:
 	var matches: Array = []
 	var nation_ids: Array = outcomes.keys()
 	nation_ids.sort()
 	for nation_id in nation_ids:
 		var outcome: Dictionary = outcomes[nation_id]
 		for league_outcome in outcome.get("leagues", []):
-			for result in SeasonSchedule.date_results(league_outcome["results"], "league", year):
+			for result in SeasonSchedule.date_results(league_outcome["results"], "league", year, paused.get(nation_id, [])):
 				matches.append({"day": result["day"], "home": result["home"], "away": result["away"],
 					"competition": str(league_outcome["league"])})
 		if outcome.has("cup"):

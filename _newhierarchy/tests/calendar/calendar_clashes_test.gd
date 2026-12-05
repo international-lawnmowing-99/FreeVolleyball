@@ -94,3 +94,34 @@ func test_squad_clubs_count_national_team_players() -> void:
 		total += int(italy[club])
 	check(total > 0, "Italy's national team players play for clubs")
 	check(total <= (_world.national_team_by_nation["ITA"] as TeamData).match_players.size(), "no more than its squad")
+
+## C3.2, decision 53: a league pauses for the Club World Championship when one of its clubs
+## plays in it, and the championship drawn at the season's start is the one played.
+func test_leagues_pause_for_the_club_world_championship() -> void:
+	var span := CalendarClashes.span_of(ClubCircuit.competitions_in(2026)[0])
+	var sunday_in_span := SeasonSchedule.first_weekday_on_or_after(span.x, SeasonSchedule.LEAGUE_WEEKDAY)
+	check(sunday_in_span <= span.y, "a league Sunday falls in the championship")
+	var moved := SeasonSchedule.skip_pauses(sunday_in_span, [span], 2026, 0, 5)
+	check(moved > span.y, "a paused league plays after it (%s)" % GameDate.iso(moved))
+	check_eq(SeasonSchedule.skip_pauses(sunday_in_span, [], 2026, 0, 5), sunday_in_span, "an unpaused one doesn't move")
+	var circuit := ClubCircuit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var club_world := circuit.draw_club_world(_world, 2026, _outcomes, rng)
+	check(not (club_world["entrants"] as Array).is_empty(), "the championship is drawn at the season's start")
+	check(not (club_world["nations"] as Array).is_empty(), "with the nations taking part")
+	var paused := {}
+	for nation in club_world["nations"]:
+		paused[nation] = [club_world["span"]]
+	for match in CalendarClashes.domestic_matches(_outcomes, 2026, paused):
+		var nation := str(match["competition"]).get_slice("-", 0)
+		var in_span := int(match["day"]) >= span.x and int(match["day"]) <= span.y
+		if paused.has(nation) and not str(match["competition"]).ends_with("-CUP"):
+			check(not in_span, "%s's league keeps off the championship (%s)" % [nation, GameDate.iso(int(match["day"]))])
+	var played := circuit.play_competition(_world, 2026, ClubCircuit.competitions_in(2026)[0], _outcomes,
+		SeasonRunner.quick_play(_world, 4), rng)
+	check_eq(played["entrants"], club_world["entrants"], "the drawn clubs play it")
+	check_eq(played["host"], club_world["host"], "hosted where it was drawn")
+	check(circuit.drawn.is_empty(), "and the draw is used up")
+	var saved := ClubCircuit.from_dict(circuit.to_dict())
+	check(saved.drawn.is_empty(), "saved with the circuit")

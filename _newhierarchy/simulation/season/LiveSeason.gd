@@ -24,6 +24,10 @@ var progress: Dictionary = {}
 ## competition id -> {"nation", "kind" ("league"/"cup"), "tier", "pending", "last_day", "last_stage",
 ## and "regular_left" (a league's regular rounds still to schedule) or "total_rounds" (a cup's)}
 var info: Dictionary = {}
+## Nation id -> [Vector2i first and last day] when its league plays no round (C3.2,
+## decision 53: while one of its clubs is at the Club World Championship). Set before
+## start(); the cup keeps its dates.
+var paused: Dictionary = {}
 ## Called with each match's event data (now with "sets") once it has been played, for the
 ## career's news.
 var on_result: Callable
@@ -144,6 +148,8 @@ func _schedule_next(id: String) -> void:
 	else:
 		day = SeasonSchedule.league_slot_day(year, stage, int(details.get("last_day", -1)), int(details.get("last_stage", -1)),
 			int(details.get("regular_left", 0)))
+		day = SeasonSchedule.skip_pauses(day, paused.get(str(details.get("nation", "")), []), year, stage,
+			int(details.get("regular_left", 0)))
 		if stage == 0:
 			details["regular_left"] = int(details.get("regular_left", 0)) - 1
 	day = maxi(day, _calendar.today)
@@ -232,7 +238,13 @@ func to_dict() -> Dictionary:
 		competitions[id] = {"teams": running.teams.duplicate(), "results": running.results.duplicate(true),
 			"info": (info[id] as Dictionary).duplicate()}
 	return {"year": year, "human_clubs": human_clubs.duplicate(), "competitions": competitions,
-		"hold_human_matches": hold_human_matches, "awaiting": awaiting.duplicate(true)}
+		"hold_human_matches": hold_human_matches, "awaiting": awaiting.duplicate(true), "paused": _paused_to_data()}
+
+func _paused_to_data() -> Dictionary:
+	var out := {}
+	for nation in paused:
+		out[nation] = (paused[nation] as Array).map(func(span: Vector2i) -> Array: return [span.x, span.y])
+	return out
 
 ## Rebuilds a season saved with to_dict() over `season_world` (formats come from its leagues
 ## and the cup preset), listening on `calendar` (whose events were saved with it).
@@ -245,6 +257,9 @@ static func from_dict(data: Dictionary, season_world: SimulationWorldState, cale
 	season.human_clubs = (data["human_clubs"] as Array).duplicate()
 	season.hold_human_matches = bool(data.get("hold_human_matches", false))
 	season.awaiting = (data.get("awaiting", []) as Array).duplicate(true)
+	for nation in data.get("paused", {}):
+		season.paused[nation] = (data["paused"][nation] as Array).map(func(pair: Array) -> Vector2i:
+			return Vector2i(int(pair[0]), int(pair[1])))
 	if register:
 		season.listen(calendar)
 	else:

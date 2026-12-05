@@ -50,6 +50,10 @@ var job_offers_required: bool = false
 ## G3: what the human manager knows of other clubs' players (counted in watched matches),
 ## and whether every rating is visible anyway.
 var scouting := Scouting.new()
+## P1.1, decision 56: the timelines of the human clubs' own matches played in detail, game key
+## -> MatchTimeline.to_dict(), kept in the save for replays. Other matches aren't kept: a
+## replay of one is played again from its seed and inputs while the sim version is current.
+var replays: Dictionary = {}
 ## The clubs the scouts follow, as the play policy reads them (club id -> true): the same
 ## Dictionary for the whole career, refilled when the assignments change.
 var _scouted_clubs: Dictionary = {}
@@ -101,7 +105,7 @@ func to_dict() -> Dictionary:
 		"first_servers": first_servers.duplicate(), "match_systems": match_systems.duplicate(), "honours": honours.duplicate(true),
 		"human_manager_id": human_manager_id, "expectations": expectations.duplicate(true),
 		"board_confidence": board_confidence.duplicate(), "job_offers": job_offers.duplicate(),
-		"job_offers_required": job_offers_required, "scouting": scouting.to_dict(),
+		"job_offers_required": job_offers_required, "scouting": scouting.to_dict(), "replays": replays.duplicate(true),
 		"live_match": match_snapshot(live_match) if live_match != null else saved_match.duplicate(true)}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
@@ -122,6 +126,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.first_servers = (data.get("first_servers", {}) as Dictionary).duplicate()
 	loop.match_systems = (data.get("match_systems", {}) as Dictionary).duplicate()
 	loop.honours.assign(data.get("honours", []))
+	loop.replays = (data.get("replays", {}) as Dictionary).duplicate(true)
 	loop.human_manager_id = str(data.get("human_manager_id", ""))
 	loop.expectations = (data.get("expectations", {}) as Dictionary).duplicate(true)
 	loop.board_confidence = (data.get("board_confidence", {}) as Dictionary).duplicate()
@@ -613,6 +618,9 @@ func finish_match_day(sim: MatchSimulation) -> void:
 			sim.assisted_slots.append(slot)
 		sim.play_match()
 	scouting.record(Scouting.lines_from(sim.build_match_result()), current_day())
+	var data := match_day()
+	if not data.is_empty():
+		_keep_replay(str(data["key"]), sim)
 	if live_match == sim:
 		live_match = null
 	saved_match = {}
@@ -629,6 +637,13 @@ func _start_season(year: int) -> void:
 	season.attach(calendar)
 	season.hold_human_matches = hold_match_days
 	season.parallel = parallel_rounds
+	# C3.2, decision 53: the Club World Championship is drawn now, and the leagues of the
+	# nations with a club in it pause while it is played.
+	if world.club_circuit != null:
+		var domestic := _previous_outcomes if not _previous_outcomes.is_empty() else LiveSeason.preseason_outcomes(world)
+		var club_world := world.club_circuit.draw_club_world(world, year, domestic, _rng)
+		for nation in club_world["nations"]:
+			season.paused[nation] = [club_world["span"]]
 	season.start(calendar, world, year, _play_for(year), human_clubs)
 	# The club competitions of the coming winter qualify from the season just finished
 	# (C4), and the national teams play from May to September of the season's second year.
@@ -652,6 +667,8 @@ func _play_for(year: int) -> Callable:
 ## G3: a detailed match has ended (maybe on a worker thread): if the manager's staff
 ## watched it (their club's or a scouted club's), its counts wait for its result.
 func _on_played(home: String, away: String, game_key: String, sim: MatchSimulation) -> void:
+	if human_clubs.has(home) or human_clubs.has(away):
+		_keep_replay(game_key, sim)
 	if not (_watches(home) or _watches(away)):
 		return
 	_keep_watched(game_key, Scouting.lines_from(sim.build_match_result()))
@@ -662,6 +679,20 @@ func _on_quick_result(home: String, away: String, game_key: String, result: Matc
 	if not (_watches(home) or _watches(away)):
 		return
 	_keep_watched(game_key, Scouting.lines_from(result))
+
+## The kept timeline of a human club's match (decision 56), or null.
+func replay(game_key: String) -> MatchTimeline:
+	_watched_lock.lock()
+	var data: Dictionary = replays.get(game_key, {})
+	_watched_lock.unlock()
+	return MatchTimeline.from_dict(data) if not data.is_empty() else null
+
+## Matches can finish on worker threads (P2), so this takes the lock.
+func _keep_replay(game_key: String, sim: MatchSimulation) -> void:
+	var data := sim.timeline.to_dict()
+	_watched_lock.lock()
+	replays[game_key] = data
+	_watched_lock.unlock()
 
 func _keep_watched(game_key: String, lines: Dictionary) -> void:
 	_watched_lock.lock()

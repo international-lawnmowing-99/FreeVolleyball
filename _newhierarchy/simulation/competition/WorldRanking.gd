@@ -31,8 +31,8 @@ const WEIGHT_DIVISOR: float = 8.0
 ## Before 2025: World Championship 45, continental championships 35, annual continental
 ## events 10, the Challenger Cup 20, Olympic qualifiers and the World Cup 35, continental
 ## championship qualifiers 17.5. Olympic qualification keeps 35 (the 2025 table has no line
-## for it). The FIVB counts neither friendlies nor multi-sport games ("continental_cup" here,
-## the Asian and Pan American Games); they keep a weight for now (C6.2 asks).
+## for it). Multi-sport games (the Asian and Pan American Games) and friendlies give no
+## points, as for the FIVB (decision 55); a match of weight 0 changes nothing.
 const MATCH_WEIGHTS := {
 	"olympics": 50.0,
 	"world_championship": 50.0,
@@ -41,8 +41,8 @@ const MATCH_WEIGHTS := {
 	"olympic_qualification": 35.0,
 	"continental_event": 30.0,
 	"zonal_event": 20.0,
-	"continental_cup": 20.0,
-	"friendly": 10.0,
+	"multi_sport": 0.0,
+	"friendly": 0.0,
 }
 ## The least a winner gains and a loser loses.
 const MIN_CHANGE: float = 0.01
@@ -78,7 +78,7 @@ static func expected_result(gap: float) -> float:
 
 ## Applies one result ({"home", "away", "sets": [Vector2i]}) at `kind`'s weight. Returns
 ## the home team's change (the away team's is the negative), or 0 for a result that isn't
-## a finished best-of-five.
+## a finished best-of-five or a match that doesn't count (weight 0).
 func apply(result: Dictionary, kind: String = "friendly") -> float:
 	var totals := Standings.totals_of(result)
 	var key := "%d-%d" % [totals["home_sets"], totals["away_sets"]]
@@ -87,8 +87,11 @@ func apply(result: Dictionary, kind: String = "friendly") -> float:
 		return 0.0
 	var home := str(result["home"])
 	var away := str(result["away"])
+	var weight := float(MATCH_WEIGHTS.get(kind, DEFAULT_WEIGHT))
+	if weight <= 0.0:
+		return 0.0
 	var expected := expected_result(points_of(home) - points_of(away))
-	var change := (RESULT_VALUES[index] - expected) * float(MATCH_WEIGHTS.get(kind, DEFAULT_WEIGHT)) / WEIGHT_DIVISOR
+	var change := (RESULT_VALUES[index] - expected) * weight / WEIGHT_DIVISOR
 	if RESULT_VALUES[index] > 0.0:
 		change = maxf(change, MIN_CHANGE)
 	else:

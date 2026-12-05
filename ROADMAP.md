@@ -169,19 +169,13 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 - **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
   the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
 - **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
-- **C3.2** The Club World Championship (16–21 December) spans a league Sunday: should the entrants'
-  league matches be postponed (as real leagues do), the whole league pause, or the clubs play
-  both? The same goes for the African club championship and late play-offs. And are
-  `CalendarClashes.SPANS`' competition lengths right?
-- **C6.2** The FIVB gives no ranking points for multi-sport games (Asian and Pan American Games)
-  or friendlies; ours weigh them 20 and 10. Drop them to 0 to match, or keep them?
-- **C5.5** The year before an Olympics the Pan American Games start (24 July) while the VNL runs
-  (to early August): do the American VNL members send a second team, skip the Games, or should
-  a date move?
+- **C3.3** The Club World Championship pauses the league (decision 53), but a cup round can fall on
+  its first day, and the South American (February) and African (late April) club championships
+  meet league and play-off days. Pause those too (cup, and the leagues during the continental
+  championships), or let them clash?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
-  variation goes), docs/replay-viewer.md §8 (live layout, how long to keep timelines, replays from
-  older sim versions).
+  variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
 
 ## 7. Open chunks
 
@@ -230,14 +224,12 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | ID | What | Status | Needs |
 | - | - | - | - |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
-| C3.2 | Resolve club-competition clashes that `CalendarClashes` reports: the Club World Championship spans a league Sunday for its entrants (and the African championship the play-offs). Postpone the entrants' matches, pause the league, or play on (section 6). | blocked:user | — |
+| C3.3 | The other clashes `CalendarClashes` reports: cup rounds on the Club World Championship's first day, and the South American and African club championships against league and play-off days (section 6). | blocked:user | — |
 | C5.1 | The other multi-sport games: African, European, Pacific, Arab and Commonwealth Games. | todo | — |
 | C5.2 | Qualification tournaments, such as the continental Olympic qualifiers. | todo | — |
 | C5.3 | The real VNL's weekly pools (one twelve-round stage now). | todo | — |
 | C5.4 | National-team call-ups and rest around the club season; `CalendarClashes`' `national_team` kind checks them. | todo | — |
-| C5.5 | The Pan American Games overlap the VNL the year before an Olympics: send a second team, skip one, or move a date (section 6). | blocked:user | — |
 | C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | partial | targets |
-| C6.2 | The FIVB gives no ranking points for multi-sport games (Asian, Pan American) or friendlies; ours weigh them 20 and 10. Follow the FIVB? (section 6) | blocked:user | — |
 
 **Phase 5: Athlete lifecycle**
 
@@ -277,7 +269,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| P1.1 | A replay storage policy (docs/replay-viewer.md §6). | todo | — |
 | P2 | Performance (spec below). | partial | — |
 | P2b | Native sim core (spec below). | idea | P2 |
 | P3 | Balance passes (spec below). | todo | — |

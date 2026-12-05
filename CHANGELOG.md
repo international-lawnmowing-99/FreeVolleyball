@@ -98,11 +98,14 @@ was done, why, and how it measured at the time.
 | C2 | Competition formats as data | done | 2026-12-02 | Points rules, standings and tie-breakers, fixtures, series, qualification and format presets as data; `CompetitionRunner`. Open: C2.2. |
 | C2.1 | Knockouts keep pools apart | done | 2026-12-05 | After pools, a knockout's first round swaps lower seeds so no pair comes from one pool. |
 | C3 | Domestic season | done | 2026-12-02 → 2026-12-03 | Leagues, cups, play-offs, promotion and relegation, played day by day on SuperLega-style dates (`LiveSeason`), the league keeping off the cup's days. |
-| C3.1 | Calendar clash checks | done | 2026-12-05 | `CalendarClashes` finds clashes between the domestic, club and international calendars; the domestic calendar has none with itself. Open: C3.2, C5.5. |
+| C3.1 | Calendar clash checks | done | 2026-12-05 | `CalendarClashes` finds clashes between the domestic, club and international calendars; the domestic calendar has none with itself. Open: C3.3. |
+| C3.2 | The league pauses for the Club World Championship | done | 2026-12-05 | The championship is drawn at the season's start; nations with a club in it play no league round during it (decision 53). Open: C3.3. |
 | C4 | Continental club competitions | done | 2026-12-03 | Real-world club calendar via `ClubCircuit`: Club World Championship and the CEV, AVC, CSV and CAVB competitions. |
 | C5 | International calendar | done | 2026-12-03 → 2026-12-04 | VNL (18 teams, Final Eight), Olympics, World Championship, continental championships, Asian and Pan American Games on real dates. Open: C5.1–C5.4. |
+| C5.5 | Second teams at the Pan American Games | done | 2026-12-05 | VNL members send their second teams to multi-sport games that overlap the VNL (decision 54). |
 | C6 | Rankings | done | 2026-12-02 → 2026-12-03 | FIVB-style national ranking; club and association coefficients for seeding. Open: C6.1. |
-| C6.1 | Ranking constants checked against the FIVB | partial | 2026-12-05 | Method confirmed; 2026 weights and the winner's 0.01 minimum applied. Open: C6.1 (club coefficients), C6.2. |
+| C6.1 | Ranking constants checked against the FIVB | partial | 2026-12-05 | Method confirmed; 2026 weights and the winner's 0.01 minimum applied. Open: C6.1 (club coefficients). |
+| C6.2 | No ranking points for multi-sport games and friendlies | done | 2026-12-05 | As for the FIVB (decision 55). |
 
 ### Phase 5: Athlete lifecycle
 
@@ -140,6 +143,7 @@ was done, why, and how it measured at the time.
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
 | P1 | Save/load | done | 2026-12-03 → 2026-12-04 | Versioned world saves, career saves with the calendar, mid-match saves, autosave. Open: P1.1. |
+| P1.1 | Replay storage policy | done | 2026-12-05 | The career keeps the human clubs' own match timelines in the save; others are regenerated (decision 56). |
 | P2 | Performance | partial | 2026-12-02 → 2026-12-03 | Background mode, shared snapshots, behaviour cache, parallel rounds and tests: a rally takes about 23 ms in detail, 10 ms in background. |
 | P4.1 | Archive the dead legacy files | done | 2026-12-05 | Seven dead legacy scripts archived and detached from their scenes; two the legacy match still writes wait for R7. |
 | P4.2 | Fill or archive the stub flow stages | done | 2026-12-05 | The seven stub stages and `TeamSeasonPlan` are gone, their TODOs on A2, A3, E1, E2, E3 and E5; `SimulationDirector` only starts the world. |
@@ -811,6 +815,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 
 **Plan as written.** Clash checks between the domestic (`SeasonSchedule`), club (`ClubCircuit`) and international (`InternationalCircuit`) calendars.
 
+### C3.2 · The league pauses for the Club World Championship
+*done · 2026-12-05 · decision 53*
+
+**Summary.** The championship is drawn at the season's start; nations with a club in it play no league round during it (decision 53). Open: C3.3.
+
+**Landed.** `ClubCircuit.draw_club_world()` draws the Club World Championship's host and entrants when the season starts (`CareerLoop._start_season`, from the season just finished, as before) and keeps them in `drawn` (saved) until `play_competition()` plays it on its day with the same clubs. `LiveSeason.paused` (nation -> first and last days, saved with the season) holds its span (16–21 December, `CalendarClashes.span_of`) for each nation with a club in it, and `SeasonSchedule.skip_pauses()` moves a league or play-off slot that falls in a pause to the next slot after it; `SeasonSchedule.date_results()` and `CalendarClashes.domestic_matches()` take the same pauses, and `tools/calendar/clash_report.gd` applies them. The host is now drawn in October instead of December, so the career's random sequence moved (deterministic as before). On the default world the clash report now finds none; on the full-scale subset the Club World Championship's league clashes are gone and 20 remain: cup rounds on its first day (16 December) and the South American and African club championships against league and play-off days (C3.3, a question). Tests: `tests/calendar/calendar_clashes_test.gd` (the pause, the early draw played as drawn, the save).
+
+**Plan as written.** Resolve club-competition clashes that `CalendarClashes` reports: the Club World Championship spans a league Sunday for its entrants. Postpone the entrants' matches, pause the league, or play on (the user chose to pause the league of a nation with a club in it).
+
 ### C4 · Continental club competitions
 *done · 2026-12-03*
 
@@ -839,6 +852,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 
 - **Multi-sport games**: African, Asian, European, Pan American, Pacific, Arab and Commonwealth Games, and the Pan-Am event in August with 6–14 teams.
 
+### C5.5 · Second teams at the Pan American Games
+*done · 2026-12-05 · decision 54*
+
+**Summary.** VNL members send their second teams to multi-sport games that overlap the VNL (decision 54).
+
+**Landed.** `InternationalCircuit.play_competition()` checks each multi-sport games against the year's VNL (`CalendarClashes.span_of`): when they overlap (the Pan American Games from 24 July against the VNL to early August, the year before an Olympics), each VNL member enters as "<nation>/B" (`SECOND_TEAM_SUFFIX`) with `second_team()`: chosen like the national team (`WorldGenerator.select_national_team`) from the nation's players outside the national squad, best first, or the national team itself if there aren't six. The Asian Games (late September) don't overlap and keep national teams. `quick_play()` builds second teams on first use (locked, since round robins may play on threads), and the history keeps the "/B" ids, so the clash report no longer sees the VNL members in both; the Competitions page shows them as "BRA B". Tests: `tests/competition/international_circuit_test.gd`.
+
+**Plan as written.** The Pan American Games overlap the VNL the year before an Olympics: send a second team, skip one, or move a date (the user chose a second team).
+
 ### C6 · Rankings
 *done · 2026-12-02 → 2026-12-03*
 
@@ -856,6 +878,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 **Landed.** Checked `WorldRanking` against the FIVB's "World Ranking: how it works" and "Volleyball World Ranking Examples", Szczecinski and Roatis's analysis of the FIVB ranking (arXiv 2408.01603, 2024) and Wikipedia's "FIVB Senior World Rankings" (citing the FIVB Board decisions of 13 April 2025 and 27 February 2026). Confirmed: Δ = 8 × gap / 1000, cut-points ±1.06, ±0.394 and 0, result values ±2, ±1.5, ±1, points = (result − expected) × weight / 8, zero-sum. Changed: the weights to those in force from 2026 (World Championship 45 → 50, continental championships 35 → 40; new `continental_event` 30 and `zonal_event` 20 for later competitions; the unused `world_cup` and `world_championship_qualification` gone), and a winner never loses points: when the formula would, the winner gains 0.01 and the loser loses 0.01 (`MIN_CHANGE`). **Not done:** the club coefficients are still first guesses (no published target to check them against), and the FIVB counts neither friendlies nor multi-sport games, which still carry weights here (C6.2). Tests: `tests/competition/world_ranking_test.gd`.
 
 **Plan as written.** Check the ranking constants against the current FIVB document; tune the club-coefficient points (first guesses).
+
+### C6.2 · No ranking points for multi-sport games and friendlies
+*done · 2026-12-05 · decision 55*
+
+**Summary.** As for the FIVB (decision 55).
+
+**Landed.** `WorldRanking.MATCH_WEIGHTS` gives `multi_sport` (the Asian and Pan American Games, which `InternationalCircuit` now enters under that kind instead of `continental_cup`) and `friendly` a weight of 0, and `apply()` leaves the points alone for a match of weight 0 (the winner's 0.01 minimum doesn't apply to a match that doesn't count). Tests: `tests/competition/world_ranking_test.gd`, `tests/competition/international_circuit_test.gd`.
+
+**Plan as written.** The FIVB gives no ranking points for multi-sport games (Asian, Pan American) or friendlies; ours weighed them 20 and 10. Follow the FIVB? (The user chose to.)
 
 ## Phase 5: Athlete lifecycle
 
@@ -1031,6 +1062,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 **Landed.** World save done, 2026-12-03. `simulation/model/WorldSave.gd` builds a `WorldSaveData` (`save/WorldSaveData.gd`, versioned, with `migrate()`): athletes and teams are Resources saved once each and shared wherever they are used (squads, national teams, free agents, the retired); everything else is plain data naming them by athlete id or team index: generation settings, clubs, league tiers with their formats, national teams, the international and club circuits, sponsors, and the hidden per-save values. `save_to()` / `load_from()` write and read binary `.res` under `user://`, so floats are exact; a loaded team's strategy is relinked to its team. A test saves a world that has played an international year and a club year, loads it, and checks that a domestic season and a year end come out the same as from the world that never saved; a second round trip changes nothing. The default world (8,600 athletes) saves in 0.7 s and loads in 0.5 s, 6.9 MB (`tools/world/save_world.gd`). Since 2026-12-04 a team playing an unchanged built-in system (5-1, 6-2, 4-2) is saved as the system's id and rebuilt on loading (`WorldSave.write`): the default world's save went from 7.8 MB to 6.2 MB; the rest is mostly the athletes and each team's strategy. A career saves its calendar with the world (G2's `CareerLoop.save_to()`). **Mid-match saves, 2026-12-04:** a career saved during a live match day keeps the match as its key, the rally reached, the assisted slots and the manager's command journal (`CareerLoop.match_snapshot`, in the career's save as `live_match`; seed and journal rebuild it, N0); a loaded save rebuilds it rally for rally (`resume_match_day`, the same timeline hash) and the hub reopens the Live tab there; the hub's Save no longer finishes the match first. A match waiting on an in-rally decision (M7b) isn't kept (nothing in the career asks one yet). The hub's switch to a new tab is now also made deferred, since a tab added that frame wasn't selectable (the Live tab had stayed behind Home). Tests: `tests/world/mid_match_save_test.gd`. Autosave is in too (G0's settings, 2026-12-04). **Not done:** a replay storage policy. Tests: `tests/world/world_save_test.gd`.
 
 **Plan as written.** Serialize the whole world: athletes, team strategies, stadiums, the date, and standings in every competition. Use IDs instead of object references, versioned migrations, and a replay storage policy (keep only the user's matches?). Saving mid-match should store a `MatchSimulation` snapshot (seed, timeline so far, rotations, states), which the sim/replay split makes small. Add autosave. *Done:* save, load, advance a season, and the result matches a run that never saved. **Multiplayer seam (multiplayer seam 8):** a save loads headless with no UI state.
+
+### P1.1 · Replay storage policy
+*done · 2026-12-05 · decision 56*
+
+**Summary.** The career keeps the human clubs' own match timelines in the save; others are regenerated (decision 56).
+
+**Landed.** `CareerLoop.replays` (game key -> `MatchTimeline.to_dict()`, saved with the career) gets the timeline of every match a human club plays in detail: a match day (`finish_match_day`) and a match the play policy plays in detail without holding (`_on_played`, locked since rounds may play on threads). `CareerLoop.replay(key)` gives it back. Nothing else is kept: per docs/replay-viewer.md §6, any other match is replayed from its seed and inputs when wanted; that replaying is the replay viewer's (R8 on), and so is a screen to open a kept replay. Tests: `tests/world/career_loop_test.gd` (a match day's replay is kept, only the human club's, and survives the save).
+
+**Plan as written.** A replay storage policy (docs/replay-viewer.md §6). The user chose: keep the human managers' own matches' timelines; regenerate the rest.
 
 ### P2 · Performance
 *partial (what is left is in ROADMAP.md) · 2026-12-02 → 2026-12-03*
