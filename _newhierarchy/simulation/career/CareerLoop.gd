@@ -103,6 +103,7 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 ## Plain data for a save (P1): the calendar with every event still to come, the inbox,
 ## what has been revealed, and the loop's own random state.
 func to_dict() -> Dictionary:
+	_join_presimulation(true)
 	return {"calendar": calendar.to_dict(), "inbox": inbox.duplicate(true), "human_clubs": human_clubs.duplicate(),
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues, "hold_match_days": hold_match_days,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "season": season.to_dict(),
@@ -211,6 +212,8 @@ var honours: Array[Dictionary] = []
 ## A command from the hub's screens: {"type": "tactics", "club": id, "values": {…}}.
 ## Returns "" when applied, else why not. UI code never changes the world itself.
 func submit(command: Dictionary) -> String:
+	# P2: anything the manager does may change a squad, so what was played ahead goes.
+	_join_presimulation(false)
 	match str(command.get("type", "")):
 		"tactics":
 			var club_id := str(command.get("club", ""))
@@ -486,6 +489,7 @@ func current_day() -> int:
 ## Advances to the next stop and returns the news that came in on the way. A match day
 ## waiting to be played (G5) is played first, without watching.
 func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
+	_join_presimulation(true)
 	var before := inbox.size()
 	if job_offers_required:
 		# E6: a sacked manager takes a new job before the world goes on.
@@ -526,6 +530,16 @@ func play_match_day(record: bool = true) -> MatchSimulation:
 		var data := match_day()
 		season.complete_awaiting(_play_for(season_year).call(data["home"], data["away"], data["key"]))
 		return null
+	_join_presimulation(true)
+	var data := match_day()
+	if not record and str(_presim_own.get("key", "")) == str(data["key"]):
+		# P2: played ahead, exactly as below (the same seed, set-up and assistant).
+		var ahead: MatchSimulation = _presim_own["sim"]
+		_presim_own = {}
+		live_match = ahead
+		_live_key = str(data["key"])
+		finish_match_day(ahead)
+		return ahead
 	var sim := begin_match_day(false)
 	sim.record_detail = record
 	sim.play_match()
@@ -541,7 +555,16 @@ func begin_match_day(watching: bool = true) -> MatchSimulation:
 	var data := match_day()
 	if data.is_empty() or not detailed_human_leagues:
 		return null
+	_join_presimulation(true)
+	_presim_own = {}
 	var sim := _match_day_sim(data, watching)
+	_apply_first_servers(sim, data)
+	live_match = sim
+	_live_key = str(data["key"])
+	return sim
+
+## The manager's chosen first server for each side, as a lineup command (G5).
+func _apply_first_servers(sim: MatchSimulation, data: Dictionary) -> void:
 	for slot in ["a", "b"]:
 		var club_id := str(data["home"] if slot == "a" else data["away"])
 		var server := str(first_servers.get(club_id, ""))
@@ -555,9 +578,6 @@ func begin_match_day(watching: bool = true) -> MatchSimulation:
 			for athlete in TeamMatchData.rotated(six, offset):
 				keys.append(MatchStatsRecorder.athlete_key(athlete))
 			sim.submit_command(MatchCommand.set_lineup(slot, keys, "manager's rotation"))
-	live_match = sim
-	_live_key = str(data["key"])
-	return sim
 
 ## The match day's MatchSimulation before any command: its seed comes from the career and
 ## the match's key, so it is the same match every time it is made.
@@ -1363,3 +1383,91 @@ func _loan_end_news(ended: Dictionary) -> void:
 					_name(str(loan["parent"])), Economy.money(float(loan["option"]))] if what == "bought" \
 					else "%s's loan at %s is over: back to %s." % [athlete_name, _name(str(loan["borrower"])), _name(str(loan["parent"]))]
 				_news("squad", line, {"club": club_id, "athlete": str(loan["athlete"])})
+
+# --- P2 (decision 63): playing ahead while the manager reads ------------------------------
+
+## How many round slots of each competition are played ahead.
+const PRESIM_SLOTS := 2
+## Games are played ahead a processor's worth at a time, checking between them whether to
+## stop, so a command waits for at most one match.
+
+var _presim_thread: Thread
+var _presim_stop := false
+## game key -> sets, filled by the thread; handed to the season when it is joined.
+var _presim_results: Dictionary = {}
+## The human club's match day played ahead (as play_match_day(false) would): {"key", "sim"}.
+var _presim_own: Dictionary = {}
+
+## Starts playing ahead on a background thread, while the manager reads the hub: the human
+## club's waiting match (as the assistant would coach it) and the next PRESIM_SLOTS round
+## slots of every competition whose teams are certain. Each match keeps its own seed and
+## plays on its own copies of the athletes, so the results are the ones the days would give
+## (docs/technical-notes.md §1). The next continue, match day or save waits for the thread
+## (it stops after the games in hand) and uses what it played; any command throws it all
+## away, since a command can change a squad. Does nothing while a match is being played.
+func presimulate() -> void:
+	if _presim_thread != null or season == null or live_match != null or job_offers_required:
+		return
+	var own: Dictionary = {}
+	var data := match_day()
+	if not data.is_empty() and detailed_human_leagues and not _presim_own.has("sim"):
+		own = data.duplicate()
+	var games: Array = season.upcoming_games(PRESIM_SLOTS)
+	if own.is_empty() and games.is_empty():
+		return
+	var play := season.play
+	_presim_stop = false
+	_presim_thread = Thread.new()
+	_presim_thread.start(_presimulate.bind(own, games, play))
+
+func is_presimulating() -> bool:
+	return _presim_thread != null and _presim_thread.is_alive()
+
+func _presimulate(own: Dictionary, games: Array, play: Callable) -> void:
+	# The human's match (the longest single job) goes with the first games, so every core
+	# is busy from the start; then the games a processor's worth at a time.
+	var jobs: Array = ([own] if not own.is_empty() else []) + games
+	var index := 0
+	var chunk_size := maxi(OS.get_processor_count(), 2)
+	while index < jobs.size() and not _presim_stop:
+		var chunk: Array = jobs.slice(index, index + chunk_size)
+		var results: Array = []
+		results.resize(chunk.size())
+		var task := func(i: int) -> void:
+			var job = chunk[i]
+			if job is Dictionary:
+				var sim := _match_day_sim(job, false)
+				_apply_first_servers(sim, job)
+				sim.record_detail = false
+				sim.play_match()
+				results[i] = sim
+			else:
+				results[i] = play.call(job[0], job[1], job[2])
+		var group := WorkerThreadPool.add_group_task(task, chunk.size(), -1, true, "pre-simulation")
+		WorkerThreadPool.wait_for_group_task_completion(group)
+		for i in range(chunk.size()):
+			if chunk[i] is Dictionary:
+				_presim_own = {"key": str(chunk[i]["key"]), "sim": results[i]}
+			else:
+				_presim_results[chunk[i][2]] = results[i]
+		index += chunk_size
+
+## Stops playing ahead and keeps what was played (the hub, when it closes).
+func stop_presimulation() -> void:
+	_join_presimulation(true)
+
+## Waits for the thread (asking it to stop after the games in hand). `keep` hands what it
+## played to the season; otherwise everything played ahead is thrown away.
+func _join_presimulation(keep: bool) -> void:
+	if _presim_thread != null:
+		_presim_stop = true
+		_presim_thread.wait_to_finish()
+		_presim_thread = null
+	if keep:
+		if season != null:
+			season.presimulated.merge(_presim_results, true)
+	else:
+		_presim_own = {}
+		if season != null:
+			season.presimulated.clear()
+	_presim_results = {}

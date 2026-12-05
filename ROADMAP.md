@@ -149,7 +149,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **P2** A match day within 1 s (decision 63): background pre-simulation and the rest of the speed work.
+1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: a cheaper detailed match.
 2. **E5** Season goals; star-minded clubs only slightly stronger (ask, section 6).
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
@@ -452,9 +452,10 @@ something opponents erode:
 - **Done when:** to agree.
 
 #### P2 · Performance
-`partial` · landed: two passes (CHANGELOG P2)
-- **Left:** a time budget per in-game day; background pre-simulation (docs/technical-notes.md §1);
-  the movement planner's dictionaries (about a third of a background rally); caching role
+`partial` · landed: two passes; playing ahead while the manager reads (CHANGELOG P2)
+- **Left:** the budget holds only once the manager has spent about 2 s on the hub (on 2 cores), since a
+  week's work is about 7 s of one core's time, mostly the human league's detailed matches. Make that work
+  cheaper: the movement planner's dictionaries (about a third of a background rally); caching role
   resolution across rallies (needs invalidation on rotation, substitution and tactic changes); the
   condition tracker writing ratings before each rally. Then decide on P2b.
 - **Done when** (decision 63): "continue" through a match day takes at most 1 s on a default-size

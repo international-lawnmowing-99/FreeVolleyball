@@ -187,6 +187,9 @@ func _on_match(event: Dictionary, _calendar_arg: Calendar) -> void:
 		awaiting.append(data)
 		return
 	var key := str(data["key"])
+	if presimulated.has(key):
+		_prefetched[key] = presimulated[key]
+		presimulated.erase(key)
 	if parallel and not _prefetched.has(key):
 		_prefetch_slot(str(data["competition"]))
 	var sets: Array = _prefetched[key] if _prefetched.has(key) else play.call(data["home"], data["away"], key)
@@ -211,12 +214,46 @@ func _prefetch_slot(competition_id: String) -> void:
 	for fixture in running.next_fixtures():
 		if hold_human_matches and (human_clubs.has(fixture["home"]) or human_clubs.has(fixture["away"])):
 			continue
+		if presimulated.has(fixture["key"]):
+			_prefetched[fixture["key"]] = presimulated[fixture["key"]]
+			presimulated.erase(fixture["key"])
+			continue
 		games.append([fixture["home"], fixture["away"], fixture["key"]])
 	if games.size() < 2:
 		return
 	var ahead := CompetitionRunner.prefetched(play, games)
 	for game in games:
 		_prefetched[game[2]] = ahead.call(game[0], game[1], game[2])
+
+## P2 (decision 63): results played ahead of their day on a background thread (CareerLoop's
+## pre-simulation), game key -> sets. A match's result depends only on its key (its seed)
+## and the two squads, so a result played early is the one the day would give, as long as
+## nothing changed the squads since: the career clears this whenever a command could have.
+## Not saved: a loaded career plays them again.
+var presimulated: Dictionary = {}
+
+## The matches worth playing ahead: those of the next `slots` round slots of every
+## competition whose teams are certain (CompetitionProgress.upcoming), without the human
+## clubs' and those already played ahead. [[home, away, key], …], soonest slots first.
+func upcoming_games(slots: int) -> Array:
+	var by_slot: Array = []
+	for id in progress:
+		var running: CompetitionProgress = progress[id]
+		var seen: Array = []
+		for fixture in running.upcoming(slots):
+			if human_clubs.has(fixture["home"]) or human_clubs.has(fixture["away"]) or presimulated.has(fixture["key"]) \
+					or _prefetched.has(fixture["key"]):
+				continue
+			var slot := SeasonSchedule.slot_key(fixture)
+			if not seen.has(slot):
+				seen.append(slot)
+			while by_slot.size() <= seen.find(slot):
+				by_slot.append([])
+			by_slot[seen.find(slot)].append([fixture["home"], fixture["away"], fixture["key"]])
+	var games: Array = []
+	for slot_games in by_slot:
+		games.append_array(slot_games)
+	return games
 
 ## G5: when true, a human club's match isn't played when its day comes but waits in
 ## `awaiting` for the match day screen, which plays it (watched or not) and hands the result

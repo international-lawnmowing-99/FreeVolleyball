@@ -132,6 +132,11 @@ godot --headless -s res://_newhierarchy/tests/run_all.gd -- --serial match
 # time seeded matches in detail and in background mode, before and after a speed change (P2)
 godot --headless -s res://_newhierarchy/tools/perf/bench_match.gd
 
+# how long "continue" takes through each stop of a default-world career (P2, budget 1 s a match
+# day), straight through or after the manager reads for a while (the career plays ahead meanwhile)
+godot --headless -s res://_newhierarchy/tools/perf/match_day_time.gd -- --stops=10
+godot --headless -s res://_newhierarchy/tools/perf/match_day_time.gd -- --stops=10 --reading=2000
+
 # M10 calibration report: seeded matches by strength gap (~110 s; report only, nothing fails)
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd
 # bigger run (60 matches per gap, ~10 min), or pick matches/gaps/seed
