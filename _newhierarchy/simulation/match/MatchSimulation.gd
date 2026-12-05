@@ -65,6 +65,8 @@ var stuffed_rallies: Dictionary = {}
 var _stuffs_counted: Dictionary = {}
 ## Commands applied at the decision point before the rally being played.
 var last_decision_events: Array[Dictionary] = []
+## Technical timeouts taken, "set|score" -> true (F8.1).
+var _technical_timeouts_taken: Dictionary = {}
 
 ## Misconduct and delays (P6, rules 16 and 21). Their rolls use their own generator,
 ## seeded from the match's, so the rallies of a seeded match are the same whether or not
@@ -474,6 +476,7 @@ func _run_decision_point() -> void:
 		for slot in _decision_order():
 			_apply_pending(slot)
 	else:
+		_check_technical_timeout()
 		for slot in _decision_order():
 			if _coached_by_ai(slot):
 				command_queue.pending.append_array(point_break_stage.decide_commands(self, slot))
@@ -481,6 +484,24 @@ func _run_decision_point() -> void:
 	_check_misconduct()
 	_run_libero_replacements()
 	timeline_recorder.record_decisions(self, last_decision_events)
+
+## A technical timeout (F8.1): when the leading team has just reached one of the profile's
+## `technical_timeouts_at` scores, outside the deciding set, both teams rest for
+## `technical_timeout_seconds` before the next rally. Neither team called it, so it has no
+## hidden timeout effect (M7c). Each is taken once a set, even if a penalty point jumps past
+## the score in the same break (it is taken at the next decision point instead).
+func _check_technical_timeout() -> void:
+	if rules.technical_timeouts_at.is_empty() or rules.is_deciding_set(current_set_number()):
+		return
+	var leading := maxi(int(score.points[team_a]), int(score.points[team_b]))
+	for at in rules.technical_timeouts_at:
+		var key := "%d|%d" % [current_set_number(), at]
+		if leading >= at and not _technical_timeouts_taken.has(key):
+			_technical_timeouts_taken[key] = true
+			condition_tracker.rest_everyone(rules.technical_timeout_seconds)
+			last_decision_events.append({"type": "technical_timeout", "set": current_set_number(), "at": at,
+				"before_rally": rally_number + 1, "score": [int(score.points[team_a]), int(score.points[team_b])],
+				"applied": true})
 
 ## A team is incomplete (M7d, rules 6.4.3 and 7.3.1): it loses the set, or the match
 ## when it can't field six eligible players for the next set either. A team that can't
@@ -688,7 +709,7 @@ func _on_timeout(slot: String) -> void:
 	var margin := points_for_slot(slot) - points_for_slot(opponent)
 	_timeout_effect_by_slot[slot] = float(_timeout_effect_by_slot.get(slot, 0.0)) \
 		+ timeout_effect.rally_effect(run, margin)
-	condition_tracker.rest_everyone(MatchConditionTracker.TIMEOUT_SECONDS)
+	condition_tracker.rest_everyone(rules.timeout_seconds)
 
 ## Plays the rally. After a timeout with a non-zero hidden effect, the favoured
 ## team's chance to win is lifted by that effect: with probability
@@ -735,7 +756,7 @@ func _run_set_break() -> void:
 	for slot in ["a", "b"]:
 		_record_libero_event(LiberoReplacement.withdraw(match_data_for_slot(slot), rally_number + 1))
 	if current_set_number() > 1:
-		condition_tracker.rest_everyone(MatchConditionTracker.SET_BREAK_SECONDS)
+		condition_tracker.rest_everyone(rules.set_interval_seconds)
 	var set_types := [MatchCommand.Type.SET_LINEUP, MatchCommand.Type.TACTIC_CHANGE]
 	for slot in _decision_order():
 		var match_data := match_data_for_slot(slot)

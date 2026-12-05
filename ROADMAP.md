@@ -189,7 +189,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| F8.1 | Read the rest of `RulesProfile`: court dimensions (`CourtGeometry` from the profile; `validate()` rejects a non-standard court until then), timeout length, technical timeouts, the set interval. The warm-up is P8. | todo | — |
+| F8.1 | Court dimensions from `RulesProfile`: `CourtGeometry` per match instead of static (`validate()` rejects a non-standard court until then). Timeouts, technical timeouts and the set interval are read already. The warm-up is P8. | partial | — |
 
 **Phase 1: Match engine**
 

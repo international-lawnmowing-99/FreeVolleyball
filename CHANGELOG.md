@@ -32,6 +32,7 @@ was done, why, and how it measured at the time.
 | F6 | Determinism test | done | 2026-11-30 | Same seed and inputs give identical results and replay hashes (`tests/match/determinism_test.gd`). |
 | F7 | Write down conventions | done | 2026-11-30 | `AGENTS.md` (imported by `CLAUDE.md`): sim rules, coordinates, units, style, how to run things. |
 | F8 | Gender setting and competition rules | done | 2026-12-02 | `RulesProfile` (net, squad, substitutions, timeouts, match format) chosen by world gender and competition. Open: F8.1. |
+| F8.1 | The rest of `RulesProfile` | partial | 2026-12-05 | Timeouts, technical timeouts and the set interval come from the profile (clock and rest); court dimensions are still fixed. Open: F8.1. |
 | F9 | One source of court geometry | done | 2026-11-30 | `CourtGeometry` with real 9 m halves is the one source of court dimensions; symmetry test. |
 
 ### Phase 1: Match engine
@@ -297,6 +298,15 @@ git rm --cached save_test.tres Scenes.zip Scripts.zip _newhierarchy.zip _newhier
 - **Times:** the interval between sets (3 min, rule 18.1) and the warm-up (6 or 10 min, rule 7.2; see P8).
 
 Points for a result and tie-breakers stay in the competition format (C2). *Done:* a women's match uses 2.24 m, and a test plays a best-of-3 match from a non-default profile with more substitutions and a 14-player squad.
+
+### F8.1 · Read the rest of `RulesProfile`
+*partial (what is left is in ROADMAP.md) · 2026-12-05*
+
+**Summary.** Timeouts, technical timeouts and the set interval come from the profile (clock and rest); court dimensions are still fixed. Open: F8.1.
+
+**Landed.** The timeline's clock already read `timeout_seconds` and `set_interval_seconds`; the players' rest didn't: `MatchConditionTracker` had its own `TIMEOUT_SECONDS` (30) and `SET_BREAK_SECONDS` (180), now gone, and a timeout and a set break rest everyone for the profile's times (the same numbers by default, so seeded matches are unchanged). Technical timeouts (`technical_timeouts_at`, empty in the FIVB profiles): at the decision point after the leading team reaches a listed score, outside the deciding set, both teams rest for the new `technical_timeout_seconds` (60, as when the FIVB had them), once a set at each score; it is a `technical_timeout` timeline event with its length on the clock, the text printer names it, and since neither team called it there is no hidden timeout effect (M7c). `validate()` refuses negative times and a technical timeout at a score below 1. **Not done:** court dimensions from the profile (`CourtGeometry` is still static and `validate()` still refuses a non-standard court). Tests: `tests/match/technical_timeout_test.gd`.
+
+**Plan as written.** Read the rest of `RulesProfile`: court dimensions (`CourtGeometry` from the profile; `validate()` rejects a non-standard court until then), timeout length, technical timeouts, the set interval. The warm-up is P8.
 
 ### F9 · One source of court geometry
 *done · 2026-11-30*

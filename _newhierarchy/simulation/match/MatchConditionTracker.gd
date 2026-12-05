@@ -19,9 +19,8 @@ const TOUCH_FIELDS: Array[StringName] = [&"reception", &"set", &"dump", &"speed"
 ## Ratings pressure and momentum act on (skills, not physical sizes).
 const SKILL_FIELDS: Array[StringName] = [&"serve", &"reception", &"set", &"dump", &"spike", &"block"]
 
-## Rest per event, in seconds.
-const SET_BREAK_SECONDS := 180.0
-const TIMEOUT_SECONDS := 30.0
+## Rest during timeouts and set breaks lasts as long as the match's RulesProfile says
+## (timeout_seconds, technical_timeout_seconds, set_interval_seconds; F8.1).
 ## A rally plus the time between rallies, rested by players on the bench.
 const BENCH_SECONDS_PER_RALLY := 35.0
 
