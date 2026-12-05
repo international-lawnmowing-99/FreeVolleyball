@@ -79,8 +79,6 @@ func ConfirmTeams():
 	score.teamANameText.text = teamA.data.team_name
 	score.teamBNameText.text = teamB.data.team_name
 
-	$UI/sillydebug.StartDebug(teamA)
-
 	for athlete:Athlete in teamA.courtPlayerNodes:
 		if athlete.stats.rotation_position == 1:
 			teamA.originalRotation1Player = athlete

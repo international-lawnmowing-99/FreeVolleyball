@@ -1,6 +1,6 @@
 # FreeVolleyball — Legacy code inventory
 
-Written 2026-12-01 from the function headers, comments and the parts of each file the roadmap needed (not every line of the 11.6k). Line counts are for each file. Chunk IDs show who owns the decision; decisions are in docs/decisions.md. Updated 2026-12-05: rows whose chunk was "now" are chunk P4.1 in ROADMAP.md (none had been archived yet).
+Written 2026-12-01 from the function headers, comments and the parts of each file the roadmap needed (not every line of the 11.6k). Line counts are for each file. Chunk IDs show who owns the decision; decisions are in docs/decisions.md. Updated 2026-12-05: rows whose chunk was "now" became chunk P4.1, which archived them the same day except two resources the legacy match still writes (now R7).
 
 Decision key: **Port** (rewrite the logic in `_newhierarchy`, then archive the legacy file), **Reference** (read for rules and numbers, write fresh code), **Keep** (reuse as presentation or assets when the R-chunks start), **Replace** (superseded by a named chunk; archive it when that chunk lands), **Archive** (dead, debug or stub: move it to `_archive/` now, see AGENTS.md), **Done** (already handled). Nothing is deleted outright (decision 23).
 
@@ -54,7 +54,7 @@ Setting rules in `TeamSet.gd`, for decisions 20 and 40 (all handled since, in M3
 | `Scripts/MatchScene/PseudoTeam.gd` | 131 | A UI helper: copies a `TeamNode` so the block, libero and receive option panels can preview a future rotation without changing the match. Superseded by `RolePreviewResolver`. Its one rule, that the libero replaces the back-row middle and comes off before rotating to the front, belongs in M6 | Archive with those panels | M6, R6 |
 | `Scripts/MatchScene/MatchManager.gd` | 396 | Match and set flow, point and set events, fifth-set swap | Replace. The 8-point side swap already lives in `RallyState` | R7 |
 | `Scenes/MatchScene/MatchUI/TeamLineUpsUI.gd`, `TeamSubstitutionUI.gd`, `LiberoOptionsPanel.gd`, `LiberoOptionsNameCard.gd` | 212, 200, 258, 20 | Captain, libero and substitution UI and their rules | Keep the UI for R6; move the rules into `TeamSetLedger` | M6, R6 |
-| `Scripts/SubstitutionInfo.gd`, `Scripts/Stats/AthleteMatchPassingStats.gd` | 6, 11 | Empty resources | Archive (M9 has `PlayerMatchStats`) | P4.1 |
+| `Scripts/SubstitutionInfo.gd`, `Scripts/Stats/AthleteMatchPassingStats.gd` | 6, 11 | Small resources the legacy match still writes (`MatchManager` sets `startingRotationPosition`; `AthletePassState` counts passes); nothing reads them | Archive with the legacy match states (M9 has `PlayerMatchStats`); P4.1 found them still referenced | R7 |
 
 ## 5. Score, logging and the current dependency
 
@@ -63,7 +63,7 @@ Setting rules in `TeamSet.gd`, for decisions 20 and 40 (all handled since, in M3
 | `Scenes/Score.gd` | 85 | Set and match score, fifth set, winner, `serialise` | **Done**: moved to `simulation/match/Score.gd` with a rules test (decision 17) | — |
 | `Scenes/MatchScene/MatchUI/Console.gd`, `ConsoleLine.gd` (+ `Console.tscn`) | 31, 12 | Autoload log panel used by most legacy scripts | Replace. The sim logs through `SimulationEventLog`; the panel comes back as a presentation view | R6 |
 | `Scripts/World/Enums.gd` (autoload) | 47 | Legacy enums | Archive once the legacy UI moves to `SimEnums` (follows F5) | F5 follow-up |
-| `Scripts/GlobalVariables.gd` | 4 | Stub, not an autoload | Archive | P4.1 |
+| `Scripts/GlobalVariables.gd` | 4 | Stub, not an autoload | Archived 2026-12-05 | P4.1 |
 
 ## 6. Athletes and world data (F4, W1, C1, C2, C6, P1)
 
@@ -78,7 +78,7 @@ Setting rules in `TeamSet.gd`, for decisions 20 and 40 (all handled since, in M3
 | `Scripts/Tournament.gd` | 91 | Round robin with a bye, home teams, past winners, ranking seeding | Reference for the round-robin logic; Replace the resource type | C2 |
 | `Scripts/ScheduledMatch.gd` | 21 | Scheduled match resource | Replace | C1 |
 | `Scripts/SavedCareer.gd` | 27 | Saves a `GameWorld` resource to `user://save_test.tres` | Replace with an ID-based, versioned format | P1 |
-| `Scripts/Logs/MatchLog.gd` | 3 | Empty resource | Archive | P4.1 |
+| `Scripts/Logs/MatchLog.gd` | 3 | Empty resource | Archived 2026-12-05 | P4.1 |
 
 ## 7. Menus, career and calendar UI
 
@@ -103,7 +103,7 @@ Setting rules in `TeamSet.gd`, for decisions 20 and 40 (all handled since, in M3
 | `Scenes/MatchScene/MatchUI/TeamTacticsUI.gd`, `ServeOptionsUI.gd`, `ReceiveOptionsUI.gd`, `BlockOptionsUI.gd`, `BlockingIndividualUI.gd` | 82, 33, 183, 72, 73 | Tactic editors for serve, receive, set, attack and block | Keep for R6 and G4; each edit becomes a `MatchCommand` (M7) | R6, G4 |
 | `Scenes/MatchScene/MatchUI/MatchUI.gd`, `NameCard.gd`, `OnCourtPlayerUI.gd`, `TirednessBar.gd`, `CourtRepresentationUI.gd`, `ReceiverRepresentationUI.gd`, `TeamInfoUI.gd`, `Scenes/ScoreUI.gd` | 33, 90, 24, 17, 38, 36, 51, 111 | On-court and bench cards, freshness bar, 2D court and scoreboard | Keep; `CourtRepresentationUI` is a reference for R2 | R2, R6, M8 |
 | `Scenes/MatchScene/MatchUI/DodgyTossUI.gd` | 160 | Coin toss and the serve, receive and side choices | Keep; the toss becomes a timeline event (R1) | R1, R6 |
-| `Scenes/MatchScene/FrameStepper.gd`, `MatchUI/AthleteTacticsPickerUI.gd` (empty), `MatchUI/InteractWithOnCourtPlayerButton.gd`, `Scenes/sillydebug.gd`, `Scripts/AthleteDebugTextHolder.gd` | 36, 1, 6, 13, 28 | Debug and helper scripts | Archive | P4.1 |
+| `Scenes/MatchScene/FrameStepper.gd`, `MatchUI/AthleteTacticsPickerUI.gd` (empty), `MatchUI/InteractWithOnCourtPlayerButton.gd`, `Scenes/sillydebug.gd`, `Scripts/AthleteDebugTextHolder.gd` | 36, 1, 6, 13, 28 | Debug and helper scripts | Archived 2026-12-05. The scenes lost the frame stepper, the state label and the 3D name labels; the Interact button's toggle moved into `OnCourtPlayerUI.gd` | P4.1 |
 
 ## 9. 3D match and presentation (R4, R5)
 
