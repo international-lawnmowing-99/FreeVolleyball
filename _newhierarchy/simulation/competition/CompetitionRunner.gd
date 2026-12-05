@@ -26,7 +26,9 @@ static func run(format: CompetitionFormat, teams: Array, play: Callable) -> Dict
 			"pools":
 				output = _pools(format, stage, stage_index, participants, play)
 			"knockout":
-				output = _knockout(stage, stage_index, participants, play)
+				# After pools, the first round keeps teams from the same pool apart (C2.1).
+				var pool_of := _pool_of(stages.back()) if not stages.is_empty() else {}
+				output = _knockout(stage, stage_index, participants, play, pool_of)
 			_:
 				push_error("CompetitionRunner: unknown stage type '%s'" % str(stage.get("type", "")))
 				return {}
@@ -161,9 +163,11 @@ static func _pools(format: CompetitionFormat, stage: Dictionary, stage_index: in
 	return {"type": "pools", "results": results, "tables": tables, "pools": pools,
 		"ranking": through + eliminated, "through": through, "eliminated": eliminated}
 
-static func _knockout(stage: Dictionary, stage_index: int, teams: Array, play: Callable) -> Dictionary:
+static func _knockout(stage: Dictionary, stage_index: int, teams: Array, play: Callable,
+		pool_of: Dictionary = {}) -> Dictionary:
 	var results: Array = []
-	var pairs := Fixtures.knockout_first_round(teams)
+	var pairs := Fixtures.knockout_first_round_apart(teams, pool_of) if not pool_of.is_empty() \
+		else Fixtures.knockout_first_round(teams)
 	var round_number := 0
 	var semi_losers: Array = []
 	var losers_by_round: Array = []  # each round's losers, in seeding order
@@ -212,6 +216,17 @@ static func _knockout(stage: Dictionary, stage_index: int, teams: Array, play: C
 				ranking.append(team)
 	return {"type": "knockout", "results": results, "ranking": ranking, "through": [champion],
 		"eliminated": ranking.slice(1)}
+
+## Team -> pool index from a pools stage's output, empty for any other stage.
+static func _pool_of(output: Dictionary) -> Dictionary:
+	var pool_of := {}
+	if str(output.get("type", "")) != "pools":
+		return pool_of
+	var pools: Array = output.get("pools", [])
+	for index in range(pools.size()):
+		for team in pools[index]:
+			pool_of[team] = index
+	return pool_of
 
 static func _best_of(stage: Dictionary, round_number: int) -> int:
 	var value: Variant = stage.get("best_of", 1)

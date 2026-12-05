@@ -228,7 +228,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| C2.1 | Knockout draws that keep teams from the same pool apart (brackets follow the qualifying order now). | todo | — |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
 | C3.2 | Resolve club-competition clashes that `CalendarClashes` reports: the Club World Championship spans a league Sunday for its entrants (and the African championship the play-offs). Postpone the entrants' matches, pause the league, or play on (section 6). | blocked:user | — |
 | C5.1 | The other multi-sport games: African, European, Pacific, Arab and Commonwealth Games. | todo | — |
