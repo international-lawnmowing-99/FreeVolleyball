@@ -1,7 +1,7 @@
 class_name TimeoutEffectModel
 extends Resource
 
-## The hidden, per-save effect of a timeout (M7c, ROADMAP 8.4 and decision 15).
+## The hidden, per-save effect of a timeout (M7c, docs/timeouts.md and decision 15).
 ##
 ## Research finds that at elite level a timeout does next to nothing for the
 ## next rally; it only *looks* effective because coaches call it after an

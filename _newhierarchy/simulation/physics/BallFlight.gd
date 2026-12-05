@@ -198,7 +198,7 @@ static func judge(origin: Vector3, velocity: Vector3, gravity_scale: float, net_
 	return result
 
 ## The legacy serve solver (`Maths.CalculateBallOverNetVelocity`), kept as a function by
-## decision (ROADMAP section 5) although `velocity_through()` supersedes it. It finds the
+## decision 18 although `velocity_through()` supersedes it. It finds the
 ## parabola through the start, a point over the net at `height_over_net` and the target
 ## (on the ground), working backwards from the target: `theta` is the angle the ball
 ## arrives at, from fitting y = A·s + B·s² through the target (s = 0), the net point and

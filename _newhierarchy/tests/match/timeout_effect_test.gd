@@ -3,7 +3,7 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 # Matches here run in background mode (record_detail = false, about 3x faster): these
 # tests read scores, stats, commands and timeline events, never per-touch player snapshots.
 
-## M7c: the hidden per-save timeout effect (ROADMAP 8.4).
+## M7c: the hidden per-save timeout effect (docs/timeouts.md).
 
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 

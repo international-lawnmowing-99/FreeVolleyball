@@ -4,7 +4,7 @@ class_name RoleFit
 ## How well an athlete suits a role, from their attributes and the role's declared
 ## demands (`PlayerRoleDefinition.attribute_demands()`), 0–100. There are no fixed
 ## positions: fit is always against a particular role in a particular system
-## (docs/role-model.md 2.6; ROADMAP decision 21: rebuilt from stats, not ported from the
+## (docs/role-model.md 2.6; decision 21: rebuilt from stats, not ported from the
 ## legacy position evaluations). Squad and scouting screens (G3) can show
 ## `fits_for(athlete, system)` as "fits your Middle 82%".
 

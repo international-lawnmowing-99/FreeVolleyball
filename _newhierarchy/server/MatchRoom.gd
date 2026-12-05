@@ -23,7 +23,7 @@ var points_per_advance: int = 1
 var away: Dictionary = {}
 ## client id -> how many timeline events they have been sent.
 var _sent_events: Dictionary = {}
-## The between-rally decision clock (N4, ROADMAP 10.4), in seconds; 0 turns it off and the
+## The between-rally decision clock (N4, docs/multiplayer.md §4), in seconds; 0 turns it off and the
 ## room plays on whenever asked. With it on, the next rally starts when every present
 ## seated client is ready, or when the clock runs out, whichever is first; a timeout stops
 ## the clock for its length.

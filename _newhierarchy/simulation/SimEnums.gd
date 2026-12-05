@@ -1,7 +1,7 @@
 class_name SimEnums
 extends RefCounted
 
-## Enums owned by the simulation (ROADMAP F5), so sim code no longer depends on the
+## Enums owned by the simulation (F5), so sim code no longer depends on the
 ## legacy `Enums` autoload in `res://Scripts/World/SimEnums.gd`.
 ##
 ## Keep the integer values identical to the legacy enums where they mirror one. Only

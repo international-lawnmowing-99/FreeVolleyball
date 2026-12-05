@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The server's rooms and its message handling (N1). `receive()` takes one encoded
 ## message from a client and returns the encoded replies, [[client id, bytes], …]; it
-## never blocks. Every client must say hello with matching versions first (10.2).
+## never blocks. Every client must say hello with matching versions first (docs/multiplayer.md §2).
 ##
 ## Rooms are head-to-head matches for now. `team_source` builds the two teams for a new
 ## room from its seed (a Callable(seed) -> [TeamData, TeamData]); career worlds (N9) come

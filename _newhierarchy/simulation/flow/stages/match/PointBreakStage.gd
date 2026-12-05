@@ -107,7 +107,7 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 		MatchStatsRecorder.athlete_key(best_in), MatchCommand.KEEP_OUTGOING_SLOT, why)
 
 ## A timeout when the opponent is on a run. Following the calling patterns in
-## ROADMAP 8.4: mostly when trailing slightly, more readily late in the set, and
+## docs/timeouts.md: mostly when trailing slightly, more readily late in the set, and
 ## never by the team that just won the point (it serves next).
 func decide_timeout(sim: MatchSimulation, slot: String) -> MatchCommand:
 	var opponent := MatchSimulation.other_slot(slot)

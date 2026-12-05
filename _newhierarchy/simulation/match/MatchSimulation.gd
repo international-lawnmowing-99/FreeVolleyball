@@ -21,7 +21,7 @@ var rally_number: int = 0
 var match_over: bool = false
 var rally_replays: Array[Dictionary] = []
 ## Every command accepted through submit_command(), as plain data with its logical
-## position: {"set", "before_rally", "command"} (N0; multiplayer seam 4, ROADMAP 10.3).
+## position: {"set", "before_rally", "command"} (N0; multiplayer seam 4 in ROADMAP.md).
 ## AI commands aren't journaled: they come from the seed. Seed + journal rebuild the match.
 var command_journal: Array[Dictionary] = []
 ## The in-rally decision the match is waiting for (M7b): a request a team's provider

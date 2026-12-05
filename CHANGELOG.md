@@ -1,0 +1,1060 @@
+# FreeVolleyball — Changelog
+
+What has landed, chunk by chunk. `ROADMAP.md` holds what is still to do; this file records what
+was done, why, and how it measured at the time.
+
+## How to read this file
+
+- **Read the summary, not the whole file.** The summary has one line per chunk and ends at the
+  `## Entries` heading: `sed -n '1,/^## Entries/p' CHANGELOG.md`.
+- **Then read only the entry you need.** Each entry starts with a `### <ID> · <title>` heading:
+  `grep -n '^### M3 ' CHANGELOG.md`, then read from that line to the next `### `.
+- **Summary lines are current; entries are history.** Numbers in an entry (calibration rates,
+  timings, counts) were measured when it landed, and later chunks may have moved them. Where a
+  later chunk changed something an entry describes, the entry says so (*Since:* …, "then", "since
+  done in …").
+- **Partial chunks** have an entry for what has landed; what is left stays in `ROADMAP.md` under the
+  same ID. "Open:" in a summary line names follow-up IDs in `ROADMAP.md`.
+- **Commits** for a chunk: `git log --grep='^M3'`.
+- **Adding an entry** when a chunk lands: see "Landing a chunk" in `AGENTS.md`.
+
+## Summary
+
+### Phase 0: Foundations
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| F1 | Repo hygiene | done | 2026-11-30 | Saves and zip backups untracked, stray root files gone; saves go to `user://`. |
+| F2 | Headless test runner | done | 2026-11-30 | `tests/run_all.gd` finds `*_test.gd`, runs files in parallel workers, never hangs, exits 0 or 1. |
+| F3 | Cut the Console/UI dependency from sim data | done | 2026-11-30 | Sim data no longer touches `Console` or `PlayerChoiceState`; `AthleteGenerator(rng)`; a headless match plays to the end. |
+| F4 | Own athlete model | done | 2026-12-03 | `AthleteData` is the sim's athlete (identity, physicals, skills, potential, hidden temperament); legacy `AthleteStats` subclasses it. |
+| F5 | Move Enums into the sim | done | 2026-11-30 | `SimEnums` in the sim; the boundary test forbids the legacy `Enums`. |
+| F6 | Determinism test | done | 2026-11-30 | Same seed and inputs give identical results and replay hashes (`tests/match/determinism_test.gd`). |
+| F7 | Write down conventions | done | 2026-11-30 | `AGENTS.md` (imported by `CLAUDE.md`): sim rules, coordinates, units, style, how to run things. |
+| F8 | Gender setting and competition rules | done | 2026-12-02 | `RulesProfile` (net, squad, substitutions, timeouts, match format) chosen by world gender and competition. Open: F8.1. |
+| F9 | One source of court geometry | done | 2026-11-30 | `CourtGeometry` with real 9 m halves is the one source of court dimensions; symmetry test. |
+
+### Phase 1: Match engine
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| M1 | Rename rally roles | done | 2026-11-30 | `RallyState` says `team_with_ball` / `team_without_ball`. |
+| M1b | Remove leftovers flagged in the process flow | done | 2026-11-30 | Receiver, setter, attacker and blocker chosen by role and position; touches fly to real points. |
+| M2 | Dig & transition loop | done | 2026-12-01 | Rallies cycle through any number of attacks, with touch faults and a safety cap. |
+| M2b | Outcome sets from the process flow | done | 2026-12-01 | Every attempt returns the design's outcome set (`AttemptResults`) and the engine routes on it. |
+| M2c | Ball flight for serve, attack and block | done | 2026-12-01 | `BallFlight`: real trajectories for serve, attack and block; faults come from the flight; spike contact from jump physics. |
+| M2d | One first-contact action | done | 2026-12-01 | `PassAttempt` plays every first contact, its difficulty from the incoming ball; the box score still splits reception and dig. |
+| M3 | Off-system play | done | 2026-12-03 → 2026-12-04 | Snicks, five attack types, setter dumps, overpass attacks, second-ball chase and fallback, bad-set rescue, the dog shot. Open: M3.1. |
+| M3b | Perception and the threat model | done | 2026-12-02 | `ThreatModel`: blockers judged at the block plane, noisy reads, stacking and committing; hitters aim at open space. |
+| M3c | Receiver choice per athlete | done | 2026-12-02 | `ReceiverCall`: seam calls, collisions and "both leave it" from game read (communication and familiarity neutral until A2b). |
+| M4 | Finish the TeamStrategy split | done | 2026-12-01 | Strategy logic split into per-skill modules with tests; `TeamStrategy` holds the manager's settings and a facade. |
+| M5 | Drive rallies from roles | done | 2026-12-01 → 2026-12-02 | Every rally decision reads `RoleResolver`; built-in 5-1, 6-2 and 4-2 systems (M5a–M5i, docs/role-model.md). |
+| M6 | Libero & rotation legality | done | 2026-12-02 | `LiberoPlan` under the full FIVB libero rules, libero exchange, overlap and back-row attack faults. |
+| M6b | Net faults (rules 10, 11, 13.3.1, 14.3, 14.6) | done | 2026-12-02 → 2026-12-04 | Net touches, centre line, reaching beyond the net, ball in the net, external space; each fault names its rule. |
+| M6c | Screening (rule 12.5) | done | 2026-12-02 | Sight-line screening turns a screened serve into a fault; validator warning (nothing can trigger it until G4.2). |
+| M6d | Libero-set awareness (rule 19.3.1.4) | done | 2026-12-03 | Hitters may miss a libero's front-zone finger set and commit the 19.3.1.4 fault. |
+| M7 | Between-rally commands | done | 2026-12-01 | `MatchCommand` queue (subs, timeouts, tactics, libero change, set lineup) under FIVB limits; AI timeouts and set reviews. |
+| M7b | DecisionProvider seam | done | 2026-12-02 | Every in-rally choice goes through a `DecisionProvider` that may answer "pending"; optional serve clock. |
+| M7c | Timeout effect model | done | 2026-12-01 | Hidden per-save timeout effect drawn at new game, applied to the next rally by rejection sampling. |
+| M7d | Forced removals, incomplete teams and default (rules 6.4, 15.7, 15.8, 17.1, 19.4) | done | 2026-12-02 | Forced-removal chain: legal sub, exceptional sub, recovery, incomplete set or match, default. |
+| M8 | In-match fatigue, momentum and pressure | done | 2026-12-01 | `JumpDecayModel` load and recovery, score pressure, capped momentum, AI fatigue substitutions. |
+| M9 | Box score & stats | done | 2026-11-30 | `MatchResult` per player and team, reconciled with the score. Open: M9.1. |
+| M10 | Calibration harness (report only) | done | 2026-12-01 | `tools/calibration/run_calibration.gd` reports rates by strength gap. |
+| M10b | Calibration target bands | done | 2026-12-04 | `calibration_bands_test` fails outside elite men's bands; the engine is tuned to them. Open: M10b.1, M10b.2. |
+| M11 | Fast-sim fidelity | done | 2026-12-02 | `QuickMatchModel`: rotation-aware logistic side-out fitted to the detailed engine, about 4 ms a match. |
+| M11b | Quick-model statistics for scouting | done | 2026-12-04 | `QuickMatchStats`: per-player box scores from quick matches that reconcile with the score. Open: M11b.1, M11b.2. |
+| M12 | Player movement: learn from the legacy code | done | 2026-12-03 | `MovementModel` shared by planner and engine; every toucher is at the ball; planned paths in the timeline (docs/movement-review.md). |
+
+### Phase 2: Replay and presentation
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| R1 | Match event timeline schema | done | 2026-12-02 | `MatchTimeline` v1 of `TimelineEvent`s, hashed, covering touches and every non-touch event. |
+| R1b | Text replay printer | done | 2026-12-02 | `TimelineTextPrinter` and `tools/replay/print_match.gd` print a match from its timeline. |
+| R2 | 2D replay helper | done | 2026-12-03 | `TimelinePlayer2D` / `TimelineCourt2D` at real proportions: play, step, scrub, speeds. The debug scene's old minimap is R3's. |
+| R2b | Revisit the 2D replay player | done | 2026-12-03 | Ball drawn at its ground position; the toucher gap traced to the planner and fixed in M12. Open: R2b.1. |
+| R3 | Presentation adapter scaffold | partial | 2026-12-02 | `MatchPlaybackController`: pure `state_at(t)`, seeking, growing timelines. Open: moving the debug scene onto it (R3). |
+| R6 | Live "watch" mode | done | 2026-12-03 | Live match day in the hub: rally by rally on the 2D court, between-rally calls, assistant cover. Open: R6.1. |
+
+### Phase 3: World model
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| W1 | Data-driven nations | done | 2026-12-02 | `Data/nations.json` (222 nations) read by `NationCatalogue`. Open: W1.1, W1.2. |
+| W2 | Talent pool model | done | 2026-12-02 | `TalentPoolModel`: pool size and mean skill from population and culture. |
+| W3 | Clubs & leagues | done | 2026-12-02 → 2026-12-03 | `WorldGenerator` builds clubs and league pyramids at a scale (default 0.1; small nations play two-club leagues). Open: W3.1. |
+| W4 | Initial rosters | done | 2026-12-02 | Best players to the best clubs, some abroad, the rest free agents. |
+| W4b | Backer and easter-egg injection | done | 2026-12-03 | `Data/injections.json` places hand-made athletes, clubs and sponsors (Vatican Jesus, Venus Packaging). Open: W4b.1, W4b.2. |
+| W5 | National teams | done | 2026-12-02 | 14 nationals picked by role fit at generation; A4 reselects them every year. |
+
+### Phase 4: Calendar and competitions
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| C1 | Calendar core | done | 2026-12-02 | `GameDate` and `Calendar`: per-day buckets, simulation flags, stop events, `advance_until_stop()`. |
+| C2 | Competition formats as data | done | 2026-12-02 | Points rules, standings and tie-breakers, fixtures, series, qualification and format presets as data; `CompetitionRunner`. Open: C2.1, C2.2. |
+| C3 | Domestic season | done | 2026-12-02 → 2026-12-03 | Leagues, cups, play-offs, promotion and relegation, played day by day on SuperLega-style dates (`LiveSeason`). Open: C3.1. |
+| C4 | Continental club competitions | done | 2026-12-03 | Real-world club calendar via `ClubCircuit`: Club World Championship and the CEV, AVC, CSV and CAVB competitions. |
+| C5 | International calendar | done | 2026-12-03 → 2026-12-04 | VNL (18 teams, Final Eight), Olympics, World Championship, continental championships, Asian and Pan American Games on real dates. Open: C5.1–C5.4. |
+| C6 | Rankings | done | 2026-12-02 → 2026-12-03 | FIVB-style national ranking; club and association coefficients for seeding. Open: C6.1. |
+
+### Phase 5: Athlete lifecycle
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| A1 | Ageing & potential | done | 2026-12-03 | `AgeingModel`: yearly growth to potential and decline; game read follows training age and never declines. Open: A1.1. |
+| A4 | Youth intake & retirement | done | 2026-12-03 | `AthleteLifecycle.run_year`: ageing, retirement, academy intake, squad refills, national-team reselection; population stable over 20 years. |
+
+### Phase 6: Economy and AI clubs
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| E1 | Contracts & free agency | partial | 2026-12-04 | Wages and contract ends; AI clubs renew what they can afford; the human renews or releases in the Squad tab. |
+| E2 | Transfers | partial | 2026-12-04 | Transfers tab (sign, bid), AI transfers at the season's end, per-league transfer windows. |
+| E3 | Finances | partial | 2026-12-04 | Club balances: budget and league prize money in, wages out; fees move between clubs. |
+| E4 | Managers as entities | partial | 2026-12-03 | `ManagerData` for every club and national team: preferences, standing orders, career history; teams play their manager's way. |
+| E5 | AI manager decisions | partial | 2026-12-03 | AI managers pick the system that fits their squad before each season. |
+| E6 | Manager job market | partial | 2026-12-04 | Boards set league targets and sack; offers to a sacked or rising human; out-of-work AI managers rehired. |
+
+### Phase 7: Manager game loop and UI
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| G0 | Main menu & game modes | partial | 2026-12-03 → 2026-12-04 | Settings with autosave and its interval; the Antarctica bias in random picks fixed. |
+| G1 | Career start | partial | 2026-12-04 | `GameMain`: title screen, new career (gender, world size, seed, nation, club), saves under `user://saves/`. |
+| G2 | Management hub | done | 2026-12-03 → 2026-12-04 | `CareerLoop` (calendar, inbox, continue to the next stop) and the hub; parallel rounds and a faster year end. |
+| G3 | Squad & player screens | done | 2026-12-03 → 2026-12-04 | Squad list, profiles with six years of ratings, scouting with fog of war (`Scouting`, `athlete_view`). |
+| G4 | Tactics | done | 2026-12-03 → 2026-12-04 | Per-manager playbooks of systems, the legacy editor in a career mode, a system per match. Open: G4.1–G4.3. |
+| G5 | Match day | done | 2026-12-03 | Lineup and match plan, watch in 2D with the box score, quick or instant result. |
+| G6 | Competition & world browsing | done | 2026-12-03 → 2026-12-04 | Tables, fixtures, brackets, world ranking and champions for any nation and club. Open: G6.1. |
+
+### Phase 8: Persistence, performance, polish
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| P1 | Save/load | done | 2026-12-03 → 2026-12-04 | Versioned world saves, career saves with the calendar, mid-match saves, autosave. Open: P1.1. |
+| P2 | Performance | partial | 2026-12-02 → 2026-12-03 | Background mode, shared snapshots, behaviour cache, parallel rounds and tests: a rally takes about 23 ms in detail, 10 ms in background. |
+| P6 | Temperament and sanctions (rules 16, 21) | done | 2026-12-03 → 2026-12-04 | FIVB sanction scale for players, bench and coaches, delays, the stuffed-repeatedly trigger. Open: P6.1. |
+
+### Phase 9: Multiplayer
+
+| ID | Chunk | Status | Landed | Summary |
+| - | - | - | - | - |
+| N0 | Command journal replay test (can be done any time) | done | 2026-12-02 | A match rebuilds from seed and command journal to the same hash. |
+| N1 | Dedicated server shell | done | 2026-12-03 | Rooms, loopback clients, a server-owned `MatchSimulation`. Open: N1.1. |
+| N2 | Protocol & transport | done | 2026-12-03 | WebSocket server on localhost: sessions, reconnect and resume, size and rate limits. Open: N2.1. |
+| N3 | Accounts | done | 2026-12-03 | Accounts with PBKDF2 passwords, expiring tokens, mute and block lists. |
+| N4 | Head-to-head match, full speed | partial | 2026-12-03 | Lobby with invite codes, ranked results to the ladder, the between-rally decision clock. |
+| N7 | Points-budget teams | done | 2026-12-03 | One public price function; the server re-prices uploaded squads. Open: N7.1. |
+| N8 | Ranked ladder | done | 2026-12-03 | Glicko-2 ratings, matchmaking, ranked rules, leaderboard. Open: N8.1. |
+| N14 | Chat & moderation | done | 2026-12-03 | Preset phrases, optional free text, mute and block, reports, kick and ban. Open: N14.1. |
+
+## Entries
+
+### Baseline · The repo on 2026-11-29
+*the audit the roadmap was first written from, at commit `b1cffbd`*
+
+**Summary.** Two codebases side by side; the new sim was stubs plus a one-attack rally engine that could not compile headless; tests were thin and one hung. Since then: gap 1 was closed by M2, gap 2 by F3 and F4, gap 3 by M1, gap 4 by F2, gap 5 by R1's versioned timeline, gap 6 by M4 and gap 8 by F1; gap 7 led to W2–W3, P2 and decision 39. The first sessions ran F1 → F2 → F3 → F7 → F4 → F6 → R1 → R1b → M1 → M2, with F9 before M2.
+
+#### Two codebases live side by side
+
+|  | Legacy (`Scripts/`, `Scenes/`, ~11.5k lines) | New (`_newhierarchy/`, ~7.9k lines) |
+| - | :-: | :-: |
+| Match logic | Inside 3D nodes: `TeamNode`, `Athlete`, per-athlete/per-team state machines (`AthleteSpikeState` alone is 1,180 lines). Sim and rendering are fused. | `MatchSimulation` → `RallyEngine` → `*Attempt` → `*Outcome`. Pure `RefCounted`, seedable RNG. This is the right direction. |
+| World | `GameWorld` → `Continent` → `Nation` → league of `TeamData`, built from `Data/nationsAndPop.txt`. Works, but it's tied to UI state (`PlayerChoiceState`). | `SimulationWorldState`, `SimulationDirector` and the stage classes (`WorldBootstrap`, `NationalProgram`, `SeasonPlanning`, `Training`, …) are **all stubs**: they log and leave TODOs. |
+| Calendar/competitions | `Tournament` (round robin), `ScheduledMatch`, calendar UIs. | Nothing yet. |
+| Graphics | 3D court, MakeHuman models, animations, camera, match UI panels. | `CourtMiniMap` 2D view and `simulation_scene.gd` debug harness (it's the current main scene). `presentation/{adapters,athlete,match}` are **empty folders**. |
+| Tactics | Serve/receive/block option UIs. | `TeamSystem` with 36 `PlayerRoleDefinition`s (6 rotations × 6 players), `SystemValidator`, `SystemLibrary`, and the role/system editor in `Scenes/ManagementScene/Roles`. |
+
+
+#### What the new match engine does
+
+- Serve → receive → set → attack → block, with skill-vs-skill rolls, serve plans (target, type, aggression), set-option analysis (`SetPlayAnalysis`), reachable-blocker analysis, and player movement tracking (`PlayerMovementPlanner`).
+
+- It produces step messages, per-phase court snapshots and a replay dictionary (`RallyReplayBuilder`) per rally, and `Score` handles sets, the fifth set and side switches.
+
+#### Gaps and problems I found (with evidence)
+
+1. **Rallies can't go past one attack.** `AttackAttempt` either errors or goes "in play". Then `BlockAttempt` resolves as *kill*, *stuff* or *soft touch*. A soft touch swaps teams but leaves `next_phase = Block` (`RallyEngine.gd:126`, `_resolve_defence_phase`), so the next loop blocks again with an empty set option and ends the rally as "no reachable blocker". There's no dig, transition attack, free ball, overpass, cover or tip.
+
+2. **The sim still depends on the legacy layer.** The new code refers to `AthleteStats` 188 times. `AthleteData` is an empty `Resource`. `TeamData.Populate` calls the `Console` autoload (a UI scene) and takes `PlayerChoiceState`. Because of this a headless script **can't compile the match sim**: `godot --headless -s probe.gd` fails with *"Identifier not* *found: Console"*. I couldn't run a full match outside the editor to measure balance.
+
+3. **Naming makes the rally hard to follow.** In `RallyState`, `attacker`/`defender` mean "team that last sent the ball over" and "team that has it now". `defender` is the side that sets and spikes.
+
+4. **Tests are thin and one fails.** `SystemValidatorSmokeTest.gd:20` fails an assertion, and because `quit()` is never reached the process hangs. There's no test runner and nothing tests the match engine.
+
+5. **Payloads are untyped.** Replays, snapshots and set options are nested `Dictionary`s with string keys, so the contract between sim and graphics isn't written down anywhere.
+
+6. **`TeamStrategy.gd` is 1,242 lines**, and the commit message says it's "still junk". The folder `team/strategy/` already holds split-out stubs (`TeamServeStrategy`, `TeamBlockStrategy`, …) of 10–19 lines each.
+
+7. **World scale.** The legacy rule `clamp(pop / 700000, 2, 30)` gives 223 nations, about 2,970 clubs and about 35,650 players. Every nation gets at least 2 clubs of 12, so the Vatican (pop. 900) fields 24 professionals. Whether full rally simulation of ~3k clubs' fixtures each week is fast enough in GDScript hasn't been measured.
+
+8. **Repo hygiene.** `save_test.tres` (34 MB) and six `.zip` snapshot backups are tracked in git even though `.gitignore` lists `save_test.tres`. There's also a stray root `ServingStrategyIndividual.gd` and an empty `.codex` file.
+
+
+
+#### Removing the zips and saves (old section 8.3)
+
+
+I measured what they cost. In git history `save_test.tres` and the six zips take only **about** **0.3 MB** of the 290 MB `.git` folder (the 34 MB save compresses very well). Almost all of the repo size is `Models/` (the biggest are `Models/new…` at about 66 MB, `default` about 45 MB and `floor.material` about 45 MB). So:
+
+1. **Stop tracking them (recommended, safe, no history rewrite).** This keeps the local files.
+
+```
+git rm --cached save_test.tres Scenes.zip Scripts.zip _newhierarchy.zip _newhierarchy26.02.2026.zip _newhierarchy15.04.2026.zip _newhierarchy11.09.2026.zip
+```
+
+`*.zip` is already in your working-copy `.gitignore`, and `save_test.tres` already was. Then commit. Move the files themselves out of the project (e.g. `~/backups/FreeVolleyball/`) or delete them. Git history already holds the code they snapshot. Point saves at `user://` so new ones never land in the repo.
+
+2. **Purging them from history isn't worth it.** It would save about 0.3 MB, but it rewrites every commit hash and needs a force-push to GitHub. If you ever want to shrink the repo, the target is `Models/`, using `git filter-repo` (not installed here) or moving the models to Git LFS. Treat that as a separate, deliberate step with a backup clone first.
+
+## Phase 0: Foundations
+
+### F1 · Repo hygiene
+*done · 2026-11-30*
+
+**Summary.** Saves and zip backups untracked, stray root files gone; saves go to `user://`.
+
+**Landed.** Done.
+
+**Plan as written.** Untrack `save_test.tres` and the `*.zip` backups (`git rm --cached`, see the baseline entry for the commands). `*.zip` is already in the working-tree `.gitignore`. Move or delete the root `ServingStrategyIndividual.gd`, `blankfile.txt` and `.codex`. Saves should go to `user://`, not `res://`. *Done:* `git ls-files` has no zips or saves, and the project opens without errors.
+
+### F2 · Headless test runner
+*done · 2026-11-30*
+
+**Summary.** `tests/run_all.gd` finds `*_test.gd`, runs files in parallel workers, never hangs, exits 0 or 1.
+
+**Landed.** Done.
+
+**Plan as written.** Add `_newhierarchy/tests/run_all.gd` (a SceneTree script) that finds `*_test.gd`, runs each test, prints pass/fail, always `quit(code)`s, and never hangs on a failed assertion. Use explicit checks instead of `assert`. Fix or update `SystemValidatorSmokeTest` (it fails at line 20). *Done:* `godot --headless -s res://_newhierarchy/tests/run_all.gd` exits 0 or 1.
+
+### F3 · Cut the Console/UI dependency from sim data
+*done · 2026-11-30*
+
+**Summary.** Sim data no longer touches `Console` or `PlayerChoiceState`; `AthleteGenerator(rng)`; a headless match plays to the end.
+
+**Landed.** Done.
+
+**Plan as written.** Remove `Console` and `PlayerChoiceState` from `TeamData`. Move player generation into a sim-side `AthleteGenerator(rng)` and route logging through `SimulationEventLog`. *Done:* a headless script builds two teams and runs `MatchSimulation.play_match()` to completion with a fixed seed.
+
+### F4 · Own athlete model
+*done · 2026-12-03*
+
+**Summary.** `AthleteData` is the sim's athlete (identity, physicals, skills, potential, hidden temperament); legacy `AthleteStats` subclasses it.
+
+**Landed.** Done, 2026-12-03. `simulation/athlete/AthleteData.gd` is the sim's athlete: identity (`athlete_id`, names, `nationality_id`, `birth_date` as a `GameDate` day with `age_on()`), physicals, skills, `potential` (a placeholder ceiling on `overall()`, which moved here from `WorldGenerator`, until A1) and the hidden `temperament` (0–1, for P6). Copied fields keep their legacy names so the legacy `AthleteStats` could become a subclass of it, keeping only legacy-only fields (shirt number, freshness, salary, legacy `role`, …) and the old evaluations; the legacy scenes pass `AthleteStats.new` to `TeamData.Populate` so they still get those. Per-match runtime state: exported fields are what a save keeps; `rotation_position` is a plain (unsaved) field; fatigue lives in `MatchConditionTracker`, stats in `MatchStatsRecorder`, and both only touch `TeamMatchData`'s copies (a test now checks a match leaves every saved field of the world's athletes unchanged). The new traits come from an RNG seeded by the athlete's ID, so every seeded world, squad and match is exactly as before (fingerprints unchanged). `SimulationWorldState`'s empty `athletes`/`free_agents` lists and `TeamData.squad` are gone: `players`/`free_agent_players` and `match_players` hold the athletes. `sim_boundary_test` forbids `AthleteStats`. Tests: `tests/world/athlete_data_test.gd`.
+
+**Plan as written.** Fill in `AthleteData` (identity, nationality, DOB, physicals, skills, potential, hidden attributes such as `temperament` for P6) and give it a separate per-match runtime state (fatigue, on court, stats). Migrate `_newhierarchy` off `AthleteStats` (an adapter at first, then a full replacement). Copy `AthleteStats` fields into `AthleteData` as they are needed, but not its position evaluations (`SetterEvaluation` … `SkillTotal`): those get rebuilt more completely (decision 21). *Done:* no `AthleteStats` references under `_newhierarchy/simulation`.
+
+### F5 · Move Enums into the sim
+*done · 2026-11-30*
+
+**Summary.** `SimEnums` in the sim; the boundary test forbids the legacy `Enums`.
+
+**Landed.** Done: `SimEnums`; the boundary test forbids the legacy `Enums`.
+
+**Plan as written.** Copy the needed enums (`Phase`, `Role`, …) into `_newhierarchy/simulation/` and remove the `res://Scripts/World/Enums.gd` preloads.
+
+### F6 · Determinism test
+*done · 2026-11-30*
+
+**Summary.** Same seed and inputs give identical results and replay hashes (`tests/match/determinism_test.gd`).
+
+**Landed.** Done: `tests/match/determinism_test.gd`, replay hash over 60 seeded rallies, both starting ends.
+
+**Plan as written.** Run the same seed twice and require identical results and replay hashes. Add it to the runner.
+
+### F7 · Write down conventions
+*done · 2026-11-30*
+
+**Summary.** `AGENTS.md` (imported by `CLAUDE.md`): sim rules, coordinates, units, style, how to run things.
+
+**Landed.** Done: `AGENTS.md`, imported by `CLAUDE.md`.
+
+**Plan as written.** Add a short `CLAUDE.md`/`AGENTS.md`: sim rules (the architecture rules in ROADMAP.md), coordinate system (which axis is the net, which sign is which side), units (m, s), naming, and how to run tests. This saves every later session from rediscovering them.
+
+### F8 · Gender setting and competition rules
+*done · 2026-12-02*
+
+**Summary.** `RulesProfile` (net, squad, substitutions, timeouts, match format) chosen by world gender and competition. Open: F8.1.
+
+**Landed.** `simulation/rules/RulesProfile.gd` (a Resource) holds the net height, court dimensions, squad size and liberos, substitutions per set (or unlimited) and whether re-entry rules apply, timeouts and their length, technical-timeout scores, sets to win, points per set and in the deciding set, the lead, the deciding-set switch score, the set interval and the warm-up. Presets: `fivb_men()` (also what `new()` gives, so default matches are unchanged: the seeded fingerprint is identical), `fivb_women()` (2.24 m) and `fivb_senior_event()` (14-player squads). `SimulationWorldState.gender` is stored in `WorldSaveData`, and `rules_for_competition()` picks a profile until C2's formats carry their own. `MatchSimulation` takes the profile as its fifth argument and passes it to `Score`, `TeamSetLedger` (via `MatchCommandQueue`), `RallyState` and the actions; `RallyEngine.NET_HEIGHT` is gone. The match squad is cut to the score sheet from the end of the bench. Not yet used: court dimensions (`validate()` rejects a non-standard court until `CourtGeometry` reads the profile), timeout length, technical timeouts, the set interval and the warm-up (they need the clock and C2/P8). *Since:* M6 reads the libero rules from the profile; the rest is F8.1 and P8. Tests: `tests/match/rules_profile_test.gd`.
+
+**Plan as written.** The gender is chosen once at new game and stored in the world. Add a `RulesProfile` chosen by world gender and competition, and replace the `NET_HEIGHT` constant in `RallyEngine` with a lookup. Competitions differ, so every number the rulebook fixes comes from the profile, never from a constant:
+
+- **Net and court:** net height (2.43 m men's, 2.24 m women's) and court dimensions.
+
+- **Squad:** players on the score sheet and the number of liberos. FIVB allows 12; FIVB senior events allow up to 14, and then two liberos are mandatory (rule 19.1.1). C2 lists other cases, such as an injury 13th at the Olympics.
+
+- **Interruptions:** substitutions per set (6 under FIVB; some leagues and youth or school competitions allow more, or unlimited) and whether the re-entry rules apply; timeouts per set and their length (30 s); technical timeouts for competitions that use them.
+
+- **Match format:** sets to win (best of 5 or best of 3), points per set and in the deciding set, the lead needed, and the score at which teams change ends in the deciding set. `Score` and `TeamSetLedger` read these instead of their constants.
+
+- **Times:** the interval between sets (3 min, rule 18.1) and the warm-up (6 or 10 min, rule 7.2; see P8).
+
+Points for a result and tie-breakers stay in the competition format (C2). *Done:* a women's match uses 2.24 m, and a test plays a best-of-3 match from a non-default profile with more substitutions and a 14-player squad.
+
+### F9 · One source of court geometry
+*done · 2026-11-30*
+
+**Summary.** `CourtGeometry` with real 9 m halves is the one source of court dimensions; symmetry test.
+
+**Landed.** Done: `CourtGeometry`, real 9 m halves, symmetry test.
+
+**Plan as written.** The new sim treats a half-court as 4.5 m deep (`RallyEngine.COURT_HALF_LENGTH`, serve-target bounds, server position), but a real half-court is 9 m, and the legacy 3D scene uses real depths. Put court dimensions in one `CourtGeometry` (later part of F8's `RulesProfile`), use real dimensions, and fix the inconsistent local-Z mirroring (see `AGENTS.md`, "Known geometry issues"). Expect rally balance to shift, so do this before M10 calibration.
+
+## Phase 1: Match engine
+
+### M1 · Rename rally roles
+*done · 2026-11-30*
+
+**Summary.** `RallyState` says `team_with_ball` / `team_without_ball`.
+
+**Landed.** Done: `team_with_ball` / `team_without_ball`.
+
+**Plan as written.** Replace `attacker`/`defender` in `RallyState` with `possessing_team` / `opponent_team` (or similar) and update all call sites. Pure refactor; F6 must still pass.
+
+### M1b · Remove leftovers flagged in the process flow
+*done · 2026-11-30*
+
+**Summary.** Receiver, setter, attacker and blocker chosen by role and position; touches fly to real points.
+
+**Landed.** Done.
+
+**Plan as written.** Remove `_phase_trajectory` and `_choose_player_by_skill` (7 references) and replace them with role- and position-based choices. Serve, attack and block touches now fly to real points (serve target, a line-to-cross landing zone, a block deflection), so the receiver is whoever in the reception formation covers the serve's landing spot. Setter, fallback attacker and fallback blocker are chosen by role and rotation position; M5d–M5g replace these with behaviours.
+
+### M2 · Dig & transition loop
+*done · 2026-12-01*
+
+**Summary.** Rallies cycle through any number of attacks, with touch faults and a safety cap.
+
+**Landed.** `DigAttempt` plays the first ball off an attack or block, and a ball the block sends back is covered by the attackers, so rallies now cycle until a dig misses, an attack errs, a kill block lands or a touch rule is broken (four touches, double contact; recorded as `fault` events). A cap of 25 attacks forces the next dig to miss. Seeded play gives about 80 % one-attack rallies, 16 % two, 3 % three; attack errors still ended most rallies until M2b/M2c. *Since:* M10b holds the current rates.
+
+**Plan as written.** Add `DigAttempt`, then let the rally cycle dig → set → attack → block → (dig | cover) as many times as needed. Add a touch counter, four-touch and double faults, and a rally-length cap as a safety net. *Done:* the engine produces multi-attack rallies, and the rally-length histogram looks plausible.
+
+- M2 question: Is it necessary to separate out digs from reception more generally. My preference is not to do so, but please let me know of the arguments for. I can see that deflections off a block change the reception skill, as the receiver can no longer rely on information gained from observing the spiker and must adjust to a new trajectory, but serves also clip the net. 
+
+- *Answered 2026-12-01: one first-contact action (chunk M2d).* Serve reception and digs are the same action. What differs is how hard the incoming ball is, and that is a continuum (a block deflection or a net-cord serve takes away the read in the same way), so difficulty comes from the ball, not from the action type.
+
+### M2b · Outcome sets from the process flow
+*done · 2026-12-01*
+
+**Summary.** Every attempt returns the design's outcome set (`AttemptResults`) and the engine routes on it.
+
+**Landed.** `AttemptResults` lists each action's outcome set; every attempt writes one into `metadata["result"]` and `RallyEngine` routes on it. Passes and digs now miss their target by a distance from the skill margin and are classified by where the ball ends up; overpasses in play and sets over the net become a free ball for the other team (M3 adds attacking them). Serve faults, spike errors and blocking errors were placeholder rolls until M2c (since replaced by faults from the flight and, in M6b, the net rules); the spike error roll replaced one that put half of all attacks out.
+
+**Plan as written.** Make every attempt return exactly the outcomes the design lists:
+
+- Serve: in play or fault.
+
+- Pass: perfect (\< 0.25 m from target), playable, shank or fault, attackable overpass, free-ball overpass, overpass out.
+
+- Set: perfect, imperfect on own side, imperfect over the net, fault.
+
+- Spike: error (net, antenna, out) or in play.
+
+- Block: no touch, deflection onward, reflection back to the attacker's side, kill block, blocking error. M3 adds a snick (decision 19).
+
+- Ball-handling errors are explicit outcomes, not side effects.
+
+### M2c · Ball flight for serve, attack and block
+*done · 2026-12-01*
+
+**Summary.** `BallFlight`: real trajectories for serve, attack and block; faults come from the flight; spike contact from jump physics.
+
+**Landed.** `simulation/physics/BallFlight.gd` holds the pure flight maths (three-point fit, speed solutions, net crossing with ball radius, antennae, in/out). Serves aim at a net clearance when the server has the power and are otherwise speed-limited; attacks pick the hardest shot that clears the tape; execution error perturbs the launch. Faults are recorded only when a rule is broken: into the net or outside the antennae at the hit, otherwise when the ball lands (a new `landing` event), and the receiving side may read a ball as out and leave it. Attack contact distance comes from the physics of the spike jump (`physics/SpikeJump.gd`, derived in [docs/spike-contact.md](docs/spike-contact.md)), and the hitter adjusts to an imperfect set. Each touch starts where the last left the ball, and the replay's `topspin` is the flight's gravity scale. Drag is a recorded `arrival_speed`, not integrated.
+
+**Plan as written.** Replace the fixed flight times and contact heights left by M1b (`RallyEngine.PLANNED_FLIGHT_TIMES`, `SERVE_CONTACT_HEIGHT`) with real trajectories, as pass and set already have. Put the maths in one pure static helper in the sim (e.g. `simulation/physics/BallFlight.gd`) with no `Maths`/`Console` autoloads, and use the injected RNG for every random roll.
+
+- **Contact point from the athlete:** a standing float is hit at about height + arm reach; a jump float or jump serve adds `vertical_jump`; the attack already uses `spike_height`.
+
+- **Port, provisionally, the legacy serve logic** (`Ball.Serve`, `Maths.CalculateBallOverNetVelocity`, `Maths.FindParabolaForGivenSpeed`). *(The over-net solver is kept as `BallFlight.legacy_velocity_over_net()`, tested against `velocity_through()`; decision 18.)* It picks a net-crossing height, solves for the velocity, and, if that's faster than `MAX_SERVE_SPEED` (140 km/h), switches to the low-angle parabola at about the maximum speed and then checks whether the ball still clears the net.
+
+- **Then improve how the speed over the net is calculated:**
+
+  1. *Invert the inputs.* A server controls speed and spin, not the height the ball crosses the net. Take the intended speed from serve type, aggression and the server's power, solve the angle with the low-angle parabola for that speed, and let net clearance be the *result*. The legacy order (height first, speed second, then clamp) changes the clearance arbitrarily whenever the clamp fires, so a net fault depends on a cap rather than skill.
+
+  2. *Replace the closed form nobody can derive.* "Through start, net point and target under gravity g" is a parabola through three points in the vertical plane of the flight: fit `y(s) = a·s² + b·s + c` along horizontal distance `s`; the horizontal speed is then `sqrt(-g / (2a))` (impossible if `a ≥ 0`, i.e. the net point is under the straight line) and the initial vertical speed is `b` times that. This is exact, short and testable, and fits the "aim at a clearance" mode for floats and safe serves.
+
+  3. *Compute the net crossing with `CourtGeometry`,* not `startPos.x / (|start.x| + |target.x|)`, and check clearance against `NET_HEIGHT` plus the ball radius (0.105 m), not a hard-coded 2.5 m. Check the crossing `z` against the antennae too.
+
+  4. *Execution error, not clamps.* Perturb the intended speed, angle and direction by an amount scaled by skill and aggression; serving into the net, long or wide then comes out of the flight (the serve faults M2b needs) instead of a separate probability roll.
+
+  5. *Per-athlete speed limits* replace the 140 km/h constant (above the elite men's maximum), from serve power and serve type.
+
+  6. *Spin and drag.* Legacy models topspin as a larger gravity scale; keep that as an effective-gravity parameter per serve type (jump serve \> 1, float = 1). Air drag is significant (a jump serve loses roughly a third of its speed by the receiver), so add a simple drag term or a calibrated flight-time factor; a float's wobble stays a reception difficulty modifier.
+
+- **Attack and block:** the same helper solves the attack from contact to landing at a speed from spike power and attack type (M3's tips and roll shots are slow, high solutions), with a check that the ball clears or meets the block. Block deflections get a speed and angle from how square the hands are.
+
+- *Done:* every serve, attack and block touch records a velocity that lands on its target under the same gravity the replay uses; tests cover hitting the target, net clearance, the antenna check and a side swap (symmetry); faults come from the flight, and the seeded fingerprint change is explained in the commit.
+
+- *The other net rules* (a ball driven into the net, a player touching the net, the centre line, reaching over the net) are in M6b.
+
+### M2d · One first-contact action
+*done · 2026-12-01*
+
+**Summary.** `PassAttempt` plays every first contact, its difficulty from the incoming ball; the box score still splits reception and dig.
+
+**Landed.** `PassAttempt` plays every first contact and `DigAttempt` is gone. Difficulty comes from the incoming ball (`RallyState.incoming_flight`): speed less drag, read time, readability (serve 1, float wobble, spike 0.9, block 0.3, net cord 0) and spin; the athlete meets pace with `reception` and reading with `game_read`. Reaching the ball is a lunge plus running in the time left after reacting (measured from the reception formation for a serve). The aim moves from the setter to up-in-the-middle and the perfect/good tolerance widens as difficulty grows. Serves can now clip the tape and roll over (`net_cord` event). The record says `receive` for the first contact after a serve and `dig` otherwise; the only change to the M2b outcome set is that a reception can also be `not_reached`.
+
+**Plan as written.** Merge `DigAttempt` into `PassAttempt` (or one new attempt that replaces both). Compute difficulty from the incoming ball: speed, time available to react, how readable it was (a serve's toss and approach or a hitter's arm read cleanly; a block deflection, a net cord or a float's wobble don't) and spin. Athletes may have two ratings that weigh differently with those inputs, for example reading/anticipation against handling pace. The target tolerance also follows difficulty: reception aims precisely at the setter, while on a hard dig "up and playable" counts as success. Who takes the ball (setters hidden from reception) stays with the role model. Statistics stay separate: the first contact after a serve is recorded as serve reception (with its reception grade), and every later first contact (off an attack, block, free ball or overpass) is recorded as a dig, so the box score keeps reception and dig lines apart even though the sim uses one action. *Done:* one attempt class handles every first contact; the outcome set from M2b is unchanged; tests cover a serve, a spike, a block deflection and a net-cord serve getting progressively harder; symmetry and determinism pass.
+
+### M3 · Off-system play
+*done · 2026-12-03 → 2026-12-04*
+
+**Summary.** Snicks, five attack types, setter dumps, overpass attacks, second-ball chase and fallback, bad-set rescue, the dog shot. Open: M3.1.
+
+**Landed.** Done, 2026-12-04; started 2026-12-03. Done: the snick (`AttemptResults.BLOCK_SNICK`): a ball that beats the block brushes the fingers 6 % of the time, 55 % when tooled; the flight is unchanged, the blockers touched it last, and the defence, which can't see it, judges it like any attack, so it may leave a snicked ball going out and lose the point. Attack types (`AttackAttempt.TYPES`): spike, controlled spike (72 % pace, 60 % of the error), tip (a soft ball over the hands into the short zone beside the nearest blocker), tool (the line through the outside edge of the nearest blocker's hands, followed until it is out) and recycle (a soft ball into the hands, which comes back for the attackers to cover). The hitter draws one by weight: the spike 1, the controlled swing rising with set difficulty, tip, tool and recycle only worth more with a block they can't go over (tool doubled when even the best hard line is behind the hands). Seeded play: about 75 % spikes, 12 % controlled, 7 % tips, 4 % tools, 2 % recycles, and a snick in about 2 % of blocks; first guesses for M10b. The attack type is in the timeline's details and the text printer. The setter dump is a decision (`RallyEngine._setter_dumps`): only a front-row setter whose role has `can_dump` (now on in the built-in setter role), never a libero, off a pass that arrives on their side within 1.5 m of the net and above the tape; the chance is 0.6 × dump rating × tightness × how open the short zone looks from the setter's noisy read of the blockers and defence. The dump is a tip from where the pass arrived, judged with `dump`, recorded as an attack with `dump` in its details: about 2 % of attacks in seeded play. An attackable overpass can now be attacked (`_plan_overpass_attack`): a front-row hitter whose block spot is within 2 m along the net and who can reach the ball 0.5 m into their own side, at least 0.2 m over the tape, takes it with a chance from 0.5 rising with game_read; the overpass's record is cut to end at that contact. Attackable overpasses are rare in seeded play (about one in 300 first contacts), so this is tested on a built ball. *Decision 40(e) done, 2026-12-04:* a hitter more than 0.5 m late for the best point of a bad set (about one set in 70 in seeded play; a jump's drift covers less) can't take it (`RallyEngine._hitter_misses_set`, from the set's new `hitter_late_by`). Then another hitter who can get there in time attacks it (from where they stand, run and jump, `SetAttempt.choose_contact`); else whoever can get to it highest between the tape and their jump-set reach (back-row players only behind the attack line) rolls or pushes it over as a controlled attack at 70 % of their spike (a down ball); else whoever can reach it plays a free ball over from there; else the nearest player does at full stretch. The record says which (`bad_set_rescue`: `other_hitter`, `down_ball`, `free_ball`), and the set's record ends where the ball was played. Seeded play: about 0.5 % of sets, mostly down balls; calibration bands unchanged. Tests: `tests/match/bad_set_test.gd`; `tools/replay/bad_sets.gd` counts set qualities, lateness and rescues. Block cover was already in place (M5g's cover spots by `cover_slot` while the attack is played, and a ball reflected off the block is dug by the attackers as cover), so no new work was needed for it. **Later:** the short bias of bad sets (decision 40(d)'s note). *Decision 40 (a, b) done, 2026-12-03:* the second ball goes to the setter if they can reach the pass with no more of a lunge than the manager's `TeamStrategy.setter_chase` (a hub slider and an in-match tactic), else down the manager's `setter_fallback` chain (the libero, the nearest player who can set it on their feet, anyone who can play it), judged from where each stood at the pass over its flight (MovementModel); a stand-in at the end of a long lunge, or a ball nobody can reach, goes over as a free ball (`AttemptResults.SET_FREE_BALL_OVER`, counted against the rally's safety cap); a set from a lunge loses up to 30 % of set skill; the second-ball player now runs to where the pass is really going. Seeded play: about 1.5 % of second balls go over free. Calibration moved: kills per attack 20.3 % → 16.6 % at gap 0, setting errors up (for M10b). Tests: `tests/match/second_ball_test.gd`. The dog shot (answered 2026-12-03: attacking the serve on the first contact, a team tactic): `TeamStrategy.dog_shot_rate` (the manager's `dog_shot`, a hub slider) is the share of easy serves the receiver sends straight back with a controlled shot from under the tape (legal under 13.2.4), more often the easier the serve, judged with the mean of reception and spike; the decision kind `dog_shot` lets a seat call it. A player named Kevin Rudd, and no one else, has a gift for it: a wider window, twice the tries and +25 to the shot (user, 2026-12-03). Tests: `tests/match/dog_shot_test.gd`. The attack type and the dump are now offered to the `DecisionProvider` (kinds `attack_type` and `dump`, the AI's draw first; the server's seats answer them too).
+
+**Plan as written.** Add a sixth block outcome, **snick** (decision 19): a touch that leaves the flight as it was but makes the blockers the last to touch it, so a ball that lands out is the attackers' point. Its chance rises when the hitter aims at the block's edge (tooling the block), and the record keeps it for the stats and the replay (the referee is omniscient, so there is no video challenge: decision 26). Setter dumps become a decision, not the legacy 1-in-30 roll: the setter weighs the dump against the block and back-row defence it reads, its `dump` rating, how tight the pass is and whether it is front row. Docs/legacy-inventory.md §3 lists the other setting rules worth bringing over from `TeamSet.gd` (decision 20). Add free balls, down balls, overpasses (and attacks on them), setter dumps, dog-shot serve receives (there are TODO hooks in `_resolve_pass` and `_resolve_set`), and block-cover on soft blocks. Attack types are spike, controlled spike, tip, tooling the block, and recycling off the block.
+
+### M3b · Perception and the threat model
+*done · 2026-12-02*
+
+**Summary.** `ThreatModel`: blockers judged at the block plane, noisy reads, stacking and committing; hitters aim at open space.
+
+**Landed.** `simulation/tactics/ThreatModel.gd`. Blocker reachability is fixed: blockers are judged where the attack crosses the block plane, from the spot the threat model puts them in, with arm reach plus moving along the net in the time the set gives them (the plan never had blocker start positions, so every blocker had been measured from the centre of the net); going over the hands is the block's own check. The setter weighs options by a noisy read of their chance to score against the block (over the block counts most), sets faster than 10.5 m/s are out, and a hitter who just played the first ball isn't set fast. Blockers estimate threat as P(being set) x P(score), reading the setter through noise and this match's set history (`TeamMatchData.set_lane_history`), and stack, commit (middle on a big quick) or drop off. The hitter reads the block and defence through noise and aims at open space outside the block's shadow. Reads scale with `game_read`. No reachable blocker fell from about 70 % to about 45 % of attacks, double blocks are rare (3 %), and kill blocks rose to about 17 % of attacks; all for M10b to tune.
+
+**Plan as written.** **Must also fix blocker reachability** (found in M2c): `SetPlayAnalysis.identify_reachable_blockers` drops a blocker whenever the attacker's contact height is above the blocker's `block_height`, and only allows `height / 3` of sideways reach with no time to move along the net, so in about 70 % of attacks nobody blocks (`no_reachable_blocker`). Blockers should be judged on whether they can get their hands into the ball's path at the block plane in time (move along the net, then jump), using the attack's flight (`RallyState.attack_flight`) rather than the contact height. Do this before M10b calibration. Hitting over the block is a big advantage, so both sides weigh it: the attacker (and the setter choosing an option) compares its contact height with the reach of the blockers who can get there, and the blocking team decides who to commit and how to set its defence knowing which hitters can go over it (decision 19). Blockers estimate each attacker's threat as P(score) × P(being set), shaped by pass quality, and use it to stack, commit or drop off. The setter's view of the options and the attacker's read of the block and defence are imperfect, scaled by `game_read`. The maximum set velocity (~10 m/s) limits which options can be reached. Set distribution preference (spread vs feed the best hitter) is a manager trait, and opponents adapt to it.
+
+### M3c · Receiver choice per athlete
+*done · 2026-12-02*
+
+**Summary.** `ReceiverCall`: seam calls, collisions and "both leave it" from game read (communication and familiarity neutral until A2b).
+
+**Landed.** `simulation/rally/ReceiverCall.gd` decides who takes a serve among the receivers the role resolver allows for the landing spot (`TeamReceiveStrategy.receiver_candidates_for_ball`). A serve well inside one receiver's area is theirs; one in the seam (the two nearest within 1.2 m of each other) is called by each of the two from their own read of the distances, off by an amount that shrinks with `game_read`. Agreeing calls decide it; a clash is sorted out by talking with a chance from communication and familiarity, else both going for it is a collision (one plays it, much harder) and both leaving it lets it land. Communication and familiarity have no data yet, so both are neutral (0.5) until A2b (F4 didn't add them).
+
+**Plan as written.** Each athlete decides whether to take the serve. Collisions and "both leave it" become possible, with probabilities driven by communication, familiarity and game_read. A collision ends in one touch or none, never a simultaneous contact (decision 27, P7).
+
+### M4 · Finish the TeamStrategy split
+*done · 2026-12-01*
+
+**Summary.** Strategy logic split into per-skill modules with tests; `TeamStrategy` holds the manager's settings and a facade.
+
+**Landed.** `TeamStrategy` keeps the manager's settings and a thin facade; each module owns its logic and constants and reaches siblings through `team_strategy`. Tests are in `tests/strategy/`, and `tests/framework/fingerprint_probe.gd` prints a seeded full-match fingerprint for checking that refactors (M5a–M5g) change nothing. The new tests found two bugs, fixed in a separate commit: the receive formation was looked up by `setter position − 1` although `default_receive_rotations` runs setter in 1, 6, 5, 4, 3, 2; and lineup selection fell back to "the first six in the squad" for about 70% of generated squads, because the capped position pools left no valid assignment (they now widen).
+
+**Plan as written.** Move logic out of the 1,242-line `TeamStrategy` into the existing `TeamServe/Receive/Setting/Attack/Block/LineupStrategy` files, with a clear interface each. Add behaviour tests per module.
+
+### M5 · Drive rallies from roles
+*done · 2026-12-01 → 2026-12-02*
+
+**Summary.** Every rally decision reads `RoleResolver`; built-in 5-1, 6-2 and 4-2 systems (M5a–M5i, docs/role-model.md).
+
+**Landed.** Expanded into M5a–M5i in [docs/role-model.md](docs/role-model.md): roles as bundles of independent behaviours.
+
+**Landed.** M5a–M5i landed. Every rally decision (receive, second ball, attack options, block, defence, cover) reads `RoleResolver`. Lineups come from role fit into system slots, and position labels are gone from the sim. The editor offers built-in 5-1, 6-2 and 4-2 systems (`tests/system/system_rotations_test.gd` checks that they differ and validate) and edits a system as roles plus rotation exceptions.
+
+**Plan as written.** Make `PlayerRoleDefinition.instructions_for()` decide receivers, setter, attack lanes, blockers and defensive slots during a rally, instead of the hard-coded `_attack_role_bucket`-style logic. *Done:* 5-1, 6-2 and 4-2 systems from the editor produce different, valid rotations.
+
+### M6 · Libero & rotation legality
+*done · 2026-12-02*
+
+**Summary.** `LiberoPlan` under the full FIVB libero rules, libero exchange, overlap and back-row attack faults.
+
+**Landed.** `simulation/match/LiberoReplacement.gd`: AI designation by libero-role fit (one libero, or two when the squad is over twelve or `TeamStrategy.libero_count_preference` asks for two; the better passer first). Usage follows the FIVB rules in full (revised 2026-12-02 at the user's request): a `LiberoPlan` (`simulation/team/LiberoPlan.gd`, `TeamStrategy.libero_plan`) says, for receiving and for serving rallies, which libero plays and whom they replace, in priority order: a role, the weakest back-row passer, any back-row player, or a system slot. The AI uses one libero for the back-row middle, or with two liberos the passer when receiving and the defender when serving, swapping by libero exchange. The libero leaves before the front row, and before the service spot unless `RulesProfile.libero_may_serve`; only the replaced player or the other libero may replace a libero; a completed rally separates voluntary replacements, and a forced exit isn't followed by an entry before the next rally, plays `TeamMatchData.libero_role` with no system slot, comes off at set breaks, and `LIBERO_CHANGE` swaps the libero on court. Replacements are logged as `libero_replacement` match events, not substitutions; the replaced player can only return for the libero. A front-zone libero sets with the forearms (no lift fault, 75 % skill). New rule faults with their rule numbers: positional (overlap at the serve, `simulation/rules/RotationOverlap.gd`, serving team judged first), back-row attack (take-off in front of the attack line, `SpikeJump.takeoff_distance`) and an attack off a libero's front-zone finger set. The serving team now stands in rotation order at the hit (`serve_hit` stance) and moves to M5g's lane spots while the serve flies, because a switching system stood illegally. `RoleLineupValidator` reports overlaps in each rotation's serving and receiving formation. Seeded play: libero on court in about 76 % of team-rallies, no overlaps with built-in systems, about one back-row attack fault per 600 rallies. Tests: `tests/match/libero_rotation_test.gd`.
+
+**Plan as written.** Add libero replacements, the restrictions on liberos setting with overhand fingers in front of the 3 m line, and back-row attack rules. Add overlap and rotation validity checks against `RoleLineupValidator`.
+
+### M6b · Net faults (rules 10, 11, 13.3.1, 14.3, 14.6)
+*done · 2026-12-02 → 2026-12-04*
+
+**Summary.** Net touches, centre line, reaching beyond the net, ball in the net, external space; each fault names its rule.
+
+**Landed.** Done, 2026-12-04. `simulation/rules/NetFaults.gd`: a hitter touching the net (11.4.4) or crossing the centre line (11.4.3), with chances rising with how tight the set was (and a bad set); a blocker doing either, rising with how far they moved along the net. One roll per attack and per block, so the seeded fingerprint changed (scores too); `RallyEngine.net_fault_scale` scales them. A back-row player or libero completing a block is a fault (14.6.2, 14.6.3); the AI never does it. Faults count as attack or blocking errors. Seeded rate about 0.6 net faults per set, for M10b to tune. Blockers now jump at the net on their own side (the replay had put them at the attacker's contact point, across the net). Tests: `tests/match/net_faults_test.gd`. *The rest, 2026-12-04, after M3: *reaching beyond the net**: a set that passes within 0.4 m of the net while 0.2 m or more over the tape (about 3 % of attacks) may be blocked in the hitters' space before the attack hit, more the closer it came and the more the blocking team commits (`NetFaults.early_block_chance`, up to 40 %, about one call in five or six matches): the blockers' fault, 14.6.1 (`block_beyond_net`); an overpass attacker who meets the ball before it has crossed (`NetFaults.overpass_early_chance`, up to 12 % for a poor reader): the attackers' fault, 13.3.1 (`attack_beyond_net`). **Ball in the net (10.3)**: an attack driven into the net with a team touch left (a dog shot, a dump, an overpass attack, a down ball off a second touch) drops just inside the team's own side, and a team-mate who can get there (not the player who drove it in) plays it out: up into the court and over by a third player, or straight over as a free ball if it is the last touch (`into_net`, then `out_of_net`); otherwise it stays an attack error. **External space (8.4.3, 10.1.2)**: a first-hit ball that crosses outside the antennae is out the moment it crosses (the other team's point wherever it lands) unless a team-mate can run round the post and play it before it comes down to 0.8 m, back through the external space, after which the team plays it over (`external_space`). Penalty points (21.2) now count apart in the box score (`points_from_penalties`, not opponent errors), which the reconciliation tests had missed. **Can't happen in the engine, by construction:** blocking from outside the antenna in the opponents' space (blocks are always made in the blocking team's own space, 0.25 m in) and blocking the serve (the engine never blocks a serve). In seeded play the new cases are rare: early blocks as above, and no ball played out of the net or chased through the external space in 1,600 rallies (dog shots and dumps into the net with a touch left, and first hits outside the antennae, hardly happen yet); the numbers are first guesses for M10b. Tests: `tests/match/net_play_test.gd`.
+
+**Plan as written.** M2c covers the ball crossing the net: the tape, the antennae and the crossing space. Every other net rule becomes a recorded fault that names its rule, with its chance coming from the action, not from a separate roll:
+
+- **Ball at the net (rule 10).** A ball driven into the net may be played out of it within the three hits, so it needs a damped rebound off the net. A first-hit ball that crosses outside the antennae into the opponents' free zone may be chased and played back through the same external space (10.1.2); one from the second or third hit is out the moment it crosses. A ball heading under the net is in play until it has fully crossed (10.1.3).
+
+- **Contact with the net (11.3, 11.4.4).** Touching the net between the antennae, or an antenna, during the action of playing the ball (take-off, hit or attempt, and landing) is a fault, and so is using the net for support. Touching it outside the antennae is not, nor is a ball driven into the net pushing it into a player (11.3.3). The chance rises for blockers who drift on a broad jump, hitters on a tight set, and anyone near the net when a ball is driven into it.
+
+- **Centre line and penetration under the net (11.2, 11.4.2, 11.4.3).** A foot may cross the centre line only if part of it stays on or above the line; a whole foot over is a fault, and so is interfering with the opponents' play. The chance comes from where a blocker or hitter lands, which depends on their drift and on how tight the set was.
+
+- **Reaching beyond the net (11.1, 11.4.1, 13.3.1, 14.3, 14.6.1, 14.6.5).** A blocker may touch the ball on the opponents' side only after the opponents' attack hit, so a tight set or a pass the opponents can still play can't be blocked early. An attacker must make contact in their own space but may follow through over the net. This matters most for M3's overpasses: a team may attack or block a ball only once it has crossed, or once the opponents have made their attack hit. Blocking from outside the antenna on the opponents' side is a fault.
+
+- **Other block faults (14.6).** Back-row players and liberos completing or taking part in a block (with M6), blocking the serve, and a ball sent out off the block (the attackers' point, as M2b and M3's snick already give).
+
+*Done:* a test forces each fault and checks the point and the recorded rule; seeded matches show net faults at a low, plausible rate (tune in M10b); symmetry and determinism pass.
+
+### M6c · Screening (rule 12.5)
+*done · 2026-12-02*
+
+**Summary.** Sight-line screening turns a screened serve into a fault; validator warning (nothing can trigger it until G4.2).
+
+**Landed.** `simulation/rules/Screening.gd`: sight lines from each receiver's eyes to the contact point and along the flight, blocked by a serving player when they pass within 0.3 m of them below head height; a screen is two or more grouped players (within 1.2 m) that hide the hit and the flight until the ball has passed over them (the flight just before the net can never be hidden, so "up to the net" is read that way). `RallyEngine._check_screening` turns a screened serve into a serve fault (`fault_kind` "screening", rule 12.6.2.3). `SystemValidator` warns about a serving formation that screens a standard 5-1 reception; since M6 the serving team stands in rotation order at the hit and systems can't yet define a serving formation, so nothing can trigger it yet. With hands down, a standing group hides only a low serve (an underarm one) from close in front of the server; seeded play never screens and the fingerprint is unchanged. Tests: `tests/match/screening_test.gd`.
+
+**Plan as written.** The serving team must not hide the server's hit, or the ball's flight up to the net, from the receivers. That includes players standing grouped, or waving their arms, jumping or moving sideways as the serve is hit. The rules engine checks for it at every toss by examining the serving side's rotation: where the serving team's players stand (rotation positions plus the team's serving formation from its system), against the server's contact point and the serve's flight to the net plane.
+
+- **The check:** draw the sight lines from each receiver in the reception formation to the contact point and along the flight until it reaches the net plane. A screen is two or more serving-team players standing grouped across those lines, so that the receivers can see neither the hit nor the flight. If either is visible, it is not a screen (12.5.2). A screened serve that passes over the screen is a serve fault: point and service to the receiving team (12.6.2.3).
+
+- **Avoiding it:** the AI's serving formations must not screen, and `SystemValidator` warns about a system whose serving formation screens in any rotation, so a human-built system from the role editor gets the warning before a match. The serve formation can still pull players aside for a server in a given rotation.
+
+- **Hands:** serving-team players must not raise their hands above their heads until the ball has crossed the net (12.5.3). The sim never does this; the R5 animations must not either.
+
+*Done:* a test builds a grouped formation in front of the server and gets a serve fault; a spread formation, or a group the sight lines miss, is legal; the validator flags a screening system; symmetry and determinism pass.
+
+### M6d · Libero-set awareness (rule 19.3.1.4)
+*done · 2026-12-03 · added 2026-12-03 at the user's request*
+
+**Summary.** Hitters may miss a libero's front-zone finger set and commit the 19.3.1.4 fault.
+
+**Landed.** Done, 2026-12-03. A libero in the front zone now sometimes keeps the finger set (`SetAttempt`: chance 0.1 + 0.25 × set/100, first guesses), which the set records as `libero_front_zone_overhand_set`. Before the attack the hitter may notice it (`RallyEngine._hitter_notices_libero_set`): the miss chance is 0.5 × (1 − game_read), up to doubled by score pressure (`PressureModel.pressure`) and × 1.5 in a transition (any attack after the first). A hitter who notices plays it from just under the tape as a tip (`libero_set_noticed` in the record); one who misses attacks above the net and `_attack_rule_fault` records `libero_front_zone_set_attack`, now naming rule 19.3.1.4 (13.3.6 kept as `also_rule`). Libero front-zone sets are rare in seeded play (none in four matches), so the tests force them. Tests: `tests/match/libero_set_awareness_test.gd`.
+
+**Plan as written.** Once M3 models the real libero front-zone rule, hitters must notice whether the ball they are about to attack came from a libero's overhand finger set inside the front zone. A player who reads it correctly attacks below the net height (or plays it safe); one who doesn't sometimes attacks it above the net and commits the fault. The chance of missing it falls with `game_read` and awareness under pressure (M8), and rises with a fast transition. Record it as a rule fault naming 19.3.1.4.
+
+### M7 · Between-rally commands
+*done · 2026-12-01*
+
+**Summary.** `MatchCommand` queue (subs, timeouts, tactics, libero change, set lineup) under FIVB limits; AI timeouts and set reviews.
+
+**Landed.** `MatchCommand` (substitution, multi-player substitution, timeout, tactic change, libero change, set lineup) is queued with `MatchSimulation.submit_command()` and applied at the decision point before the next rally, the team that lost the point first. `TeamSetLedger` holds the per-set limits (6 subs, 2 timeouts; now from F8's `RulesProfile`) and the FIVB re-entry rules, returning a reason string so M6 can add libero and rotation checks. Each set starts with a set break: substitutions are undone, AI teams pick their rotation via `TeamLineupStrategy.choose_rotation_for()` (`SetReviewStage`), humans may submit a `SET_LINEUP`, and first serve alternates (coin toss for the fifth set). `PointBreakStage` gives AI timeouts on opponent runs (docs/timeouts.md patterns, no RNG) and the planned 5-1 setter/opposite double sub when `TeamStrategy.plan_setter_opposite_double_sub` is on (off by default). Tactic changes are whitelisted (`MatchCommand.TACTIC_RANGES`); tactics and athlete roles are restored when the match ends. Applied and rejected commands are recorded in `match_events()` and the save; `TeamMatchStats` counts timeouts and substitutions. Timeouts had no effect on play until M7c. Calibration after M2 + M7 (40 matches): upset 25 / 12.5 / 12.5 / 0 / 0 %, side-out 34 / 35 / 34 / 26 / 23 %, about 1.6–2 AI timeouts per team per set, no AI subs.
+
+**Plan as written.** Add a `MatchCommand` queue for substitutions (6 per set, re-entry rules), timeouts (2 per set) and tactic changes. The team that lost the point gets first chance to call a timeout. Add planned double-subs for the setter/opposite swap, libero changes, and a choice of new rotation at the end of each set. Wire up `PointBreakStage` and `SetReviewStage` for AI teams.
+
+### M7b · DecisionProvider seam
+*done · 2026-12-02*
+
+**Summary.** Every in-rally choice goes through a `DecisionProvider` that may answer "pending"; optional serve clock.
+
+**Landed.** `simulation/decisions/DecisionProvider.gd` (the AI: keeps the AI's choice) and `ScriptedDecisionProvider.gd` (answers from a queue, the stand-in for a manager). The engine always works out the AI's choice first, with the same random numbers, then asks the team's provider (`TeamMatchData.decision_provider`, `MatchSimulation.set_decision_provider`) about the serve plan, who takes the serve (or leave it), the set option, the attack's landing spot and the reacting blocker. Requests and answers are plain data. A pending answer stops the match (`MatchSimulation.awaiting_decision`, `play_point` returns `awaiting_decision`); `answer_decision()` queues the answer and the rally is played again from its start with the restored RNG state and set history, which a test shows gives the same match as answering at once. Manager answers go in `decision_journal`. The optional serve clock (`TeamMatchData.serve_clock_enabled`): a serve-plan answer with `elapsed_seconds` over 8 is a `serve_delay` fault (12.4.4). AI-only matches are unchanged (fingerprint identical). Simplification: "block commitment" is the choice of the reacting blocker; the threat model still decides stacking and drop-offs. Tests: `tests/match/decision_provider_test.gd`.
+
+**Plan as written.** Route every in-rally choice (serve plan, receiver, set choice, attack type, block commitment) through a provider interface. The AI implementation is the default; a human "arcade" provider is a later experiment. **Optional serve clock:** when a human makes a serve decision, they can turn on a timer that mirrors the 8-second rule (12.4.4). It times only that decision, and if it runs out the serve is a fault (point and service to the opponent). It is off by default, and nothing else between rallies is timed (decision 25). **Multiplayer seam (multiplayer seam 3):** let a provider answer "pending" so the engine can stop at a decision point and resume later, rather than blocking.
+
+### M7c · Timeout effect model
+*done · 2026-12-01*
+
+**Summary.** Hidden per-save timeout effect drawn at new game, applied to the next rally by rejection sampling.
+
+**Landed.** `TimeoutEffectModel` (a Resource) is drawn once at new game (`SimulationWorldState.ensure_hidden_traits`, via `WorldBootstrapStage` when given the new game's RNG): normal, mean +0.5 pp, sd 1.5 pp, clamped −3…+5. It is stored in the new `WorldSaveData` (save as binary `.res`; text rounds floats) and in `MatchSaveData`, and never redrawn. Matches take it as `MatchSimulation.timeout_effect` (default: no effect). It applies only to the rally after the timeout, at full strength for runs ≤ 3 and margins ≤ 3, fading to zero by a run of 7 or a margin of 8, times `level_factor`. It is applied by rejection: with probability effect / (1 − q) the rally is re-simulated until the favoured team wins it (q = that team's phase win rate so far), so every rally shown is a real one and a zero effect draws no extra random numbers. The box score records side-out before and after timeouts and after runs of 3+ with no timeout; the harness reports them (`--timeout-effect=PP`). First report with a zero effect (40 matches, after M2b): the calling team sided out about 30 % in its last 4 receives before a timeout and 49–57 % straight after (35 % at gap 30), much like after runs with no timeout (38–58 %) and its overall side-out (48–55 %). Fatigue recovery at a timeout came with M8. The harness default is now 6 matches per gap (about 110 s) since M2b made rallies longer.
+
+**Plan as written.** Implement the hidden, per-save timeout effect described in docs/timeouts.md. *Done:* the M10 harness reproduces the "sideout looks better after a timeout" pattern even when the drawn effect is zero, and a test checks the drawn value is stored in the save and reused.
+
+### M7d · Forced removals, incomplete teams and default (rules 6.4, 15.7, 15.8, 17.1, 19.4)
+*done · 2026-12-02*
+
+**Summary.** Forced-removal chain: legal sub, exceptional sub, recovery, incomplete set or match, default.
+
+**Landed.** `MatchCommand.forced_removal(slot, key, reason)` (injury, illness, expulsion, disqualification) is the test-only stand-in for A3b and P6. `simulation/match/ForcedRemoval.gd` runs the chain: a legal substitution (best role fit), an exceptional one (outside the limit, counted in `TeamSetLedger.total_substitutions()`, player barred for the match), one 3-minute recovery per player for injury or illness, else incomplete for the set or the match (`MatchSimulation.declare_incomplete`, `Score.concede_set/concede_match`: the opponents get what they need, the incomplete team keeps its points). A removed libero hands over to the other libero or a re-designated player. `TeamMatchData.out_for_set` (expelled, cleared at the set break) and `out_for_match` (everyone else removed) feed substitution, lineup and AI bench checks; starters out for the match are replaced by role fit before a set, and a team with fewer than six eligible players then loses the match, or by default (0–3, every set 0–25) before the first rally. Events: `forced_removal`, `incomplete_set`, `incomplete_match`, `default`. Tests: `tests/match/forced_removal_test.gd`.
+
+**Plan as written.** Extend `TeamSetLedger` and `MatchSimulation` so a player can be forced off: injured or ill (A3b), expelled or disqualified (P6). The team then goes down the rules' chain until one step works:
+
+1. **A legal substitution** within the set's limits and the re-entry rules (15.6).
+
+2. **An exceptional substitution** (15.7, 15.8): any player not on court, except the liberos and their regular replacement player, may come in beyond the limits. It counts in the set's total of substitutions but not as a regular one, and the player who left may not return in the match. An injured libero is re-designated instead (19.4).
+
+3. **For injury or illness only, a 3-minute recovery** (17.1.2), at most once per player per match.
+
+4. **Otherwise the team is incomplete** (6.4.3, 7.3.1): it can't keep six players on court. It loses the set, or the match if it can't field six eligible players for the next set either (an expelled player may return in the next set; a disqualified or exceptionally replaced one may not). The opponent is given the points, or the points and sets, it needs to win; the incomplete team keeps what it had. This covers the case where a team runs out of eligible substitutes through injuries and sanctions.
+
+**Default** (6.4.1, 6.4.2) is the same at match start: a team that can't field six eligible players, or refuses to play, loses 0–3 with every set 0–25. C2 records it as a normal result with those scores, so tie-breakers use them. *Done:* tests force each step of the chain (legal substitution, exceptional substitution, recovery, incomplete for the set, incomplete for the match) and a default at match start, and the score and `MatchResult` follow rule 6.4. A test-only removal command stands in for injuries and sanctions until A3b and P6.
+
+### M8 · In-match fatigue, momentum and pressure
+*done · 2026-12-01*
+
+**Summary.** `JumpDecayModel` load and recovery, score pressure, capped momentum, AI fatigue substitutions.
+
+**Landed.** `JumpDecayModel` (simulation/athlete) is the two-phase model: 60–85 near-free max-effort jumps by stamina, then a sigmoid elastic loss (up to 12 %) and a slow exponential strength loss; rest clears load exponentially over hours (tau 1–2 h by stamina), one curve for timeouts, set breaks, the bench and days between matches. `LoadTrackingStage.rally_load()` reads committed rallies (spike, each blocker, jump serve = 1; set 0.5; dig/receive 0.2), so M7c re-simulations count once. `MatchConditionTracker` keeps each athlete copy's fresh ratings and, before every rally, writes base × fatigue × pressure × momentum onto the copy, so the rally engine is unchanged and the club's athletes are never touched. `PressureModel` adds score pressure (late and close, set point, deciding set) scaled by composure (game reading for now; serve hit hardest, up to 12 %) and a small capped momentum for a team on a run (not reset by timeouts, so M7c stays the only timeout effect). Load comes in with `set_starting_load()` and goes out as `PlayerMatchStats.jumps` and `end_load`. AI decisions see fatigue-only ratings; `PointBreakStage.decide_fatigue_substitution()` takes a tired starter (capacity < 0.93) off for a bench player at least 3 % better for the position and brings them back once rested, within the M7 ledger. Calibration before → after (30 matches): weaker team's point share 49.9/44.7/41.0/36.5/31.8 % → 49.3/47.4/40.0/37.2/32.8 %, side-out about 1 pp higher, 40–58 max-effort jumps per team per set, no AI fatigue subs (starters stay better than the bench; fatigue only bites in long five-setters).
+
+**Plan as written.** Add per-touch load (`LoadTrackingStage`) using the two-phase `JumpDecayModel` from the process flow: the first ~60–85 max-effort jumps are close to free, then elastic capacity falls off sigmoidally, followed by a slow exponential strength loss. Add a stamina recovery curve between sets and matches, and score-pressure/nerves modifiers. AI subs should use them.
+
+### M9 · Box score & stats
+*done · 2026-11-30*
+
+**Summary.** `MatchResult` per player and team, reconciled with the score. Open: M9.1.
+
+**Landed.** Lives in `simulation/stats/`. `MatchStatsRecorder` reads each finished rally's event log into a `MatchResult` resource; `MatchSimulation.build_match_result()`. Points are credited from the rally's point winner, so the box score always matches the score. Digs were counted from M2's `DigAttempt` records; since M2d every first contact that isn't a serve reception counts as a dig. The first box scores showed that a failed spike and a stuff block both gave the point to the attacking team (side-out about 95 %); that is fixed. Attack errors then ran near 50 %, so side-out was about 35 %; M10b has since tuned the engine (side-out about 65 % at an even gap).
+
+**Plan as written.** Track per-player kills, errors, attack %, aces, reception grades, blocks and digs, and per-team side-out % and break-point %. Store a `MatchResult` resource. *Gap against the legacy stats screen (decision 22):* legacy kept reception counts per set and let the viewer filter by set; `MatchResult` has match totals only. Add per-set lines when G5 needs the filter.
+
+### M10 · Calibration harness (report only)
+*done · 2026-12-01*
+
+**Summary.** `tools/calibration/run_calibration.gd` reports rates by strength gap.
+
+**Landed.** `_newhierarchy/tools/calibration/`; run `godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd` (`-- --large` for 60 matches per gap). Gaps 0/5/10/20/30 rating points, set exactly by shifting each squad's ratings about their common mean; match i uses the same squads and seed at every gap. First report (40 matches, base seed 10000): upset rate 62.5 / 25 / 12.5 / 12.5 / 0 %; weaker team's point share 51.8 / 47.1 / 43.0 / 38.2 / 30.0 %; side-out about 29–32 % at every gap; kill % about 30, attack error % about 60, blocked about 8; aces and service errors 0 % (the serve never fails or scores); reception error 2.5–12.5 % rising with gap; 4.4 contacts and 3.6 s ball time per rally; digs 0 (no `DigAttempt` until M2); about 150 rallies a match at gap 0.
+
+**Plan as written.** Simulate N thousand matches between known-strength teams and report side-out %, ace/error rates, kill %, rally length and the upset curve against strength gap, all broken down by strength gap. No targets and no failing test yet: the point is to see how each later chunk moves the numbers. *Done:* one headless command prints the report from a fixed set of seeds, built on the M9 `MatchResult` stats.
+
+### M10b · Calibration target bands
+*done · 2026-12-04*
+
+**Summary.** `calibration_bands_test` fails outside elite men's bands; the engine is tuned to them. Open: M10b.1, M10b.2.
+
+**Landed.** Done, 2026-12-04, first pass. `tests/match/calibration_bands_test.gd` plays 6 seeded matches at gaps 0 and 20 and fails outside the bands: even teams side out 60–71 %, kill 40–55 % of attacks, 6–14 % attack errors, 7–15 % blocked, aces 3–10 % and service errors 9–19 % of serves, reception errors 2–9 %, blocks 8–17 % of points; at a 20-point gap the stronger team sides out 5+ points more, the weaker still about half the time, wins 38–48 % of points and rarely the match. Tuned from blocks 35 % of points, kills 17 % and side-out 51 %: the block's roll ceiling is 0.8 of its rating, and it beats the attack into three bands (a deflection to its own defence, a reflection past 2×, a kill block past 4×); digs of attacks need the defender within 0.3–0.9 of their reach (serves 0.9–1.7), which no longer lets a lunge get to nearly every spike; attack readability 0.6; attack execution error down a fifth and serve error up a fifth; receivers misjudge in/out half as much and sort out seam calls more often (both had left about one serve in twenty to land). Full report (10 matches per gap): side-out 65.6 / 64.1 / 64.9 / 64.2 / 62.9 %, kills 47 %, blocked 11 %, aces 6 %, service errors 14 %, upsets 60 / 40 / 10 / 0 / 0 %. `tools/replay/dig_profile.gd` breaks down what each block result led to. Still open: side-out and transition attacks differ only through the set (51 % against 43 % kills), and the bands are elite men's for every world.
+
+**Plan as written.** Do this only once the gameplay chunks (M2–M8) are in. Commit target bands as a curve against strength gap, not single numbers: men's elite side-out ≈ 65–70 % for evenly matched teams, falling for the weaker team as the gap grows (but staying high, since receiving is an advantage), plus an upset rate at each gap. Fail the test when results drift outside the bands, then tune the engine to fit.
+
+### M11 · Fast-sim fidelity
+*done · 2026-12-02*
+
+**Summary.** `QuickMatchModel`: rotation-aware logistic side-out fitted to the detailed engine, about 4 ms a match.
+
+**Landed.** Done, first version; needed per decision 39. `simulation/match/QuickMatchModel.gd`: point by point and rotation-aware, side-out chance from a logistic curve of the receiving six's passing and front-row attack against the serving six's server, block and defence, fitted to the detailed engine by `tools/calibration/fit_quick_model.gd` (3,492 rallies: bias -0.026, slope 0.020, 49 % side-out at an even gap). About 4 ms a match. On fresh pairings it agrees with the detailed winner in 10 of 12 and plays slightly more sets (4.2 vs 3.7), so it separates teams a little less than the engine; refit after M10b (done 2026-12-04 with M11b: side-out 64.5 % at an even gap, bias 0.599, slope 0.0084). `SeasonRunner.quick_play` and `policy_play`. Tests: `tests/match/quick_match_test.gd`.
+
+**Plan as written.** Build this only if P2 shows detailed simulation of every match is too slow. It would be a statistical match model (point-by-point, rotation-aware, driven by aggregated team ratings) fitted to M10's output. *Done:* the distributions match within tolerance, and the season time budget is met.
+
+### M11b · Quick-model statistics for scouting
+*done · 2026-12-04 · added 2026-12-04 at the user's request*
+
+**Summary.** `QuickMatchStats`: per-player box scores from quick matches that reconcile with the score. Open: M11b.1, M11b.2.
+
+**Landed.** Done, 2026-12-04. `simulation/match/QuickMatchStats.gd`: `QuickMatchModel.play_result()` plays the same match as `play()` (the same set scores; the statistics draw from their own RNG) and returns a `MatchResult` with every player's line. For each rally the quick model has decided, it draws a short story (serve, reception grade, each attack and how it ended, who set, blocked or dug it) from the players' ratings and their system slot's role (the starting six are in slot order; a custom role falls back to a guess from the six), with the bench's best libero passing and digging for the back-row middle, and redraws until the story ends with the quick model's winner, so the box score reconciles with the score (every point has a cause; side-outs, aces, kills and errors add up). `tools/calibration/quick_stats.gd` plays the M10 harness's pairings both ways and prints the rates by role and strength gap side by side; tuned on 16 matches at gaps 0 and 20 to within a few points of the detailed engine (kills about 50 %, middles about 60 %, attack errors and blocked about 9 % each, aces about 5 %, service errors about 14 %, 84 % of receptions perfect or good; attacks, receptions, blocks, digs and assists per set by role). The quick model's side-out curve was refitted on the way (M11 asked for it after M10b): 64.5 % at an even gap, not 49 %. In the career, `SeasonRunner.quick_play` counts a box score for watched clubs only (`watched`, `on_result`), the play policy no longer plays a scouted club's matches in detail, and the club competitions (C4) count for the human club and the scouted ones (`CareerLoop._watched_clubs`). Tests: `tests/match/quick_stats_test.gd`. **Not done:** national-team matches count nothing (who would watch them is a question for the user); setting errors aren't drawn.
+
+**Plan as written.** The quick model (M11) gives only set scores, so G3's scouts have nothing to count in cups, club and international competitions, or (today) any other quick-model match. Make it also produce per-player box-score lines (serves, aces, service errors, receptions by grade, attacks, kills, errors, blocked attacks, assists, blocks, digs) consistent with its point-by-point play and each player's ratings and role, cheaply enough for a world's season. Then G3's scouts can report from any match, and a scouted club no longer needs its matches played in detail (`SeasonRunner.policy_play`'s `scouted`). *Done:* over seeded seasons the quick model's per-player rates (kill %, reception grades, aces and blocks per set) fall within the detailed engine's bands by role and strength gap (M10b), and scouting reports come from quick-model matches.
+
+### M12 · Player movement: learn from the legacy code
+*done · 2026-12-03 · added 2026-12-03 at the user's request*
+
+**Summary.** `MovementModel` shared by planner and engine; every toucher is at the ball; planned paths in the timeline (docs/movement-review.md).
+
+**Landed.** Done, 2026-12-03: all six changes and the playback waypoints; see the doc's progress section.
+
+**Landed.** Comparison written, 2026-12-03: [docs/movement-review.md](docs/movement-review.md). Legacy lesson: plan each run-up and jump backwards from when the ball arrives. Four causes of R2b's gap, six proposed changes and four questions. **Agreed 2026-12-03:** yes to all four questions (arrive early and wait; the starting values, with a lunge or dive extending reach at a cost to the touch; the sim tells a shuffle from a run; the order 3 and 4, then 1 and 5, then 2, then 6). **Changes 3, 4, 1 and 5 done** (2026-12-03): the timeline records players at each contact, the passer recovers from the contact, whoever plays a ball is at it (the hitter's approach planned backwards from the hit, the server's sequence ending at the serve's contact), so every toucher is at the ball; the measure is now the speed they needed to get there (`tools/replay/touch_gaps.gd`; tables in the doc), which change 2 must bring within reach for hitters and blockers. Results barely moved (12 matches at gap 0: kills 33.3 % vs 33.7 %, blocks 33.4 % both). Also fixed: M6d's under-the-tape attack now lets the set drop along its own path. Tests: `tests/replay/touch_positions_test.gd`. **Change 2 done** too: `simulation/physics/MovementModel.gd` (reaction, acceleration to top speed, shuffle or run, a lunge that costs the touch) is shared by the planner and every reach the engine judges, only hitters who can get to their approach in time are set, and the approach spans the pass and the set; the median hitter now needs 3.1 m/s, not 6.6. Calibration moved: blocked 22.6 % → 24.5 %, reception errors 4.2 % → 8.2 %, aces 8.8 % → 11.4 % of points (for M10b; numbers in the doc). Tests: `tests/physics/movement_model_test.gd`. **Change 6 done** too: receivers move on their read of the serve (in or out first). Waypoints done as well: the timeline carries each player's planned path between contacts and the playback follows it.
+
+**Plan as written.** Before fixing movement (R2b found players metres away from the ball at their own touches), examine how the legacy code moves players: `Scripts/MatchScene/Athlete.gd` (movement, dig platform, jump timing, transitions) and the state machines in `Scripts/State/Athlete/` (pass, set, spike with its run-up, block, defend, cover, free ball, transition, chill), and write down what each does well or badly against the new `PlayerMovementPlanner`. Take into account what has been decided since: movement belongs in the sim and is decided there, with every random roll through the injected RNG, and graphics only read the record (AGENTS.md rules 2–4; the legacy nodes move themselves every frame, which the sim must not copy, and docs/animation.md §1 notes their hands chase the live ball); positions are planned in team-relative space and converted only through `CourtGeometry` (never flip x alone or use `abs(x)`), and the symmetry test must keep passing; behaviour comes from roles (M5, [docs/role-model.md](docs/role-model.md)) and perception (M3b), so a player moves on what they read, not on the true ball; the spike contact comes from the jump physics and the hitter adjusts to an imperfect set ([docs/spike-contact.md](docs/spike-contact.md)); reachability is judged by moving then jumping in the time available (the M3b blocker fix); and the replay must let a presentation place each athlete at a contact without accumulated state (docs/animation.md §2's contact planner works backwards from known contacts, docs/replay-viewer.md §2's playback is a pure function of time). Decision 21 applies by analogy: take the model, not the node. *Done:* a written comparison (a short doc in `docs/`) and a list of changes for the movement planner, agreed with the user before the code changes.
+
+## Phase 2: Replay and presentation
+
+### R1 · Match event timeline schema
+*done · 2026-12-02*
+
+**Summary.** `MatchTimeline` v1 of `TimelineEvent`s, hashed, covering touches and every non-touch event.
+
+**Landed.** Done, additively. `simulation/replay/MatchTimeline.gd` (schema v1, `to_dict`/`from_dict`, `content_hash`) of `TimelineEvent`s (time on a match clock, type, cause, set, rally, score, team, actor, ball as origin + velocity + gravity scale + duration, every player's position, facing, action and intent, and details). `MatchTimelineRecorder` appends to `MatchSimulation.timeline` as the match plays: coin tosses (match and deciding set), lineups, side switches (between sets and at the deciding-set switch), every decision-point event (commands, libero replacements, removals, incomplete/default), each rally's line-up and touches, points, set and match ends. Player snapshots now carry `athlete_key`, so the seeded fingerprint's hash changed while every score and rally count stayed the same. **Not yet done:** the debug UI and `CourtMiniMap` still read the old per-rally dictionaries and `_snapshots_for_rally_steps`; switching them over belongs with R2/R3, where the UI can be checked by eye (still open: R3). Tests: `tests/replay/timeline_test.gd`.
+
+**Plan as written.** Define a versioned `MatchTimeline` made of `TimelineEvent`s. Each event has a time, type, cause, ball state (trajectory parameters, not sampled positions) and a snapshot of every player (position, facing, action/intent, e.g. "reacting to block", "jogging to bench"). It covers events that aren't touches too: coin tosses (match and fifth set), lineups, substitutions, libero swaps, timeouts and side switches. It replaces the ad-hoc dictionaries and the step-message alignment in `_snapshots_for_rally_steps`.
+
+### R1b · Text replay printer
+*done · 2026-12-02*
+
+**Summary.** `TimelineTextPrinter` and `tools/replay/print_match.gd` print a match from its timeline.
+
+**Landed.** `presentation/text/TimelineTextPrinter.gd` reads only the timeline and prints every event, with where each player was and what they were doing for each serve line-up and touch; `tools/replay/print_match.gd` prints a seeded match. It already shows a movement-planner quirk: blockers' jump positions can be up to about 1.3 m across the net, which matters for M6b's centre-line rule.
+
+**Plan as written.** Add a headless printer that turns a `MatchTimeline` into a readable log of each key step and where every player was. This is the first presentation layer and the main debugging tool for agents. *Done:* a test prints a full match from a seed.
+
+### R2 · 2D replay helper
+*done · 2026-12-03*
+
+**Summary.** `TimelinePlayer2D` / `TimelineCourt2D` at real proportions: play, step, scrub, speeds. The debug scene's old minimap is R3's.
+
+**Landed.** Done, 2026-12-03, as a new player beside the old minimap. `presentation/match/TimelineCourt2D.gd` draws one instant from `MatchPlaybackController.state_at()` at the court's real proportions (18 × 9 m with the free zone, net vertical; the old minimap's half-scale depth is gone): players in team colours with liberos in yellow, a facing tick and the current event's actor ringed, the ball with its shadow and height, and the dotted ground track of the flight it is on (`state_at()` now also returns that `flight` event). `presentation/match/TimelinePlayer2D.gd` adds play and pause, stepping event by event, jumping rally by rally, speeds from 0.25x to 8x, a scrubber, the score and the current event in the text printer's words; keys are space, left/right and shift+left/right. Several events share a time (coin toss, lineups), so stepping and rally jumps go by event index (`MatchPlaybackController.seek_to_event()`). `tools/replay/view_match.gd` opens a seeded match in it (and saves a screenshot with `--at` and `--screenshot`); the debug scene's new *2D Replay* button opens the match so far. **Not done:** the debug scene's step-through view (*Next Rally Step*, *Replay Last Point*) still uses `CourtMiniMap` and the old per-rally dictionaries; retire both with R3's scene move (still open: R3). Seen in passing: two players of a team sometimes stand on the same spot between touches (seed 7, rally 2), for the movement planner (open: R2b.1). Tests: `tests/replay/timeline_player_test.gd`.
+
+**Plan as written.** Turn `CourtMiniMap` into a timeline player that steps event by event (play, pause, scrub) and draws players and ball. It reads only the `MatchTimeline`. Its job is to show what the sim is doing without needing the 3D work.
+
+### R2b · Revisit the 2D replay player
+*done · 2026-12-03 · added 2026-12-03 at the user's request*
+
+**Summary.** Ball drawn at its ground position; the toucher gap traced to the planner and fixed in M12. Open: R2b.1.
+
+**Landed.** The ball is now drawn over its ground position, on its track, with its height shown by size (up to 2.2 times at 6 m) and the label, plus a faint floor-size ring (2026-12-03, checked by screenshot under xvfb). Diagnosed 2026-12-03 in [docs/movement-review.md](docs/movement-review.md) ROADMAP.md: (1) a touch's player snapshot is taken when its flight ends, not at contact, which alone halves the receive and dig gaps; (2) the planner plans the phase after each touch, so the attacker's run-up and jump happen after the attack, putting the attacker about 5 m from the ball at contact; (3) the receiver runs to the pass target; (4) movement and resolution use different models. The fixes are M12's proposed changes 1–5.
+
+**Plan as written.** Player movement doesn't line up with the ball. Measured on seed 7 (40 rallies), the toucher's recorded position at their own touch is far from where the ball leaves: median 3.3 m for serves, 3.8 m for receptions, 4.8 m for spikes and 4.5 m for digs (sets 0 m, blocks 0.7 m). So it is mostly not the drawing. Find which layer is at fault, in this order: (1) the timeline: whether the player snapshot attached to a touch is taken before players move (at plan time) rather than at contact (`MatchTimelineRecorder._players_from_context`); (2) the controller: `state_at()` moves players in a straight line from one snapshot to the next, so nobody is at the ball between snapshots; (3) the sim itself: whether `PlayerMovementPlanner` actually brings the player to the contact point (see M12). Then make the timeline carry each toucher at the contact point at contact time, with a test that the toucher is within reach of the ball at every touch. Also in this pass: the ball is drawn 0.25 × its height up the screen as a pseudo-perspective, which itself shifts it away from the player (draw it at its ground position and show height by size and label instead); two team-mates sometimes stand on the same spot between touches (seed 7, rally 2); and retire `CourtMiniMap` and the debug scene's step-through view.
+
+### R3 · Presentation adapter scaffold
+*partial (what is left is in ROADMAP.md) · 2026-12-02*
+
+**Summary.** `MatchPlaybackController`: pure `state_at(t)`, seeking, growing timelines. Open: moving the debug scene onto it (R3).
+
+**Landed.** Controller done. `presentation/adapters/MatchPlaybackController.gd`: a clock over a `MatchTimeline` with play, pause, speed (negative plays backwards), seek, step, `event_reached` and `time_changed` signals, and `state_at(t)`, a pure function of the timeline giving the current event, score, the ball on its trajectory and every player moved between snapshots (the R8 rule: seeking and playing agree, tested). It follows a timeline that grows while it plays (seam 6). **Not done:** moving `simulation_scene.gd` and `CourtMiniMap` onto it, which needs the UI checked by eye; that and R2 go together. Tests: `tests/replay/playback_controller_test.gd`.
+
+**Plan as written.** Fill `presentation/adapters` with `MatchPlaybackController` (a clock and the current record), which emits events to views. `simulation_scene.gd` becomes a thin debug UI on top of it.
+
+### R6 · Live "watch" mode
+*done · 2026-12-03*
+
+**Summary.** Live match day in the hub: rally by rally on the 2D court, between-rally calls, assistant cover. Open: R6.1.
+
+**Landed.** Core done, 2026-12-03: `CareerLoop.begin_match_day()` sets the human club's match up unplayed, the screen plays it a rally at a time (`sim.play_point()`, the timeline growing as it goes), `submit_match_command` takes the manager's between-rally calls as plain `MatchCommand` data for their own team only, and `finish_match_day` plays any rest and puts the result into the season. A match the manager doesn't watch is coached by their AI assistant (`MatchSimulation.assisted_slots`); before, a human team's unwatched match had no timeouts or substitutions at all. Tests: `tests/world/career_loop_test.gd`. **Screen done** too: the hub's "Watch live" opens `presentation/career/LiveMatchView.gd`, which plays a rally, plays it back on the 2D court (the timeline growing, `TimelinePlayer2D.timeline_grew`), then waits for "Next rally" or runs on with "Auto"; between rallies the manager calls a timeout or a substitution; the score and sets, the rotation on court, serving or receiving, and timeouts and substitutions left stay in view, and the box score shows at full time; "Finish" (or "Continue") hands the rest to the assistant. Checked by screenshot (`tools/career/hub.gd --live=N`). Tactic changes for the rest of the match (the match's own strategy copy, so the club's saved tactics stay) and swapping the acting libero are on the screen too. "Stats" shows the box score so far during the match. **Not done:** re-hosting the legacy panels' layouts (the calls themselves are all on the screen).
+
+**Plan as written.** Simulate one rally, play it back, then wait for commands before the next. Show score, rotation and stats overlays. Re-host the legacy match UI panels (lineups, subs, tactics) so they talk to M7's command queue. **Multiplayer seam (multiplayer seam 6):** play a timeline that grows while it plays.
+
+## Phase 3: World model
+
+### W1 · Data-driven nations
+*done · 2026-12-02*
+
+**Summary.** `Data/nations.json` (222 nations) read by `NationCatalogue`. Open: W1.1, W1.2.
+
+**Landed.** Done except the data only you can supply. `Data/nations.json` (222 nations, generated from `nationsAndPop.txt`, which legacy code still reads): id (IOC, else FIFA), name, continent, confederation (by continent; Israel in CEV, Kazakhstan in AVC, Oceania and Antarctica in AVC), population, IOC and FIFA codes, and `iso`, `gdp_per_capita` and `volleyball_culture` left null: `NationData` then uses neutral defaults (GDP 10,000, culture 0.5) and flags them. `name_region` is the continent; there are no regional name lists yet. `NationCatalogue` loads it. **Needs you:** GDP, culture values and ISO codes; whether England, Scotland, Wales and Northern Ireland should stay alongside Great Britain.
+
+**Plan as written.** Convert `nationsAndPop.txt` to structured data (JSON or `.tres`) with an ISO/IOC code, continent/confederation (CAVB, AVC, CEV, NORCECA, CSV), population, GDP (for gate takings and naturalisation) and a **volleyball-culture factor**. Keep Antarctica (pop. 3,000). The GDD groups it with Oceania and Asia as one of "five continents". Add a name-pool region per nation; currently first and last names are one global list.
+
+### W2 · Talent pool model
+*done · 2026-12-02*
+
+**Summary.** `TalentPoolModel`: pool size and mean skill from population and culture.
+
+**Landed.** `simulation/world/TalentPoolModel.gd`: pool size from the square root of population and culture (at least 90, at most 1,400), mean skill from the log of population and culture; `pool_for()` is the interface A5 overrides. `AthleteGenerator.generate_for_nation()` draws base skill from the pool, ages from a pyramid peaking at 25, and sets `AthleteStats.nationality_id`. First-guess constants for P3.
+
+**Plan as written.** Size each nation's pool and its average strength from inputs (population, volleyball culture, and later societal factors) behind one interface, so they can evolve over time. Every nation keeps a league and national team, the Vatican included, however unrealistic. Generate athletes with `AthleteGenerator` using a skill distribution, age pyramid and nationality.
+
+### W3 · Clubs & leagues
+*done · 2026-12-02 → 2026-12-03*
+
+**Summary.** `WorldGenerator` builds clubs and league pyramids at a scale (default 0.1; small nations play two-club leagues). Open: W3.1.
+
+**Landed.** Done with placeholders. `WorldGenerator` gives each nation one club per squad's worth of athletes (at least one six-club league), in tiers of up to 12 (at most 4 tiers), each a C2 league format (top tier with 8-team play-offs). `ClubData` has a placeholder name ("<nation> VC <n>"), reputation (from its squad, 0-1 worldwide), budget (reputation x GDP per person x 60) and facilities; `LeagueData` has a foreign-player cap (3). Generation runs from `WorldBootstrapStage` only when `SimulationWorldState.generation_settings` is set (`WorldGenerationSettings`: scale, a subset of nations, sizes). Full world: 222 nations, about 67,000 athletes, 4,400 clubs, 460 leagues, in about 150 s headless then (27 s since A4 made national-team selection faster; `tools/world/generate_world.gd`). **Not done:** club names and cities (no data), promotion places beyond a default of 2 (open: W3.1). **Default world cut to a tenth (user, 2026-12-03), to speed up testing:** `WorldGenerationSettings.DEFAULT_SCALE` is 0.1, so a new world is about 20,300 athletes and 1,355 clubs, generated in about 9 s; scale 1.0 is still the full world. Smaller nations play smaller leagues (decision 44): at the default scale 162 nations have a two-club league, and the world is about 8,600 athletes and 560 clubs, generated in about 4 s.
+
+**Plan as written.** Generate clubs (name, city, reputation, budget, facilities) and league pyramids per nation: tier count, teams per tier, foreign-player caps. Implement `WorldBootstrapStage`.
+
+### W4 · Initial rosters
+*done · 2026-12-02*
+
+**Summary.** Best players to the best clubs, some abroad, the rest free agents.
+
+**Landed.** Up to 10 % of each nation's best go abroad, never so many that its own clubs can't fill their squads, to the strongest clubs with foreign places; everyone else fills their own nation's clubs in order, best squads to the top; the rest are free agents (`world.free_agent_players`).
+
+**Plan as written.** Use a simple initial assignment (best players to the best clubs, with some international movement) so the world starts in a plausible state. The real negotiation comes in E1.
+
+### W4b · Backer and easter-egg injection
+*done · 2026-12-03*
+
+**Summary.** `Data/injections.json` places hand-made athletes, clubs and sponsors (Vatican Jesus, Venus Packaging). Open: W4b.1, W4b.2.
+
+**Landed.** Mechanism done, 2026-12-03, with one easter egg. `simulation/world/WorldInjections.gd` reads `Data/injections.json` (`WorldGenerationSettings.injections_path`, "" for none) after rosters are assigned and before national teams are picked. Athletes are generated like any other from an RNG seeded by their entry's id, then their `ratings` override the draw; they join the named club of their nation (else its top club), pushing the weakest out to the free agents, or become free agents. Club entries rename a generated club; sponsors go to `world.sponsors` for E3. `AthleteData.presentation_tags` carries flourishes for R5 (the sim never reads them). The file has Vatican Jesus (placeholder ratings, tagged `block_crucifix`, picked for the Vatican's national team) and Venus Packaging as the default sponsor. **Answered 2026-12-03:** the Penguins are the PEN nation itself (12 million penguins, not humans), so nothing more is needed for them; Vatican Jesus keeps his ratings. **Needs you:** the backers (the GDD's funding gimmick: people who fund the game appear as players in a minor professional league) — whether to keep the idea; the elephant stadium upgrade waits for E3's stadiums. Tests: `tests/world/injections_test.gd`.
+
+**Plan as written.** Add a data file of hand-authored athletes, teams and sponsors placed into the world at generation. This covers the funding gimmick (backers become players in a minor professional league) and the easter eggs: Vatican Jesus, who blocks crucifixion-style; Venus Packaging as the default sponsor; the elephant stadium upgrade; the Linux-penguin "Penguins" team.
+
+### W5 · National teams
+*done · 2026-12-02*
+
+**Summary.** 14 nationals picked by role fit at generation; A4 reselects them every year.
+
+**Landed.** Done as generation. `WorldGenerator.select_national_team()`: 14 nationals by role fit (2 setters, 2 liberos, 2 opposites, 4 middles, 4 outsides; fewer outsides and middles for a smaller squad), into `world.national_team_by_nation`. National coaches are the default AI strategy. **Not done** then: re-selection over time (since done every year by A4), eligibility changes (naturalisation, still open in E2), and `NationalProgrammeStage`'s competition calendar (C5 built it in `InternationalCircuit` instead; the stage is still a stub, P4.2).
+
+**Plan as written.** Implement `NationalProgrammeStage`: eligibility, selection of the best 12–14 by role, and national coaches as abstract AI.
+
+## Phase 4: Calendar and competitions
+
+### C1 · Calendar core
+*done · 2026-12-02*
+
+**Summary.** `GameDate` and `Calendar`: per-day buckets, simulation flags, stop events, `advance_until_stop()`.
+
+**Landed.** Done, as a standalone core in `simulation/calendar/`. `GameDate`: dates as day numbers since 1 January 2000 (pure Gregorian maths, weekdays, ISO and readable forms). `Calendar`: today, `advance_day()` and `advance_until_stop()` (the G2 "continue" button), events as plain data in per-day buckets that are dropped once played, handlers per event kind, per-day simulation flags (the standing daily flags plus each event's: matches, training, condition, transfers, finance, youth, rankings), stop events (a human team's match), `schedule_rounds()` turning C2 fixtures into match days, and `to_dict`/`from_dict`. Not yet wired to the world: nothing creates a world calendar or plays its matches until C3. Tests: `tests/calendar/calendar_test.gd`.
+
+**Plan as written.** Add an in-game date, a **daily** advance loop and an event queue. Each day gets a "what to simulate" flag set (the GDD's simulation flags), and the useful parts of legacy `ScheduledMatch`/`Tournament` are ported. Avoid one big central list that has items removed from it; the GDD names this as the slowest operation. Keep per-day buckets or indices instead.
+
+### C2 · Competition formats as data
+*done · 2026-12-02*
+
+**Summary.** Points rules, standings and tie-breakers, fixtures, series, qualification and format presets as data; `CompetitionRunner`. Open: C2.1, C2.2.
+
+**Landed.** Done, as pure logic in `simulation/competition/`. `PointsRule` (set score -> table points: FIVB 3/3/2/1, best of three, wins only); `Standings` (tables from plain results `{home, away, sets: [Vector2i]}`, so a default is an ordinary 0-25 x3 result; tie-breakers as data: wins, match points, set ratio, point ratio, sets won, head-to-head for exactly two level teams, then seeding); `Fixtures` (circle-method single or double round robin with byes, serpentine pools, knockout brackets with seeded byes); `Series` (best of 1/3/5, better seed at home in games 1, 3, 5); `Qualification` (top of pools, best n-th places compared per match, promotion and relegation); `CompetitionFormat` (stages as data plus the points rule, tie-breakers and the F8 `RulesProfile`; presets: league with play-offs, Olympics with best thirds and bronze, 32-team world championship, Pan-Am Games with 14-player squads); `CompetitionRunner` (plays a format through a `play` Callable; `simulated_play()` uses MatchSimulation with match-local seeds). Not covered yet: knockout draws that keep teams from the same pool apart (the bracket simply follows the qualifying order), the Olympic injury 13th (a squad rule for later), and dates (since given by C3's `SeasonSchedule`). Open: C2.1, C2.2. Tests: `tests/competition/competition_test.gd`.
+
+**Plan as written.** Support round robin (single or double), pools to knockout, serpentine seeding, best-third-place qualifiers, play-off series (best of 3/5), promotion/relegation, and tie-breakers (match points, set ratio, point ratio). Points rules should be data too, e.g. 3-0 / 3-1 = 3 points and 3-2 = 2 + 1. Squad size is a rule (12, plus an injury 13th at the Olympics; 14 at the Pan-Am Games). Each competition names its F8 `RulesProfile` (squad size, liberos, substitutions, timeouts, sets and points), so a league, a youth event and the Olympics can each play by their own rules.
+
+### C3 · Domestic season
+*done · 2026-12-02 → 2026-12-03*
+
+**Summary.** Leagues, cups, play-offs, promotion and relegation, played day by day on SuperLega-style dates (`LiveSeason`). Open: C3.1.
+
+**Landed.** Machinery done; the full detailed season isn't affordable yet. `simulation/season/SeasonRunner.gd` plays every nation's league tiers (C2 formats with top-tier play-offs) and a national cup (`CompetitionFormat.cup()`), records tables and champions, and moves clubs between tiers (2 up, 2 down). (P2 since: background mode plus threads bring the estimate to about 26.5 hours on 2 threads.) Matches go through a `play` Callable: `detailed_play()` is MatchSimulation for every match (decision 4); `rating_play()` is a clearly labelled stand-in from squad strength for tests and previews. Timing (`tools/season/run_season.gd --detailed`): about 8.3 s per detailed match headless, so a full world's league season (~4,400 clubs, ~49,000 matches) would take about 113 hours. (Today a detailed match takes about 4 s, 1.5 s in background mode, and decision 39 plays in detail only the human managers' leagues.) That was the profiling result decision 4 waited for: P2 (threads, native core) and/or M11 (fast sim) come next for the world loop. Matches have dates since 2026-12-03 (`simulation/season/SeasonSchedule.gd`): the season is played ahead (each match has its own seed) and revealed on its day, as docs/technical-notes.md §1 plans; dates follow the Italian SuperLega since 2026-12-03 (user: real-world data): league rounds on Sundays from the third Sunday of October with a Wednesday round whenever the rest wouldn't fit before March, play-offs (best of five throughout) from the second Sunday after the last round with a game every three or four days, cup rounds on Wednesdays every three weeks from November and a Final Four on the first weekend of February, a human club's match days are stop events, and `table()` gives a league's table so far. Since then the career plays the season day by day (`simulation/competition/CompetitionProgress.gd`, `simulation/season/LiveSeason.gd`): each league tier and cup only has its next round slot on the calendar, every match is played on its day with the teams as they are then, the next slot is scheduled when one completes, and promotion and relegation are settled at the season's end; with the same teams it gives exactly SeasonRunner's league tables, champions and promotions (tested), while the cup is now drawn before the season. Not yet: clash checks with the international and club calendars (C3.1). Tests: `tests/world/season_test.gd`, `tests/world/season_schedule_test.gd`.
+
+**Plan as written.** Leagues and national cups for every nation, run with the detailed sim (note the time per season). *Done:* a headless one-season run produces tables and champions for all nations.
+
+### C4 · Continental club competitions
+*done · 2026-12-03*
+
+**Summary.** Real-world club calendar via `ClubCircuit`: Club World Championship and the CEV, AVC, CSV and CAVB competitions.
+
+**Landed.** Done with placeholders, 2026-12-03. `simulation/competition/ClubCircuit.gd` (kept as `world.club_circuit`) plays, from the domestic outcomes of the season just finished (`SeasonRunner.outcomes`), a continental club competition per confederation and the Club World Championship (on the dates of the real-world shape below), through `CompetitionRunner` with any club play Callable (the quick model or the play policy). *First version (replaced the same day by the real-world shape below):* each continental competition takes the holder, then each nation's top-league clubs in finishing order, three places for the three strongest leagues, two for the next five, one for the rest, up to 20 in pools of four; the **Asian Club Championship** mirrors the Asian national event: one club per nation, its league champion, in the order of the national teams' world ranking (association strength without one). The Club World Championship has the host nation's champion (the host drawn from each confederation's strongest league), the five continental champions and the strongest runners-up, 8 in all. New format `CompetitionFormat.club_championship(n)`: the continental championship's pools and knockout under the club game's rules (12 on the sheet). Places and seeding follow C6's club and association coefficients, with squad strength (the mean of the nation's top-tier clubs) standing in for the first year and breaking ties. `schedule()` puts the competitions on a `Calendar`; `tools/world/run_club_competitions.gd` plays seasons and prints the podiums (about 5 s a year on the default world). **Real-world shape (2026-12-03, user: follow real-world data):** `competitions_in(y)` is the club season starting in y: the Club World Championship on 16 December (host's champion, CEV 2, CSV 2, AVC 2, CAVB 1 from the season before's continental finals; the first season falls back to each confederation's strongest league), the South American (February, 8), African (late April, 16) and AVC (mid-May, 12, league champions) competitions, and the CEV Champions League (Final Four mid-May: holder plus 3/3/3/2/2/2 then 1 places, up to 32, a qualifying round for two places past the best 18, five pools of four, pool winners to the quarter-finals and the seconds and best third into play-offs, best of three for two legs). NORCECA has no men's club championship, so none. Each is played whole on its last day. **Not done:** clash checks with domestic fixtures (C3.1), and prize money for club competitions (E3). Tests: `tests/competition/club_circuit_test.gd`.
+
+**Plan as written.** Champions League-style competitions, the Asian Club Championship (qualification mirrors the Asian national event) and the Club World Championship, with qualification from the domestic results.
+
+### C5 · International calendar
+*done · 2026-12-03 → 2026-12-04*
+
+**Summary.** VNL (18 teams, Final Eight), Olympics, World Championship, continental championships, Asian and Pan American Games on real dates. Open: C5.1–C5.4.
+
+**Landed.** Done for the Olympics, World Championship, continental championships, VNL, Asian Games and Pan American Games, 2026-12-03; real-world formats and dates since the user's answer that day: the VNL with 18 teams, twelve matches each and a Final Eight from 10 June (20 May in Olympic years); the Olympics from 15 July; continental championships in even years with each confederation's 2026 shape (Europe 24 in pools of six, Asia 12, Africa 16, NORCECA 8, South America 6); the World Championship (now called the World Cup by FIVB) in odd years from 10 September; the Asian Games two years before an Olympics and the Pan American Games the year before. The VNL Final Eight's host (2026-12-04): drawn from the best-ranked 40 % of the members, it plays the Final Eight from whatever place it finished, taking the eighth (a round-robin stage's `host`). Not yet: the African Games, continental Olympic qualifiers. `simulation/competition/InternationalCircuit.gd` holds the national ranking (C6, seeded from each national team's starting six), the VNL membership and every competition's entrants, host, final ranking and champion, as plain data. `competitions_in(year)` gives the year's competitions and the start dates above (continental championships in early to mid September, from `InternationalCircuit.CONTINENTAL`), so an Olympics has continental champions from two years before and a World Championship from the year before. `run_year()` qualifies teams by the GDD's rules below, plays them through `CompetitionRunner` (the quick model for now: `quick_play()`), updates the ranking at each competition's match weight, then relegates the VNL's last place for the best-ranked outsider. New formats: `CompetitionFormat.nations_league()` (twelve matches each in one round-robin stage of 18, then the Final Eight with a bronze match) and `continental_championship(n)` (pools, then a knockout; each confederation's size and pools are in `InternationalCircuit.CONTINENTAL`). Hosts are drawn from the best-ranked 40 % of eligible nations. `schedule()` puts the competitions on a `Calendar`. `tools/world/run_international.gd` plays years on a world: the default world plays a year in 1–2 s. **Not done:** the other multi-sport games (C5.1), qualification tournaments (C5.2), the real VNL's weekly pools (C5.3), clash checks with club seasons (C3.1), national teams in the play policy (decision 39; with G1's national-team modes), and squad call-ups or rest (C5.4). **Seen in passing, for P3:** the strongest national teams are the most populous nations (India, Nigeria, Indonesia), because the talent pools (W2) weight population heavily and most nations have the default volleyball culture. Tests: `tests/competition/international_circuit_test.gd`.
+
+**Plan as written.** Schedule these around club seasons, using the qualification rules written in the GDD:
+
+- **Olympics** (every 4 years): host, continental champions from 2 years before, top 3 from the previous year's World Championship, and the top 3 in the rankings. Three pools of 4, with serpentine seeding; the top 2 plus the two best thirds go through to quarter-finals.
+
+- **Continental championships** (every 2 years).
+
+- **World Championship**: hosts, holder, top 3 from each continental championship, and the rest from the rankings.
+
+- **VNL**: last place is relegated; the highest-ranked unrepresented team comes in.
+
+- **Multi-sport games**: African, Asian, European, Pan American, Pacific, Arab and Commonwealth Games, and the Pan-Am event in August with 6–14 teams.
+
+### C6 · Rankings
+*done · 2026-12-02 → 2026-12-03*
+
+**Summary.** FIVB-style national ranking; club and association coefficients for seeding. Open: C6.1.
+
+**Landed.** Done for national teams. `simulation/competition/WorldRanking.gd`, modelled on the FIVB World Ranking: the points gap (x 8/1000) shifts a standard normal cut at -1.06, -0.394, 0, 0.394, 1.06 into the probabilities of 0-3 ... 3-0 (values -2, -1.5, -1, +1, +1.5, +2); the expected result is their weighted sum, and each team moves by (actual - expected) x match weight / 8, zero-sum. Match weights are data (friendly 10 up to Olympics 50); the constants should be checked against the current FIVB document. Club coefficients, added 2026-12-03 for C4 (`ClubCircuit`): 2 points a continental match won, 1 for each knockout match played and 2 for the title, kept per year; a club's coefficient is its points over the last five years and an association's is, per year, its clubs' points over how many it entered, summed. They decide the continental places and the seeding. The points are first guesses. Tests: `tests/competition/world_ranking_test.gd`, `tests/competition/club_circuit_test.gd`.
+
+**Plan as written.** A national ranking points system (Elo-like or similar to the real one), plus club coefficients if needed for seeding.
+
+## Phase 5: Athlete lifecycle
+
+### A1 · Ageing & potential
+*done · 2026-12-03*
+
+**Summary.** `AgeingModel`: yearly growth to potential and decline; game read follows training age and never declines. Open: A1.1.
+
+**Landed.** Done, 2026-12-03, as a yearly model. `simulation/athlete/AgeingModel.gd`: `age_one_year(athlete, age, rng)` and `age_world(world, day, rng)`. Physical attributes (jump with the reach heights, speed, stamina) grow until 24 and decline from 28; skills grow until 27 and decline from 30. Game read is the only attribute that never declines (user, 2026-12-03): it is experience, so it follows the athlete's *training age* (`AthleteData.training_age`, years of serious training since starting at 10–16) rather than their chronological age, a level from 0 to 1 (user, 2026-12-03; every reader of it was rescaled so behaviour is unchanged for the same reading ability) where each year of training closes about 3.3 % of the gap to 1, fast in the first years and ever more slowly for a whole career without reaching 1 (a cohort goes 0.24 at 17 to 0.61 at 37). Decline is a fraction a year that rises with each year past its start, so a 34-year-old declines faster than a 29-year-old. Growth closes an even share of the gap to F4's `potential` each year until 27 (a quarter of it as jump while physical growth lasts) and never passes it. Placeholder generator values give a cohort of 17-year-olds +22 cm of jump to 24, skills +10 to 27, then about −14 % jump and −9 % skills from peak to 37. `tools/athlete/ageing_curves.gd` prints the cohort curves. Not yet: height growth in teenagers, late bloomers (potential that moves), and the daily calendar step, which A2 (training shapes the growth; it may also use training age for skills) and A4 (the yearly loop) bring. Tests: `tests/world/ageing_test.gd`.
+
+**Plan as written.** Model development curves per attribute (physical attributes peak earlier than technical ones and game-read) and decline from about 28–30.
+
+### A4 · Youth intake & retirement
+*done · 2026-12-03*
+
+**Summary.** `AthleteLifecycle.run_year`: ageing, retirement, academy intake, squad refills, national-team reselection; population stable over 20 years.
+
+**Landed.** Done, 2026-12-03, with placeholders for contracts. `simulation/world/AthleteLifecycle.gd`: `run_year(world, year, rng)` ages everyone a year (A1), retires some, brings in the intake, refills squads and reselects national teams. The generator's age pyramid (normal around 25, now redrawn rather than clamped at 17 and 38, which had piled the tails onto the end ages) is the steady state, and both halves come from it: athletes enter at 17–25 (late developers too), as many at each age as the pyramid grows by there, times the nation's W2 pool size; those 19 and under come through a club academy picked by facilities (weight 0.5 + facilities), which lifts their skill by 5 per unit of facilities above the nation's mean. From 25, the retirement chance at each age is what the pyramid shrinks by there (all retire after 38), weighted by ability within the nation and ×1.5 without a club, normalised so the modifiers pick who retires, not how many. Clubs with room then sign their nation's best free agents, top tier first (a stand-in for E1/E2), and only changed squads repick lineups. Generated athletes now start lower by the growth they are expected to gain (`AthleteGenerator.expected_growth`), so worlds don't drift stronger as the young develop. Soak (`tools/world/run_years.gd`, 5 nations at scale 0.3, 20 years): population 987 → 996 (never off by more than 4 %), age bands within 3 points, mean overall +1.1; the national teams' mean rises about 3.5 over 20 years as stronger players stay longer, for P3 to look at. National-team selection was rewritten to compute each role fit once (same picks): full-world generation went from about 150 s to 27 s, and a full-world year end takes about 23 s. Tests: `tests/world/lifecycle_test.gd`.
+
+**Plan as written.** Add yearly intake per club scaled by facilities and the nation's talent-pool inputs (W2), and retirement driven by age, ability and contract. *Done:* a 20-season soak keeps the population size and age pyramid stable.
+
+## Phase 6: Economy and AI clubs
+
+### E1 · Contracts & free agency
+*partial (what is left is in ROADMAP.md) · 2026-12-04*
+
+**Summary.** Wages and contract ends; AI clubs renew what they can afford; the human renews or releases in the Squad tab.
+
+**Landed.** First version, 2026-12-04, for the playable game; numbers are placeholders: `simulation/economy/Economy.gd`. Every squad player has a wage and a last season (`AthleteData.wage`, `contract_until`); a player asks $19k a year at overall 50, 6 % more per point, less while young and a little less past 30 (fitted so the median club spends 70 % of its budget on wages). At the season end AI clubs keep their best they can afford (never dropping below ten) and the rest become free agents; the human club keeps the ones its manager renewed (Squad tab: Renew at their demand for one to three seasons, or Release, paying half the wages left), with a reminder in February, and the assistant keeps or signs enough to stay at ten. The year-end refill now signs only what a club can afford, and leaves the human club to its manager. **Not done:** negotiation beyond the demand, promises (playing time), happiness, agents.
+
+**Plan as written.** Add wage demands, length, promises (playing time) and happiness. Implement `negotiate_contracts` using the TODOs already in `WorldBootstrapStage`.
+
+### E2 · Transfers
+*partial (what is left is in ROADMAP.md) · 2026-12-04*
+
+**Summary.** Transfers tab (sign, bid), AI transfers at the season's end, per-league transfer windows.
+
+**Landed.** First version, 2026-12-04: the hub's Transfers tab searches free agents or other clubs' players by role, overall and wage and shows their demand and value; Sign a free agent, or Bid for a player at their value (a club's best six cost twice that), within the squad size, the wage budget, the league's foreign-player cap and a reputation gap the player will accept; all as career commands. AI clubs buy from each other at each season's end (`Economy.ai_transfers`): each AI club, strongest first and with a 50 % chance, may buy one player who beats its weakest starter by 2 overall from a club no more than 0.05 above it in reputation that hasn't sold this summer, at the asking price, if the fee is at most half its balance and the wage fits (releasing its weakest player when the squad is full); sellers keep 11 players; human clubs are never touched. A standard world sees about 130 moves a summer, in half a second; the biggest five fees and every move in or out of the human's league make the news. The reputation gap a player accepts was 8.0 on a 0–1 scale, so it never applied; it is 0.12. A tiny world's pool can run dry (the default test world, 6 clubs and 87 athletes, had no free agents after a season and shrank to 62 athletes by the fifth), so every squad below 10 now calls youngsters up from its academy when no free agent is left (`Economy.emergency_signings`); the intake at tiny scales is worth a look (P3). **Not done:** loans, AI bids for the human's players, naturalisation.
+
+**Landed.** Transfer windows, 2026-12-04: `Data/transfer_windows.json` holds each nation's windows (user, 2026-12-04: published dates where a league has them, otherwise one window after the season that closes early enough for new signings to play the first round). Italy's are published (FIPAV's registration guide and the July 2026 Volley Mercato reports): the Volley Mercato 1–15 July, late summer registrations to 30 September (closing date assumed), and a winter window from 19 January to the end of the regular season; every other nation uses 1 July–30 September, two weeks before the league starts. No other league's dates were found (PlusLiga, the Turkish leagues and FIVB's transfer rules were searched). Each league keeps its windows (`LeagueData.transfer_windows`, saved), `TransferWindows` reads them, and the human manager's Sign and Bid are refused outside them (renewals and releases aren't); the career stops with news when a window opens and a week before it closes, and the Transfers tab says when it is open or opens next. AI clubs still do their summer business at the season's turn (30 June). **Not done:** Italy's late-registration rule (a domestic player registered after the Volley Mercato plays from the fourth round) is recorded in the data but not enforced, nor is the one extra registration each Italian team may make until 20 March; AI clubs don't use winter windows.
+
+**Plan as written.** Add buying/loaning between clubs, transfer windows and foreign-player caps. Add naturalisation later: a player from a lower-GDP nation who signs in a richer one may naturalise, unless national-team pay or a move to another country stops it.
+
+### E3 · Finances
+*partial (what is left is in ROADMAP.md) · 2026-12-04*
+
+**Summary.** Club balances: budget and league prize money in, wages out; fees move between clubs.
+
+**Landed.** First version, 2026-12-04: each club has a balance (saved), starting at 30 % of its budget; a new world raises a club's budget where its squad's wages wouldn't fit (budgets grow with reputation in a straight line, wages faster); at each season end the budget comes in as income, with prize money for the league finish (up to 20 % of the budget for first, half as much each tier down), and wages go out; fees move between balances. The hub shows the balance, wage bill and room. **Not done:** sponsors (W4b's are in the world, unused), gates, facilities spending.
+
+**Plan as written.** Add income and costs, with board expectations (`SeasonPlanningStage`).
+
+- **Income:** sponsors, possibly with performance or composition clauses (Venus Packaging is the default); gate takings from stadium size, form, style of play, star popularity, local economy (PPP), weekday and whether it's a final; concession prices; prize money.
+
+- **Costs:** wages, coach salary, stadium overheads and upgrades.
+
+- **Staff:** physio, assistant coaches, fitness coach, scouts.
+
+### E4 · Managers as entities
+*partial (what is left is in ROADMAP.md) · 2026-12-03*
+
+**Summary.** `ManagerData` for every club and national team: preferences, standing orders, career history; teams play their manager's way.
+
+**Landed.** First part done, 2026-12-03. `simulation/world/ManagerData.gd`: id, name, nation, human flag and owner id (any number can be human, seam 2), reputation, a hidden temperament, tactical preferences (system, set distribution, front/back/middle/outside set preferences, block commitment, the setter-opposite double sub, libero style and count), strategic ones (youth vs stars, rest policy, contract style), standing orders as plain data (seam 7) and a career history of jobs. `apply_to(team)` writes the tactical preferences into the team's `TeamStrategy`, which is where the engine reads them, so a team plays its manager's way. World generation gives every club and national team a generated AI manager (`world.managers`, `world.manager_of`), and they save with the world. Two standing orders already shape the AI: the opponent run that brings a timeout and the jump capacity under which a tired starter is rested (`TeamStrategy.timeout_after_run`, `rest_tired_below`, defaults as before), and the manager's temperament gives the bench coach outbursts (P6). **Not done:** reading the strategic preferences (E5), real names, moving between jobs (since done in E6), and the questions in `docs/Just a note about managers and clubs.odt` (how roles fit signing and lineups; whether owners have stylistic goals), which are for the user. Tests: `tests/world/managers_test.gd`.
+
+**Plan as written.** Each manager (AI or human) is a world entity with tactical preferences (systems, serve/attack style, sub habits) and strategic ones (youth vs stars, rest policy, contract style), plus reputation and a career history. Team behaviour is read from the manager, not the club. Reuse the `TeamLineupWeightProfile` concepts. Libero usage is one of these preferences (user, 2026-12-02): `TeamStrategy.libero_style` (auto, middle, weakest passer, dual, single) and `libero_count_preference` exist since M6 and move onto the manager here. **Multiplayer seams (multiplayer seams 2 and 7):** any number of managers can be human, and standing orders are stored on the manager as data.
+
+### E5 · AI manager decisions
+*partial (what is left is in ROADMAP.md) · 2026-12-03*
+
+**Summary.** AI managers pick the system that fits their squad before each season.
+
+**Landed.** System choice done, 2026-12-03: `ManagerData.choose_system()` plays the system whose best lineup fits the squad better (RoleFit), leaning 3 % towards the manager's preference, so a 6-2 fan without two setters plays a 5-1; AI managers set their teams up again before every season in the career loop. Squad building, rest rotation and season goals wait for E1–E3 and A3.
+
+**Plan as written.** Implement squad building, choosing a system per squad, lineup and rest rotation, and season goals, all driven by the manager's preferences.
+
+### E6 · Manager job market
+*partial (what is left is in ROADMAP.md) · 2026-12-04*
+
+**Summary.** Boards set league targets and sack; offers to a sacked or rising human; out-of-work AI managers rehired.
+
+**Landed.** First version, 2026-12-04; numbers are first guesses: `simulation/career/Board.gd`. Before each season every board sets a league target from its squad's strength rank in the league (the top two must finish where they rank, the rest get one place of slack, and nobody is asked for more than avoiding relegation): "Win the league", "Finish in the top 4", "Avoid relegation", "Finish 7th or better", in the human's news. At the season's end the board's confidence (from 60 %) moves by 0.6 × places above or below the target as a share of the league, +25 % for promotion, −35 % for relegation, −15 % for ending in debt, and a manager below 30 % is sacked. Every manager's reputation moves the same way, more gently. Sacked AI managers are replaced by new generated ones. A sacked human gets three offers (vacancies that fit their reputation, then the strongest clubs below it, their own nation first) and must take one before the career goes on; a human who keeps the job may get up to two unasked offers from better clubs with a vacancy, which they can ignore. Taking a job (`take_job` command) hands the old club to a new AI manager and moves the human's tactics, matches and match days to the new club mid-season. The hub shows the target, the confidence and the reputation, and the offers as buttons. Tests: `tests/economy/board_test.gd`. **Rehiring, 2026-12-04:** a club looking for an AI manager first takes the best-regarded one out of work whose reputation is within 0.1 of what it looks for (club reputation × 0.8 + 0.1), who never worked there and wasn't let go that day; only if nobody fits is a new one generated (`CareerLoop._unemployed_manager_for`). **Not done:** mid-season sackings, applying for jobs, national-team jobs, board goals beyond the league (cups, finances, youth), and out-of-work managers' reputations fading.
+
+**Plan as written.** Add sacking (board expectations against results), vacancies, job offers and moves between clubs. National-team jobs can be held together with a club job, depending on game mode: offered on performance, assigned automatically, or declined entirely.
+
+## Phase 7: Manager game loop and UI
+
+### G0 · Main menu & game modes
+*partial (what is left is in ROADMAP.md) · 2026-12-03 → 2026-12-04*
+
+**Summary.** Settings with autosave and its interval; the Antarctica bias in random picks fixed.
+
+**Landed.** Settings, 2026-12-04: the title screen has Settings (`GameMain.show_settings`): autosave on or off and how often (every stop, week or month of game time; weekly by default), kept in `user://settings.cfg` (`presentation/game/GameSettings.gd`); the hub autosaves after "continue" once the interval has passed, one save per club named `<club>_autosave`, listed and loaded like any other. Checked by screenshot (`tools/game/screens.gd --screen=settings`). Tests: `tests/presentation/settings_test.gd`. **Not done:** the one-off game and tournament modes.
+
+**Landed.** The Antarctica bug is fixed, 2026-12-03: the legacy `PlayerChoiceState.ChooseRandom` now picks every nation with equal chance instead of a continent first; it compiles only inside the legacy scenes (it needs the `Console` autoload), so it was checked by an editor import, not a test.
+
+**Plan as written.** The main menu offers new one-off game, new career, new tournament, load and settings. One-off game: pick two teams or random, with team evaluations. Random picks should be weighted by nation, not continent-then-nation, which currently over-picks Antarctica (a bug, to be fixed). Tournament mode: pick the Olympics, VNL, Champions League or a custom format, and optionally use a team from a save. Settings include autosave and its interval.
+
+### G1 · Career start
+*partial (what is left is in ROADMAP.md) · 2026-12-04*
+
+**Summary.** `GameMain`: title screen, new career (gender, world size, seed, nation, club), saves under `user://saves/`.
+
+**Landed.** Club game done, 2026-12-04: the project now starts in `presentation/game/GameMain.tscn`: a title screen (continue the latest save, new career, load, quit), the new-career screen (`NewCareerScreen.gd`: men's or women's volleyball, a world size (small, standard, full) and seed, the world generated on a thread, then a nation and a club from its leagues with each club's league, squad strength and budget), and the career hub, which now has Save and Menu; saves are `user://saves/<club>.res` with a small `.json` beside them for the load list (`CareerSaves.gd`). Starting a career and each "continue" run on a thread, so the window stays responsive. Fixed on the way: a generated world never took the chosen gender (`world.gender`), so women's careers played men's rules in detail. Tests: `tests/presentation/game_test.gd`. **Not done:** the national-team game modes (they need E6's job market), difficulty, and showing the stadium and budget and setting up training and budget allocation at the start (E3, A2).
+
+**Plan as written.** New game: choose a game mode (club only / club + national team offered on performance / national team assigned automatically / national team only), then a nation, club and difficulty, plus the world's gender (men's or women's). Rework `CareerStartScene`/`TeamPicker` against the new world model, using signals instead of the old dependency on the pre-match UI (a GDD bug). Show the squad, stadium and budget, and set up initial training and budget allocation.
+
+### G2 · Management hub
+*done · 2026-12-03 → 2026-12-04*
+
+**Summary.** `CareerLoop` (calendar, inbox, continue to the next stop) and the hub; parallel rounds and a faster year end.
+
+**Landed.** Year-end speed, 2026-12-04: the year's end in a standard world spent about 17 s outside the matches, mostly re-scoring athletes' role fits attribute by attribute by name: the AI managers' system choice (7.4 s) and the national-team selection (2.4 s). Role fits now score each athlete once from their fields (`RoleFit.scores`, `fit_scores`, `best_total`) and the system choice reuses one set of role demands (`ManagerData.candidate_systems`), so they take 1.4 s and 0.8 s; the whole year-end bookkeeping is about 5 s. Spreading the choices over the WorkerThreadPool gave nothing on two cores.
+
+**Landed.** Speed, 2026-12-04: a standard world's season took 6.5 minutes of "continue" on two cores, almost all of it the detailed matches of the human club's league (decision 39), one after another. Now each round's matches play together on the WorkerThreadPool (`LiveSeason.parallel`, results unchanged: a round's clubs share no athletes and every match has its own seed), and the human club's match skips the replay detail when nobody watches it: 4.2 minutes on two cores, less with more. The slowest stops are the year end (about 28 s) and the first rounds.
+
+**Landed.** Headless core done, 2026-12-03: `simulation/career/CareerLoop.gd` runs a calendar from 1 July, schedules each domestic season on it (day by day since 2026-12-03: C3's `LiveSeason`, with the play policy for human leagues, so tactics set in the hub count from the next match), keeps an inbox of news (the human clubs' results, champions, promotion and relegation, the athletes' year) and has `continue_to_next_stop()` for the "continue" button, stopping on the human clubs' match days and on 30 June, when the athletes' year is played (A4) and the next season is scheduled. The national teams' competitions (C5) and the club competitions (C4) are on the same calendar, each played on its first day (`InternationalCircuit.play_competition` / `ClubCircuit.play_competition`, split out of `run_year` with the same results), with podiums as news; the first winter's club competitions qualify from the season being played, as there is no season before it. A first hub screen (`presentation/career/CareerHub.gd`, opened by `tools/career/hub.gd`, checked by screenshot under xvfb): the club and date, the next match, the inbox, the league table so far and the continue button, with Squad (G3's first part: `SquadView`, the players with age, best court role, overall and visible skills, the starting six marked, a profile; hidden traits stay hidden) and Competitions (G6's first part: `CompetitionsView`, the nation's tables so far and the champions the world has recorded) tabs. A Tactics tab (G4's first part: `TacticsView`) sets the manager's playing preferences with sliders and choices and sends them as one command (`CareerLoop.submit`, checked against ranges and choices, journaled with its day; seam 1). **Not done** then: scouting and fog of war (since done in G3), brackets and rankings (since done in G6), and offers as stop events (job offers came with E6; offers for the human's players are still open in E2). The loop saves with the world (`CareerLoop.save_to()` / `load_from()`: the calendar with every event to come, the inbox, what's been revealed and the loop's random state), and a loaded career plays on with the same news as one that never saved. Tests: `tests/world/career_loop_test.gd`.
+
+**Plan as written.** Add the calendar, inbox/news, a "continue" button that advances to the next event, and stop conditions (a match day, an offer arrives).
+
+### G3 · Squad & player screens
+*done · 2026-12-03 → 2026-12-04*
+
+**Summary.** Squad list, profiles with six years of ratings, scouting with fog of war (`Scouting`, `athlete_view`).
+
+**Landed.** Part done, 2026-12-03: the squad list and profile were in the Squad tab already (G5); now each athlete keeps their ratings at every year end (`AthleteData.history`, recorded by `AthleteLifecycle.run_year`, saved with the world) and the profile shows the last six years. **Fog of war (2026-12-04, user's decision: scouted by default, with an option to see everything; scouts are exact because they only count touches):** `simulation/career/Scouting.gd`. A manager knows their own players fully; of everyone else they see public facts (age, nation, club, position, height, spike and block reach, contract, wage demand and value) and the statistics counted in the matches their staff watched: every match their own club plays, and every match of the clubs their scouts follow (`scout` command; two scouts, a placeholder until E3's staff). Only detailed matches had touches, so the play policy played a scouted club's matches in detail wherever it was (since M11b the quick model counts a box score instead); a match's counts are made on its worker thread and recorded with its result. Nobody reports a rating. `CareerLoop.athlete_view()` is the per-manager view (seam 5): ratings appear only for the manager's own players or with the all-visible option (new-career screen, or the Transfers tab: `ratings_visible` command). The Transfers tab shows height, reaches, matches watched and "?" for an unknown overall, sorts by transfer value instead of overall, and shows the scouts' counts for the selected player, with a button to scout their club. Tests: `tests/world/scouting_test.gd`. **Not done:** scouts as staff with costs (E3); national-team matches give nothing to count (M11b gave the quick-model club matches box scores; open: M11b.1); wage demands and transfer values still follow the hidden overall, so the market price hints at strength (as it does in real life).
+
+**Plan as written.** Add the squad list, player profile with attribute history, and scouting with fog of war on other players' attributes. **Multiplayer seam (multiplayer seam 5):** mark hidden data so a per-manager view can leave it out.
+
+### G4 · Tactics
+*done · 2026-12-03 → 2026-12-04*
+
+**Summary.** Per-manager playbooks of systems, the legacy editor in a career mode, a system per match. Open: G4.1–G4.3.
+
+**Landed.** Done, 2026-12-04. Systems are saved per manager rather than per club, so a manager's own systems go with them between jobs (E4: a team plays its manager's way); the club's team holds the system it plays. Each manager has a playbook (`ManagerData.systems`, up to 20, saved with the world) of systems as plain data (`TeamSystem.to_dict()` / `from_dict()`, checked by `TeamSystem.problem_with()`: six roles, known behaviour fields and values in range, exceptions for real slots, rotations and phases; tactical positions aren't included, as nothing edits them yet). The Tactics tab's system choice lists the built-in 5-1, 6-2 and 4-2 and the playbook; "Edit systems…" opens the legacy role and system editor (`Scenes/ManagementScene/Roles/SystemEditor`) in a career mode (`open_for_playbook`) that works on a copy and hands each save back as plain data, never writing a team, a career or `user://systems.tres`; the tab sends it as a `save_system` command, and Delete sends `delete_system`. The career gives new systems their ids (`custom-<n>`), so ids never come from the client or the clock. The match plan (Squad tab) picks a system for the next match only (`match_plan`'s `system`, `CareerLoop.match_systems`, saved); the usual system comes back when that match's result is in. `ManagerData.play_system()` puts any system on a team: the 5-1 and 6-2 work as before, so AI teams are unchanged; others become the team's active system, with the two-setter flag on when it has two main setters. Fixed on the way: a human manager's system choice was overridden by E5's squad fit (`choose_system`); a human's choice is now final. Tests: `tests/world/playbook_test.gd`, the hub and editor-probe tests; `tools/career/hub.gd --systems` opens the editor for a screenshot. **Not done:** the legacy match-UI tactic editors (serve, receive, block options, docs/legacy-inventory.md §8), editing tactical positions, and a system per opponent kept as standing orders.
+
+**Plan as written.** Integrate the System/Role editor into the club flow, save systems per team, and assign a system per match.
+
+### G5 · Match day
+*done · 2026-12-03*
+
+**Summary.** Lineup and match plan, watch in 2D with the box score, quick or instant result.
+
+**Landed.** Done, 2026-12-03: the career holds the human club's match on its day (`LiveSeason.hold_human_matches`, `CareerLoop.match_day()`); the hub shows it, "Play and watch" plays it in full detail and opens it in a Match tab in the 2D timeline player with the box score under it (`BoxScoreView`: points, kills, attacks, errors, aces, blocks, digs and receptions per player; checked by screenshot), and "Continue" plays it for the result without watching. The starting six is set in the Squad tab, one choice per system slot (each starter plays that slot's role), sent as a `lineup` command the career checks. The match plan (Squad tab) picks who serves first and the libero, sent as a `match_plan` command: the career rotates the six to start with that server (a `set_lineup` command before the first serve), and the named libero is designated first and always makes the match squad (`TeamStrategy.libero_choice`). Live watching with calls between rallies is in (R6), and so is a quick sim: "Auto" with the 8x playback speed, while "Continue" gives the instant result. *Done.*
+
+**Plan as written.** Pre-match (lineup, starting rotation, libero), then watch (R6), quick-sim or instant result, then post-match stats.
+
+### G6 · Competition & world browsing
+*done · 2026-12-03 → 2026-12-04*
+
+**Summary.** Tables, fixtures, brackets, world ranking and champions for any nation and club. Open: G6.1.
+
+**Landed.** Done, 2026-12-03: the hub's Competitions tab (`presentation/career/CompetitionsView.gd`) has Tables (every tier of the club's nation so far), Fixtures (the club's results this season in every competition, and its next match), Brackets (the cup and the top league's play-offs, round by round, a series' games together), World ranking (the national teams, the club's nation marked) and Champions (every season's domestic champions and cup winners, kept in `CareerLoop.honours` and saved, and the club and international competitions' champions). Tests: `tests/presentation/career_hub_test.gd`. **Other nations, 2026-12-04:** a Nation and a Club choice above the tabs browse any nation's tables, brackets and domestic champions and any club's fixtures; the choice starts at the manager's own and stays while the career goes on (`CompetitionsView.browse()`, checked by screenshot under xvfb). **Not done:** a drawn bracket rather than a list, and the club and national-team competitions' own tables and brackets (only their champions are kept).
+
+**Plan as written.** Add tables, fixtures, brackets, world rankings and historical champions.
+
+## Phase 8: Persistence, performance, polish
+
+### P1 · Save/load
+*done · 2026-12-03 → 2026-12-04*
+
+**Summary.** Versioned world saves, career saves with the calendar, mid-match saves, autosave. Open: P1.1.
+
+**Landed.** World save done, 2026-12-03. `simulation/model/WorldSave.gd` builds a `WorldSaveData` (`save/WorldSaveData.gd`, versioned, with `migrate()`): athletes and teams are Resources saved once each and shared wherever they are used (squads, national teams, free agents, the retired); everything else is plain data naming them by athlete id or team index: generation settings, clubs, league tiers with their formats, national teams, the international and club circuits, sponsors, and the hidden per-save values. `save_to()` / `load_from()` write and read binary `.res` under `user://`, so floats are exact; a loaded team's strategy is relinked to its team. A test saves a world that has played an international year and a club year, loads it, and checks that a domestic season and a year end come out the same as from the world that never saved; a second round trip changes nothing. The default world (8,600 athletes) saves in 0.7 s and loads in 0.5 s, 6.9 MB (`tools/world/save_world.gd`). Since 2026-12-04 a team playing an unchanged built-in system (5-1, 6-2, 4-2) is saved as the system's id and rebuilt on loading (`WorldSave.write`): the default world's save went from 7.8 MB to 6.2 MB; the rest is mostly the athletes and each team's strategy. A career saves its calendar with the world (G2's `CareerLoop.save_to()`). **Mid-match saves, 2026-12-04:** a career saved during a live match day keeps the match as its key, the rally reached, the assisted slots and the manager's command journal (`CareerLoop.match_snapshot`, in the career's save as `live_match`; seed and journal rebuild it, N0); a loaded save rebuilds it rally for rally (`resume_match_day`, the same timeline hash) and the hub reopens the Live tab there; the hub's Save no longer finishes the match first. A match waiting on an in-rally decision (M7b) isn't kept (nothing in the career asks one yet). The hub's switch to a new tab is now also made deferred, since a tab added that frame wasn't selectable (the Live tab had stayed behind Home). Tests: `tests/world/mid_match_save_test.gd`. Autosave is in too (G0's settings, 2026-12-04). **Not done:** a replay storage policy. Tests: `tests/world/world_save_test.gd`.
+
+**Plan as written.** Serialize the whole world: athletes, team strategies, stadiums, the date, and standings in every competition. Use IDs instead of object references, versioned migrations, and a replay storage policy (keep only the user's matches?). Saving mid-match should store a `MatchSimulation` snapshot (seed, timeline so far, rotations, states), which the sim/replay split makes small. Add autosave. *Done:* save, load, advance a season, and the result matches a run that never saved. **Multiplayer seam (multiplayer seam 8):** a save loads headless with no UI state.
+
+### P2 · Performance
+*partial (what is left is in ROADMAP.md) · 2026-12-02 → 2026-12-03*
+
+**Summary.** Background mode, shared snapshots, behaviour cache, parallel rounds and tests: a rally takes about 23 ms in detail, 10 ms in background.
+
+**Landed.** First pass done, 2026-12-02. Profile of a rally: the engine's `Resolve` about 60 %, of which per-touch player snapshots 27 % and movement planning 23 %; replay payloads, court snapshots and recording another 35 %. Changes: snapshots are built once and shared instead of deep-copied three times (detailed matches about 25 % faster, same results); `MatchSimulation.record_detail = false` (background mode) skips snapshots, replay payloads and step text while playing identically, about 2.5x faster; `CompetitionRunner.prefetched()` / `parallel_round_robins` play a round robin's games on the `WorkerThreadPool`, with the same results as sequential (each game has its own seed). A full world's league season went from about 113 to about 26.5 hours on 2 threads (`tools/season/run_season.gd --detailed`). Then a per-rally cache of resolved role behaviours (`TeamMatchData.behaviour_cache`, on only while `RallyEngine.Resolve` runs; about 455 resolutions a rally were 61 % of a background match): a full match from 6.4 to 4.1 s in detail and from 2.6 to 1.5 s in background, same results. **Still to do:** a time budget per in-game day, background pre-simulation, profiling the movement planner and the engine itself, then P2b (native core) or M11 (fast sim; since built). Second pass (2026-12-03): the test runner runs files in parallel worker processes, longest first by recorded times, with per-test workers for files that opt in (`PARALLEL_TESTS`); the slowest test files play background or short-format matches (`tests/framework/MatchFixtures.gd`) where they don't read detail; the suite went from 222 s to about 27 s on a 6-core, 12-thread machine. In the engine, profiled by wrapping every sim function in timers (a throwaway script, reverted after), three changes with identical seeded fingerprints: `TeamMatchData.build_phase_context` no longer computes a formation spot as a `get()` default for every player of every snapshot; `RoleResolver.setter_for` shares the per-rally behaviour cache (formation planning asked it about 50 times a rally); and court snapshots for the debug step view are shared rather than deep-copied. A rally went from 38.6 to 23.1 ms in detail and from 12.8 to 10.3 ms in background (`tools/perf/bench_match.gd`). What's left in background mode is spread out: the movement planner's dictionaries (about a third, to revisit with M12), role resolution (cached per rally; caching across rallies needs invalidation on rotation, substitution and tactic changes), and the condition tracker writing ratings before each rally. Tests: `tests/match/performance_test.gd`.
+
+**Plan as written.** Profile a full world season, set a time budget per in-game day, and run independent matches on the `WorkerThreadPool`, with background pre-simulation (docs/technical-notes.md). Then consider moving the rally engine to a native extension (docs/technical-notes.md).
+
+### P6 · Temperament and sanctions (rules 16, 21)
+*done · 2026-12-03 → 2026-12-04*
+
+**Summary.** FIVB sanction scale for players, bench and coaches, delays, the stuffed-repeatedly trigger. Open: P6.1.
+
+**Landed.** Done for players, 2026-12-03. `simulation/rules/Sanctions.gd` is the pure model: the chance a court player loses their temper before a rally (5e-5 at temperament 0.5, scaling with temperament cubed, up to 5x under full score pressure and +40 % per point of a run against, capped at 6), what they did (minor misconduct, delay, rude, offensive, aggression; the severe ones likelier when hot-headed) and the FIVB scale: verbal warning then misconduct warning for the team's minor misconducts, penalty, expulsion, disqualification, with a repeat by the same member one step heavier than their last (21.4.2), and delay warning then delay penalties. `MatchSimulation._check_misconduct()` runs at each decision point after the commands, with its own generator (`sanction_rng`, seeded from the match's) so a seeded match plays the same rallies until someone blows up; `sanction_scale` scales it (tests force it). `impose_sanction()` records a `sanction` event (match events, timeline, text printer), gives a penalty's point and service to the opponents outside any rally (it can end a set or the match), and removes an expelled or disqualified player through M7d's chain (a disqualified player who was already expelled is moved to out-for-the-match). A substitution the queue rejects at the decision point is a delay (16.1.3); any other rejected request is let go once (15.11) and is a delay after that. Box score: `sanction_warnings`, `sanction_penalties`, `expulsions`, `disqualifications` per team (penalty points count as opponent errors), and a calibration row. 30 seeded full matches gave 7 sanctions: 4 verbal warnings, a delay warning, a penalty and a delay penalty. Coaches lose their temper too since E4 (`TeamStrategy.coach_temperament`, from the manager): recorded under the member key "coach", with points for penalties and nobody to take off. The stuffed-repeatedly trigger (2026-12-04): each kill block a hitter has run into in the last 8 rallies after the first adds 1.5 to the outburst multiplier (up to 3 of them), counted from the box score (`MatchSimulation.stuffed_rallies`); first guesses. Bench players lose their temper too (2026-12-04), at 0.3 of a court player's chance with the same score and run; an expelled or disqualified one just becomes unavailable (M7d's chain). **Not done:** suspensions for later matches (C2). Tests: `tests/match/sanctions_test.gd`.
+
+**Plan as written.** Add a hidden `temperament` rating to athletes (reserve it in F4 so saves don't need migrating) and to managers (E4). Very occasionally, under pressure (M8's pressure model: a close late score, a long run against, being stuffed repeatedly), a player or coach blows up and the referee applies the FIVB scale:
+
+- *Minor misconduct* (21.1): a verbal warning, then a yellow card. Recorded, but no sanction.
+
+- *Rude conduct* (21.2.1): a penalty, which is a point and service to the opponent. A second rude conduct by the same team member in the match is an expulsion.
+
+- *Offensive conduct* (21.2.2): expulsion, out for the rest of the set. A second offensive conduct is a disqualification.
+
+- *Aggression* (21.2.3): disqualification, out for the rest of the match. A competition may add a suspension for later matches (C2).
+
+An expelled or disqualified player leaves through M7d's chain, which can leave the team incomplete. Delays (rule 16) belong here too: a team's first delay in a match is a delay warning, and every later one is a delay penalty (point and service). Delays come from temperament and from requests the ledger rejects as illegal (16.1.3). Sanctions are applied between rallies, and those given before or between sets count in the next set (16.2.4, 21.5). Each is a timeline event (R1) and a box-score line (M9). *Done:* a test forces each level and checks the point, the removal and the record; long seeded runs show cards rarely enough that each one is a talking point.
+
+## Phase 9: Multiplayer
+
+### N0 · Command journal replay test (can be done any time)
+*done · 2026-12-02*
+
+**Summary.** A match rebuilds from seed and command journal to the same hash.
+
+**Landed.** `MatchCommand.from_dict()` rebuilds any command from `to_dict()` (which now also carries substitution slots). `MatchSimulation.command_journal` records every accepted `submit_command()` with its logical position (`set`, `before_rally`); AI commands come from the seed and aren't journaled. `submit_journal_for_next_rally()` replays a journal, and `MatchSaveData` stores it. `tests/match/command_journal_test.gd` round-trips every command type and rebuilds a 110-rally match with a human team (timeout, substitution, tactic change, libero change, forced removal, set-2 lineup) to the same rally-by-rally hash; R1's timeline hash can replace it later.
+
+**Plan as written.** Serialise every `MatchCommand` submitted during a seeded match, then rebuild the match from seed + journal and require the same timeline hash. Add `to_dict()`/`from_dict()` to `MatchCommand`. *Done:* the test passes, and a round-trip test covers every command type.
+
+### N1 · Dedicated server shell
+*done · 2026-12-03*
+
+**Summary.** Rooms, loopback clients, a server-owned `MatchSimulation`. Open: N1.1.
+
+**Landed.** Done except the export preset, 2026-12-03. `_newhierarchy/server/`: `ServerMessages` (protocol v1: plain dictionaries through `var_to_bytes`/`bytes_to_var` with objects never allowed, a 256 KB cap, version checks), `RoomManager` (hello with protocol and timeline versions first, then create a room, join a seat, commands, decision answers, advance; it never blocks and returns the replies to send), `MatchRoom` (the server-owned MatchSimulation; a seated client's in-rally decisions come through a `ScriptedDecisionProvider`, so the match stops at them until the client answers; commands only for your own team; the timeline streamed to both seats as it grows) and `LoopbackClient` (an in-process client holding only the timeline it was sent; it answers decisions with the AI's choice unless given its own). `server_main.gd` is the entry script: without `--listen` it plays a loopback match and prints it (seed 7: 1,522 events streamed to each client, about 1,300 messages, 4.5 s). A test plays a full match between two loopback clients: both hold the server's exact timeline, and with AI answers it is the same match as the AI playing alone. **Needs you:** the headless server export preset; `export_presets.cfg` is still Godot 3's, with paths on your machine. *Since:* the user removed that Godot 3 file on 2026-12-05; the preset is N1.1. Tests: `tests/server/loopback_match_test.gd`.
+
+**Plan as written.** A headless server export preset and entry script, a room manager, and an in-process loopback "client" that plays a head-to-head match through the message layer with no network. *Done:* a headless test plays a full match between two loopback clients.
+
+### N2 · Protocol & transport
+*done · 2026-12-03*
+
+**Summary.** WebSocket server on localhost: sessions, reconnect and resume, size and rate limits. Open: N2.1.
+
+**Landed.** Done for ws:// on localhost, 2026-12-03. `server/WebSocketServerTransport.gd` accepts WebSocket connections on a `TCPServer`, never blocks (`poll()`), caps message size and rate-limits each connection (200 a second; the rest of that second's messages are refused). `RoomManager` now has sessions: hello gets a random session token; a later hello with the token (and how many events the client has) takes the session back, rejoins its seats and sends the missed events. A dropped connection leaves its seats to the AI (`MatchRoom.leave`) until it returns. Decision requests carry a key and are asked again on every advance until answered, so a lost message can't stall a room; repeated or overtaken answers are stale and ignored. `server/WebSocketMatchClient.gd` is a headless client for tests and bots. `server_main.gd -- --listen=PORT` serves rooms until stopped. A test plays a short match on localhost, drops the away client after six rallies, plays on under AI cover, reconnects it with its token, and finishes with both clients holding the server's exact timeline. **Not done:** TLS (`listen()` takes `TLSOptions`, untested here; a reverse proxy works too), session expiry, and a protocol document beyond `ServerMessages`' header. Tests: `tests/server/websocket_match_test.gd`.
+
+**Plan as written.** The versioned message schema, a WebSocket (`wss://`) transport, a handshake with version checks, session tokens, reconnect and resume, size limits and rate limits. *Done:* two headless clients on localhost play a match; killing and reconnecting one mid-match resumes it under AI cover.
+
+### N3 · Accounts
+*done · 2026-12-03*
+
+**Summary.** Accounts with PBKDF2 passwords, expiring tokens, mute and block lists.
+
+**Landed.** Done, 2026-12-03. `server/AccountStore.gd`: names of 3–20 letters, digits or underscores, unique whatever the case; passwords of at least 8 characters stored as PBKDF2-HMAC-SHA256 (20,000 rounds, random salt, checked against RFC 7914's vector) and compared in constant time; the same answer for an unknown name and a wrong password; random login tokens kept only as their SHA-256, expiring after 30 days, with logout; mute (one way) and block (both ways, for invites and matches later) lists; `to_dict`/`from_dict` for saving. `RoomManager` takes an optional store and handles `register` and `login` (by password or account token) messages; `account_of(session)` names the account. Not yet used to gate rooms or invites (N4). Tests: `tests/server/accounts_test.gd`.
+
+**Plan as written.** Per-server registration and login, password hashing, tokens, mute and block lists. *Done:* tests for register, login, a bad password and token expiry.
+
+### N4 · Head-to-head match, full speed
+*partial (what is left is in ROADMAP.md) · 2026-12-03*
+
+**Summary.** Lobby with invite codes, ranked results to the ladder, the between-rally decision clock.
+
+**Landed.** Lobby part done, 2026-12-03: `RoomManager` takes the server's world and ladder; `invite` gives a random six-character code for a chosen team ("club:<id>" or "national:<nation>"), `accept` with another team creates the room and seats host and guest; blocked players can't take each other's invites, the same team can't play itself, and a ranked match's result goes to the ladder once. Tests: `tests/server/lobby_test.gd`. The between-rally decision clock (`MatchRoom.decision_clock`, a room setting; 0 is off): the next rally starts when every present seated manager is ready (an "advance" means ready) or the clock runs out, and an accepted timeout stops it for the timeout's length; the transport runs every room's clock each poll (`RoomManager.tick`). Tests: `tests/server/decision_clock_test.gd`. **Not done:** the result screen and streamed playback on a client (with R6).
+
+**Plan as written.** Lobby and invite codes, team choice from the server's world, streamed timeline playback (seam 6), the between-rally decision clock, AI cover on disconnect, the result screen. Depends on R6, M7, N2.
+
+### N7 · Points-budget teams
+*done · 2026-12-03*
+
+**Summary.** One public price function; the server re-prices uploaded squads. Open: N7.1.
+
+**Landed.** Done except the builder screen, 2026-12-03. `simulation/athlete/AthletePricing.gd`: one public price rising in every attribute that helps on court (skills above 20 to the power 1.6, so stars cost more than the sum of their parts; height, jump, speed, stamina and game read linearly), range checks against what the generator, ageing and injections produce (a test ages a world five years and every athlete passes), reach heights that must follow from height and jump, and `build_within_budget()`, a greedy builder by overall per price. `server/TeamUpload.gd` rebuilds an uploaded squad from plain data, checks types, ranges, duplicates and size, re-prices it on the server whatever the client claimed, and refuses it over budget; the clear-injuries and clear-form toggles travel with it until A3 gives athletes injuries and form (fatigue never travels: it isn't saved data). The weights are first guesses. **Not done:** the team-builder screen (G-phase) and choosing from a server's world or an uploaded save in the lobby (N4). Tests: `tests/server/team_upload_test.gd`.
+
+**Plan as written.** The price function, the team builder (from any world: default, server, uploaded save), server-side re-pricing and range checks, and the clear-injuries and clear-form toggles. *Done:* a doctored upload is either rejected or priced over budget.
+
+### N8 · Ranked ladder
+*done · 2026-12-03*
+
+**Summary.** Glicko-2 ratings, matchmaking, ranked rules, leaderboard. Open: N8.1.
+
+**Landed.** Done as server logic, 2026-12-03. `server/Glicko2.gd` implements Glicko-2 (tested against Glickman's worked example: 1464.06, 151.52, 0.05999). `server/RankedLadder.gd`: ratings per account, rated once per period against opponents' start-of-period ratings (idle players only grow less sure); a matchmaking queue pairing the longest-waiting player with the closest rating inside both players' windows (100 points, widening 5 a second up to 600), never a blocked pair (N3); the ranked rules as data (points-budget squads of 12, FIVB format, full speed, injuries and form cleared; the budget of 1,800 is a first guess against N7's prices); and a leaderboard of players with at least 5 rated games and a deviation under 150. Saved with `to_dict()`. Ranked rooms from N4's lobby report their results to it. **Not done:** how long a period is (a server setting), and the official server's global ladder (N13). Tests: `tests/server/ranked_ladder_test.gd`.
+
+**Plan as written.** Glicko-2 ratings, matchmaking, ranked rules, leaderboards.
+
+### N14 · Chat & moderation
+*done · 2026-12-03*
+
+**Summary.** Preset phrases, optional free text, mute and block, reports, kick and ban. Open: N14.1.
+
+**Landed.** Done as server logic, 2026-12-03. `server/ChatModeration.gd`: a catalogue of preset phrases (ids, so clients can translate them), free text only when the admin turns it on (200 characters at most), delivery that skips anyone who muted or blocked the sender (N3's lists), reports kept for the admin, admins named in the server's config who can kick (the transport closes the account's connections) and ban for a time or for ever (no login while banned; admins can't ban admins). `RoomManager` handles `chat` (to the other seat of the room), `report`, `kick` and `ban`. **Not done:** chat outside rooms (lobbies, N4), the shout catalogue (N5), a word filter for free text, and admin tools to read reports. Tests: `tests/server/chat_moderation_test.gd`.
+
+**Plan as written.** Preset phrases, free-text chat as an admin option, reporting, kick and ban.

@@ -1,7 +1,7 @@
 class_name ChatModeration
 extends RefCounted
 
-## Chat and moderation on a server (N14, ROADMAP 10.6). Preset phrases everywhere; free
+## Chat and moderation on a server (N14, docs/multiplayer.md §6). Preset phrases everywhere; free
 ## text only when the server's admin turns it on, capped in length. Every player can mute
 ## or block another (N3's lists, which delivery respects) and report them to the admin, who
 ## can kick (close their connections now) and ban (no login until the ban ends).

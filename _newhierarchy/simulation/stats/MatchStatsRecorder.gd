@@ -168,7 +168,7 @@ func record_command_event(event: Dictionary) -> void:
 
 ## Side-out straight after a timeout, against the rallies before it and against
 ## comparable runs with no timeout: the data that shows the "timeouts work"
-## illusion (ROADMAP 8.4).
+## illusion (docs/timeouts.md).
 func _record_timeout_context(record: Dictionary, serving: String, winner: String) -> void:
 	var set_number := int(record.get("set_number", _set_number))
 	if set_number != _set_number:

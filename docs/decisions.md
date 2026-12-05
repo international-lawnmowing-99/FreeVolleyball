@@ -1,0 +1,133 @@
+# FreeVolleyball — Design decisions
+
+Every answered design question, numbered and dated. Numbers are never reused or renumbered: code,
+docs and commits cite them as "decision N". Don't reopen a decision without asking the user. When a
+later decision changes an earlier one, both say so.
+
+Open questions are listed under "Waiting on the user" in `ROADMAP.md`.
+
+## Answered 2026-11-29
+
+1. **The Vatican stays.** Every nation gets clubs and a national team, however unrealistic. Later, long-term societal factors will drive the number and average strength of youth players (W2, A5).
+
+2. **Visuals are placeholders.** The single female model is a stand-in, and tidying the visuals is last on the list.
+
+3. **Use real names** for nations and competitions for now.
+
+4. **Simulate every match in detail.** Scale down (M11) only when profiling shows it's too slow. *(Revised 2026-12-02, see decision 39: profiling showed it, so only human managers' leagues are simulated in detail.)*
+
+5. **Managers are entities** with tactical and strategic preferences. They can move between jobs or be sacked. Depending on game mode, a manager can run a club and a national team at once. The national job can be offered on performance, assigned automatically, or turned off (E4–E6, G1). This replaces the process flow's "separate coaches, maybe for the sequel".
+
+6. **The replay is a timeline of key events** with every player's position and reaction: to a block, a substitution, even the fifth-set coin toss. A text printout comes first, then the 2D helper, then 3D (R1, R1b, R2, R5).
+
+7. **Reuse the legacy 3D assets** in a new replay-only renderer.
+
+8. **Men's and women's both exist.** Net height and other rules follow the game's gender setting (F8).
+
+9. **Daily ticks**, coarsened only if performance requires it.
+
+10. **In-match control is between rallies first.** An in-rally "arcade" input mode stays possible via the `DecisionProvider` seam (M7b), depending on user testing.
+
+11. **Stay in GDScript for now.** No C\#. A native Rust/C++ sim core is something to explore later (P2b; see docs/technical-notes.md).
+
+12. **No beach volleyball.**
+
+13. **Gender is chosen at new game**, one gender per save (F8, G1).
+
+14. **The Antarctica bias in random team selection is a bug** (G0). *(Fixed 2026-12-03.)*
+
+15. **Timeouts get a hidden effect drawn at random for each new game**, based on the research in docs/timeouts.md (M7c).
+
+16. **Youth/development teams are deferred to a later release.** They are not in the current scope. Youth intake (A4) still exists so the population renews; there's just no separate development squad to manage.
+
+## Answered 2026-12-01: reusing legacy code (docs/legacy-inventory.md)
+
+17. **`Score` lives in the sim.** It moved from `Scenes/Score.gd` to `simulation/match/Score.gd` unchanged, with a rules test (`tests/match/score_test.gd`).
+
+18. **Keep the legacy serve solver as a function.** `Maths.CalculateBallOverNetVelocity` is kept as `BallFlight.legacy_velocity_over_net()`, even though `velocity_through()` supersedes it. The legacy serve inaccuracy, `(100 − serve) / 25` metres of target spread, was a starting value only; decision 42 settled it (an angle, not a margin).
+
+19. **Blocking.** A **snick** is a block touch that changes the ball's flight imperceptibly: the kind a video challenge would query. It matters mainly when the ball then lands out, because the blockers touched it last and the attacking team wins the point. A **deflection** stays the name for a touch that changes the flight substantially (`AttemptResults.BLOCK_DEFLECTION`). The sim had no snick then (M3 added it), and legacy's `SnickBlock` doesn't match this definition: it sends the ball off on a new random flight, which is really a deflection. Whether a hitter can go over the block matters a lot: both offence and defence weigh it (M3b).
+
+20. **Setting.** The legacy dump was a random 1-in-30 roll with no strategy; M3 makes it a decision. Other `TeamSet.gd` rules are listed in docs/legacy-inventory.md §3 for a choice of what to bring over (decision 40). The legacy serve states stay as reference for the M7b `DecisionProvider` until R7.
+
+21. **Athletes.** Copy `AthleteStats` fields into `AthleteData` as needed (F4). Don't port the position evaluations; they will be rebuilt more completely.
+
+22. **Stats.** Use the new box score (M9); the legacy stats screens are layouts only. The one thing they had that the new one doesn't is a per-set breakdown.
+
+23. **Archive, don't delete.** Retired legacy files go to the gitignored `_archive/` at their old paths (AGENTS.md). Docs/legacy-inventory.md's **Delete** became **Archive**. Debug scenes still in use stay where they are.
+
+24. **Finance and training scenes stay** until E3 and A2 start.
+
+## Answered 2026-12-02: the FIVB rules 2025–2028
+
+25. **Real time starts at the toss.** Outside the window from the server's toss to the end of the rally the game isn't real time: between-rally decisions wait for the player, and each rally's presentation starts at the toss. The one exception is an optional serve clock for a human serving (M7b).
+
+26. **The referee is omniscient.** Every call is correct, so there is no video challenge, challenge referee or referee error. Snicks are still recorded (decision 19) for the stats and the replay.
+
+27. **No simultaneous contacts for now.** Rule 9.1.2 is avoided by never resolving an action into one; P7 revisits it near the end.
+
+28. **Temperament and sanctions come late** (P6), with delays bundled in. In-match injuries (A3b), forced removals and incomplete teams (M7d), every net fault (M6b), screening (M6c) and per-competition rules (F8, C2) are planned.
+
+## Answered 2026-12-02: multiplayer (docs/multiplayer.md)
+
+29. **Three modes:** head-to-head matches, a shared career world, and async leagues. No hotseat.
+
+30. **Strangers can play**, so the server owns the world and every result; clients only send commands and receive views (docs/multiplayer.md §2).
+
+31. **Hosting is both:** a community dedicated server anyone can run, and optionally an official server with a global ladder.
+
+32. **Human against human is live**, with a decision clock between rallies and in-rally **coach shouts** that the opponent also hears. This is the use case for M7b's arcade seam (decision 10). Quicker speeds with fewer interjections are available (docs/multiplayer.md §4).
+
+33. **Head-to-head teams** come from a shared world, a career club on the server, or a points budget built from any world (including a squad uploaded from a saved game), with separate options to clear injuries and form. Results can count for a ranked ladder.
+
+34. **The calendar advances by ready-up or by the league's admin.** No server clock.
+
+35. **An absent manager is covered by AI** with their standing orders, then sacked after an absence the league sets.
+
+36. **Clients run on desktop, web and mobile**, so the transport is WebSocket over TLS.
+
+37. **Communication is preset phrases;** free text only where a server's admin turns it on.
+
+38. **Build late, keep the seams now** (multiplayer seams). *(In practice the server-side logic of N0–N4, N7, N8 and N14 was built early, on 2026-12-03; the clients and the shared career world still wait for Phase 7 and P1–P2.)*
+
+39. **Only the human managers' leagues are simulated in detail** (2026-12-02). Every match in a league that has a human manager's club, and every match a human manager's club plays (cups), uses MatchSimulation; everything else uses the quick model (M11). Profiling: a detailed match is about 1.5 s in background mode, so a full world's season in detail would take about 26 hours; under this policy it took about 6.5 minutes (`SeasonRunner.policy_play`), and about 4.2 minutes on two cores since G2 plays each round's matches in parallel.
+
+## Answered 2026-12-03: setting rules for M3 (docs/legacy-inventory.md §3)
+
+40. **Setting rules from `TeamSet.gd`.**
+    - (a) *Setter reach* stays, but how much responsibility the setter takes is the manager's setting: from setting only balls they reach comfortably up to chasing balls they must dive for. A team-strategy value, open to in-match tactic changes like the others.
+    - (b) *Fallback chain* is the manager's to specify: who takes the second ball when the setter can't, in what order. Default order: the libero (in by default), then the nearest player who can standing-set, then anyone who can play it, then a free ball over.
+    - (c) *Libero in the front zone:* model the real rule (rule 19.3.1.4: an attack completed above the net off a libero's overhand finger set from the front zone is a fault), not the legacy ban on the libero setting there. Hitters' awareness of it is M6d.
+    - (d) *Bad sets:* for now, a random error in speed and in 3D direction that grows with how bad the set is. Note for later (M3.1): it may be better to roll for the *type* of bad set (tight over the net, tight own side, short, long, low…) and then model its flight.
+    - (e) *Hitter reaction to a bad set:* keep as listed.
+    - (f) is already in M3b; (g) the dump becomes a decision (decision 20).
+    - Attack-type frequencies (spike, controlled spike, tip, tooling, recycling) are left to calibration (M10b), not set now.
+
+## Answered 2026-12-01 to 2026-12-04: from open questions and chunk work
+
+These were answered in the old roadmap's "Still open" list or inside chunk notes, and are collected
+here so they can be found.
+
+41. **Serve reception and digs are one action** (2026-12-01, the M2 question). What differs is how hard the incoming ball is, and that is a continuum (a block deflection or a net-cord serve takes away the read in the same way), so difficulty comes from the ball, not from the action type. The box score still keeps reception and dig apart (M2d).
+
+42. **Serve error is an angle** (2026-12-03). M2c's angular scatter stays and the legacy `(100 − serve) / 25` m margin isn't brought in; how wide the angle is gets tuned in M10b.
+
+43. **Fields copied from legacy classes are snake_case** (2026-12-03): `AthleteData`, `TeamData`, `TeamStrategy`, `TeamLineupWeightProfile`, `SimulationWorldState`, and the legacy scenes that share those objects (AGENTS.md, code style).
+
+44. **The default world is a tenth of the full one, and small nations play small leagues** (2026-12-03). `WorldGenerationSettings.DEFAULT_SCALE` is 0.1, to speed up testing; many small nations have only a two-club league (`TalentPoolModel.MIN_SIZE` 30, `min_teams_per_tier` 2). Scale 1.0 is still the full world (W3).
+
+45. **Follow real-world data** for competition formats and calendars (2026-12-03): the international cycle (C5), the club competitions (C4) and the domestic dates (C3, modelled on the Italian SuperLega). Transfer windows (2026-12-04, E2): a league's published dates where it has them, otherwise one window after the season that closes early enough for new signings to play the first round.
+
+46. **Libero usage follows the FIVB rules in full** (2026-12-02, M6), and how a team uses its liberos is a manager preference (`libero_style`, `libero_count_preference`; E4).
+
+47. **The dog shot is a team tactic** (2026-12-03, M3): attacking an easy serve on the first contact (legal under 13.2.4), at a rate the manager sets. A player named Kevin Rudd, and no one else, has a gift for it.
+
+48. **Player movement** (2026-12-03, M12, docs/movement-review.md): players arrive early and wait; a lunge or dive extends reach at a cost to the touch; the sim tells a shuffle from a run; the review's changes land in the order 3 and 4, then 1 and 5, then 2, then 6.
+
+49. **Game read is experience** (2026-12-03, A1): a level from 0 to 1 that follows an athlete's training age (years of serious training) and never declines.
+
+50. **The Penguins are the PEN nation itself** (12 million penguins, not humans), so they need nothing more; Vatican Jesus keeps his ratings (2026-12-03, W4b).
+
+51. **Fog of war: scouted by default** (2026-12-04, G3), with an option to see everything. Scouts are exact because they only count touches; nobody reports a rating.
+
+52. **Training (A2) and form and injuries (A3) wait** (2026-12-03). When they come up, ask the user many clarifying questions before designing anything.

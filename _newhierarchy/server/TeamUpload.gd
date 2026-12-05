@@ -7,7 +7,7 @@ extends RefCounted
 ## function, whatever price the client claimed. A squad that fails a check or costs more
 ## than the budget is refused.
 ##
-## Options from the room: `clear_injuries` and `clear_form` are separate toggles (10.4).
+## Options from the room: `clear_injuries` and `clear_form` are separate toggles (docs/multiplayer.md §4).
 ## Injuries and form arrive with A3, so for now they only travel with the squad; fatigue
 ## always starts fresh because match condition is never part of an athlete's saved data.
 

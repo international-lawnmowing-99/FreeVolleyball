@@ -1,7 +1,7 @@
 class_name AthletePricing
 extends RefCounted
 
-## The public price of an athlete for points-budget teams (N7, ROADMAP 10.4). One function,
+## The public price of an athlete for points-budget teams (N7, docs/multiplayer.md §4). One function,
 ## rising in every attribute that helps on court, so inflating any number in an uploaded
 ## save only makes that athlete dearer and the budget keeps a team fair. Convex in the
 ## skills, so stars cost more than the sum of their parts.

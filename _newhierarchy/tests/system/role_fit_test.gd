@@ -1,6 +1,6 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
-## M5h: role fit from stats and the behaviours' declared demands (ROADMAP decision 21).
+## M5h: role fit from stats and the behaviours' declared demands (decision 21).
 
 const F = preload("res://_newhierarchy/tests/strategy/strategy_fixtures.gd")
 const Role = preload("res://_newhierarchy/simulation/team/roles/PlayerRoleDefinition.gd")

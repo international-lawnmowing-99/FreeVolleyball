@@ -1,8 +1,14 @@
 # FreeVolleyball: working notes for agents (and humans)
 
 A volleyball manager game in **Godot 4.7, GDScript**. Read `ROADMAP.md` first: it holds the
-plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the technical advice
-(section 8). Don't reopen decisions recorded there without asking.
+game's scope, the architecture rules, what to do next and every open chunk (F1, M2, R1, …).
+
+- **Design decisions** are numbered in `docs/decisions.md`. Don't reopen one without asking.
+- **What has landed** is in `CHANGELOG.md`. Read only its summary
+  (`sed -n '1,/^## Entries/p' CHANGELOG.md`), then only the entries you need
+  (`grep -n '^### M3 ' CHANGELOG.md` and read to the next `### `). Never read the whole changelog.
+- **Design documents** for later phases and background are in `docs/` (multiplayer, animation,
+  replay viewer, timeouts, technical notes, legacy inventory); `ROADMAP.md` section 9 lists them.
 
 ## Layout
 
@@ -37,9 +43,11 @@ plan, the chunk IDs (F1, M2, R1, …), the design decisions (section 5) and the 
 5. **Players act through commands** at legal decision points (between rallies for now).
    Commands are plain serialisable data (IDs and keys, never object references), and UI code
    never writes to world objects directly. Multiplayer depends on this and on the other seams
-   in ROADMAP 10.3, so check that list when working on the chunks it names.
+   listed under "Multiplayer seams" in `ROADMAP.md`, so check that list when working on the
+   chunks it names.
 6. **Simulation work should be self-contained**: snapshot in, result out, with no writes to
-   shared world objects. This keeps background or threaded simulation possible later (ROADMAP 8.1).
+   shared world objects. This keeps background or threaded simulation possible later
+   (`docs/technical-notes.md` §1).
 
 ## Court geometry and coordinates
 
@@ -221,14 +229,40 @@ godot --headless --editor --quit
 
 ## Working in this repo
 
-- Work in roadmap chunks. Prefix commit subjects with the chunk ID (`F3: …`), and mark the chunk
-  *(Done.)* in `ROADMAP.md` when it lands.
+- Work in roadmap chunks. Prefix commit subjects with the chunk ID (`F3: …`). When a chunk (or a
+  piece of a partial one) lands, follow "Landing a chunk" below.
 - Run the full test suite before committing.
 - Saves go to `user://`, never `res://`. Zip snapshots and saves are gitignored; git history is
   the backup.
 - **Don't delete legacy files: archive them.** Move a retired file to the same path under
   `_archive/` (for example `_archive/Scenes/Lads.tscn`) and `git rm --cached` it. `_archive/` is
   gitignored and has a `.gdignore`, so Godot skips it. First check that no scene or script still
-  references the file by path or `uid://`. ROADMAP section 9 marks these files **Archive**.
-- The user's design documents (GDD and process flow) are `.odt` files outside the repo. ROADMAP
-  section 7 maps their contents onto chunks.
+  references the file by path or `uid://`. `docs/legacy-inventory.md` marks these files
+  **Archive**.
+- The user's design documents (GDD and process flow) are `.odt` files outside the repo.
+  `ROADMAP.md` section 8 maps their contents onto chunks.
+
+### Landing a chunk
+
+`ROADMAP.md` holds only open work; `CHANGELOG.md` holds what landed. This is the default for every
+chunk, follow-up and partial piece:
+
+1. **Changelog entry.** Add (or, for a partial chunk, extend) the chunk's entry in `CHANGELOG.md`,
+   under its phase: a `### <ID> · <title>` heading, a status line (`*done · <date>*` or
+   `*partial (what is left is in ROADMAP.md) · <date>*`), a one-line **Summary.**, then a
+   **Landed.** paragraph (what changed and where, the tests, any numbers measured) and the
+   **Plan as written.** (the spec it was built from). A later piece of a partial chunk adds its
+   own dated **Landed.** paragraph to the same entry.
+2. **Summary row.** Add or update the chunk's row in the summary table at the top of
+   `CHANGELOG.md`. The summary line says what is true *now*; "Open:" names any follow-up IDs.
+3. **Roadmap.** Delete a finished chunk's board row and spec from `ROADMAP.md`. For a partial
+   chunk, cut its spec down to what is left. Everything the work leaves undone becomes a follow-up
+   row on the board (`<ID>.N`, the next free number) or stays on the partial spec's **Left** list:
+   never leave "not done" only in the changelog. Update "Where things stand" and "Next up" if
+   they changed.
+4. **Older entries.** If the work makes an older changelog entry wrong, add a short *Since:* note
+   to that entry and fix its summary line; don't rewrite its history.
+5. **Decisions.** A design question the user answers goes into `docs/decisions.md` with the next
+   number and the date, not into a chunk note.
+6. **No history in the roadmap.** Measurements, "seen in passing" notes and landed details go in
+   the changelog entry or the commit message, never in `ROADMAP.md`.

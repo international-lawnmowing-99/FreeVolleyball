@@ -1,6 +1,6 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
-## Guards the sim/presentation boundary (ROADMAP section 2): simulation code
+## Guards the sim/presentation boundary (the architecture rules in ROADMAP.md): simulation code
 ## must not reach into UI autoloads, legacy UI state or the scene tree.
 ## Debug UI files under simulation/ are exempt until R3 moves them out.
 

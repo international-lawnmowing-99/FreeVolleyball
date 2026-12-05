@@ -1,6 +1,6 @@
 # Player movement: what the legacy code does, what the new planner does, and what to change
 
-M12 (ROADMAP section 4), written 2026-12-03. R2b found that players in the replay are metres
+M12 (see CHANGELOG.md), written 2026-12-03. R2b found that players in the replay are metres
 from the ball at their own touches. This note compares how the legacy 3D match moved players
 with how the new simulation's `PlayerMovementPlanner` does it. It then lists the changes to
 agree before any code is written. Measurements are from seed 7, the first 60 rallies (`print_match.gd` setup).
@@ -103,7 +103,7 @@ These follow the rules decided since the legacy code was written:
 - Behaviour comes from roles (M5) and perception (M3b): players move on what they read, not on the true ball.
 - The spike contact comes from the jump physics, and the hitter adjusts to an imperfect set (`docs/spike-contact.md`).
 - Reach means moving, then jumping, in the time available (the M3b blocker fix).
-- A replay can place each athlete at a contact without accumulated state (section 11.2's contact planner, section 12.2's playback as a pure function of time).
+- A replay can place each athlete at a contact without accumulated state (docs/animation.md §2's contact planner, docs/replay-viewer.md §2's playback as a pure function of time).
 
 The changes:
 
@@ -231,7 +231,7 @@ suggested order (3 and 4, then 1 and 5, then 2, then 6).
    extend reach at a cost to the touch's quality? (M2d's pass already has a reach-distance
    difficulty.)
 3. **Footwork:** should the sim tell a shuffle (facing the ball) from a run (turning), with
-   different speeds, or leave that to presentation (section 11)?
+   different speeds, or leave that to presentation (docs/animation.md)?
 4. **Order of work:**
    - My suggestion is 3 and 4 first: recording only, and outcomes unchanged.
    - Then 1 and 5 (the planner).

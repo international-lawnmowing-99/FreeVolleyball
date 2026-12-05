@@ -6,7 +6,7 @@ extends RefCounted
 ## exactly as before, then asks the team's provider. This base class is the AI: it keeps
 ## the AI's choice, so a match with AI providers is the same match as before M7b.
 ##
-## A provider may also answer `pending()` (multiplayer seam 3, ROADMAP 10.3): the rally
+## A provider may also answer `pending()` (multiplayer seam 3 in ROADMAP.md): the rally
 ## stops at that decision, the match waits, and once the answer arrives
 ## (MatchSimulation.answer_decision) the rally is played again from its start with the
 ## same random numbers, so it reaches the same decision and continues from there.

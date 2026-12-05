@@ -45,7 +45,7 @@ static func run(format: CompetitionFormat, teams: Array, play: Callable) -> Dict
 		"champion": final_ranking[0] if not final_ranking.is_empty() else ""}
 
 ## A `play` Callable backed by MatchSimulation: each match has its own seed from the
-## competition seed and the game key (ROADMAP 8.1: match-local seeds), and plays under
+## competition seed and the game key (docs/technical-notes.md §1: match-local seeds), and plays under
 ## the format's RulesProfile.
 ## `on_played` (optional) is called with (home, away, game key, the MatchSimulation) once
 ## each match ends, possibly on a worker thread (G3's scouting counts touches with it).

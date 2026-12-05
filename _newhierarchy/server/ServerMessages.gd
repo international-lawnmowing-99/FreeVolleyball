@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The message layer between clients and the server (N1; N2 adds the real transport).
 ## A message is a plain Dictionary {"v": PROTOCOL_VERSION, "type": …, …} encoded with
-## var_to_bytes and decoded with bytes_to_var, never with objects allowed (ROADMAP 10.2),
+## var_to_bytes and decoded with bytes_to_var, never with objects allowed (docs/multiplayer.md §2),
 ## so Vector3s and floats cross exactly and nothing executable can. Messages over
 ## MAX_BYTES are refused.
 ##

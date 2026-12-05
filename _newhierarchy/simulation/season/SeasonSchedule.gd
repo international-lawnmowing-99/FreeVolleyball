@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Puts a domestic season on the calendar (C3 with C1). The season's matches are played
 ## ahead with SeasonRunner (each has its own seed, so the result is the same whenever it is
-## worked out) and *revealed* on their day, as ROADMAP 8.1 plans for background
+## worked out) and *revealed* on their day, as docs/technical-notes.md §1 plans for background
 ## simulation. A match of a human manager's club is a stop event, so "continue" (G2) halts
 ## on its day. LiveSeason plays the season day by day on the same dates.
 ##

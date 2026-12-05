@@ -8,7 +8,7 @@ middle and defend left-back, or not block at all. The human or AI manager should
 change any of these behaviours independently.
 
 This document describes how the project handles roles today (as of `65f9b68`) and proposes how
-to implement that idea. It expands ROADMAP chunk M5.
+to implement that idea. It expands chunk M5 (see CHANGELOG.md).
 
 ---
 

@@ -81,7 +81,7 @@ func _promote_and_relegate(world: SimulationWorldState, leagues: Array, tables: 
 			club.tier = tier
 			league.clubs.append(club)
 
-## Every match in full detail, with match-local seeds (ROADMAP 8.1).
+## Every match in full detail, with match-local seeds (docs/technical-notes.md §1).
 static func detailed_play(world: SimulationWorldState, season_seed: int, on_played: Callable = Callable()) -> Callable:
 	var teams := {}
 	for club in world.clubs:

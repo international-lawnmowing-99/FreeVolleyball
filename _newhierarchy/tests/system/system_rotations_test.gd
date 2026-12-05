@@ -1,6 +1,6 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
-## ROADMAP M5's criterion: the 5-1, 6-2 and 4-2 systems the editor offers produce
+## M5's criterion: the 5-1, 6-2 and 4-2 systems the editor offers produce
 ## different, valid rotations. In every rotation: who sets (front or back row) and how
 ## many front-row hitters the setter has.
 

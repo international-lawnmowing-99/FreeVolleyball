@@ -11,7 +11,7 @@ extends RefCounted
 ## - Play: advance(delta) moves the clock by delta × speed and emits `event_reached` for
 ##   each event passed, in order, exactly once per pass. A negative speed plays backwards
 ##   without emitting events (views re-sample state_at()).
-## - Look: state_at(t) is a pure function of the timeline and t (ROADMAP 12.2), so seeking
+## - Look: state_at(t) is a pure function of the timeline and t (docs/replay-viewer.md §2), so seeking
 ##   and playing give the same picture at the same time.
 
 signal event_reached(event: TimelineEvent)
