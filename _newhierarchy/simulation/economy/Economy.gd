@@ -184,8 +184,10 @@ static func release(world: SimulationWorldState, club: ClubData, athlete: Athlet
 static func season_end(world: SimulationWorldState, year: int, finishes: Dictionary, human_clubs: Array,
 		rng: RandomNumberGenerator) -> Dictionary:
 	var news := {}
+	var managers := manager_index(world)
 	for club in world.clubs:
 		var lines: Array = []
+		var lean := lean_of(managers, club.id)
 		var prize := prize_money(club, finishes.get(club.id, []))
 		var wages := wage_bill(club)
 		club.balance += club.budget + prize - wages
@@ -194,19 +196,21 @@ static func season_end(world: SimulationWorldState, year: int, finishes: Diction
 		var leaving: Array = []
 		var kept: Array = []
 		var best := club.team.match_players.duplicate()
-		best.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
+		# E5: the manager keeps whom they rate: the best now, or for youth the most promising.
+		best.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return appeal(a, lean) > appeal(b, lean))
+		var age_cap := KEEP_AGE - roundi(YOUTH_AGE_CAP * float(lean["youth"])) + roundi(STAR_AGE_EXTRA * float(lean["stars"]))
 		var keep_count := (world.generation_settings.squad_size if world.generation_settings != null else 14) - 2
 		var staying := club.team.match_players.filter(func(a: AthleteData) -> bool: return a.contract_until > year).size()
 		for athlete: AthleteData in best:
 			if athlete.contract_until > year:
 				continue
 			var age: int = athlete.age_on(GameDate.from_ymd(year + 1, 7, 1))
-			var wanted: bool = best.find(athlete) < keep_count and age < 34 \
+			var wanted: bool = best.find(athlete) < keep_count and age < age_cap \
 					and wage_demand(athlete, year + 1) - athlete.wage <= wage_room(club)
 			# An AI club never lets its squad run below MIN_SQUAD (it keeps its best).
 			if not human_clubs.has(club.id) and (wanted or staying < MIN_SQUAD):
 				athlete.wage = wage_demand(athlete, year + 1)
-				athlete.contract_until = year + rng.randi_range(1, 3)
+				athlete.contract_until = year + contract_seasons(lean, rng)
 				staying += 1
 			elif human_clubs.has(club.id) and staying < MIN_SQUAD:
 				# Nor does the human club's assistant: the best of the rest stay a season.
@@ -278,6 +282,54 @@ static func emergency_signings(world: SimulationWorldState, human_clubs: Array, 
 ## wages left, as release() does). Sellers keep at least
 ## MIN_SQUAD + 1. `year` is the season about to start. Returns every transfer as
 ## {"athlete", "from", "to", "fee"}, biggest fee first.
+## E5 (decision 59): how an AI manager's youth_vs_stars leans their club's business. A
+## youth-minded manager (youth 1 at youth_vs_stars 0) also signs prospects up to
+## YOUTH_AGE whose potential would be an upgrade and whose overall is within YOUTH_SLACK of
+## it, and weighs a candidate's growth room (potential − overall) by YOUTH_GROWTH; they let
+## players go YOUTH_AGE_CAP years sooner. A star-minded one keeps players STAR_AGE_EXTRA
+## years longer, buys more often (up to STAR_BUY_CHANCE) and spends a bigger share of the
+## balance on a fee (up to STAR_FEE_SHARE). A neutral manager (0.5) does business as before.
+const YOUTH_AGE := 23
+const YOUTH_SLACK := 6.0
+const YOUTH_GROWTH := 1.5
+const YOUTH_AGE_CAP := 6
+const STAR_AGE_EXTRA := 2
+const STAR_BUY_CHANCE := 0.9
+const STAR_FEE_SHARE := 0.8
+## Candidates a youth-minded buyer compares before choosing.
+const AI_CANDIDATES := 8
+## The last age at which an AI club offers a player a new contract (before preferences).
+const KEEP_AGE := 34
+
+## A club manager's lean (E5, decision 59): {"youth": 0..1, "stars": 0..1, "long": whether
+## they give long contracts}, from `managers` (club id -> ManagerData, manager_index()).
+static func lean_of(managers: Dictionary, club_id: String) -> Dictionary:
+	var manager: ManagerData = managers.get(club_id)
+	if manager == null:
+		return {"youth": 0.0, "stars": 0.0, "long": false}
+	return {"youth": clampf(1.0 - 2.0 * manager.youth_vs_stars, 0.0, 1.0),
+		"stars": clampf(2.0 * manager.youth_vs_stars - 1.0, 0.0, 1.0), "long": manager.contract_style == "long"}
+
+## Club id -> its manager (world.manager_of and world.managers).
+static func manager_index(world: SimulationWorldState) -> Dictionary:
+	var by_id := {}
+	for manager in world.managers:
+		by_id[manager.id] = manager
+	var out := {}
+	for key in world.manager_of:
+		if by_id.has(world.manager_of[key]):
+			out[key] = by_id[world.manager_of[key]]
+	return out
+
+## Seasons a new contract runs (1 is the coming one only): long-contract managers give two or
+## three, short-contract ones one or two.
+static func contract_seasons(lean: Dictionary, rng: RandomNumberGenerator) -> int:
+	return rng.randi_range(2, 3) if bool(lean["long"]) else rng.randi_range(1, 2)
+
+## How much a manager of `lean` wants `athlete`: their overall, plus growth room for youth.
+static func appeal(athlete: AthleteData, lean: Dictionary) -> float:
+	return athlete.overall() + float(lean["youth"]) * YOUTH_GROWTH * maxf(athlete.potential - athlete.overall(), 0.0)
+
 const AI_BUY_CHANCE := 0.5
 const AI_UPGRADE := 2.0
 ## A player moves to a club at most this far below their own in reputation (a sideways
@@ -314,14 +366,23 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 	# Each athlete's [wage demand, value], worked out the first time a buyer looks at them.
 	var demand_of := {}
 	var transfers: Array = []
+	var managers := manager_index(world)
+	var july := GameDate.from_ymd(year, 7, 1)
 	for buyer: ClubData in buyers:
-		if rng.randf() >= AI_BUY_CHANCE or buyer.balance <= 0.0 or buyer.team.court_players.is_empty():
+		var lean := lean_of(managers, buyer.id)
+		var stars := float(lean["stars"])
+		if rng.randf() >= lerpf(AI_BUY_CHANCE, STAR_BUY_CHANCE, stars) or buyer.balance <= 0.0 or buyer.team.court_players.is_empty():
 			continue
 		var weakest := INF
 		for starter in buyer.team.court_players:
 			weakest = minf(weakest, starter.overall())
+		var youth := float(lean["youth"])
 		var start := _first_at_most(market, overall_of, weakest + AI_SEARCH_BAND)
-		var limit := buyer.balance * AI_FEE_SHARE
+		# E5: a youth-minded buyer looks a little lower, for prospects, and compares several.
+		var floor := weakest + AI_UPGRADE - YOUTH_SLACK * youth
+		var wanted_count := AI_CANDIDATES if youth > 0.0 else 1
+		var candidates: Array = []
+		var limit := buyer.balance * lerpf(AI_FEE_SHARE, STAR_FEE_SHARE, stars)
 		# A full squad makes room by releasing its weakest player, whose wage frees up.
 		var worst: AthleteData = buyer.team.match_players.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
 			return a if a.overall() < low.overall() else low)
@@ -330,9 +391,12 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 		var looked := 0
 		for index in range(start, market.size()):
 			var athlete: AthleteData = market[index]
-			if float(overall_of[athlete]) < weakest + AI_UPGRADE or looked >= AI_SEARCH_LIMIT:
+			if float(overall_of[athlete]) < floor or looked >= AI_SEARCH_LIMIT or candidates.size() >= wanted_count:
 				break
 			if moved.has(athlete):
+				continue
+			if float(overall_of[athlete]) < weakest + AI_UPGRADE and (athlete.age_on(july) > YOUTH_AGE
+					or athlete.potential < weakest + AI_UPGRADE):
 				continue
 			looked += 1
 			var seller: ClubData = club_by_athlete[athlete]
@@ -357,37 +421,46 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 					continue
 			if not _ai_may_sign(world, buyer, athlete, worst if full else null):
 				continue
-			# The moves are made by hand rather than through release() and buy(), so the
-			# lineups are picked once per club at the end instead of at every move (P2).
-			if full:
-				buyer.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
-				buyer.team.match_players.erase(worst)
-				worst.wage = 0.0
-				worst.contract_until = 0
-				world.free_agent_players.append(worst)
-			seller.team.match_players.erase(athlete)
-			seller.balance += fee
-			buyer.balance -= fee
-			athlete.wage = wage
-			athlete.contract_until = year + rng.randi_range(1, 3) - 1
-			buyer.team.match_players.append(athlete)
-			club_by_athlete[athlete] = buyer
-			changed[buyer] = true
-			changed[seller] = true
-			sold[seller.id] = true
-			moved[athlete] = true
-			core_of.erase(seller)
-			core_of.erase(buyer)
-			transfers.append({"athlete": athlete, "from": seller, "to": buyer, "fee": fee})
-			break
+			candidates.append([athlete, seller, wage, fee])
+		if candidates.is_empty():
+			continue
+		# The most appealing candidate (for a neutral or star-minded buyer, the first: the best).
+		var chosen: Array = candidates[0]
+		for candidate in candidates:
+			if appeal(candidate[0], lean) > appeal(chosen[0], lean):
+				chosen = candidate
+		var athlete: AthleteData = chosen[0]
+		var seller: ClubData = chosen[1]
+		var wage: float = chosen[2]
+		var fee: float = chosen[3]
+		# The moves are made by hand rather than through release() and buy(), so the
+		# lineups are picked once per club at the end instead of at every move (P2).
+		if full:
+			buyer.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
+			buyer.team.match_players.erase(worst)
+			worst.wage = 0.0
+			worst.contract_until = 0
+			world.free_agent_players.append(worst)
+		seller.team.match_players.erase(athlete)
+		seller.balance += fee
+		buyer.balance -= fee
+		athlete.wage = wage
+		athlete.contract_until = year + contract_seasons(lean, rng) - 1
+		buyer.team.match_players.append(athlete)
+		club_by_athlete[athlete] = buyer
+		changed[buyer] = true
+		changed[seller] = true
+		sold[seller.id] = true
+		moved[athlete] = true
+		core_of.erase(seller)
+		core_of.erase(buyer)
+		transfers.append({"athlete": athlete, "from": seller, "to": buyer, "fee": fee})
 	for club in changed:
 		if (club as ClubData).team.match_players.size() >= 6:
 			(club as ClubData).team.select_starting_lineup()
 	transfers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["fee"]) > float(b["fee"]))
 	return transfers
 
-## Whether an AI club's league lets it sign `athlete` (the market checks the rest of
-## signing_problem itself): the foreign-player cap, counting `leaving` out.
 ## E2 (decision 60): AI clubs' bids for a human club's players. Each check, with this chance,
 ## up to AI_BIDS_AT_ONCE clubs bid for different players.
 const AI_BID_CHANCE := 0.6
@@ -472,6 +545,8 @@ static func _weakest(club: ClubData) -> AthleteData:
 	return club.team.match_players.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
 		return a if a.overall() < low.overall() or (a.overall() == low.overall() and a.athlete_id < low.athlete_id) else low)
 
+## Whether an AI club's league lets it sign `athlete` (the market checks the rest of
+## signing_problem itself): the foreign-player cap, counting `leaving` out.
 static func _ai_may_sign(world: SimulationWorldState, club: ClubData, athlete: AthleteData, leaving: AthleteData) -> bool:
 	var league := league_of(world, club)
 	if league != null and league.foreign_player_cap > 0 and athlete.nationality_id != club.nation_id:

@@ -89,7 +89,18 @@ func _default_six() -> Array[AthleteData]:
 func select_starting_lineup(players: Array[AthleteData]) -> Array[AthleteData]:
 	if players.size() < 6:
 		return players.duplicate()
-	return RoleFit.best_lineup(players, team_strategy.playing_system())
+	# E5 (decision 59): a youth-minded manager gives prospects a start: up to
+	# YOUTH_START_BONUS on their fit, by their growth room (potential − overall, 10 or more
+	# counting in full).
+	var bonus: Array = []
+	if team_strategy.youth_lean > 0.0:
+		for player in players:
+			bonus.append(team_strategy.youth_lean * YOUTH_START_BONUS * clampf((player.potential - player.overall()) / 10.0, 0.0, 1.0))
+	return RoleFit.best_lineup(players, team_strategy.playing_system(), bonus)
+
+## The most a prospect's fit is raised for a fully youth-minded manager (fit points, on the
+## ratings' scale).
+const YOUTH_START_BONUS := 6.0
 
 ## The player in `players` who fits `role` best. Ties go to the earliest.
 static func best_player_for(players: Array[AthleteData], role: PlayerRoleDefinition) -> AthleteData:

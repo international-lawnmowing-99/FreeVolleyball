@@ -151,7 +151,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **G0** The one-off game and tournament modes (done when: decision 58).
-2. **E5** AI squad building and lineups by preference (done when: decision 59; rest rotation waits for A3).
+2. **E5** Star-minded clubs stronger now (decision 59's other half: needs a livelier market; ask), season goals.
 3. **E2** Loans.
 4. **P2** A time budget per in-game day and background pre-simulation.
 
@@ -169,6 +169,9 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 - **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
   the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
 - **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
+- **E5** Star-minded managers don't end up measurably stronger now (decision 59): about 100 AI
+  transfers a summer across 559 clubs, most with little money, move squads too little. Liven the
+  market (more money and signings, part of E3), lean harder, or accept "younger" as enough?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
   variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
@@ -417,9 +420,10 @@ something opponents erode:
 - **Done when:** to agree.
 
 #### E5 · AI manager decisions
-`partial` · landed: system choice by squad fit (CHANGELOG E5)
-- **Left:** squad building, lineup and rest rotation (waits for A3), and season goals, all driven by
-  the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
+`partial` · landed: system choice by squad fit; signings, renewals and lineups by youth_vs_stars and contract style (CHANGELOG E5)
+- **Left:** star-minded clubs being measurably stronger now (decision 59's other half: the market moves too
+  little to show it; ask whether to liven the market or lean harder); rest rotation (waits for A3) and season goals,
+  driven by the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
   (the squad from fatigue, injuries and fit; libero use; the starting rotation; serve targets such
   as a weak passer or the libero; receive plans and play calls); *season planning* (a goal such as
   a top-half finish or a semi-final, sponsor and fan expectations, depth and contingency lineups,

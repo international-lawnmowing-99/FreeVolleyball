@@ -81,11 +81,18 @@ static func fits_for(athlete: AthleteData, system: TeamSystem) -> Array[float]:
 ## The best assignment of `athletes` to the system's six slots by total fit. Returns the
 ## chosen athlete per slot (slot order), or an empty array if there are fewer than six.
 ## Exact (Hungarian algorithm) and deterministic: ties go to the earlier athlete.
-static func best_lineup(athletes: Array[AthleteData], system: TeamSystem) -> Array[AthleteData]:
+## `bonus` (optional, one per athlete) is added to their fit in every slot: a manager's lean
+## towards some players (E5's youth bonus).
+static func best_lineup(athletes: Array[AthleteData], system: TeamSystem, bonus: Array = []) -> Array[AthleteData]:
 	var lineup: Array[AthleteData] = []
 	if athletes.size() < 6:
 		return lineup
-	for column in assign(_cost(_scores_of(athletes), slot_demands(system))):
+	var cost := _cost(_scores_of(athletes), slot_demands(system))
+	if bonus.size() == athletes.size():
+		for row in cost:
+			for column in range(row.size()):
+				row[column] -= float(bonus[column])
+	for column in assign(cost):
 		lineup.append(athletes[column])
 	return lineup
 

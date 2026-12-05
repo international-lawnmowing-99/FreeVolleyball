@@ -9,8 +9,8 @@ extends RefCounted
 ## an owner id (an account or local profile). Standing orders (seam 7) are plain data the
 ## AI assistant will read (E5, N11).
 ##
-## Strategic preferences (youth vs stars, rest, contract style) and standing orders are
-## kept for E5's AI manager decisions; nothing reads them yet.
+## Strategic preferences: youth vs stars and contract style steer the AI's signings,
+## renewals and lineups (E5, Economy and TeamLineupStrategy); rest policy waits for A3.
 
 var id: String = ""
 var name: String = ""
@@ -139,6 +139,7 @@ func apply_to(team: TeamData, system_id: String = "") -> void:
 	strategy.timeout_after_run = int(standing_orders.get("timeout_after_run", strategy.timeout_after_run))
 	strategy.rest_tired_below = float(standing_orders.get("rest_tired_below", strategy.rest_tired_below))
 	strategy.coach_temperament = temperament
+	strategy.youth_lean = clampf(1.0 - 2.0 * youth_vs_stars, 0.0, 1.0)
 
 ## The built-in systems a manager can play, by id, as RoleTemplates builds them.
 const BUILTIN_SYSTEMS := {"five_one": "5-1", "six_two": "6-2", "four_two": "4-2"}
