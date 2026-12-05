@@ -149,8 +149,8 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **E5** Star-minded clubs stronger now (decision 59's other half: needs a livelier market; ask), season goals.
-2. **P2** A time budget per in-game day and background pre-simulation.
+1. **P2** A match day within 1 s (decision 63): background pre-simulation and the rest of the speed work.
+2. **E5** Season goals; star-minded clubs only slightly stronger (ask, section 6).
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
 
@@ -166,9 +166,10 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 - **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
   the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
 - **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
-- **E5** Star-minded managers don't end up measurably stronger now (decision 59): about 100 AI
-  transfers a summer across 559 clubs, most with little money, move squads too little. Liven the
-  market (more money and signings, part of E3), lean harder, or accept "younger" as enough?
+- **E5** With no cap on buys (decision 62), star-minded clubs end up only slightly stronger (half a
+  point on the starting six after five summers). What holds them back is money and wage room, and
+  that a player joins only a club at most 0.05 below his own in reputation. Should star-minded
+  managers get more money (owners, E3), should players drop further for more pay, or is this enough?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
   variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
@@ -393,7 +394,12 @@ something opponents erode:
   national-team pay or a move to another country stops it; national-team eligibility follows);
   Italy's late-registration rule and the extra registration each Italian team may make until
   20 March are in the data but not enforced; AI clubs don't use winter windows; league-specific
-  foreign-player caps.
+  foreign-player caps. Real roster rules to revisit (decision 62): Italy's SuperLega requires a
+  minimum number of Italians on court (set by Lega Pallavolo Serie A each season; figures to find in
+  its RAC rules); Turkey's leagues have used "3+1" and later "2+1" foreign-player rules (two on court,
+  one on the bench); Korea's V-League allows one foreign and one Asian-quota player (three from
+  2027-28) with fixed salaries and replacements only to the fifth round; Japan's SV.League allows
+  three foreign players from 2026-27.
 - **Done when:** to agree.
 
 #### E3 · Finances
@@ -417,8 +423,8 @@ something opponents erode:
 
 #### E5 · AI manager decisions
 `partial` · landed: system choice by squad fit; signings, renewals and lineups by youth_vs_stars and contract style (CHANGELOG E5)
-- **Left:** star-minded clubs being measurably stronger now (decision 59's other half: the market moves too
-  little to show it; ask whether to liven the market or lean harder); rest rotation (waits for A3) and season goals,
+- **Left:** star-minded clubs only slightly stronger now (decision 59's other half; money, wage room
+  and the players' reputation rule hold them back; ask); rest rotation (waits for A3) and season goals,
   driven by the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
   (the squad from fatigue, injuries and fit; libero use; the starting rotation; serve targets such
   as a weak passer or the libero; receive plans and play calls); *season planning* (a goal such as
@@ -451,7 +457,8 @@ something opponents erode:
   the movement planner's dictionaries (about a third of a background rally); caching role
   resolution across rallies (needs invalidation on rotation, substitution and tactic changes); the
   condition tracker writing ratings before each rally. Then decide on P2b.
-- **Done when:** to agree, starting with the budget's number.
+- **Done when** (decision 63): "continue" through a match day takes at most 1 s on a default-size
+  world, with the other matches simulated in the background while the human plays.
 - **Read first:** `tools/perf/bench_match.gd`.
 
 #### P2b · Native sim core

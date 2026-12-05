@@ -374,93 +374,109 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 	var transfers: Array = []
 	var managers := manager_index(world)
 	var july := GameDate.from_ymd(year, 7, 1)
-	for buyer: ClubData in buyers:
-		var lean := lean_of(managers, buyer.id)
-		var stars := float(lean["stars"])
-		if rng.randf() >= lerpf(AI_BUY_CHANCE, STAR_BUY_CHANCE, stars) or buyer.balance <= 0.0 or buyer.team.court_players.is_empty():
-			continue
-		var weakest := INF
-		for starter in buyer.team.court_players:
-			weakest = minf(weakest, starter.overall())
-		var youth := float(lean["youth"])
-		var start := _first_at_most(market, overall_of, weakest + AI_SEARCH_BAND)
-		# E5: a youth-minded buyer looks a little lower, for prospects, and compares several.
-		var floor := weakest + AI_UPGRADE - YOUTH_SLACK * youth
-		var wanted_count := AI_CANDIDATES if youth > 0.0 else 1
-		var candidates: Array = []
-		var limit := buyer.balance * lerpf(AI_FEE_SHARE, STAR_FEE_SHARE, stars)
-		# A full squad makes room by releasing its weakest player, whose wage frees up.
-		var worst: AthleteData = buyer.team.match_players.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
-			return a if a.overall() < low.overall() else low)
-		var full := buyer.team.match_players.size() >= squad_size
-		var room := wage_room(buyer) + (worst.wage if full else 0.0)
-		var looked := 0
-		for index in range(start, market.size()):
-			var athlete: AthleteData = market[index]
-			if float(overall_of[athlete]) < floor or looked >= AI_SEARCH_LIMIT or candidates.size() >= wanted_count:
-				break
-			if moved.has(athlete):
+	# E5 (decision 62): no limit on how many players a club buys in a summer. The market runs
+	# in rounds: each round every club still in it may buy one player (with its manager's
+	# chance), and a club stays in while it buys; money, its squad and the players it can find
+	# are the only limits. A seller sells at most one player a round.
+	var active: Array = buyers
+	while not active.is_empty():
+		var still_buying: Array = []
+		var round_changed := {}
+		sold.clear()
+		for buyer: ClubData in active:
+			var lean := lean_of(managers, buyer.id)
+			var stars := float(lean["stars"])
+			if rng.randf() >= lerpf(AI_BUY_CHANCE, STAR_BUY_CHANCE, stars) or buyer.balance <= 0.0 or buyer.team.court_players.is_empty():
 				continue
-			if float(overall_of[athlete]) < weakest + AI_UPGRADE and (athlete.age_on(july) > YOUTH_AGE
-					or athlete.potential < weakest + AI_UPGRADE):
-				continue
-			looked += 1
-			var seller: ClubData = club_by_athlete[athlete]
-			if seller == buyer or sold.has(seller.id) or seller.reputation > buyer.reputation + AI_REPUTATION_SLACK \
-					or seller.team.match_players.size() <= MIN_SQUAD + 1:
-				continue
-			if not demand_of.has(athlete):
-				demand_of[athlete] = [wage_demand(athlete, year), value(athlete, year)]
-			var wage: float = demand_of[athlete][0]
-			if wage > room:
-				continue
-			var fee: float = demand_of[athlete][1]
-			if fee > limit:
-				continue
-			if not core_of.has(seller):
-				var best: Array = seller.team.match_players.duplicate()
-				best.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
-				core_of[seller] = best.slice(0, 6)
-			if (core_of[seller] as Array).has(athlete):
-				fee *= 2.0
+			var weakest := INF
+			for starter in buyer.team.court_players:
+				weakest = minf(weakest, starter.overall())
+			var youth := float(lean["youth"])
+			var start := _first_at_most(market, overall_of, weakest + AI_SEARCH_BAND)
+			# E5: a youth-minded buyer looks a little lower, for prospects, and compares several.
+			var floor := weakest + AI_UPGRADE - YOUTH_SLACK * youth
+			var wanted_count := AI_CANDIDATES if youth > 0.0 else 1
+			var candidates: Array = []
+			var limit := buyer.balance * lerpf(AI_FEE_SHARE, STAR_FEE_SHARE, stars)
+			# A full squad makes room by releasing its weakest player, whose wage frees up.
+			var worst: AthleteData = buyer.team.match_players.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
+				return a if a.overall() < low.overall() else low)
+			var full := buyer.team.match_players.size() >= squad_size
+			var room := wage_room(buyer) + (worst.wage if full else 0.0)
+			var looked := 0
+			for index in range(start, market.size()):
+				var athlete: AthleteData = market[index]
+				if float(overall_of[athlete]) < floor or looked >= AI_SEARCH_LIMIT or candidates.size() >= wanted_count:
+					break
+				if moved.has(athlete):
+					continue
+				if float(overall_of[athlete]) < weakest + AI_UPGRADE and (athlete.age_on(july) > YOUTH_AGE
+						or athlete.potential < weakest + AI_UPGRADE):
+					continue
+				looked += 1
+				var seller: ClubData = club_by_athlete[athlete]
+				if seller == buyer or sold.has(seller.id) or seller.reputation > buyer.reputation + AI_REPUTATION_SLACK \
+						or seller.team.match_players.size() <= MIN_SQUAD + 1:
+					continue
+				if not demand_of.has(athlete):
+					demand_of[athlete] = [wage_demand(athlete, year), value(athlete, year)]
+				var wage: float = demand_of[athlete][0]
+				if wage > room:
+					continue
+				var fee: float = demand_of[athlete][1]
 				if fee > limit:
 					continue
-			if not _ai_may_sign(world, buyer, athlete, worst if full else null):
+				if not core_of.has(seller):
+					var best: Array = seller.team.match_players.duplicate()
+					best.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
+					core_of[seller] = best.slice(0, 6)
+				if (core_of[seller] as Array).has(athlete):
+					fee *= 2.0
+					if fee > limit:
+						continue
+				if not _ai_may_sign(world, buyer, athlete, worst if full else null):
+					continue
+				candidates.append([athlete, seller, wage, fee])
+			if candidates.is_empty():
 				continue
-			candidates.append([athlete, seller, wage, fee])
-		if candidates.is_empty():
-			continue
-		# The most appealing candidate (for a neutral or star-minded buyer, the first: the best).
-		var chosen: Array = candidates[0]
-		for candidate in candidates:
-			if appeal(candidate[0], lean) > appeal(chosen[0], lean):
-				chosen = candidate
-		var athlete: AthleteData = chosen[0]
-		var seller: ClubData = chosen[1]
-		var wage: float = chosen[2]
-		var fee: float = chosen[3]
-		# The moves are made by hand rather than through release() and buy(), so the
-		# lineups are picked once per club at the end instead of at every move (P2).
-		if full:
-			buyer.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
-			buyer.team.match_players.erase(worst)
-			worst.wage = 0.0
-			worst.contract_until = 0
-			world.free_agent_players.append(worst)
-		seller.team.match_players.erase(athlete)
-		seller.balance += fee
-		buyer.balance -= fee
-		athlete.wage = wage
-		athlete.contract_until = year + contract_seasons(lean, rng) - 1
-		buyer.team.match_players.append(athlete)
-		club_by_athlete[athlete] = buyer
-		changed[buyer] = true
-		changed[seller] = true
-		sold[seller.id] = true
-		moved[athlete] = true
-		core_of.erase(seller)
-		core_of.erase(buyer)
-		transfers.append({"athlete": athlete, "from": seller, "to": buyer, "fee": fee})
+			# The most appealing candidate (for a neutral or star-minded buyer, the first: the best).
+			var chosen: Array = candidates[0]
+			for candidate in candidates:
+				if appeal(candidate[0], lean) > appeal(chosen[0], lean):
+					chosen = candidate
+			var athlete: AthleteData = chosen[0]
+			var seller: ClubData = chosen[1]
+			var wage: float = chosen[2]
+			var fee: float = chosen[3]
+			# The moves are made by hand rather than through release() and buy(), so the
+			# lineups are picked once per club at the end instead of at every move (P2).
+			if full:
+				buyer.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
+				buyer.team.match_players.erase(worst)
+				worst.wage = 0.0
+				worst.contract_until = 0
+				world.free_agent_players.append(worst)
+			seller.team.match_players.erase(athlete)
+			seller.balance += fee
+			buyer.balance -= fee
+			athlete.wage = wage
+			athlete.contract_until = year + contract_seasons(lean, rng) - 1
+			buyer.team.match_players.append(athlete)
+			club_by_athlete[athlete] = buyer
+			changed[buyer] = true
+			changed[seller] = true
+			round_changed[buyer] = true
+			round_changed[seller] = true
+			sold[seller.id] = true
+			moved[athlete] = true
+			core_of.erase(seller)
+			core_of.erase(buyer)
+			transfers.append({"athlete": athlete, "from": seller, "to": buyer, "fee": fee})
+			still_buying.append(buyer)
+		for club in round_changed:
+			if (club as ClubData).team.match_players.size() >= 6:
+				(club as ClubData).team.select_starting_lineup()
+		active = still_buying
 	for club in changed:
 		if (club as ClubData).team.match_players.size() >= 6:
 			(club as ClubData).team.select_starting_lineup()

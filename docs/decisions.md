@@ -149,3 +149,7 @@ here so they can be found.
 60. **E2 next: AI bids first** (2026-12-05): AI clubs bid for the human's players, as inbox decisions to accept or reject; loans come later.
 
 61. **Loans** (2026-12-06): loans go every way: AI clubs ask to borrow the human's players (as inbox decisions, like bids), AI clubs lend to each other, and the human loans players in and out. The borrower pays the whole wage and a loan fee. A loan lasts to the season's end with no recall, and a loaned player may play against his parent club. A loan may carry an option to buy, a sweetener that makes the deal more attractive to the other side. (Real volleyball loans are at most one league season, by FIVB's transfer rules, and mostly send young players down a division.)
+
+62. **No cap on a club's transfers** (2026-12-06): a club may release its whole roster and buy a new team in one summer; most won't, but nothing arbitrary stops it. Money, squad size, wage room, players' willingness and real league rules are the only limits. Real leagues' roster rules are to be noted and revisited (ROADMAP E2).
+
+63. **P2's budget** (2026-12-06): "continue" through a match day takes at most 1 s on a default-size world, with the other matches simulated in the background while the human plays.
