@@ -99,8 +99,9 @@ was done, why, and how it measured at the time.
 | C2 | Competition formats as data | done | 2026-12-02 | Points rules, standings and tie-breakers, fixtures, series, qualification and format presets as data; `CompetitionRunner`. Open: C2.2. |
 | C2.1 | Knockouts keep pools apart | done | 2026-12-05 | After pools, a knockout's first round swaps lower seeds so no pair comes from one pool. |
 | C3 | Domestic season | done | 2026-12-02 → 2026-12-03 | Leagues, cups, play-offs, promotion and relegation, played day by day on SuperLega-style dates (`LiveSeason`), the league keeping off the cup's days. |
-| C3.1 | Calendar clash checks | done | 2026-12-05 | `CalendarClashes` finds clashes between the domestic, club and international calendars; the domestic calendar has none with itself. Open: C3.3. |
-| C3.2 | The league pauses for the Club World Championship | done | 2026-12-05 | The championship is drawn at the season's start; nations with a club in it play no league round during it (decision 53). Open: C3.3. |
+| C3.1 | Calendar clash checks | done | 2026-12-05 | `CalendarClashes` finds clashes between the domestic, club and international calendars; with C3.2–C3.3 and C5.5 there are none. |
+| C3.2 | The league pauses for the Club World Championship | done | 2026-12-05 | The championship is drawn at the season's start; nations with a club in it play no league round during it (decision 53). |
+| C3.3 | Every club competition pauses its entrants' calendars | done | 2026-12-05 | All club competitions are drawn at the season's start; entrants' leagues pause for them, cups for the Club World Championship; no clashes left (decision 57). |
 | C4 | Continental club competitions | done | 2026-12-03 | Real-world club calendar via `ClubCircuit`: Club World Championship and the CEV, AVC, CSV and CAVB competitions. |
 | C5 | International calendar | done | 2026-12-03 → 2026-12-04 | VNL (18 teams, Final Eight), Olympics, World Championship, continental championships, Asian and Pan American Games on real dates. Open: C5.1–C5.4. |
 | C5.5 | Second teams at the Pan American Games | done | 2026-12-05 | VNL members send their second teams to multi-sport games that overlap the VNL (decision 54). |
@@ -833,6 +834,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 **Landed.** `ClubCircuit.draw_club_world()` draws the Club World Championship's host and entrants when the season starts (`CareerLoop._start_season`, from the season just finished, as before) and keeps them in `drawn` (saved) until `play_competition()` plays it on its day with the same clubs. `LiveSeason.paused` (nation -> first and last days, saved with the season) holds its span (16–21 December, `CalendarClashes.span_of`) for each nation with a club in it, and `SeasonSchedule.skip_pauses()` moves a league or play-off slot that falls in a pause to the next slot after it; `SeasonSchedule.date_results()` and `CalendarClashes.domestic_matches()` take the same pauses, and `tools/calendar/clash_report.gd` applies them. The host is now drawn in October instead of December, so the career's random sequence moved (deterministic as before). On the default world the clash report now finds none; on the full-scale subset the Club World Championship's league clashes are gone and 20 remain: cup rounds on its first day (16 December) and the South American and African club championships against league and play-off days (C3.3, a question). Tests: `tests/calendar/calendar_clashes_test.gd` (the pause, the early draw played as drawn, the save).
 
 **Plan as written.** Resolve club-competition clashes that `CalendarClashes` reports: the Club World Championship spans a league Sunday for its entrants. Postpone the entrants' matches, pause the league, or play on (the user chose to pause the league of a nation with a club in it).
+
+### C3.3 · Every club competition pauses its entrants' calendars
+*done · 2026-12-05 · decision 57*
+
+**Summary.** All club competitions are drawn at the season's start; entrants' leagues pause for them, cups for the Club World Championship; no clashes left (decision 57).
+
+**Landed.** `ClubCircuit.draw()` draws every club competition of the season at its start (C3.2's draw, widened; `draw_club_world()` now returns its first), keyed by the calendar year each is played in; the entrants are the same then as on the day, since each qualifies from the season before and the coefficients that seed it move only with continental matches. `LiveSeason.pause_for()` turns the draw into pauses: each nation with a club in a competition pauses its league and play-offs during it (`paused`), and for the Club World Championship its cup too (`cup_paused`, saved): a cup round in it moves to the first Wednesday after (`SeasonSchedule.skip_cup_pauses()`), which still comes before the next round three weeks on. `CareerLoop._start_season` uses both; `CalendarClashes.domestic_matches()` and `tools/calendar/clash_report.gd` apply the same pauses. On the full-scale subset (14 nations) the clash report now finds none (20 before), and the last domestic match is on 16 May, well before the season's end. Tests: `tests/calendar/calendar_clashes_test.gd`.
+
+**Plan as written.** The Club World Championship pauses the league (decision 53), but a cup round can fall on its first day, and the South American (February) and African (late April) club championships meet league and play-off days. Pause those too, or let them clash? (The user chose to pause them.)
 
 ### C4 · Continental club competitions
 *done · 2026-12-03*

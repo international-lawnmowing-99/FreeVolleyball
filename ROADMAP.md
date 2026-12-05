@@ -169,10 +169,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 - **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
   the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
 - **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
-- **C3.3** The Club World Championship pauses the league (decision 53), but a cup round can fall on
-  its first day, and the South American (February) and African (late April) club championships
-  meet league and play-off days. Pause those too (cup, and the leagues during the continental
-  championships), or let them clash?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
   variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
@@ -223,7 +219,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | ID | What | Status | Needs |
 | - | - | - | - |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
-| C3.3 | The other clashes `CalendarClashes` reports: cup rounds on the Club World Championship's first day, and the South American and African club championships against league and play-off days (section 6). | blocked:user | — |
 | C5.1 | The other multi-sport games: African, European, Pacific, Arab and Commonwealth Games. | todo | — |
 | C5.2 | Qualification tournaments, such as the continental Olympic qualifiers. | todo | — |
 | C5.3 | The real VNL's weekly pools (one twelve-round stage now). | todo | — |

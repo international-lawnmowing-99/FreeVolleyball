@@ -24,10 +24,25 @@ var progress: Dictionary = {}
 ## competition id -> {"nation", "kind" ("league"/"cup"), "tier", "pending", "last_day", "last_stage",
 ## and "regular_left" (a league's regular rounds still to schedule) or "total_rounds" (a cup's)}
 var info: Dictionary = {}
-## Nation id -> [Vector2i first and last day] when its league plays no round (C3.2,
-## decision 53: while one of its clubs is at the Club World Championship). Set before
-## start(); the cup keeps its dates.
+## Nation id -> [Vector2i first and last day] when its league plays no round (C3.2 and C3.3,
+## decisions 53 and 57: while one of its clubs plays a club competition). Set before start().
 var paused: Dictionary = {}
+## Nation id -> [Vector2i] when its cup plays no round (decision 57: the Club World
+## Championship).
+var cup_paused: Dictionary = {}
+
+## Pauses from the season's drawn club competitions (ClubCircuit.draw()): each nation with a
+## club in one pauses its league during it, and its cup too for the Club World Championship.
+func pause_for(competitions: Array) -> void:
+	for competition in competitions:
+		for nation in competition["nations"]:
+			if not paused.has(nation):
+				paused[nation] = []
+			paused[nation].append(competition["span"])
+			if str(competition["id"]) == "club_world_championship":
+				if not cup_paused.has(nation):
+					cup_paused[nation] = []
+				cup_paused[nation].append(competition["span"])
 ## Called with each match's event data (now with "sets") once it has been played, for the
 ## career's news.
 var on_result: Callable
@@ -145,6 +160,7 @@ func _schedule_next(id: String) -> void:
 	var day: int
 	if str(details["kind"]) == "cup":
 		day = SeasonSchedule.cup_slot_day(year, SeasonSchedule.round_number(fixtures[0]), int(details.get("total_rounds", 1)))
+		day = SeasonSchedule.skip_cup_pauses(day, cup_paused.get(str(details.get("nation", "")), []))
 	else:
 		day = SeasonSchedule.league_slot_day(year, stage, int(details.get("last_day", -1)), int(details.get("last_stage", -1)),
 			int(details.get("regular_left", 0)))
@@ -238,12 +254,19 @@ func to_dict() -> Dictionary:
 		competitions[id] = {"teams": running.teams.duplicate(), "results": running.results.duplicate(true),
 			"info": (info[id] as Dictionary).duplicate()}
 	return {"year": year, "human_clubs": human_clubs.duplicate(), "competitions": competitions,
-		"hold_human_matches": hold_human_matches, "awaiting": awaiting.duplicate(true), "paused": _paused_to_data()}
+		"hold_human_matches": hold_human_matches, "awaiting": awaiting.duplicate(true), "paused": _spans_to_data(paused),
+		"cup_paused": _spans_to_data(cup_paused)}
 
-func _paused_to_data() -> Dictionary:
+static func _spans_to_data(spans: Dictionary) -> Dictionary:
 	var out := {}
-	for nation in paused:
-		out[nation] = (paused[nation] as Array).map(func(span: Vector2i) -> Array: return [span.x, span.y])
+	for nation in spans:
+		out[nation] = (spans[nation] as Array).map(func(span: Vector2i) -> Array: return [span.x, span.y])
+	return out
+
+static func _spans_from_data(data: Dictionary) -> Dictionary:
+	var out := {}
+	for nation in data:
+		out[nation] = (data[nation] as Array).map(func(pair: Array) -> Vector2i: return Vector2i(int(pair[0]), int(pair[1])))
 	return out
 
 ## Rebuilds a season saved with to_dict() over `season_world` (formats come from its leagues
@@ -257,9 +280,8 @@ static func from_dict(data: Dictionary, season_world: SimulationWorldState, cale
 	season.human_clubs = (data["human_clubs"] as Array).duplicate()
 	season.hold_human_matches = bool(data.get("hold_human_matches", false))
 	season.awaiting = (data.get("awaiting", []) as Array).duplicate(true)
-	for nation in data.get("paused", {}):
-		season.paused[nation] = (data["paused"][nation] as Array).map(func(pair: Array) -> Vector2i:
-			return Vector2i(int(pair[0]), int(pair[1])))
+	season.paused = _spans_from_data(data.get("paused", {}))
+	season.cup_paused = _spans_from_data(data.get("cup_paused", {}))
 	if register:
 		season.listen(calendar)
 	else:

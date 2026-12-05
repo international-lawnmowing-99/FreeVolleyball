@@ -122,6 +122,33 @@ func test_leagues_pause_for_the_club_world_championship() -> void:
 		SeasonRunner.quick_play(_world, 4), rng)
 	check_eq(played["entrants"], club_world["entrants"], "the drawn clubs play it")
 	check_eq(played["host"], club_world["host"], "hosted where it was drawn")
-	check(circuit.drawn.is_empty(), "and the draw is used up")
+	check(not circuit.drawn.has("2026|club_world_championship"), "and its draw is used up")
+	check(circuit.drawn.has("2027|club_CEV"), "the later ones wait for their days")
 	var saved := ClubCircuit.from_dict(circuit.to_dict())
-	check(saved.drawn.is_empty(), "saved with the circuit")
+	check_eq(saved.drawn, circuit.drawn, "saved with the circuit")
+
+## C3.3, decision 57: every club competition pauses its entrants' leagues, and the Club
+## World Championship their cups too; with the pauses the calendars don't clash.
+func test_club_competitions_pause_leagues_and_cups() -> void:
+	var circuit := ClubCircuit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6
+	var drawn := circuit.draw(_world, 2026, _outcomes, rng)
+	check_eq(drawn.size(), ClubCircuit.competitions_in(2026).size(), "every club competition is drawn")
+	var season := LiveSeason.new()
+	season.pause_for(drawn)
+	var club_world: Dictionary = drawn[0]
+	for nation in club_world["nations"]:
+		check((season.cup_paused[nation] as Array).has(club_world["span"]), "%s's cup pauses for the Club World Championship" % nation)
+	var cup_day := SeasonSchedule.first_weekday_on_or_after((club_world["span"] as Vector2i).x, SeasonSchedule.CUP_WEEKDAY)
+	var moved := SeasonSchedule.skip_cup_pauses(cup_day, [club_world["span"]])
+	check(moved > (club_world["span"] as Vector2i).y and GameDate.weekday(moved) == SeasonSchedule.CUP_WEEKDAY,
+		"a cup round in it moves to the next Wednesday after (%s)" % GameDate.iso(moved))
+	var matches := CalendarClashes.domestic_matches(_outcomes, 2026, season.paused, season.cup_paused)
+	var entries: Array = drawn.map(func(c: Dictionary) -> Dictionary:
+		return {"id": c["id"], "span": c["span"], "teams": c["entrants"]})
+	var clashes := CalendarClashes.find(matches, entries, [], {})
+	check(clashes.is_empty(), "no club clashes with its club competitions (%s)" % str(clashes.slice(0, 3)))
+	var saved := LiveSeason.new()
+	saved.paused = LiveSeason._spans_from_data(LiveSeason._spans_to_data(season.paused))
+	check_eq(saved.paused, season.paused, "the pauses survive the save")

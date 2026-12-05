@@ -139,3 +139,11 @@ here so they can be found.
 55. **Ranking points follow the FIVB** (2026-12-05, C6.2): multi-sport games (the Asian and Pan American Games) and friendlies give no world-ranking points.
 
 56. **Other teams' replays are regenerated, not kept** (2026-12-05, P1.1): a save keeps the timelines of the human managers' own matches only; any other match is replayed from its seed and inputs when wanted, while the sim version that played it is current.
+
+57. **Club competitions pause the domestic calendar** (2026-12-05, C3.3, extending decision 53): a nation with a club in the Club World Championship also plays no cup round during it, and a nation with a club in a continental club championship (South American, African, Asian, European) plays no league or play-off round during it.
+
+58. **G0 is done** (2026-12-05) when the title screen offers both a one-off game (two teams chosen or random, random weighted by nation, with team evaluations, watched live) and a tournament mode (the Olympics, VNL or Champions League format, or a custom format, with world teams or a team from a save), each played to the end.
+
+59. **E5 is done** (2026-12-05) when AI managers sign, keep and start players by their preferences (youth or stars, contract style), and a seeded run over several seasons shows it: youth-minded clubs end up younger, star-minded ones stronger now.
+
+60. **E2 next: AI bids first** (2026-12-05): AI clubs bid for the human's players, as inbox decisions to accept or reject; loans come later.

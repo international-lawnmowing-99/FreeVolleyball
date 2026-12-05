@@ -79,6 +79,7 @@ func table(competition_id: String) -> Array:
 ## (a stage's rounds, a series' games, the bronze match with the final), on the dates of a
 ## `kind` ("league" or "cup") of the season starting in `year`.
 static func date_results(results: Array, kind: String, year: int, paused: Array = []) -> Array:
+	# `paused`: days the competition plays no round (league: skip_pauses; cup: skip_cup_pauses).
 	var slots: Array = []
 	var slot_of := {}
 	for result in results:
@@ -98,7 +99,7 @@ static func date_results(results: Array, kind: String, year: int, paused: Array 
 		var stage := int(result.get("stage", 0))
 		var day: int
 		if kind == "cup":
-			day = cup_slot_day(year, round_number(result), total_rounds)
+			day = skip_cup_pauses(cup_slot_day(year, round_number(result), total_rounds), paused)
 		else:
 			day = league_slot_day(year, stage, last_day, last_stage, regular_total - regular_played)
 			day = skip_pauses(day, paused, year, stage, regular_total - regular_played)
@@ -164,6 +165,16 @@ static func skip_pauses(day: int, paused: Array, year: int, stage: int, regular_
 			if day >= pause.x and day <= pause.y:
 				day = league_slot_day(year, stage, pause.y, stage, regular_left)
 				moved = true
+	return day
+
+## A cup round's day moved past any of `paused` it falls in, to the first cup weekday after
+## (decision 57: the Club World Championship). Later rounds keep their own dates, which are
+## three weeks apart, so the round still comes before the next.
+static func skip_cup_pauses(day: int, paused: Array) -> int:
+	for span in paused:
+		var pause := span as Vector2i
+		if day >= pause.x and day <= pause.y:
+			day = first_weekday_on_or_after(pause.y + 1, CUP_WEEKDAY)
 	return day
 
 ## Whether the cup may be playing on `day`, so the league keeps off it: an early-round

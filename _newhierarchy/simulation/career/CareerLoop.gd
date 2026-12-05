@@ -637,13 +637,12 @@ func _start_season(year: int) -> void:
 	season.attach(calendar)
 	season.hold_human_matches = hold_match_days
 	season.parallel = parallel_rounds
-	# C3.2, decision 53: the Club World Championship is drawn now, and the leagues of the
-	# nations with a club in it pause while it is played.
+	# C3.2 and C3.3, decisions 53 and 57: the season's club competitions are drawn now, and
+	# the nations with a club in one pause their league (and, for the Club World
+	# Championship, their cup) while it is played.
 	if world.club_circuit != null:
 		var domestic := _previous_outcomes if not _previous_outcomes.is_empty() else LiveSeason.preseason_outcomes(world)
-		var club_world := world.club_circuit.draw_club_world(world, year, domestic, _rng)
-		for nation in club_world["nations"]:
-			season.paused[nation] = [club_world["span"]]
+		season.pause_for(world.club_circuit.draw(world, year, domestic, _rng))
 	season.start(calendar, world, year, _play_for(year), human_clubs)
 	# The club competitions of the coming winter qualify from the season just finished
 	# (C4), and the national teams play from May to September of the season's second year.
