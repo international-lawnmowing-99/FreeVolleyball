@@ -16,6 +16,18 @@ static func initialise_rally_tracking(ctx: RallyState) -> void:
 	_initialise_team_tracking(ctx, ctx.receiving_team_match_data, ctx.court_side_for(ctx.receiving_team), false)
 	ctx.initial_player_tracking_states = _duplicate_tracking_snapshot(ctx.player_tracking_states)
 
+## R2b.2: off-ball players keep at least this far from each team-mate's goal (metres), so
+## two of them never share a spot. Their role targets can coincide (a base cover position by
+## role, two players with the same cover bucket, a clamp at the court's edge).
+const MIN_TEAMMATE_SPACING: float = 1.0
+## The ground moves that may be nudged apart: nobody playing the ball, hitting or blocking.
+const SPREADABLE_STATES: Array[String] = ["coverage_balance", "off_ball_adjust", "attack_cover",
+	"defence_after_block", "defensive_read", "readjust", "recover_from_pass"]
+## Team-relative court a nudged goal stays in: off the net and inside the lines.
+const SPREAD_MIN_X: float = 0.5
+const SPREAD_MAX_X: float = 8.5
+const SPREAD_MAX_Z: float = 4.3
+
 ## No window start given: the plan's own start is the window's.
 const NO_WINDOW: float = -1.0e9
 ## Seconds between the waypoints of a recorded path.
@@ -141,6 +153,67 @@ static func _plan_team_phase(
 			_:
 				var target_position: Vector3 = team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
 				_apply_ground_plan(state, athlete, target_position, phase, "readjust", "rally_balance", start_time, end_time)
+	_spread_team_goals(ctx, team_match_data, team_side, start_time, end_time)
+
+## R2b.2: an off-ball player whose goal is within MIN_TEAMMATE_SPACING of a team-mate's
+## (taken in court order, ball players and hitters first) moves to the nearest spot that
+## isn't, in the team's own space so both ends mirror, and their move is planned again.
+static func _spread_team_goals(ctx: RallyState, team_match_data: TeamMatchData, team_side: float,
+		start_time: float, end_time: float) -> void:
+	var states: Array = []
+	for athlete in team_match_data.court_players:
+		states.append(_ensure_tracking_state(ctx, team_match_data, athlete, team_side))
+	var claimed: Array = []
+	var movable: Array = []
+	for index in range(states.size()):
+		var state: Dictionary = states[index]
+		if _spreadable(state):
+			movable.append(index)
+		else:
+			claimed.append(_goal_of(state))
+	for index in movable:
+		var state: Dictionary = states[index]
+		var goal := _goal_of(state)
+		if _clear_of(goal, claimed):
+			claimed.append(goal)
+			continue
+		var local := CourtGeometry.to_team_relative(goal, team_side)
+		var best := local
+		var best_move := INF
+		for dx in [0.0, -1.0, 1.0]:
+			for dz in [-2.0, -1.0, 1.0, 2.0, 0.0]:
+				var candidate := Vector3(clampf(local.x + dx * MIN_TEAMMATE_SPACING, SPREAD_MIN_X, SPREAD_MAX_X), 0.0,
+					clampf(local.z + dz * MIN_TEAMMATE_SPACING, -SPREAD_MAX_Z, SPREAD_MAX_Z))
+				var world_candidate := CourtGeometry.to_world(candidate, team_side)
+				var move := candidate.distance_to(local)
+				if move > 0.0 and move < best_move - 0.0001 and _clear_of(world_candidate, claimed):
+					best = candidate
+					best_move = move
+		if best_move == INF:
+			claimed.append(goal)
+			continue
+		var new_goal := CourtGeometry.to_world(best, team_side)
+		var athlete: AthleteData = team_match_data.court_players[index]
+		state["position"] = state["start_position"]
+		_apply_ground_plan(state, athlete, new_goal, str(state["phase"]), str(state["movement_state"]),
+			str(state["movement_intent"]), start_time, end_time)
+		claimed.append(new_goal)
+
+static func _spreadable(state: Dictionary) -> bool:
+	return str(state.get("plan_type", "")) == "ground" and SPREADABLE_STATES.has(str(state.get("movement_state", ""))) \
+		and state.has("goal_position") and state.has("start_position")
+
+## Where a state's player is heading (the goal of a ground move, else where they are).
+static func _goal_of(state: Dictionary) -> Vector3:
+	var goal: Vector3 = state.get("goal_position", state.get("position", Vector3.ZERO)) if str(state.get("plan_type", "")) == "ground" \
+		else state.get("position", Vector3.ZERO)
+	return Vector3(goal.x, 0.0, goal.z)
+
+static func _clear_of(point: Vector3, others: Array) -> bool:
+	for other in others:
+		if Vector2(point.x - (other as Vector3).x, point.z - (other as Vector3).z).length() < MIN_TEAMMATE_SPACING:
+			return false
+	return true
 
 static func _plan_serve_phase(
 	ctx: RallyState,

@@ -201,7 +201,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| R2b.2 | Team-mates share a spot: the movement planner sends several players to the same transition or cover point (35 % of replay samples have two within 0.5 m; worst after sets, receptions and digs). Spread the targets in `TeamStrategy` and measure with `tools/replay/teammate_gaps.gd`. | todo | — |
 | R4 | 3D court replay, ball only (spec below). | todo | — |
 | R5 | 3D athletes (spec below). | late | R4 |
 | R6.1 | Re-host the legacy match-UI panel layouts (lineups, subs, tactics) on the live screen; the calls themselves already work. | todo | — |

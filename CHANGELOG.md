@@ -74,8 +74,9 @@ was done, why, and how it measured at the time.
 | R1 | Match event timeline schema | done | 2026-12-02 | `MatchTimeline` v1 of `TimelineEvent`s, hashed, covering touches and every non-touch event. |
 | R1b | Text replay printer | done | 2026-12-02 | `TimelineTextPrinter` and `tools/replay/print_match.gd` print a match from its timeline. |
 | R2 | 2D replay helper | done | 2026-12-03 | `TimelinePlayer2D` / `TimelineCourt2D` at real proportions: play, step, scrub, speeds; the debug scene's court since R3. |
-| R2b | Revisit the 2D replay player | done | 2026-12-03 | Ball drawn at its ground position; the toucher gap traced to the planner and fixed in M12. Open: R2b.2. |
-| R2b.1 | Team-mates on the same spot: measured | done | 2026-12-05 | `tools/replay/teammate_gaps.gd` measures it (still common: R2b.2); a ball landing no longer puts its last sender in the other half. |
+| R2b | Revisit the 2D replay player | done | 2026-12-03 | Ball drawn at its ground position; the toucher gap traced to the planner and fixed in M12. |
+| R2b.1 | Team-mates on the same spot: measured | done | 2026-12-05 | `tools/replay/teammate_gaps.gd` measures it (fixed in R2b.2); a ball landing no longer puts its last sender in the other half. |
+| R2b.2 | Team-mates kept apart | done | 2026-12-05 | Off-ball players keep 1 m from each team-mate's goal; replay samples with two within 0.5 m fell from 35 % to 13 %. |
 | R3 | Presentation adapter scaffold | done | 2026-12-02 → 2026-12-05 | `MatchPlaybackController`: pure `state_at(t)`, seeking, growing timelines; the debug scene (now `presentation/debug/`) shows rallies through it, and `CourtMiniMap` and the step-through view are gone. |
 | R6 | Live "watch" mode | done | 2026-12-03 | Live match day in the hub: rally by rally on the 2D court, between-rally calls, assistant cover. Open: R6.1. |
 
@@ -691,6 +692,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 **Landed.** `tools/replay/teammate_gaps.gd` samples a seeded match's replay through `MatchPlaybackController.state_at()` every 0.1 s and counts, by the event on show, how often two players of one team are closer than a distance. On seeds 7 and 8 (full matches): 35 % of samples have two team-mates within 0.5 m and 7 % within 5 cm, most after a set (61 % within 0.5 m), a reception (52 %) or a dig (45 %), and least after a serve (7 %). The worst cases are exact: after a dig, two or more players are sent to the same point on the centre line of their half (for example both to (6.90, 0.00), and four of six on z = 0), so the cause is the movement planner's transition and cover targets (`TeamStrategy`'s `receive_transition_local`, `attack_cover_local`), not the drawing. That is R2b.2. **Fixed on the way:** `RallyEngine._record_ball_touch()` placed the actor of every outcome at the ball (M12 change 1), including a `landing`, whose actor is only the last to send the ball, so at every kill or ball out the spiker was drawn where the ball came down, often deep in the other half (92 and 98 snapshots on seeds 7 and 8). A landing now places nobody; scores and rallies are unchanged, since a landing ends the rally. Tests: `tests/replay/player_sides_test.gd` (nobody more than 1 m into the other half; it fails without the fix).
 
 **Plan as written.** Check whether two team-mates still stand on the same spot between touches (seen on seed 7, rally 2, before M12).
+
+### R2b.2 · Keep team-mates off the same spot
+*done · 2026-12-05*
+
+**Summary.** Off-ball players keep 1 m from each team-mate's goal; replay samples with two within 0.5 m fell from 35 % to 13 %.
+
+**Landed.** The cause (R2b.1's probe): role targets coincide. `TeamAttackStrategy.attack_cover_base_local()` comes from the role's transition spot, so two players of one role, or an opposite and an outside, get the same base (both (4.1, −1.7)); cover buckets and the clamps at the court's edge do the same. Rather than retune every role table, `PlayerMovementPlanner._spread_team_goals()` runs after each team's phase is planned: in court order, a player on an off-ball ground move (`SPREADABLE_STATES`: transition spacing, cover, defence after the block, defensive reads, readjusting, recovering from a pass) whose goal is within `MIN_TEAMMATE_SPACING` (1 m) of a goal already taken moves to the nearest spot in steps of 1 m that isn't (team-relative, kept 0.5–8.5 m off the net and inside the sidelines, so both ends mirror) and their move is planned again. Ball players, hitters, setters and blockers are never moved, and claim their spots first. Measured with `tools/replay/teammate_gaps.gd` on seeds 7 and 8: samples with two team-mates within 0.5 m fell from 35 % to 13 %; the worst pairs (two players on the same transition spot) from 183 to 4 snapshots; what remains is mostly in motion, or a quick hitter next to the setter. The M10 calibration report (30 matches) moved only within its noise (kill rate 46–48 %, side-out 64–68 %, 0.38 digs per rally either way). Tests pass, the court symmetry test included.
+
+**Plan as written.** Team-mates share a spot: the movement planner sends several players to the same transition or cover point (35 % of replay samples have two within 0.5 m; worst after sets, receptions and digs). Spread the targets in `TeamStrategy` and measure with `tools/replay/teammate_gaps.gd`.
 
 ### R3 · Presentation adapter scaffold
 *done · 2026-12-02 → 2026-12-05*
