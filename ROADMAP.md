@@ -200,7 +200,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | todo | — |
 | M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | todo | — |
 | M11b.1 | Box scores for national-team quick matches (see section 6). | blocked:user | — |
-| M11b.2 | Setting errors in quick-model box scores. | todo | — |
 
 **Phase 2: Replay and presentation**
 

@@ -3,7 +3,7 @@ extends SceneTree
 ## M11b: compares the quick model's box scores (QuickMatchStats) with the detailed engine's,
 ## by role and strength gap. Plays the M10 harness's pairings both ways and prints per-role
 ## rates side by side: kill %, attack errors and blocked, attacks per set, aces and service
-## errors, reception grades, blocks, digs and assists per set.
+## errors, reception grades, blocks, digs, assists and setting errors per set.
 ##
 ##   godot --headless -s res://_newhierarchy/tools/calibration/quick_stats.gd -- --matches=8 --gaps=0,20
 ##   godot --headless -s res://_newhierarchy/tools/calibration/quick_stats.gd -- --quick-only --matches=200
@@ -124,16 +124,17 @@ static func format(report: Dictionary, gap: float, matches: int) -> String:
 				_pair(_r(d.reception_perfect + d.reception_good, d.reception_attempts), _r(q.reception_perfect + q.reception_good, q.reception_attempts), true),
 				_pair(_r(d.reception_errors, d.reception_attempts), _r(q.reception_errors, q.reception_attempts), true),
 				_pair(d.total_blocks() / ds, q.total_blocks() / qs)])
-	out.append("%-6s %-8s %13s %13s %13s" % ["side", "role", "digs/set", "assists/set", "perfect%"])
+	out.append("%-6s %-8s %13s %13s %13s %13s" % ["side", "role", "digs/set", "assists/set", "perfect%", "set err/set"])
 	for side in ["strong", "weak"]:
 		for role in ROLES:
 			var d: PlayerMatchStats = report["detailed"][side][role]
 			var q: PlayerMatchStats = report["quick"][side][role]
 			var ds := maxi(int(report["detailed"][side]["sets"]), 1)
 			var qs := maxi(int(report["quick"][side]["sets"]), 1)
-			out.append("%-6s %-8s %13s %13s %13s" % [side, role, _pair(d.digs / float(ds), q.digs / float(qs)),
+			out.append("%-6s %-8s %13s %13s %13s %13s" % [side, role, _pair(d.digs / float(ds), q.digs / float(qs)),
 				_pair(d.set_assists / float(ds), q.set_assists / float(qs)),
-				_pair(_r(d.reception_perfect, d.reception_attempts), _r(q.reception_perfect, q.reception_attempts), true)])
+				_pair(_r(d.reception_perfect, d.reception_attempts), _r(q.reception_perfect, q.reception_attempts), true),
+				_pair(d.setting_errors / float(ds), q.setting_errors / float(qs))])
 	return "\n".join(out)
 
 static func _r(numerator: int, denominator: int) -> float:
