@@ -147,6 +147,9 @@ godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 
 # how far each toucher is from the ball at contact, per touch type (M12's measure)
 godot --headless -s res://_newhierarchy/tools/replay/touch_gaps.gd -- --matches=2 --seed=7
 
+# how often two team-mates stand within 0.5 m of each other in the replay (R2b.1)
+godot --headless -s res://_newhierarchy/tools/replay/teammate_gaps.gd -- --matches=2 --seed=7
+
 # how bad sets come out and how they're rescued (M3, decision 40(e))
 godot --headless -s res://_newhierarchy/tools/replay/bad_sets.gd -- --matches=4 --seed=7
 

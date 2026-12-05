@@ -1423,8 +1423,11 @@ func _record_ball_touch(ctx: RallyState, outcome: AttemptOutcome, phase: String,
 	# M12 change 1: whoever played the ball was at it when they did. Their plan for the
 	# window that led here ends at the contact, so the next window starts from it. Not a
 	# blocker: their hands reach from where they jumped, and one who missed wasn't at the ball.
+	# Not a landing either: that is the ball reaching the floor, and its actor is only the
+	# last to send it (R2b.1: the spiker was drawn wherever the ball came down).
 	var actor_contact: Dictionary = {}
-	if outcome.actor != null and phase != "block" and str(outcome.metadata.get("result", "")) != AttemptResults.DIG_NOT_REACHED:
+	if outcome.actor != null and phase != "block" and phase != "landing" \
+			and str(outcome.metadata.get("result", "")) != AttemptResults.DIG_NOT_REACHED:
 		var contact: Vector3 = _vector3_from_metadata(outcome.metadata.get("flight_origin", {}), ctx.ball_position)
 		if PlayerMovementPlannerScript.place_at_contact(ctx, outcome.actor, contact):
 			actor_contact = {"athlete": MatchStatsRecorder.athlete_key(outcome.actor),
