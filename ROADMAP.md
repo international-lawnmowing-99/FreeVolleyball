@@ -137,26 +137,25 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | - | - | - | - |
 | **0. Foundations** | The sim runs headless with tests; repo clean; legacy dependency cut | Done | — |
 | **1. Match engine** | Full rally loop, FIVB rules, libero, subs, timeouts, fatigue, box score, AI decisions, calibration | Done; follow-ups | 0 |
-| **2. Replay & presentation** | Timeline, text printer, 2D player, then 3D replay and the replay viewer | 2D done; R3 partial; 3D, V and R8+ not started | 1 |
+| **2. Replay & presentation** | Timeline, text printer, 2D player, then 3D replay and the replay viewer | 2D and the playback controller done; 3D, V and R8+ not started | 1 |
 | **3. World model** | Nations, talent pools, athletes, clubs, leagues, national teams | Done; data follow-ups | 0 |
 | **4. Calendar & competitions** | Daily calendar, formats, domestic, club and international competitions, rankings | Done; follow-ups | 3, 1 |
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0, G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, performance, balance, retiring legacy, polish | P1, P6 done; P2 partial | all |
+| **8. Persistence, performance, polish** | Save/load, performance, balance, retiring legacy, polish | P1, P4.1, P6 done; P2 partial | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
 
 ## 5. Next up
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **P4.1** Archive the dead legacy files (small).
-2. **R3** Move the debug scene onto the playback controller and retire `CourtMiniMap`.
-3. **C3.1** Clash checks between the domestic, club and international calendars.
-4. **G0** The one-off game and tournament modes.
-5. **E5** AI squad building and lineups (rest rotation waits for A3).
-6. **E2** Loans and AI bids for the human's players.
-7. **P2** A time budget per in-game day and background pre-simulation.
+1. **C3.1** Clash checks between the domestic, club and international calendars.
+2. **G0** The one-off game and tournament modes.
+3. **E5** AI squad building and lineups (rest rotation waits for A3).
+4. **E2** Loans and AI bids for the human's players.
+5. **P2** A time budget per in-game day and background pre-simulation.
+6. **P4.2** Fill or archive the stub flow stages.
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
 
@@ -203,8 +202,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | ID | What | Status | Needs |
 | - | - | - | - |
 | R2b.1 | Check whether two team-mates still stand on the same spot between touches (seen on seed 7, rally 2, before M12). | todo | — |
-| R3 | Presentation adapter: move the debug scene onto the controller (spec below). | partial | — |
-| R4 | 3D court replay, ball only (spec below). | todo | R3 |
+| R4 | 3D court replay, ball only (spec below). | todo | — |
 | R5 | 3D athletes (spec below). | late | R4 |
 | R6.1 | Re-host the legacy match-UI panel layouts (lineups, subs, tactics) on the live screen; the calls themselves already work. | todo | — |
 | R7 | Retire legacy match logic (spec below). | late | R5, R6.1 |
@@ -277,7 +275,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | P2b | Native sim core (spec below). | idea | P2 |
 | P3 | Balance passes (spec below). | todo | — |
 | P4 | Remove legacy (spec below). | late | R7 |
-| P4.1 | Archive the dead legacy files (spec below). | todo | — |
 | P4.2 | Fill or archive the stub flow stages (spec below). | todo | — |
 | P5 | Calendar display in local calendars (spec below). | late | — |
 | P6.1 | Suspensions for later matches after a disqualification (C2's competition rules). | todo | — |
@@ -302,16 +299,8 @@ Each spec says why, what is left, when it is done, and what to read first where 
 "Done when: to agree" means the original plan gave no checkable criterion; agree one with the user
 before starting.
 
-#### R3 · Presentation adapter scaffold
-`partial` · landed: `MatchPlaybackController` (CHANGELOG R3)
-- **Left:** move `simulation_scene.gd` onto `MatchPlaybackController` as a thin debug UI; retire
-  `CourtMiniMap`, the debug scene's step-through view (*Next Rally Step*, *Replay Last Point*) and
-  the old per-rally dictionaries (`_snapshots_for_rally_steps`) it reads. R1 and R2 left this here.
-- **Done when:** the debug scene reads only the timeline through the controller, nothing references
-  `CourtMiniMap`, and the UI is checked by eye (a screenshot under xvfb).
-
 #### R4 · 3D court replay, ball only
-`todo` · needs R3 · decision 7
+`todo` · decision 7
 - **Scope:** port the court and camera (`CameraController`) and drive `Ball` from the trajectory
   parameters in the record.
 - **Done when:** to agree.
@@ -488,18 +477,6 @@ something opponents erode:
 - **Scope:** archive whatever in `Scripts/` and `Scenes/` has been superseded
   (docs/legacy-inventory.md) and promote `_newhierarchy/` to the top level.
 - **Done when:** to agree.
-
-#### P4.1 · Archive the dead legacy files
-`todo`
-- **Scope:** archive the files docs/legacy-inventory.md marks for P4.1 (they were marked "now" on
-  2026-12-01 and are still tracked): `Scripts/SubstitutionInfo.gd`,
-  `Scripts/Stats/AthleteMatchPassingStats.gd`, `Scripts/GlobalVariables.gd`,
-  `Scripts/Logs/MatchLog.gd`, `Scenes/MatchScene/FrameStepper.gd`,
-  `Scenes/MatchScene/MatchUI/AthleteTacticsPickerUI.gd`,
-  `Scenes/MatchScene/MatchUI/InteractWithOnCourtPlayerButton.gd`, `Scenes/sillydebug.gd`,
-  `Scripts/AthleteDebugTextHolder.gd`. Follow `AGENTS.md`: check no scene or script references
-  each one by path or `uid://` first.
-- **Done when:** none is tracked, the project imports without errors and the tests pass.
 
 #### P4.2 · Fill or archive the stub flow stages
 `todo`

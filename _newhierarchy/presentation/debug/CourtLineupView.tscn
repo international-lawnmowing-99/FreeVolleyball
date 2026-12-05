@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://xuwu7itsxmff"]
 
-[ext_resource type="Script" uid="uid://br7qtgjl8wu5n" path="res://_newhierarchy/simulation/ui/CourtLineupView.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://br7qtgjl8wu5n" path="res://_newhierarchy/presentation/debug/CourtLineupView.gd" id="1_script"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_panel"]
 bg_color = Color(0.035, 0.055, 0.075, 0.96)

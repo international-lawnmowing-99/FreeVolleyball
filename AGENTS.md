@@ -15,8 +15,7 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
 | Path | What it is |
 |---|---|
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
-| `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim (to move to `presentation/` in R3). |
-| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); and the career screens (`career/`, G2+), which read the world and only ask the career loop to act. |
+| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); the career screens (`career/`, G2+), which read the world and only ask the career loop to act; and the sim's debug harness (`debug/`, R3). |
 | `_newhierarchy/server/` | The dedicated server (N1+): message layer, rooms, loopback clients. Drives the sim through commands and decision answers only. |
 | `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness, A1 ageing curves). Not sim code. |
 | `_newhierarchy/tests/` | Headless tests and the runner. |
@@ -86,8 +85,8 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
   check: back-row attack contact is about 5.5–5.9 m from the net (3.5–4 m is typical), the
   setter target is 1.7 m off the net, and the pass target when the setter passes (3.13 m) was
   already real-scale and left alone.
-- **The 2D minimap panel was laid out for a square court.** It now maps 18 m onto the same panel,
-  so depth is drawn at half the scale of width until the panel is reshaped.
+- **(Fixed in R3.)** The old 2D minimap drew depth at half scale; it is retired, and the 2D timeline
+  player draws the court at real proportions.
 - **(Fixed.)** Local z mirroring was inconsistent; all conversions now go through `CourtGeometry`.
 - **(Fixed in M1.)** `RallyState` now uses `team_with_ball` / `team_without_ball`.
 
@@ -203,6 +202,9 @@ xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=settings --screenshot=/tmp/settings.png
 
+# the sim's debug harness (R3) after a few points, for a screenshot
+xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png
+
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
 
@@ -225,7 +227,8 @@ godot --headless --editor --quit
     `const PARALLEL_TESTS := true`, so each test runs in its own worker.
 - The main scene is the game: `_newhierarchy/presentation/game/GameMain.tscn` (title screen, new
   career, load, then the career hub; G1, 2026-12-04). The sim's debug harness is still
-  `_newhierarchy/simulation/SimulationScene.tscn`: open it in the editor and run it with F6.
+  `_newhierarchy/presentation/debug/SimulationScene.tscn`: open it in the editor and run it with F6
+  (its court is the 2D timeline player).
 
 ## Working in this repo
 

@@ -1,5 +1,11 @@
 extends Node2D
 
+## The sim's debug harness (open SimulationScene.tscn and run it with F6). It plays a match
+## point by point or set by set, and shows each rally on the 2D timeline player, which reads
+## only the match's timeline through a MatchPlaybackController (R3). The status text, the
+## lineup view and the strategy panel read and poke the live match: this is a debug tool,
+## not a game screen, so it may write to the strategy directly.
+
 @export_enum("Basic", "Intermediate", "Verbose") var demo_log_verbosity: int = 1
 
 const TeamStrategyScript = preload("res://_newhierarchy/simulation/team/strategy/TeamStrategy.gd")
@@ -7,12 +13,8 @@ const TeamStrategyScript = preload("res://_newhierarchy/simulation/team/strategy
 @onready var generate_world_button: Button = $CanvasLayer/Control/VBoxContainer/Buttons/GenerateWorldButton
 @onready var play_point_button: Button = $CanvasLayer/Control/VBoxContainer/Buttons/PlayPointButton
 @onready var play_set_button: Button = $CanvasLayer/Control/VBoxContainer/Buttons/PlaySetButton
-@onready var next_rally_step_button: Button = $CanvasLayer/Control/VBoxContainer/Buttons/NextRallyStepButton
-@onready var replay_last_point_button: Button = $CanvasLayer/Control/VBoxContainer/Buttons/ReplayLastPointButton
-@onready var next_replay_frame_button: Button = $CanvasLayer/Control/VBoxContainer/Buttons/NextReplayFrameButton
 @onready var status_label: Label = $CanvasLayer/Control/VBoxContainer/StatusLabel
 @onready var rally_step_label: Label = $CanvasLayer/Control/VBoxContainer/RallyStepLabel
-@onready var replay_label: Label = $CanvasLayer/Control/VBoxContainer/ReplayLabel
 @onready var strategy_panel: PanelContainer = $CanvasLayer/Control/StrategyPanel
 @onready var strategy_summary_label: Label = $CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/StrategySummaryLabel
 @onready var setter_system_option: OptionButton = $CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/SetterSystemRow/SetterSystemOption
@@ -22,22 +24,18 @@ const TeamStrategyScript = preload("res://_newhierarchy/simulation/team/strategy
 @onready var middle_set_option: OptionButton = $CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/MiddleSetRow/MiddleSetOption
 @onready var outside_set_option: OptionButton = $CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/OutsideSetRow/OutsideSetOption
 @onready var block_commit_option: OptionButton = $CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/BlockCommitRow/BlockCommitOption
-@onready var court_mini_map: CourtMiniMap = $CanvasLayer/Control/CourtMiniMap as CourtMiniMap
+@onready var court_replay_host: Control = $CanvasLayer/Control/CourtReplay
 @onready var court_lineup_view: CourtLineupView = $CanvasLayer/Control/CourtLineupView
 
 var sim: MatchSimulation
 var director: SimulationDirector
 var workflow_log: SimulationEventLog
 var simulation_world: SimulationWorldState
-var active_replay: Dictionary = {}
-var active_replay_frames: Array = []
-var replay_frame_index: int = -1
 var strategy_option_maps := {}
 var box_score_button: Button
 var box_score_panel: PanelContainer
 var box_score_label: Label
-var replay_window_button: Button
-var replay_window: Window
+## The court: the 2D timeline player (R2) over the match's timeline.
 var timeline_player: TimelinePlayer2D
 
 
@@ -49,18 +47,13 @@ func _ready() -> void:
 	generate_world_button.pressed.connect(_on_generate_world_button_pressed)
 	play_point_button.pressed.connect(_on_play_point_button_pressed)
 	play_set_button.pressed.connect(_on_play_set_button_pressed)
-	next_rally_step_button.pressed.connect(_on_next_rally_step_button_pressed)
-	replay_last_point_button.pressed.connect(_on_replay_last_point_button_pressed)
-	next_replay_frame_button.pressed.connect(_on_next_replay_frame_button_pressed)
 	_setup_strategy_ui()
 	_setup_box_score_ui()
-	_setup_replay_window()
+	_setup_court_replay()
 	_set_match_buttons_enabled(false)
 	_refresh_status_text("Ready to generate world")
-	_refresh_rally_step_text("No rally steps yet")
-	_refresh_replay_text("No replay loaded")
+	_refresh_rally_text("No rallies yet")
 	_refresh_strategy_ui()
-	court_mini_map.clear_snapshot()
 
 func _on_generate_world_button_pressed() -> void:
 	simulation_world = SimulationWorldState.new()
@@ -81,27 +74,24 @@ func _on_generate_world_button_pressed() -> void:
 	sim = MatchSimulation.new(team_a, team_b, -1, workflow_log)
 	sim.echo_to_console = true
 	court_lineup_view.set_teams(sim.team_a, sim.team_b)
+	timeline_player.set_timeline(sim.timeline)
 	_set_match_buttons_enabled(true)
 	_refresh_status_text("Game world generated")
-	_refresh_rally_step_text("No rally steps yet")
-	_clear_active_replay("No replay loaded")
+	_refresh_rally_text("No rallies yet")
 	_refresh_strategy_ui()
-	court_mini_map.clear_snapshot()
 	court_lineup_view.queue_redraw()
 
 func _on_play_point_button_pressed() -> void:
 	if sim == null:
 		_refresh_status_text("Generate world first")
 		return
-	_refresh_rally_step_text("Rally step output cleared")
 	var result := sim.play_point()
 	if result["type"] == "match_over":
 		_refresh_status_text("Match complete")
 		return
-	_load_replay(result.get("replay", {}))
-	_update_court_from_replay()
+	_show_last_rally()
 	court_lineup_view.queue_redraw()
-	_refresh_rally_step_text("Total in-game rally time: %.2fs" % float(result.get("rally_time", 0.0)))
+	_refresh_rally_text("Rally %d: %.2fs of ball time" % [int(result.get("rally_number", 0)), float(result.get("rally_time", 0.0))])
 
 	var score_event: Dictionary = result["score_event"]
 	var summary := "Point played"
@@ -116,16 +106,13 @@ func _on_play_set_button_pressed() -> void:
 	if sim == null:
 		_refresh_status_text("Generate world first")
 		return
-	_refresh_rally_step_text("Rally step output cleared")
 	var result := sim.play_set()
 	if result["type"] == "match_over":
 		_refresh_status_text("Match complete")
 		return
-	if not sim.rally_replays.is_empty():
-		_load_replay(sim.rally_replays[sim.rally_replays.size() - 1].get("replay", {}))
-		_update_court_from_replay()
+	_show_last_rally()
 	court_lineup_view.queue_redraw()
-	_refresh_rally_step_text("Total in-game rally time: %.2fs" % float(result.get("rally_time", 0.0)))
+	_refresh_rally_text("Last rally: %.2fs of ball time" % float(result.get("rally_time", 0.0)))
 
 	var ending_event: Dictionary = result["ending_event"]
 	var summary := "Set %d completed (%d rallies)" % [result["set_number"], result["rallies_played"]]
@@ -135,50 +122,6 @@ func _on_play_set_button_pressed() -> void:
 		summary = "Set %d over: %s" % [result["set_number"], ending_event["winner"].team_name]
 
 	_refresh_status_text(summary)
-
-func _on_next_rally_step_button_pressed() -> void:
-	if sim == null:
-		_refresh_status_text("Generate world first")
-		_refresh_rally_step_text("No rally steps yet")
-		return
-
-	var result := sim.next_rally_step()
-	court_lineup_view.queue_redraw()
-	var snapshot: Dictionary = result.get("court_snapshot", {})
-	_refresh_rally_step_text(result.get("message", ""), float(snapshot.get("timestamp", 0.0)))
-	if not result.get("court_snapshot", {}).is_empty():
-		court_mini_map.set_snapshot(result.get("court_snapshot", {}))
-
-	if result["type"] == "match_over":
-		_refresh_status_text("Match complete")
-		return
-
-	if result.get("rally_committed", false):
-		var point_result: Dictionary = result["point_result"]
-		_load_replay(point_result.get("replay", {}))
-		var score_event: Dictionary = point_result["score_event"]
-		var summary := "Rally step complete"
-		if score_event["type"] == "set_over":
-			summary = "Set over: %s" % score_event["winner"].team_name
-		elif score_event["type"] == "match_over":
-			summary = "Match over: %s" % score_event["winner"].team_name
-		else:
-			summary = "Point played"
-		_refresh_status_text(summary)
-		return
-
-	_refresh_status_text("Rally %d in progress" % sim.rally_number)
-
-func _on_replay_last_point_button_pressed() -> void:
-	if sim == null or sim.rally_replays.is_empty():
-		_refresh_replay_text("No completed point replay available")
-		return
-	_load_replay(sim.rally_replays[sim.rally_replays.size() - 1].get("replay", {}))
-	_update_court_from_replay()
-	_show_next_replay_frame()
-
-func _on_next_replay_frame_button_pressed() -> void:
-	_show_next_replay_frame()
 
 func _refresh_status_text(prefix: String) -> void:
 	_refresh_box_score()
@@ -215,11 +158,7 @@ func _refresh_status_text(prefix: String) -> void:
 func _set_match_buttons_enabled(enabled: bool) -> void:
 	play_point_button.disabled = not enabled
 	play_set_button.disabled = not enabled
-	next_rally_step_button.disabled = not enabled
-	replay_last_point_button.disabled = not enabled
-	next_replay_frame_button.disabled = not enabled
 	box_score_button.disabled = not enabled
-	replay_window_button.disabled = not enabled
 	strategy_panel.modulate = Color(1, 1, 1, 1.0 if enabled else 0.72)
 
 ## M9 box score: a toggled overlay built in code so the scene file stays untouched.
@@ -246,34 +185,22 @@ func _setup_box_score_ui() -> void:
 	box_score_panel.add_child(margin)
 	strategy_panel.get_parent().add_child(box_score_panel)
 
-## R2: the match so far in the 2D timeline player, in its own window. It reads only the
-## timeline, so it shows whatever has been played when it is opened.
-func _setup_replay_window() -> void:
-	replay_window_button = Button.new()
-	replay_window_button.text = "2D Replay"
-	replay_window_button.pressed.connect(_on_replay_window_button_pressed)
-	play_point_button.get_parent().add_child(replay_window_button)
-	replay_window = Window.new()
-	replay_window.title = "2D replay"
-	replay_window.size = Vector2i(1100, 720)
-	replay_window.visible = false
-	replay_window.close_requested.connect(func() -> void: replay_window.hide())
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 10)
+## R3: the court is the 2D timeline player, filling the space the old minimap had.
+func _setup_court_replay() -> void:
 	timeline_player = TimelinePlayer2D.new()
-	margin.add_child(timeline_player)
-	replay_window.add_child(margin)
-	add_child(replay_window)
+	timeline_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	court_replay_host.add_child(timeline_player)
 
-func _on_replay_window_button_pressed() -> void:
-	if sim == null:
-		return
-	timeline_player.set_timeline(sim.timeline)
+## Plays the rally just finished from its first event. The timeline object is the same all
+## match and only grows, so the player just learns the new events (seam 6).
+func _show_last_rally() -> void:
+	if timeline_player.controller.timeline != sim.timeline:
+		timeline_player.set_timeline(sim.timeline)
+	else:
+		timeline_player.timeline_grew()
 	timeline_player.controller.seek(timeline_player.controller.end_time())
 	timeline_player.jump_rally(-1)
-	replay_window.popup_centered()
+	timeline_player.play_pause()
 
 func _on_box_score_button_pressed() -> void:
 	box_score_panel.visible = not box_score_panel.visible
@@ -284,126 +211,8 @@ func _refresh_box_score() -> void:
 		return
 	box_score_label.text = sim.build_match_result().format_box_score() if sim != null else "No active match"
 
-func _refresh_rally_step_text(message: String, elapsed_time: float = 0.0) -> void:
-	rally_step_label.text = "In-game rally time: %.2fs\nRally Step Output:\n%s" % [elapsed_time, message]
-
-func _refresh_replay_text(message: String) -> void:
-	replay_label.text = "Replay Output:\n%s" % message
-
-func _clear_active_replay(message: String) -> void:
-	active_replay = {}
-	active_replay_frames = []
-	replay_frame_index = -1
-	_refresh_replay_text(message)
-
-func _load_replay(replay: Dictionary) -> void:
-	if replay.is_empty():
-		_clear_active_replay("Replay missing")
-		return
-
-	active_replay = replay.duplicate(true)
-	active_replay_frames = active_replay.get("frames", [])
-	replay_frame_index = -1
-	var summary: Dictionary = active_replay.get("summary", {})
-	_refresh_replay_text(
-		"Loaded replay for rally %s (%d frames, %d keyframes)"
-		% [
-			str(summary.get("rally_number", "?")),
-			active_replay_frames.size(),
-			int(summary.get("keyframe_count", 0))
-		]
-	)
-
-func _show_next_replay_frame() -> void:
-	if active_replay_frames.is_empty():
-		_refresh_replay_text("No replay frames loaded")
-		return
-
-	replay_frame_index += 1
-	if replay_frame_index >= active_replay_frames.size():
-		replay_frame_index = 0
-
-	var frame: Dictionary = active_replay_frames[replay_frame_index]
-	_refresh_replay_text(_describe_replay_frame(frame))
-	court_mini_map.set_snapshot(frame)
-
-func _describe_replay_frame(frame: Dictionary) -> String:
-	var ball: Dictionary = frame.get("ball", {})
-	var ball_position: Dictionary = ball.get("position", {})
-	var focus: Dictionary = frame.get("focus", {})
-	var lines: Array[String] = []
-	lines.append(
-		"Frame %d | t=%.2fs | phase=%s | action=%s | result=%s"
-		% [
-			replay_frame_index,
-			float(frame.get("timestamp", 0.0)),
-			str(frame.get("phase", "")),
-			str(focus.get("action", "")),
-			str(focus.get("result", ""))
-		]
-	)
-	lines.append(
-		"Ball pos=(%.2f, %.2f, %.2f)"
-		% [
-			float(ball_position.get("x", 0.0)),
-			float(ball_position.get("y", 0.0)),
-			float(ball_position.get("z", 0.0))
-		]
-	)
-
-	var teams: Array = frame.get("teams", [])
-	for team_data in teams:
-		lines.append(_describe_replay_team(team_data))
-
-	if frame.get("is_keyframe", false):
-		lines.append("Keyframe")
-	if not frame.get("stub_flags", []).is_empty():
-		lines.append("Stub data: %s" % _join_variant_list(frame.get("stub_flags", [])))
-
-	return "\n".join(lines)
-
-func _describe_replay_team(team_data: Dictionary) -> String:
-	var players: Array = team_data.get("players", [])
-	if players.is_empty():
-		return "%s: no player data" % str(team_data.get("team_name", "Team"))
-
-	var snippets: Array[String] = []
-	for i in range(min(players.size(), 2)):
-		var player: Dictionary = players[i]
-		var player_position: Dictionary = player.get("position", {})
-		var animation: Dictionary = player.get("animation", {})
-		snippets.append(
-			"%s @ (%.1f, %.1f, %.1f) -> %s"
-			% [
-				str(player.get("player_name", "")),
-				float(player_position.get("x", 0.0)),
-				float(player_position.get("y", 0.0)),
-				float(player_position.get("z", 0.0)),
-				str(animation.get("name", ""))
-			]
-		)
-
-	return "%s: %s" % [str(team_data.get("team_name", "Team")), " | ".join(snippets)]
-
-func _join_variant_list(values: Array) -> String:
-	var parts: Array[String] = []
-	for value in values:
-		parts.append(str(value))
-	return ", ".join(parts)
-
-func _update_court_from_replay() -> void:
-	if active_replay.is_empty():
-		court_mini_map.clear_snapshot()
-		return
-	var keyframes: Array = active_replay.get("keyframes", [])
-	if not keyframes.is_empty():
-		court_mini_map.set_snapshot(keyframes[0])
-		return
-	var frames: Array = active_replay.get("frames", [])
-	if not frames.is_empty():
-		court_mini_map.set_snapshot(frames[0])
-		return
-	court_mini_map.clear_snapshot()
+func _refresh_rally_text(message: String) -> void:
+	rally_step_label.text = message
 
 func _setup_strategy_ui() -> void:
 	strategy_option_maps["setter_system"] = _fill_option_button(

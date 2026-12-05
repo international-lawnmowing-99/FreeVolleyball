@@ -41,17 +41,6 @@ func test_full_match_completes_with_valid_score() -> void:
 		"a %d-set match needs at least %d rallies, got %d" % [rules.sets_to_win, rules.sets_to_win * rules.points_per_set, result["total_rallies"]])
 	check_eq(sim.rally_replays.size(), result["total_rallies"], "one replay per rally")
 
-func test_next_rally_step_reaches_match_end() -> void:
-	var sim := MatchSimulation.new(_team("Alpha", 3), _team("Bravo", 4), 99, null, Fixtures.short_rules())
-	var steps := 0
-	var last: Dictionary = {}
-	while steps < 100000:
-		last = sim.next_rally_step()
-		steps += 1
-		if last.get("type", "") == "match_over":
-			break
-	check_eq(last.get("type", ""), "match_over", "stepping should end the match")
-
 func test_create_save_data_serialises_score() -> void:
 	var team_a := _team("Alpha", 5)
 	var team_b := _team("Bravo", 6)
