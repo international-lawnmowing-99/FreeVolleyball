@@ -6,11 +6,11 @@ extends VBoxContainer
 ## - **Fixtures:** the chosen club's results this season in every competition, and its next
 ##   match.
 ## - **Brackets:** the chosen nation's knockout rounds so far (its cup and its top league's
-##   play-offs).
+##   play-offs), drawn (G6.1, BracketView).
 ## - **World ranking:** the national teams' ranking (C6), the manager's nation marked.
 ## - **Club and international:** the latest edition of every club and national-team
-##   competition (C4, C5): its pools' tables and its knockout rounds (G6.1), the chosen
-##   nation's teams in bold.
+##   competition (C4, C5): its pools' tables and its knockout rounds drawn (G6.1), the chosen
+##   nation's teams in bold or in colour.
 ## - **Champions:** the chosen nation's champions and cup winners of every season
 ##   (CareerLoop.honours), and the club and national-team competitions the world has
 ##   recorded (C4, C5).
@@ -24,9 +24,10 @@ var _clubs: OptionButton
 var _pages: TabContainer
 var _tables: RichTextLabel
 var _fixtures: RichTextLabel
-var _brackets: RichTextLabel
+## G6.1: the Brackets and Club and international pages, lists of titles, tables and drawn brackets.
+var _brackets: VBoxContainer
 var _ranking: RichTextLabel
-var _circuits: RichTextLabel
+var _circuits: VBoxContainer
 var _champions: RichTextLabel
 var _loop: CareerLoop
 var _home_nation := ""
@@ -59,9 +60,9 @@ func _init() -> void:
 	add_child(_pages)
 	_tables = _page("Tables")
 	_fixtures = _page("Fixtures")
-	_brackets = _page("Brackets")
+	_brackets = _list_page("Brackets")
 	_ranking = _page("World ranking")
-	_circuits = _page("Club and international")
+	_circuits = _list_page("Club and international")
 	_champions = _page("Champions")
 
 ## Shows the career, browsing the manager's own nation and club the first time (or when
@@ -94,9 +95,9 @@ func _refresh() -> void:
 	_fill_choices(clubs, names)
 	_tables.text = tables_text(_loop, browsed_nation, names)
 	_fixtures.text = fixtures_text(_loop, browsed_club, names)
-	_brackets.text = brackets_text(_loop, browsed_nation, names)
+	_fill_brackets(names)
 	_ranking.text = ranking_text(_loop, _home_nation)
-	_circuits.text = circuits_text(_loop, browsed_nation, names)
+	_fill_circuits(names)
 	_champions.text = champions_text(_loop, browsed_nation, names)
 
 func _fill_choices(clubs: Array, names: Dictionary) -> void:
@@ -257,18 +258,9 @@ static func champions_text(loop: CareerLoop, nation_id: String, names: Dictionar
 ## and bracket from the circuit's history (CompetitionSummary). Teams of `nation_id` (the
 ## national team, or its clubs) are in bold.
 static func circuits_text(loop: CareerLoop, nation_id: String, names: Dictionary) -> String:
-	var latest := {}
-	for circuit in [loop.world.international_circuit, loop.world.club_circuit]:
-		if circuit == null:
-			continue
-		for entry in circuit.history.values():
-			var id := str(entry["id"])
-			if not latest.has(id) or int(entry["start_day"]) > int(latest[id]["start_day"]):
-				latest[id] = entry
-	if latest.is_empty():
+	var entries := latest_circuit_entries(loop)
+	if entries.is_empty():
 		return "None yet: the first club and international competitions are later in the season."
-	var entries: Array = latest.values()
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["start_day"]) > int(b["start_day"]))
 	var own := {nation_id: true}
 	for club in clubs_of(loop, nation_id):
 		own[club] = true
@@ -279,10 +271,7 @@ static func circuits_text(loop: CareerLoop, nation_id: String, names: Dictionary
 		return "[b]%s[/b]" % shown if own.has(nation) else shown
 	var lines: PackedStringArray = []
 	for entry in entries:
-		var title := str(entry.get("name", competition_name(str(entry["id"]))))
-		var host := str(entry.get("host", ""))
-		lines.append("[b]%s %d[/b]%s: won by %s" % [title, int(entry["year"]),
-			(" (hosted by %s)" % team_name.call(host)) if host != "" else "", team_name.call(str(entry["champion"]))])
+		lines.append(_circuit_title(entry, team_name))
 		var stages: Array = entry.get("stages", [])
 		if stages.is_empty():
 			lines.append("  (no tables kept for this edition)")
@@ -351,6 +340,188 @@ static func competition_name(id: String) -> String:
 	if id.begins_with("continental_"):
 		return "%s Championship" % id.trim_prefix("continental_")
 	return id.capitalize()
+
+## G6.1: the chosen nation's cup and top league play-offs, drawn.
+func _fill_brackets(names: Dictionary) -> void:
+	_clear(_brackets)
+	var leagues: Array = _loop.world.leagues_by_nation.get(browsed_nation, [])
+	var shown: Array = []
+	if not leagues.is_empty():
+		shown.append([leagues[0].id, "%s play-offs" % leagues[0].format.display_name, 1])
+	shown.append(["%s-CUP" % browsed_nation, "Cup", 0])
+	# Every team here is the nation's, so only the manager's own club stands out.
+	var own := {_home_club: true} if _home_club != "" else {}
+	for entry in shown:
+		var running: CompetitionProgress = _loop.season.progress.get(entry[0])
+		_brackets.add_child(_text_block("[b]%s[/b]" % entry[1]))
+		if running == null:
+			_brackets.add_child(_text_block("  Not this season."))
+			continue
+		var bracket := live_bracket(running, int(entry[2]))
+		if (bracket["rounds"] as Array).is_empty():
+			_brackets.add_child(_text_block("  Not started."))
+			continue
+		_brackets.add_child(_bracket(bracket["rounds"], bracket["names"], {}, names, own))
+		if running.is_finished():
+			var champion := str(running.outcome()["champion"])
+			_brackets.add_child(_text_block("  Winner: %s" % names.get(champion, champion)))
+
+## G6.1: the latest edition of every club and national-team competition: its title, its
+## pools' tables as text and its knockout stages drawn.
+func _fill_circuits(names: Dictionary) -> void:
+	_clear(_circuits)
+	var entries := latest_circuit_entries(_loop)
+	if entries.is_empty():
+		_circuits.add_child(_text_block("None yet: the first club and international competitions are later in the season."))
+		return
+	var own := {browsed_nation: true}
+	for club in clubs_of(_loop, browsed_nation):
+		own[club] = true
+	var bold := func(team: String) -> String:
+		var nation := team.trim_suffix(InternationalCircuit.SECOND_TEAM_SUFFIX)
+		var shown := str(names.get(team, team)) if nation == team else "%s B" % nation
+		return "[b]%s[/b]" % shown if own.has(nation) else shown
+	for entry in entries:
+		var lines: PackedStringArray = [_circuit_title(entry, bold)]
+		var stages: Array = entry.get("stages", [])
+		if stages.is_empty():
+			lines.append("  (no tables kept for this edition)")
+		for stage in stages:
+			if str(stage.get("type", "")) == "knockout":
+				_circuits.add_child(_text_block("\n".join(lines)))
+				lines = []
+				var rounds: Array = stage.get("rounds", [])
+				var round_names: Array = []
+				for index in range(rounds.size()):
+					round_names.append(knockout_round_name(index, rounds.size()))
+				_circuits.add_child(_bracket(rounds, round_names, stage.get("third_place", {}), names, own))
+			else:
+				lines.append_array(_stage_lines(stage, bold))
+		lines.append("")
+		_circuits.add_child(_text_block("\n".join(lines)))
+
+## The text of a list page's titles and tables (tests read it; the drawn brackets aren't text).
+static func page_text(page: Control) -> String:
+	var parts: PackedStringArray = []
+	for child in page.get_children():
+		if child is RichTextLabel:
+			parts.append((child as RichTextLabel).get_parsed_text())
+		elif child is BracketView:
+			for column in (child as BracketView).rounds:
+				for tie in column:
+					parts.append("%s v %s" % [tie["home"], tie["away"]])
+	return "\n".join(parts)
+
+## A running competition's knockout rounds from `min_stage` on, as BracketView takes them:
+## {"rounds": [[{"home", "away", "games", "winner"}, …], …], "names": […]}. A series' games are
+## one tie; a tie's winner is whoever of its teams plays a later round (or won the final).
+static func live_bracket(running: CompetitionProgress, min_stage: int) -> Dictionary:
+	var order: Array = []
+	var by_label := {}
+	for result in running.played():
+		if int(result.get("stage", 0)) < min_stage or str(result.get("round", "")) == "third place":
+			continue
+		var label := "Round %d" % SeasonSchedule.round_number(result)
+		if not by_label.has(label):
+			by_label[label] = {}
+			order.append(label)
+		var pair: Array = [str(result["home"]), str(result["away"])]
+		pair.sort()
+		var key := "|".join(pair)
+		if not by_label[label].has(key):
+			by_label[label][key] = {"home": str(result["home"]), "away": str(result["away"]), "games": [], "winner": "", "wins": {}}
+		var tie: Dictionary = by_label[label][key]
+		tie["games"].append(score_text(result.get("sets", [])))
+		var sets: Array = result.get("sets", [])
+		var home_sets := 0
+		for set_score in sets:
+			home_sets += 1 if set_score.x > set_score.y else 0
+		var game_winner := str(result["home"]) if home_sets * 2 > sets.size() else str(result["away"])
+		tie["wins"][game_winner] = int(tie["wins"].get(game_winner, 0)) + 1
+	var rounds: Array = []
+	for label in order:
+		rounds.append((by_label[label] as Dictionary).values())
+	for index in range(rounds.size()):
+		var later := {}
+		for next_index in range(index + 1, rounds.size()):
+			for tie in rounds[next_index]:
+				later[tie["home"]] = true
+				later[tie["away"]] = true
+		for tie in rounds[index]:
+			if later.has(tie["home"]):
+				tie["winner"] = tie["home"]
+			elif later.has(tie["away"]):
+				tie["winner"] = tie["away"]
+			elif index == rounds.size() - 1 and running.is_finished():
+				var champion := str(running.outcome()["champion"])
+				if champion == tie["home"] or champion == tie["away"]:
+					tie["winner"] = champion
+			tie.erase("wins")
+	var names: Array = []
+	for index in range(rounds.size()):
+		names.append(order[index] if not running.is_finished() else knockout_round_name(index, rounds.size()))
+	return {"rounds": rounds, "names": names}
+
+## The latest edition of every club and national-team competition, newest first.
+static func latest_circuit_entries(loop: CareerLoop) -> Array:
+	var latest := {}
+	for circuit in [loop.world.international_circuit, loop.world.club_circuit]:
+		if circuit == null:
+			continue
+		for entry in circuit.history.values():
+			var id := str(entry["id"])
+			if not latest.has(id) or int(entry["start_day"]) > int(latest[id]["start_day"]):
+				latest[id] = entry
+	var entries: Array = latest.values()
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["start_day"]) > int(b["start_day"]))
+	return entries
+
+static func _circuit_title(entry: Dictionary, team_name: Callable) -> String:
+	var title := str(entry.get("name", competition_name(str(entry["id"]))))
+	var host := str(entry.get("host", ""))
+	return "[b]%s %d[/b]%s: won by %s" % [title, int(entry["year"]),
+		(" (hosted by %s)" % team_name.call(host)) if host != "" else "", team_name.call(str(entry["champion"]))]
+
+func _bracket(rounds: Array, round_names: Array, bronze: Dictionary, names: Dictionary, own: Dictionary) -> BracketView:
+	var view := BracketView.new()
+	view.team_name = func(team: String) -> String:
+		var nation := team.trim_suffix(InternationalCircuit.SECOND_TEAM_SUFFIX)
+		return str(names.get(team, team)) if nation == team else "%s B" % nation
+	var highlight := {}
+	for column in rounds:
+		for tie in column:
+			for team in [str(tie["home"]), str(tie["away"])]:
+				if own.has(team.trim_suffix(InternationalCircuit.SECOND_TEAM_SUFFIX)):
+					highlight[team] = true
+	view.highlight = highlight
+	view.show_bracket(rounds, round_names, bronze)
+	return view
+
+func _text_block(bbcode: String) -> RichTextLabel:
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.fit_content = true
+	text.scroll_active = false
+	text.add_theme_font_size_override("normal_font_size", 14)
+	text.add_theme_font_size_override("bold_font_size", 15)
+	text.text = bbcode
+	return text
+
+static func _clear(list: Control) -> void:
+	for child in list.get_children():
+		list.remove_child(child)
+		child.queue_free()
+
+func _list_page(title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pages.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	return list
 
 func _page(title: String) -> RichTextLabel:
 	var text := RichTextLabel.new()

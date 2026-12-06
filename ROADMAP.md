@@ -151,7 +151,6 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: a cheaper detailed match.
 2. **E5** Season goals (ask first: section 6).
-3. **G6.1** Drawn brackets.
 
 Balance and calibration wait until just before polish (decision 64).
 
@@ -260,7 +259,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | G1 | Career start (spec below). | partial | E6 for national-team modes |
 | G4.2 | Editing tactical positions and serving formations in systems; M6c's screening warning needs a serving formation before anything can trigger it. | todo | — |
 | G4.3 | A system per opponent, kept as standing orders. | todo | — |
-| G6.1 | Drawn brackets (the Brackets and Club and international pages list rounds as text). | partial | — |
 
 **Phase 8: Persistence, performance, polish**
 

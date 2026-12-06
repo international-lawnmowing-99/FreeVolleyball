@@ -249,13 +249,16 @@ func test_competitions_can_be_browsed() -> void:
 	view.show_career(loop, "VAT", club.id)
 	check(view._fixtures.text.contains(club.name), "the club's fixtures")
 	check(saw_rounds, "knockout rounds during the season")
-	check(view._brackets.text.contains("Cup"), "and the brackets tab")
+	check(CompetitionsView.page_text(view._brackets).contains("Cup"), "and the brackets tab")
 	check(view._ranking.text.contains("1. "), "the world ranking")
 	check(view._champions.text.contains("league: ") and view._champions.text.contains("cup: "), "domestic champions by season")
 	# G6.1: the club and national-team competitions' own tables and brackets.
-	check(view._circuits.text.contains("Club World Championship"), "the club competitions (%s)" % view._circuits.text.left(200))
-	check(view._circuits.text.contains("Volleyball Nations League"), "and the national teams'")
-	check(view._circuits.text.contains("Final") and view._circuits.text.contains("pts"), "with tables and knockout rounds")
+	var circuits := CompetitionsView.page_text(view._circuits)
+	check(circuits.contains("Club World Championship"), "the club competitions (%s)" % circuits.left(200))
+	check(circuits.contains("Volleyball Nations League"), "and the national teams'")
+	check(circuits.contains("pts") and view._circuits.get_children().any(func(c: Node) -> bool: return c is BracketView),
+		"with tables and drawn knockout rounds")
+	check(CompetitionsView.circuits_text(view._loop, "ITA", {}).contains("Final"), "the text keeps its knockout rounds")
 	var kept: Dictionary = ClubCircuit.from_dict(world.club_circuit.to_dict()).history.values()[0]
 	check(not (kept.get("stages", []) as Array).is_empty(), "kept in the circuit's save")
 	# Other nations can be browsed too, and the choice stays while the career goes on.

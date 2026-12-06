@@ -137,7 +137,7 @@ was done, why, and how it measured at the time.
 | G3 | Squad & player screens | done | 2026-12-03 → 2026-12-04 | Squad list, profiles with six years of ratings, scouting with fog of war (`Scouting`, `athlete_view`). |
 | G4 | Tactics | done | 2026-12-03 → 2026-12-06 | Per-manager playbooks of systems, the legacy editor in a career mode, a system per match; serve and receive editors on the live screen. Open: G4.2, G4.3. |
 | G5 | Match day | done | 2026-12-03 | Lineup and match plan, watch in 2D with the box score, quick or instant result. |
-| G6 | Competition & world browsing | done | 2026-12-03 → 2026-12-04 | Tables, fixtures, brackets, world ranking and champions for any nation and club. Open: G6.1. |
+| G6 | Competition & world browsing | done | 2026-12-03 → 2026-12-06 | Tables, fixtures, drawn brackets, world ranking, club and international competitions and champions for any nation and club. |
 | G6.1 | Club and international tables and brackets | partial | 2026-12-05 | Every club and national-team competition keeps its tables and bracket, shown on a Competitions page. Open: G6.1 (a drawn bracket). |
 
 ### Phase 8: Persistence, performance, polish
@@ -1071,13 +1071,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 **Plan as written.** Pre-match (lineup, starting rotation, libero), then watch (R6), quick-sim or instant result, then post-match stats.
 
 ### G6 · Competition & world browsing
-*done · 2026-12-03 → 2026-12-04*
+*done · 2026-12-03 → 2026-12-06*
 
-**Summary.** Tables, fixtures, brackets, world ranking and champions for any nation and club. Open: G6.1.
+**Summary.** Tables, fixtures, brackets, world ranking and champions for any nation and club. 
 
 **Landed.** Done, 2026-12-03: the hub's Competitions tab (`presentation/career/CompetitionsView.gd`) has Tables (every tier of the club's nation so far), Fixtures (the club's results this season in every competition, and its next match), Brackets (the cup and the top league's play-offs, round by round, a series' games together), World ranking (the national teams, the club's nation marked) and Champions (every season's domestic champions and cup winners, kept in `CareerLoop.honours` and saved, and the club and international competitions' champions). Tests: `tests/presentation/career_hub_test.gd`. **Other nations, 2026-12-04:** a Nation and a Club choice above the tabs browse any nation's tables, brackets and domestic champions and any club's fixtures; the choice starts at the manager's own and stays while the career goes on (`CompetitionsView.browse()`, checked by screenshot under xvfb). **Not done:** a drawn bracket rather than a list, and the club and national-team competitions' own tables and brackets (only their champions are kept; *since* G6.1, 2026-12-05, they are).
 
 **Plan as written.** Add tables, fixtures, brackets, world rankings and historical champions.
+
+**Landed.** G6.1, drawn brackets, 2026-12-06. `presentation/career/BracketView.gd` draws a knockout bracket: a column per round, a box per tie with both teams (the winner in gold, the highlighted teams in blue) and its games' scores in a column of their own, and a line from each winner to their next tie; a tie sits level with the ties that fed it, so brackets in any order or with byes read. The Brackets page draws the nation's cup and top league play-offs from this season's results (`CompetitionsView.live_bracket()`: a series' games are one tie, its winner whoever of its teams plays a later round or won the final), highlighting the manager's own club; the Club and international page keeps its pools as text and draws each knockout stage with its third-place match, the browsed nation's teams highlighted. Both pages are now scrolling lists (`CompetitionsView.page_text()` gives their text for tests); `brackets_text()` and `circuits_text()` stay for tools and tests. Checked by screenshot (`hub.gd --tab=3 --page=2` and `--page=4`).
 
 ### G6.1 · Tables and brackets for the club and international competitions
 *partial (what is left is in ROADMAP.md) · 2026-12-05*
