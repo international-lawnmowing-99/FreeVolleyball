@@ -156,7 +156,16 @@ func test_seasons_play_out_and_the_vnl_moves() -> void:
 	check(absf(total - start) < 0.01, "the ranking is zero-sum (%.2f vs %.2f)" % [total, start])
 
 func test_same_seed_same_history() -> void:
-	check_eq(_played(2).to_dict(), _played(2).to_dict(), "same seed, same years")
+	# C5.4: call-ups change the national squads, so each run starts from the same squads.
+	var squads := {}
+	for nation_id in _world.national_team_by_nation:
+		squads[nation_id] = (_world.national_team_by_nation[nation_id] as TeamData).match_players.duplicate()
+	var first := _played(2).to_dict()
+	for nation_id in squads:
+		var team: TeamData = _world.national_team_by_nation[nation_id]
+		team.match_players.assign(squads[nation_id])
+		team.select_starting_lineup()
+	check_eq(_played(2).to_dict(), first, "same seed, same years")
 
 func _played(years: int) -> InternationalCircuit:
 	var circuit := InternationalCircuit.new()
@@ -165,6 +174,36 @@ func _played(years: int) -> InternationalCircuit:
 	for year in range(2025, 2025 + years):
 		circuit.run_year(_world, year, InternationalCircuit.quick_play(_world, year), rng)
 	return circuit
+
+## C5.4 (decision 66): squads are called up afresh for each competition, older players
+## sometimes decline (never kept out of a second team's place either), and the history says who.
+func test_call_ups_and_declines() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var nation_id: String = NATIONS[0]
+	var team: TeamData = _world.national_team_by_nation[nation_id]
+	var competition: Dictionary = InternationalCircuit.competitions_in(2025)[0]
+	var old := AthleteData.new()
+	old.birth_date = GameDate.from_ymd(1975, 1, 1)
+	check_eq(NationalCallUps.decline_chance(old, "nations_league", 2025), NationalCallUps.DECLINE_CAP, "a veteran often skips the VNL")
+	check(NationalCallUps.decline_chance(old, "olympics", 2025) < NationalCallUps.decline_chance(old, "nations_league", 2025),
+		"less often the Olympics")
+	var young := AthleteData.new()
+	young.birth_date = GameDate.from_ymd(2003, 1, 1)
+	check_eq(NationalCallUps.decline_chance(young, "nations_league", 2025), 0.0, "a young player never declines")
+	var declined: Array[AthleteData] = []
+	for _try in range(20):
+		declined = NationalCallUps.call_up(_world, nation_id, competition, 2025, rng)
+		if not declined.is_empty():
+			break
+	if check(not declined.is_empty(), "someone declines in 20 call-ups"):
+		for athlete in declined:
+			check_false(team.match_players.has(athlete), "%s isn't in the squad" % athlete.last_name)
+	check(team.court_players.size() == 6, "the squad can field six")
+	check(team.match_players.all(func(a: AthleteData) -> bool: return a.nationality_id == nation_id), "all of the nation's")
+	var circuit := InternationalCircuit.new()
+	var entry := circuit.play_competition(_world, 2025, competition, InternationalCircuit.quick_play(_world, 2025), rng)
+	check(entry.has("declined"), "the history keeps who declined")
 
 func _ids(year: int) -> Array:
 	return InternationalCircuit.competitions_in(year).map(func(c: Dictionary) -> String: return c["id"])

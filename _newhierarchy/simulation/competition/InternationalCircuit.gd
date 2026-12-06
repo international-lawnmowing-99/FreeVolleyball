@@ -70,6 +70,9 @@ var history: Dictionary = {}
 ## The second teams of the competition being played, "<nation>/B" -> TeamData (decision 54).
 ## Built when a competition needs them and not saved: a regenerated team is the same.
 var second_teams: Dictionary = {}
+## C5.4: the players who declined the competition being played (athlete -> true), kept out of
+## its second teams too. Not saved: it lasts one competition.
+var declined_now: Dictionary = {}
 const SECOND_TEAM_SUFFIX := "/B"
 
 static func is_olympic_year(year: int) -> bool:
@@ -146,6 +149,15 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	var teams := entrants(world, competition, year, "" if id == "vnl" else host)
 	if teams.size() < 2:
 		return {}
+	# C5.4 (decision 66): each entrant calls up its squad for this competition.
+	declined_now.clear()
+	var declined := {}
+	for nation_id in teams:
+		var refusals := NationalCallUps.call_up(world, nation_id, competition, year, rng)
+		if not refusals.is_empty():
+			declined[nation_id] = refusals.map(func(a: AthleteData) -> String: return a.athlete_id)
+		for athlete in refusals:
+			declined_now[athlete] = true
 	teams = _with_second_teams(world, competition, year, teams)
 	var format := _format_for(competition, teams.size(), _gender(world))
 	if id == "vnl" and teams.has(host):
@@ -158,7 +170,7 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	ranking.apply_all(outcome["results"], str(competition["kind"]))
 	var entry := {"year": year, "id": id, "entrants": teams, "host": host, "ranking": outcome["ranking"],
 		"champion": outcome["champion"], "start_day": competition["start_day"],
-		"stages": CompetitionSummary.compact(outcome)}
+		"stages": CompetitionSummary.compact(outcome), "declined": declined}
 	history["%d|%s" % [year, id]] = entry
 	return entry
 
@@ -287,7 +299,8 @@ func _with_second_teams(world: SimulationWorldState, competition: Dictionary, ye
 ## outside the national squad, best first. Null when there aren't six of them.
 static func second_team(world: SimulationWorldState, nation_id: String) -> TeamData:
 	var first: TeamData = world.national_team_by_nation.get(nation_id)
-	var taken := {}
+	# C5.4: whoever declined the competition's call-up isn't in its second team either.
+	var taken: Dictionary = world.international_circuit.declined_now.duplicate() if world.international_circuit != null else {}
 	if first != null:
 		for athlete in first.match_players:
 			taken[athlete] = true

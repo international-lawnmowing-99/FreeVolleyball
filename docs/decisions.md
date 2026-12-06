@@ -155,3 +155,7 @@ here so they can be found.
 63. **P2's budget** (2026-12-06): "continue" through a match day takes at most 1 s on a default-size world, with the other matches simulated in the background while the human plays.
 
 64. **Balance and calibration last** (2026-12-06): all balance and calibration work (P3, the M10b follow-ups, C6.1's coefficient points, every chunk's first-guess numbers, E5.1) moves to just before polish. Features come first.
+
+65. **Season goals: how they are set** (2026-12-06): a club's goal comes from several criteria (expected finish from squad strength, last season, reputation, the manager's ambition and others), and different clubs weight them differently. Goals may be conditional, such as "finish better than last season OR two places above the expected finish". What the goals drive is still to ask (the user asked for more questions on 2026-12-07).
+
+66. **National-team call-ups** (2026-12-06): a player called up for a national-team event during the club season misses his club's matches on those dates. Players may decline a call-up (an older star skipping a summer event, say).

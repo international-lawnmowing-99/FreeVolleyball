@@ -814,6 +814,7 @@ func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 	var entry := circuit.play_competition(world, year, competition,
 		InternationalCircuit.quick_play(world, hash([career_seed, "international", year])), _rng)
 	if not entry.is_empty():
+		_call_up_news(entry, circuit)
 		_news("international", "%s %d: %s win, ahead of %s." % [str(entry["id"]).capitalize(), year, entry["champion"],
 			", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
 	var list := InternationalCircuit.competitions_in(year)
@@ -1471,3 +1472,34 @@ func _join_presimulation(keep: bool) -> void:
 		if season != null:
 			season.presimulated.clear()
 	_presim_results = {}
+
+## C5.4 (decision 66): which of the manager's players were called up for a national-team
+## competition (first or second team), and who declined.
+func _call_up_news(entry: Dictionary, circuit: InternationalCircuit) -> void:
+	var title := str(entry["id"]).capitalize()
+	var declined: Dictionary = entry.get("declined", {})
+	for club_id in human_clubs:
+		var club := _club(club_id)
+		if club == null:
+			continue
+		var called: Array[String] = []
+		var refused: Array[String] = []
+		for athlete in club.team.match_players:
+			var nation := athlete.nationality_id
+			if (declined.get(nation, []) as Array).has(athlete.athlete_id):
+				refused.append(athlete.last_name)
+				continue
+			for team_id in [nation, nation + InternationalCircuit.SECOND_TEAM_SUFFIX]:
+				if not (entry["entrants"] as Array).has(team_id):
+					continue
+				var team: TeamData = world.national_team_by_nation.get(nation) if team_id == nation else circuit.second_teams.get(team_id)
+				if team != null and team.match_players.has(athlete):
+					called.append("%s (%s%s)" % [athlete.last_name, _nation_name(nation), "" if team_id == nation else " B"])
+		if not called.is_empty():
+			_news("squad", "Called up for the %s: %s." % [title, ", ".join(called)], {"club": club_id})
+		if not refused.is_empty():
+			_news("squad", "Declined a call-up for the %s: %s." % [title, ", ".join(refused)], {"club": club_id})
+
+func _nation_name(nation_id: String) -> String:
+	var nation := world.nations.get_nation(nation_id) if world.nations != null else null
+	return nation.name if nation != null else nation_id

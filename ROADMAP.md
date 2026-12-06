@@ -150,11 +150,10 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: a cheaper detailed match.
-2. **E5** Season goals.
-3. **C5.4** National-team call-ups and rest around the club season.
-4. **G4.1** The legacy match-UI tactic editors on the live screen.
-5. **E2** AI clubs offering loans; AI winter windows; Italy's late registration.
-6. **G6.1** Drawn brackets.
+2. **E5** Season goals (ask first: section 6).
+3. **G4.1** The legacy match-UI tactic editors on the live screen.
+4. **E2** AI clubs offering loans; AI winter windows; Italy's late registration.
+5. **G6.1** Drawn brackets.
 
 Balance and calibration wait until just before polish (decision 64).
 
@@ -172,6 +171,9 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 - **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
   the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
 - **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
+- **E5 season goals** How goals are set is decision 65; what they drive (squad building, youth
+  minutes, job security, owner and fan mood?) is to ask: the user asked for more questions on
+  2026-12-07.
 - **E5.1** (for the balance pass, decision 64) With no cap on buys (decision 62), star-minded clubs end up only slightly stronger (half a
   point on the starting six after five summers). What holds them back is money and wage room, and
   that a player joins only a club at most 0.05 below his own in reputation. Should star-minded
@@ -227,7 +229,8 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | C5.1 | The other multi-sport games: African, European, Pacific, Arab and Commonwealth Games. | todo | — |
 | C5.2 | Qualification tournaments, such as the continental Olympic qualifiers. | todo | — |
 | C5.3 | The real VNL's weekly pools (one twelve-round stage now). | todo | — |
-| C5.4 | National-team call-ups and rest around the club season; `CalendarClashes`' `national_team` kind checks them. | todo | — |
+| C5.4.1 | A called-up player misses his club's matches during the event (decision 66), once a calendar puts a national-team event in the club season (none does now; `CalendarClashes`' `national_team` kind finds them). | todo | an overlapping event (C5.2, C5.3) |
+| C5.4.2 | Rest after a summer of national duty. | todo | A3 |
 
 **Phase 5: Athlete lifecycle**
 
