@@ -52,6 +52,9 @@ var behaviour_cache: Variant = null
 ## their opposite". The club's TeamSystem is never written.
 var role_slots: Dictionary = {}
 var role_exceptions: Array[PlayerRoleException] = []
+## G4.1: receive priorities the manager set during the match, by athlete key
+## (PlayerRoleDefinition.ReceivePriority); they override the player's role in serve receive.
+var receive_priorities: Dictionary = {}
 
 const CourtCoordinates = preload("res://_newhierarchy/simulation/team/roles/CourtCoordinateSystem.gd")
 const ROTATION_BASE_POSITIONS := CourtCoordinates.ROTATION_ANCHORS

@@ -116,6 +116,39 @@ func test_invalid_commands_are_refused() -> void:
 	check(sim.submit_command(bad) != "", "second swap uses a player already on")
 	check(sim.submit_command(MatchCommand.libero_change("b", six[0])).contains("libero"), "no liberos designated yet")
 
+## G4.1: the serve editor's weights and the receive editor's priorities are tactic changes
+## on the match's own copy; the club's tactics stay as they were.
+func test_serve_weights_and_receive_priorities() -> void:
+	var team_a := _team("Alpha", 31)
+	var team_b := _team("Bravo", 32)
+	var sim := MatchSimulation.new(team_a, team_b, 3101)
+	sim.record_detail = false
+	sim.play_point()
+	check(sim.submit_command(MatchCommand.tactic_change("a", "serve_target:target_nowhere", 1.0)) != "", "only known serve weights")
+	check(sim.submit_command(MatchCommand.tactic_change("a", "serve_type:jump", 5.0)) != "", "range checked")
+	check_eq(sim.submit_command(MatchCommand.tactic_change("a", "serve_type:jump", 0.0)), "", "no jump serves")
+	check_eq(sim.submit_command(MatchCommand.tactic_change("a", "serve_target:target_libero", 3.0)), "", "serve at the libero")
+	var data := sim.match_data_for_slot("a")
+	var receiver := data.court_players[0]
+	var key := MatchStatsRecorder.athlete_key(receiver)
+	check(sim.submit_command(MatchCommand.tactic_change("a", "receive_priority:nobody", 2.0)) != "", "a receive priority names a player")
+	check(sim.submit_command(MatchCommand.tactic_change("a", "receive_priority:" + key, 1.5)) != "", "and is 0, 1 or 2")
+	check_eq(sim.submit_command(MatchCommand.tactic_change("a", "receive_priority:" + key, PlayerRoleDefinition.ReceivePriority.PRIMARY)), "",
+		"make a player a primary receiver")
+	sim.play_point()
+	check_eq(data.strategy.serve_strategy.serve_type_weights_for_server(receiver)["jump"], 0.0, "the servers stop jump serving")
+	check_eq(data.strategy.serve_strategy.serve_target_weights()["target_libero"], 3.0, "and aim at the libero")
+	check(not team_a.team_strategy.serving_strategies.has("serve_types"), "the club's strategy is untouched")
+	check_eq(int(RoleResolver.behaviours_for(data, receiver, PlayerRoleException.Phase.RECEIVE).receive_priority),
+		PlayerRoleDefinition.ReceivePriority.PRIMARY, "the player receives")
+	check(data.get_serve_receive_candidates().has(receiver), "among the receivers")
+	while not sim.match_over:
+		sim.play_point()
+	var types: Array = sim.timeline.of_type("serve").filter(func(event: TimelineEvent) -> bool:
+		return event.team == "a" and event.rally > 2).map(func(event: TimelineEvent) -> String:
+		return str(event.details.get("serve_type", "")))
+	check(not types.is_empty() and not types.has("jump"), "no jump serves after the change: %s" % [types.slice(0, 5)])
+
 func test_full_match_leaves_the_club_team_untouched() -> void:
 	var team_a := _team("Alpha", 21)
 	var team_b := _team("Bravo", 22)

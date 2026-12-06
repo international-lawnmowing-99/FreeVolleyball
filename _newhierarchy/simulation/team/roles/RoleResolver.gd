@@ -82,6 +82,11 @@ static func _resolve_behaviours(team_match_data: TeamMatchData, athlete: Athlete
 		result = system.instructions_for(slot, rotation, phase, in_system, match_exceptions)
 	else:
 		result = TeamSystem.resolve(_blank_role(), -1, 0, position, phase, in_system, [])
+	# G4.1: the manager's in-match receive priority for this player, if any.
+	if team_match_data != null and not team_match_data.receive_priorities.is_empty():
+		var override: Variant = team_match_data.receive_priorities.get(MatchStatsRecorder.athlete_key(athlete))
+		if override != null:
+			result["receive_priority"] = int(override)
 	result["slot"] = slot
 	result["rotation"] = rotation
 	result["in_system"] = in_system

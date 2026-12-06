@@ -25,7 +25,16 @@ const TACTIC_NAMES := {
 	"block_commit_tendency": "Block commitment", "set_distribution_preference": "Feed the best hitter",
 	"prefer_front_court_sets": "Front-court sets", "prefer_back_court_sets": "Back-row sets",
 	"prefer_middle_sets": "Middle sets", "prefer_outside_sets": "Outside sets", "dog_shot_rate": "Dog shot", "setter_chase": "Setter chases",
+	# G4.1: the serve editor (MatchCommand.SERVE_WEIGHT_GROUPS): how often each choice is made.
+	"serve_target:target_weakest_receiver": "Serve at: weakest receiver", "serve_target:target_libero": "Serve at: the libero",
+	"serve_target:target_strongest_receiver": "Serve at: strongest receiver", "serve_target:target_middle_attacker": "Serve at: middle attacker",
+	"serve_target:target_deep_middle": "Serve at: deep middle", "serve_target:target_short_zone": "Serve at: short",
+	"serve_target:target_seam": "Serve at: the seams", "serve_type:underarm": "Serve: underarm", "serve_type:float": "Serve: float",
+	"serve_type:jump": "Serve: jump", "serve_aggression:safety": "Serve: safe", "serve_aggression:moderate": "Serve: moderate",
+	"serve_aggression:aggressive": "Serve: aggressive",
 }
+## G4.1: the receive editor's priorities (PlayerRoleDefinition.ReceivePriority order).
+const RECEIVE_PRIORITY_NAMES: Array[String] = ["Doesn't receive", "Secondary receiver", "Primary receiver"]
 
 var loop: CareerLoop
 var sim: MatchSimulation
@@ -52,6 +61,9 @@ var _tactic_value: HSlider
 var _tactic_label: Label
 var _change_tactic: Button
 var _libero: OptionButton
+var _receiver: OptionButton
+var _receive_priority: OptionButton
+var _change_receiver: Button
 var _change_libero: Button
 var _stats: CheckButton
 
@@ -122,6 +134,21 @@ func _init() -> void:
 	_libero.custom_minimum_size = Vector2(170, 0)
 	more.add_child(_libero)
 	_change_libero = _button("Swap libero", swap_libero, more)
+	# G4.1: the receive editor: a player's part in serve receive for the rest of the match.
+	var receive := HBoxContainer.new()
+	receive.add_theme_constant_override("separation", 10)
+	add_child(receive)
+	_calls_rows.append(receive)
+	receive.add_child(_label("Receive", 14, DIM))
+	_receiver = OptionButton.new()
+	_receiver.custom_minimum_size = Vector2(170, 0)
+	_receiver.item_selected.connect(func(_index: int) -> void: _show_receiver())
+	receive.add_child(_receiver)
+	_receive_priority = OptionButton.new()
+	for name in RECEIVE_PRIORITY_NAMES:
+		_receive_priority.add_item(name)
+	receive.add_child(_receive_priority)
+	_change_receiver = _button("Set", change_receiver, receive)
 	_status = _label("", 14, HIGHLIGHT)
 	add_child(_status)
 	box_score = BoxScoreView.new()
@@ -197,6 +224,14 @@ func change_tactic() -> void:
 	_send(MatchCommand.tactic_change(slot, key, _tactic_value.value, "manager").to_dict(),
 		"%s set to %.2f for the rest of the match." % [TACTIC_NAMES[key], _tactic_value.value])
 
+## G4.1: gives the chosen player the chosen part in serve receive for the rest of the match.
+func change_receiver() -> void:
+	if _receiver.selected < 0:
+		return
+	var key := str(_receiver.get_item_metadata(_receiver.selected))
+	_send(MatchCommand.tactic_change(slot, MatchCommand.RECEIVE_PRIORITY + ":" + key, _receive_priority.selected, "manager").to_dict(),
+		"%s: %s for the rest of the match." % [_receiver.get_item_text(_receiver.selected), RECEIVE_PRIORITY_NAMES[_receive_priority.selected].to_lower()])
+
 ## Makes the other designated libero the acting one.
 func swap_libero() -> void:
 	if _libero.selected < 0:
@@ -266,6 +301,14 @@ func _fill_choices(data: TeamMatchData) -> void:
 			continue
 		_sub_in.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
 		_sub_in.set_item_metadata(_sub_in.item_count - 1, MatchStatsRecorder.athlete_key(athlete))
+	var chosen_receiver := str(_receiver.get_item_metadata(_receiver.selected)) if _receiver.selected >= 0 else ""
+	_receiver.clear()
+	for athlete in data.court_players:
+		_receiver.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
+		_receiver.set_item_metadata(_receiver.item_count - 1, MatchStatsRecorder.athlete_key(athlete))
+		if MatchStatsRecorder.athlete_key(athlete) == chosen_receiver:
+			_receiver.select(_receiver.item_count - 1)
+	_show_receiver()
 	_libero.clear()
 	for athlete in data.liberos:
 		if athlete == data.acting_libero or not data.is_available(athlete):
@@ -278,11 +321,34 @@ func _show_tactic() -> void:
 	if sim == null:
 		return
 	var key := str(_tactic.get_item_metadata(maxi(_tactic.selected, 0)))
-	var bounds: Vector2 = MatchCommand.TACTIC_RANGES[key]
+	var bounds: Vector2 = MatchCommand.tactic_range(key)
 	_tactic_value.min_value = bounds.x
 	_tactic_value.max_value = bounds.y
-	_tactic_value.value = float(sim.match_data_for_slot(slot).strategy.get(key))
+	_tactic_value.value = tactic_value(sim.match_data_for_slot(slot).strategy, key)
 	_tactic_label.text = "%.2f" % _tactic_value.value
+
+## A tactic's value in a match's strategy; a serve weight is the one set, or the default.
+static func tactic_value(strategy: TeamStrategy, key: String) -> float:
+	if not key.contains(":"):
+		return float(strategy.get(key))
+	var group := key.get_slice(":", 0)
+	var name := key.get_slice(":", 1)
+	var configured: Dictionary = strategy.serving_strategies
+	match group:
+		"serve_type":
+			configured = strategy.serving_strategies.get("serve_types", {})
+		"serve_aggression":
+			configured = strategy.serving_strategies.get("aggression", {})
+	return float(configured.get(name, (MatchCommand.SERVE_WEIGHT_GROUPS[group] as Dictionary)[name]))
+
+## The receive editor shows the chosen player's current part in serve receive.
+func _show_receiver() -> void:
+	if sim == null or _receiver.selected < 0:
+		return
+	var data := sim.match_data_for_slot(slot)
+	var athlete := data.find_athlete(str(_receiver.get_item_metadata(_receiver.selected)))
+	if athlete != null:
+		_receive_priority.select(int(RoleResolver.behaviours_for(data, athlete, PlayerRoleException.Phase.RECEIVE).receive_priority))
 
 func _send(command: Dictionary, done: String) -> void:
 	var problem := ""
