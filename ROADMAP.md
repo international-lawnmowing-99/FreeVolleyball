@@ -149,8 +149,15 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: a cheaper detailed match.
-2. **E5** Season goals (ask first: section 6).
+1. **P6.1** Suspensions for later matches after a disqualification (TeamData.unavailable, from E2's
+   late registrations, can carry them).
+2. **C5.3** The real VNL's weekly pools; with C5.2's qualifiers, the first national-team events in the
+   club season, which C5.4.1's call-ups then apply to.
+3. **C5.1** The other multi-sport games.
+4. **G4.3** A system per opponent, kept as standing orders.
+5. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
+   in the movement planner.
+6. **E5** Season goals (ask first: section 6).
 
 Balance and calibration wait until just before polish (decision 64).
 
