@@ -153,3 +153,5 @@ here so they can be found.
 62. **No cap on a club's transfers** (2026-12-06): a club may release its whole roster and buy a new team in one summer; most won't, but nothing arbitrary stops it. Money, squad size, wage room, players' willingness and real league rules are the only limits. Real leagues' roster rules are to be noted and revisited (ROADMAP E2).
 
 63. **P2's budget** (2026-12-06): "continue" through a match day takes at most 1 s on a default-size world, with the other matches simulated in the background while the human plays.
+
+64. **Balance and calibration last** (2026-12-06): all balance and calibration work (P3, the M10b follow-ups, C6.1's coefficient points, every chunk's first-guess numbers, E5.1) moves to just before polish. Features come first.

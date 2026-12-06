@@ -142,7 +142,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, performance, balance, retiring legacy, polish | P1, P4.1, P4.2, P6 done; P2 partial | all |
+| **8. Persistence, performance, polish** | Save/load, performance, then balance and calibration (last before polish, decision 64), retiring legacy, polish | P1, P4.1, P4.2, P6 done; P2 partial | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
 
 ## 5. Next up
@@ -150,7 +150,13 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: a cheaper detailed match.
-2. **E5** Season goals; star-minded clubs only slightly stronger (ask, section 6).
+2. **E5** Season goals.
+3. **C5.4** National-team call-ups and rest around the club season.
+4. **G4.1** The legacy match-UI tactic editors on the live screen.
+5. **E2** AI clubs offering loans; AI winter windows; Italy's late registration.
+6. **G6.1** Drawn brackets.
+
+Balance and calibration wait until just before polish (decision 64).
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
 
@@ -166,7 +172,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 - **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
   the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
 - **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
-- **E5** With no cap on buys (decision 62), star-minded clubs end up only slightly stronger (half a
+- **E5.1** (for the balance pass, decision 64) With no cap on buys (decision 62), star-minded clubs end up only slightly stronger (half a
   point on the starting six after five summers). What holds them back is money and wage room, and
   that a player joins only a club at most 0.05 below his own in reputation. Should star-minded
   managers get more money (owners, E3), should players drop further for more pay, or is this enough?
@@ -190,8 +196,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — |
 | M9.1 | Per-set box-score lines, for a by-set filter like the legacy stats screen (decision 22). | todo | a screen that needs it |
-| M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | todo | — |
-| M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | todo | — |
 | M11b.1 | Box scores for national-team quick matches (see section 6). | blocked:user | — |
 
 **Phase 2: Replay and presentation**
@@ -224,7 +228,6 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | C5.2 | Qualification tournaments, such as the continental Olympic qualifiers. | todo | — |
 | C5.3 | The real VNL's weekly pools (one twelve-round stage now). | todo | — |
 | C5.4 | National-team call-ups and rest around the club season; `CalendarClashes`' `national_team` kind checks them. | todo | — |
-| C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | partial | targets |
 
 **Phase 5: Athlete lifecycle**
 
@@ -265,12 +268,22 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | - | - | - | - |
 | P2 | Performance (spec below). | partial | — |
 | P2b | Native sim core (spec below). | idea | P2 |
-| P3 | Balance passes (spec below). | todo | — |
 | P4 | Remove legacy (spec below). | late | R7 |
 | P5 | Calendar display in local calendars (spec below). | late | — |
 | P6.1 | Suspensions for later matches after a disqualification (C2's competition rules). | todo | — |
 | P7 | Revisit simultaneous contacts (spec below). | late | — |
 | P8 | Watchable warm-up (spec below). | late | R5 |
+
+**Balance and calibration** (decision 64: all of it waits until just before polish; first-guess
+numbers stay as they are until then)
+
+| ID | What | Status | Needs |
+| - | - | - | - |
+| P3 | Balance passes (spec below), including every chunk's first-guess numbers (economy, loans, managers' leans, ageing). | late | the other phases' features |
+| M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | late | P3 |
+| M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | late | P3 |
+| C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | late | targets |
+| E5.1 | Star-minded clubs only slightly stronger (see section 6's E5 question). | late | P3 |
 
 **Phase 9: Multiplayer**
 
@@ -423,8 +436,7 @@ something opponents erode:
 
 #### E5 · AI manager decisions
 `partial` · landed: system choice by squad fit; signings, renewals and lineups by youth_vs_stars and contract style (CHANGELOG E5)
-- **Left:** star-minded clubs only slightly stronger now (decision 59's other half; money, wage room
-  and the players' reputation rule hold them back; ask); rest rotation (waits for A3) and season goals,
+- **Left:** rest rotation (waits for A3) and season goals,
   driven by the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
   (the squad from fatigue, injuries and fit; libero use; the starting rotation; serve targets such
   as a weak passer or the libero; receive plans and play calls); *season planning* (a goal such as
@@ -432,8 +444,9 @@ something opponents erode:
   minutes for young players, resting stars to peak for decisive matches); and *after each match*,
   the result against the goal, morale, and the next training focus (with A2).
 - **Done when** (decision 59): AI managers sign, keep and start players by their preferences (youth
-  or stars, contract style), and a seeded run over several seasons shows it: youth-minded clubs end
-  up younger, star-minded ones stronger now.
+  or stars, contract style), and a seeded run over several seasons shows it (youth-minded clubs end
+  up younger; how much stronger star-minded ones get is E5.1, in the balance pass); season goals
+  are set and steer the squad. Season goals' done-when is to agree.
 
 #### E6 · Manager job market
 `partial` · landed: boards, targets, sackings, offers, rehiring (CHANGELOG E6)
@@ -469,11 +482,13 @@ something opponents erode:
 - **Done when:** it matches the GDScript version seed for seed on the M10 harness.
 
 #### P3 · Balance passes
-`todo`
+`late` · decision 64: just before polish
 - **Scope:** use the M10 harness at world scale and check that dynasties, upsets and talent flows
   look plausible. Known leads: the strongest national teams are the most populous nations (W2
   weights population heavily and most nations have the default culture; W1.1 would help); national
-  teams' mean overall rises about 3.5 over 20 years (A4); a tiny world's intake can run dry (E2).
+  teams' mean overall rises about 3.5 over 20 years (A4); a tiny world's intake can run dry (E2);
+  every club's mean age falls from 28 to about 25 over five year ends (E5, 2026-12-06); star-minded
+  clubs are only slightly stronger (E5.1).
 - **Done when:** to agree; this chunk needs measurable targets before it starts.
 
 #### P4 · Remove legacy
