@@ -198,7 +198,16 @@ func player_key_for_athlete(athlete: AthleteData) -> String:
 func get_phase_position_for_player(athlete: AthleteData, phase: String, team_side: float, highlighted_player: AthleteData = null, has_ball_control: bool = false) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
-	return _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
+	# P2: within a rally the answer can't change (the lineup, rotations, roles and strategy
+	# are fixed while the ball is in play), so it shares the rally's behaviour cache.
+	if behaviour_cache == null:
+		return _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
+	var key := ["position", athlete, phase, team_side, highlighted_player, has_ball_control]
+	var cached: Variant = behaviour_cache.get(key)
+	if cached == null:
+		cached = _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
+		behaviour_cache[key] = cached
+	return cached
 
 ## The libero on court, for serves aimed at them: a designated libero, or (until M6
 ## designates them) whoever carries the libero label.

@@ -465,10 +465,11 @@ something opponents erode:
 - **Done when:** to agree.
 
 #### P2 · Performance
-`partial` · landed: two passes; playing ahead while the manager reads (CHANGELOG P2)
+`partial` · landed: three passes; playing ahead while the manager reads (CHANGELOG P2)
 - **Left:** the budget holds only once the manager has spent about 2 s on the hub (on 2 cores), since a
   week's work is about 7 s of one core's time, mostly the human league's detailed matches. Make that work
-  cheaper: the movement planner's dictionaries (about a third of a background rally); caching role
+  cheaper: the movement planner (about a third of a background rally) holds each player's state in a
+  dictionary of string keys, which typed per-player state would cut; caching role
   resolution across rallies (needs invalidation on rotation, substitution and tactic changes); the
   condition tracker writing ratings before each rally. Then decide on P2b.
 - **Done when** (decision 63): "continue" through a match day takes at most 1 s on a default-size

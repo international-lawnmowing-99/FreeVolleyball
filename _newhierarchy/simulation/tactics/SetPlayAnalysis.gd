@@ -281,8 +281,10 @@ static func _back_court_angle_cost(set_origin: Vector3, contact_position: Vector
 	return clamp(actual_direction.angle_to(perfect_direction) / (PI * 0.5), 0.0, 1.0)
 
 static func _minimum_speed_trajectory(start_pos: Vector3, target: Vector3) -> Dictionary:
-	var high_arc: Dictionary = _binary_search_trajectory(start_pos, target, true)
-	var low_arc: Dictionary = _binary_search_trajectory(start_pos, target, false)
+	# P2: both arcs share one search for the slowest feasible speed (see _slowest_speed).
+	var speed := _slowest_speed(start_pos, target)
+	var high_arc: Dictionary = _trajectory_at(start_pos, target, speed, true)
+	var low_arc: Dictionary = _trajectory_at(start_pos, target, speed, false)
 
 	if high_arc.is_empty():
 		return low_arc
@@ -293,22 +295,29 @@ static func _minimum_speed_trajectory(start_pos: Vector3, target: Vector3) -> Di
 	return high_arc
 
 static func _binary_search_trajectory(start_pos: Vector3, target: Vector3, aiming_up: bool) -> Dictionary:
-	var high_velocity = _find_parabola_for_given_speed(start_pos, target, MAX_SET_VELOCITY, aiming_up)
-	if high_velocity == null:
-		return {}
+	return _trajectory_at(start_pos, target, _slowest_speed(start_pos, target), aiming_up)
 
+## The binary search's answer: the slowest speed, to BINARY_SEARCH_STEPS halvings, at which a
+## parabola reaches `target`, or -1 if even MAX_SET_VELOCITY can't. P2: it tests only whether a
+## parabola exists (the same test _find_parabola_for_given_speed makes, so the same answer as
+## searching with whole velocities), and the velocity is worked out once, at the end.
+static func _slowest_speed(start_pos: Vector3, target: Vector3) -> float:
+	if not _parabola_exists(start_pos, target, MAX_SET_VELOCITY):
+		return -1.0
 	var low := MIN_BINARY_SEARCH_SPEED
 	var high := MAX_SET_VELOCITY
-	var best_velocity: Vector3 = high_velocity
 	for _i in range(BINARY_SEARCH_STEPS):
 		var mid: float = (low + high) * 0.5
-		var mid_velocity = _find_parabola_for_given_speed(start_pos, target, mid, aiming_up)
-		if mid_velocity == null:
+		if not _parabola_exists(start_pos, target, mid):
 			low = mid
 			continue
-		best_velocity = mid_velocity
 		high = mid
+	return high
 
+static func _trajectory_at(start_pos: Vector3, target: Vector3, speed: float, aiming_up: bool) -> Dictionary:
+	if speed < 0.0:
+		return {}
+	var best_velocity: Vector3 = _find_parabola_for_given_speed(start_pos, target, speed, aiming_up)
 	var flight_time: float = _time_till_ball_at_position(start_pos, best_velocity, target)
 	if is_inf(flight_time) or is_nan(flight_time):
 		return {}
@@ -318,6 +327,16 @@ static func _binary_search_trajectory(start_pos: Vector3, target: Vector3, aimin
 		"time": flight_time,
 		"aiming_up": aiming_up
 	}
+
+## Whether _find_parabola_for_given_speed would find a parabola (not null) at `speed`.
+static func _parabola_exists(start_pos: Vector3, target: Vector3, speed: float) -> bool:
+	var g: float = GRAVITY
+	var xz_dist := Vector3(start_pos.x, 0.0, start_pos.z).distance_to(Vector3(target.x, 0.0, target.z))
+	var y_dist := target.y - start_pos.y
+	if xz_dist <= 0.001:
+		return abs(y_dist) <= 0.001
+	var discriminant := pow(speed, 4) - g * (g * xz_dist * xz_dist + 2.0 * y_dist * speed * speed)
+	return discriminant >= 0.0
 
 static func _find_parabola_for_given_speed(start_pos: Vector3, target: Vector3, speed: float, aiming_up: bool) -> Variant:
 	var g: float = GRAVITY

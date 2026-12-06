@@ -96,6 +96,9 @@ var available_blocker_plans: Array[Dictionary] = []
 var movement_time: float = 0.0
 var player_tracking_states: Dictionary = {}
 var initial_player_tracking_states: Dictionary = {}
+## P2: each court player's tracking state by athlete (the same dictionaries as
+## player_tracking_states), so the planner finds them without building string keys.
+var tracking_by_athlete: Dictionary = {}
 
 var is_terminal: bool = false
 var point_winner: TeamData = null
