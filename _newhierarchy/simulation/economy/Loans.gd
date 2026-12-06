@@ -42,6 +42,11 @@ const AI_OPTION_PRICE := 1.2
 ## many clubs ask at once.
 const AI_REQUEST_CHANCE := 0.5
 const AI_REQUESTS_AT_ONCE := 2
+## AI loan offers to a human club: the chance at each window check, how many of the best
+## candidates are considered (each with a coin toss) and how many offers come at once.
+const AI_OFFER_CHANCE := 0.4
+const AI_OFFER_LOOK := 6
+const AI_OFFERS_AT_ONCE := 2
 
 ## The loan `athlete_id` is on, or {}.
 static func loan_of(world: SimulationWorldState, athlete_id: String) -> Dictionary:
@@ -164,6 +169,7 @@ static func start(world: SimulationWorldState, parent: ClubData, borrower: ClubD
 		Economy.make_room(world, borrower, year)
 	parent.team.match_players.erase(athlete)
 	parent.team.bench_players.erase(athlete)
+	Registrations.forget(world, athlete)
 	borrower.team.match_players.append(athlete)
 	parent.balance += fee
 	borrower.balance -= fee
@@ -297,6 +303,44 @@ static func ai_requests(world: SimulationWorldState, club: ClubData, year: int, 
 ## ", with an option to buy at $1.2m", or "" for none.
 static func option_text(option: float) -> String:
 	return ", with an option to buy at %s" % Economy.money(option) if option > 0.0 else ""
+
+## AI clubs offer the human club their spare youngsters on loan (the CareerLoop raises them
+## with the bids): {"lender", "athlete", "fee", "option"} for young players outside a
+## lender's best six who would start for the human club, from clubs with players to spare;
+## some come with an option to buy. A full squad still gets offers (it makes room to accept).
+static func ai_offers(world: SimulationWorldState, club: ClubData, year: int, human_clubs: Array,
+		rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var offers: Array[Dictionary] = []
+	if rng.randf() >= AI_OFFER_CHANCE:
+		return offers
+	var weakest := INF
+	for starter in club.team.court_players:
+		weakest = minf(weakest, starter.overall())
+	if weakest == INF:
+		return offers
+	var july := GameDate.from_ymd(year, 7, 1)
+	var candidates: Array = []
+	for lender in world.clubs:
+		if lender == club or human_clubs.has(lender.id) or lender.team.match_players.size() <= Economy.MIN_SQUAD + 1:
+			continue
+		for athlete in lender.team.match_players:
+			if athlete.age_on(july) <= LOAN_AGE and athlete.overall() >= weakest and not Economy.is_core(lender, athlete) \
+					and not lender.team.court_players.has(athlete) and not on_loan(world, athlete):
+				candidates.append([lender, athlete])
+	candidates.sort_custom(func(a: Array, b: Array) -> bool:
+		return (a[1] as AthleteData).overall() > (b[1] as AthleteData).overall() \
+			or ((a[1] as AthleteData).overall() == (b[1] as AthleteData).overall() and (a[1] as AthleteData).athlete_id < (b[1] as AthleteData).athlete_id))
+	for pair in candidates.slice(0, AI_OFFER_LOOK):
+		if offers.size() >= AI_OFFERS_AT_ONCE:
+			break
+		if rng.randf() >= 0.5:
+			continue
+		var athlete: AthleteData = pair[1]
+		var option := 0.0
+		if rng.randf() < AI_OPTION_CHANCE:
+			option = snappedf(Economy.value(athlete, year) * AI_OPTION_PRICE, 1000.0)
+		offers.append({"lender": (pair[0] as ClubData).id, "athlete": athlete.athlete_id, "fee": fee_for(athlete, year), "option": option})
+	return offers
 
 static func _club(world: SimulationWorldState, club_id: String) -> ClubData:
 	for club in world.clubs:

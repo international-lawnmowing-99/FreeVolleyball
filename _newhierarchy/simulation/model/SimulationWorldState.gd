@@ -38,6 +38,10 @@ var manager_of: Dictionary = {}
 var sponsors: Array[Dictionary] = []
 ## Loans in force (E2, decision 61): plain data, one per athlete (Loans.gd).
 var loans: Array[Dictionary] = []
+## Late registrations waiting for their round (E2, Registrations.gd).
+var late_registrations: Array[Dictionary] = []
+## Signings per club in windows that limit them (club|window|opening day -> count; E2).
+var window_signings: Dictionary = {}
 
 ## The hidden per-save timeout effect (M7c). Drawn once at new game; matches
 ## take it from here. Null until drawn or loaded.

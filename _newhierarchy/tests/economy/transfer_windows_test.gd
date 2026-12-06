@@ -23,8 +23,10 @@ func test_italy_uses_its_published_windows() -> void:
 	check_eq(int(late.get("eligible_from_round", 0)), 4, "late summer registrations play from round 4")
 	check(not TransferWindows.open_on(windows, _day(2027, 2, 1)).is_empty(), "the winter window from 19 January")
 	check(TransferWindows.open_on(windows, _day(2027, 1, 18)).is_empty(), "not before")
-	check(TransferWindows.open_on(windows, _day(2027, 3, 1)).is_empty(), "nor after the regular season")
-	check_eq(TransferWindows.in_season(windows, 2026).size(), 3, "three windows a season")
+	check_eq(int(TransferWindows.open_on(windows, _day(2027, 3, 1)).get("max_signings", 0)), 1,
+		"then one extra registration until 20 March")
+	check(TransferWindows.open_on(windows, _day(2027, 3, 21)).is_empty(), "nothing after")
+	check_eq(TransferWindows.in_season(windows, 2026).size(), 4, "four windows a season")
 
 func test_a_window_over_the_new_year() -> void:
 	var windows := [{"name": "Holiday", "opens": [12, 15], "closes": [1, 15]}]

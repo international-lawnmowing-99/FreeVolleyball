@@ -182,6 +182,11 @@ func _schedule_next(id: String) -> void:
 ## scheduled. The event's data gains the result for whoever listens after (the news).
 func _on_match(event: Dictionary, _calendar_arg: Calendar) -> void:
 	var data: Dictionary = event["data"]
+	# E2: a league's late registrations play from their round; the squads change, so
+	# whatever was played ahead goes (P2).
+	if not world.late_registrations.is_empty() and Registrations.release(world, str(data["competition"]),
+			int(data.get("stage", 0)), SeasonSchedule.round_number(data)):
+		presimulated.clear()
 	if hold_human_matches and (human_clubs.has(data["home"]) or human_clubs.has(data["away"])):
 		# The manager's match waits for the match day (G5): played with play_awaiting().
 		awaiting.append(data)

@@ -134,3 +134,49 @@ func test_ai_clubs_ask_to_borrow_and_lend_down() -> void:
 		for loan in _world.loans:
 			check_false(athletes.has(loan["athlete"]), "never lent on again")
 			athletes[loan["athlete"]] = true
+
+## AI clubs offer the human club their spare youngsters on loan, as bids of kind "loan_offer";
+## accepting one needs room in the squad.
+func test_ai_clubs_offer_their_youngsters() -> void:
+	for club in _world.leagues_by_nation["ITA"][0].clubs:
+		if club != _club:
+			_youngster(club)
+	# Weaken the human club so other clubs' youngsters would start for it.
+	for athlete in _club.team.court_players:
+		athlete.spike *= 0.6
+		athlete.serve *= 0.6
+		athlete.block *= 0.6
+	var rng := RandomNumberGenerator.new()
+	var offers: Array[Dictionary] = []
+	for seed_value in range(1, 40):
+		rng.seed = seed_value
+		offers = Loans.ai_offers(_world, _club, 2026, [_club.id], rng)
+		if not offers.is_empty():
+			break
+	if not check(not offers.is_empty(), "some club offers a youngster within 40 tries"):
+		return
+	var offered := _loop.find_athlete(str(offers[0]["athlete"]))
+	check(offered.overall() >= _club.team.court_players.map(func(a: AthleteData) -> float: return a.overall()).min(),
+		"one who would start")
+	var closes := GameDate.from_ymd(2026, 9, 30)
+	var loan_offers: Array = []
+	for _try in range(40):
+		_loop._raise_bids(_club.nation_id, closes)
+		loan_offers = _loop.bids_for(_club.id).filter(func(b: Dictionary) -> bool: return b.get("kind", "") == "loan_offer")
+		if not loan_offers.is_empty():
+			break
+	if not check(not loan_offers.is_empty(), "offers arrive in the career"):
+		return
+	var offer: Dictionary = loan_offers[0]
+	var athlete := _loop.find_athlete(str(offer["athlete"]))
+	_club.balance = 50000000.0
+	_club.budget *= 4.0
+	var problem := _loop.submit({"type": "accept_bid", "bid": offer["id"]})
+	if problem.contains("squad is full"):
+		check(_loop.bids_for(_club.id).has(offer), "a full squad keeps the offer to make room for it")
+		var spare: AthleteData = _club.team.match_players.filter(func(a: AthleteData) -> bool: return not Economy.is_core(_club, a))[0]
+		check_eq(_loop.submit({"type": "release", "club": _club.id, "athlete": spare.athlete_id}), "", "room made")
+		problem = _loop.submit({"type": "accept_bid", "bid": offer["id"]})
+	check_eq(problem, "", "accepted")
+	check(_club.team.match_players.has(athlete), "he joins on loan")
+	check_eq(Loans.loan_of(_world, athlete.athlete_id).get("borrower", ""), _club.id, "a loan into the club")

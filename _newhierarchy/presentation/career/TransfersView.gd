@@ -224,7 +224,7 @@ func _refresh_bids() -> void:
 	if bids.is_empty():
 		return
 	var title := Label.new()
-	title.text = "Bids for your players"
+	title.text = "Bids, loan requests and loan offers"
 	_bids.add_child(title)
 	for bid in bids:
 		var row := HBoxContainer.new()
@@ -235,7 +235,11 @@ func _refresh_bids() -> void:
 				buyer = club.name
 		var line := Label.new()
 		var who := "%s %s" % [athlete.first_name if athlete != null else "?", athlete.last_name if athlete != null else str(bid["athlete"])]
-		if str(bid.get("kind", "transfer")) == "loan":
+		if str(bid.get("kind", "transfer")) == "loan_offer":
+			line.text = "%s: offer you %s on loan for the season, fee %s%s (you pay the wage, %s), until %s" % [buyer, who,
+				Economy.money(float(bid["fee"])), Loans.option_text(float(bid.get("option", 0.0))), Economy.money(float(bid["wage"])),
+				GameDate.describe(int(bid["closes"]))]
+		elif str(bid.get("kind", "transfer")) == "loan":
 			line.text = "%s: to borrow %s for the season, fee %s%s (they pay the wage), until %s" % [buyer, who,
 				Economy.money(float(bid["fee"])), Loans.option_text(float(bid.get("option", 0.0))), GameDate.describe(int(bid["closes"]))]
 		else:

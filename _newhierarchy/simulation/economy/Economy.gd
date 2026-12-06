@@ -149,6 +149,7 @@ static func buy(world: SimulationWorldState, club: ClubData, athlete: AthleteDat
 	if problem != "":
 		return problem
 	seller.team.match_players.erase(athlete)
+	Registrations.forget(world, athlete)
 	_after_leaving(seller)
 	seller.balance += fee
 	club.balance -= fee
@@ -177,6 +178,7 @@ static func release(world: SimulationWorldState, club: ClubData, athlete: Athlet
 	var left := maxi(athlete.contract_until - year + 1, 0)
 	club.balance -= athlete.wage * left * RELEASE_SHARE
 	club.team.match_players.erase(athlete)
+	Registrations.forget(world, athlete)
 	_after_leaving(club)
 	athlete.wage = 0.0
 	athlete.contract_until = 0
@@ -347,14 +349,21 @@ const AI_FEE_SHARE := 0.5
 const AI_SEARCH_BAND := 15.0
 const AI_SEARCH_LIMIT := 150
 
-static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Array, rng: RandomNumberGenerator) -> Array:
+## E2 winter windows: `buyer_nations` limits the buyers to clubs of those nations and
+## `open_nations` the sellers to clubs whose window is open (both nation id -> true; empty for
+## everyone, as in the summer), and `activity` scales every club's chance to buy. Players on
+## loan aren't for sale, and a loaned-out player keeps his place in the squad.
+static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Array, rng: RandomNumberGenerator,
+		buyer_nations: Dictionary = {}, open_nations: Dictionary = {}, activity: float = 1.0) -> Array:
 	var squad_size := world.generation_settings.squad_size if world.generation_settings != null else 14
 	var club_by_athlete := {}
 	var market: Array = []
 	for club in world.clubs:
-		if human_clubs.has(club.id):
+		if human_clubs.has(club.id) or (not open_nations.is_empty() and not open_nations.has(club.nation_id)):
 			continue
 		for athlete in club.team.match_players:
+			if not world.loans.is_empty() and Loans.on_loan(world, athlete):
+				continue
 			club_by_athlete[athlete] = club
 			market.append(athlete)
 	var overall_of := {}
@@ -362,7 +371,8 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 		overall_of[athlete] = athlete.overall()
 	market.sort_custom(func(a: AthleteData, b: AthleteData) -> bool:
 		return float(overall_of[a]) > float(overall_of[b]) if overall_of[a] != overall_of[b] else a.athlete_id < b.athlete_id)
-	var buyers: Array = world.clubs.filter(func(club: ClubData) -> bool: return not human_clubs.has(club.id))
+	var buyers: Array = world.clubs.filter(func(club: ClubData) -> bool:
+		return not human_clubs.has(club.id) and (buyer_nations.is_empty() or buyer_nations.has(club.nation_id)))
 	buyers.sort_custom(func(a: ClubData, b: ClubData) -> bool:
 		return a.reputation > b.reputation if a.reputation != b.reputation else a.id < b.id)
 	var sold := {}
@@ -386,7 +396,7 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 		for buyer: ClubData in active:
 			var lean := lean_of(managers, buyer.id)
 			var stars := float(lean["stars"])
-			if rng.randf() >= lerpf(AI_BUY_CHANCE, STAR_BUY_CHANCE, stars) or buyer.balance <= 0.0 or buyer.team.court_players.is_empty():
+			if rng.randf() >= lerpf(AI_BUY_CHANCE, STAR_BUY_CHANCE, stars) * activity or buyer.balance <= 0.0 or buyer.team.court_players.is_empty():
 				continue
 			var weakest := INF
 			for starter in buyer.team.court_players:
@@ -400,8 +410,10 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 			var limit := buyer.balance * lerpf(AI_FEE_SHARE, STAR_FEE_SHARE, stars)
 			# A full squad makes room by releasing its weakest player, whose wage frees up.
 			var worst: AthleteData = buyer.team.match_players.reduce(func(low: AthleteData, a: AthleteData) -> AthleteData:
-				return a if a.overall() < low.overall() else low)
-			var full := buyer.team.match_players.size() >= squad_size
+				return a if a.overall() < low.overall() else low) if world.loans.is_empty() else _weakest(buyer, world)
+			if worst == null:
+				continue
+			var full := Loans.squad_places(world, buyer) >= squad_size
 			var room := wage_room(buyer) + (worst.wage if full else 0.0)
 			var looked := 0
 			for index in range(start, market.size()):

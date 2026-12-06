@@ -151,8 +151,7 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: a cheaper detailed match.
 2. **E5** Season goals (ask first: section 6).
-3. **E2** AI clubs offering loans; AI winter windows; Italy's late registration.
-4. **G6.1** Drawn brackets.
+3. **G6.1** Drawn brackets.
 
 Balance and calibration wait until just before polish (decision 64).
 
@@ -403,12 +402,11 @@ something opponents erode:
 - **Done when:** to agree. Numbers so far are placeholders.
 
 #### E2 · Transfers
-`partial` · landed: the Transfers tab, AI transfers at the season's end, transfer windows, AI bids for the human's players, loans (CHANGELOG E2)
-- **Left:** AI clubs offering their own spare players to the human on loan; naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
+`partial` · landed: the Transfers tab, AI transfers in the summer and winter windows, transfer windows with Italy's registration rules, AI bids, loans and loan offers (CHANGELOG E2)
+- **Left:** naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
   national-team pay or a move to another country stops it; national-team eligibility follows);
-  Italy's late-registration rule and the extra registration each Italian team may make until
-  20 March are in the data but not enforced; AI clubs don't use winter windows; league-specific
-  foreign-player caps. Real roster rules to revisit (decision 62): Italy's SuperLega requires a
+  late registrations by AI clubs (only the human's are restricted: the AI's summer moves fall in
+  the first period); league-specific foreign-player caps. Real roster rules to revisit (decision 62): Italy's SuperLega requires a
   minimum number of Italians on court (set by Lega Pallavolo Serie A each season; figures to find in
   its RAC rules); Turkey's leagues have used "3+1" and later "2+1" foreign-player rules (two on court,
   one on the bench); Korea's V-League allows one foreign and one Asian-quota player (three from

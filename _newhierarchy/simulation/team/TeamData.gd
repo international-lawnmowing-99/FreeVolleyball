@@ -12,6 +12,9 @@ class_name TeamData
 @export var match_players:Array[AthleteData] = []
 @export var court_players:Array[AthleteData] = []
 @export var bench_players:Array[AthleteData] = []
+## E2: players in the squad who can't play yet (Italy's late registrations: Registrations.gd).
+## Not saved here: the world's registrations rebuild it on load.
+var unavailable: Dictionary = {}
 @export var rotations_elapsed:int = 0
 
 ## Legacy UI selection state (a PlayerChoiceState). Typed as Resource so the
@@ -65,11 +68,14 @@ func select_starting_lineup() -> void:
 		team_strategy.team_data = self
 	team_strategy.configure_system(active_system)
 
-	var selected: Array[AthleteData] = team_strategy.select_starting_lineup(match_players)
+	var available: Array[AthleteData] = match_players
+	if not unavailable.is_empty():
+		available = match_players.filter(func(a: AthleteData) -> bool: return not unavailable.has(a))
+	var selected: Array[AthleteData] = team_strategy.select_starting_lineup(available)
 	court_players = selected
 	bench_players.clear()
 
-	for athlete in match_players:
+	for athlete in available:
 		if not court_players.has(athlete):
 			bench_players.append(athlete)
 

@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "notes": "E2: when each nation's clubs may sign players (free agents or from other clubs). Dates are month-day, inclusive; a window may run over the new year. A nation without an entry uses 'default'. Every tier of a nation uses its entry. 'source' says where published dates came from; 'assumed' marks dates that weren't published and were chosen. 'eligible_from_round' is recorded but not yet enforced (E2 note in ROADMAP).",
+ "notes": "E2: when each nation's clubs may sign players (free agents or from other clubs). Dates are month-day, inclusive; a window may run over the new year. A nation without an entry uses 'default'. Every tier of a nation uses its entry. 'source' says where published dates came from; 'assumed' marks dates that weren't published and were chosen. 'eligible_from_round': a player registered in that window plays only from that round of the regular season (Registrations.gd). 'max_signings': how many players a club may sign in that window.",
  "default": {
   "source": "No published dates: one window after the season ends (30 June), closing about two weeks before the first league round (mid-October), so new signings are ready for it.",
   "windows": [
@@ -9,11 +9,12 @@
  },
  "nations": {
   "ITA": {
-   "source": "FIPAV Guida Pratica Tesseramento 2025/26 (guidapratica.federvolley.it) and the Volley Mercato reports of July 2026 (legavolley.it, corrieredellosport.it, ivolleymagazine.it). Player bonds end on 30 June (Lega Pallavolo Serie A). The first registration period closes at the Volley Mercato in mid-July (15 July 2026, 17:00 for SuperLega); clubs may still register players through the summer, but an Italian player registered after it plays only from the fourth regular-season round (a foreign player new to Serie A plays at once). A third period runs from 19 January to the Friday before the regular season ends. Each team may also register one more player until 20 March (not modelled).",
+   "source": "FIPAV Guida Pratica Tesseramento 2025/26 (guidapratica.federvolley.it) and the Volley Mercato reports of July 2026 (legavolley.it, corrieredellosport.it, ivolleymagazine.it). Player bonds end on 30 June (Lega Pallavolo Serie A). The first registration period closes at the Volley Mercato in mid-July (15 July 2026, 17:00 for SuperLega); clubs may still register players through the summer, but an Italian player registered after it plays only from the fourth regular-season round (a foreign player new to Serie A plays at once). A third period runs from 19 January to the Friday before the regular season ends. Each team may also register one more player until 20 March (the 'Extra registration' window, max_signings 1).",
    "windows": [
     {"name": "Volley Mercato", "opens": "07-01", "closes": "07-15"},
     {"name": "Late summer registrations", "opens": "07-16", "closes": "09-30", "assumed": "closes", "eligible_from_round": 4, "eligible_from_round_applies_to": "domestic players and foreign players who played in Serie A last season"},
-    {"name": "Winter window", "opens": "01-19", "closes": "02-27", "assumed": "closes: the Friday before the game's regular season ends (before 1 March)"}
+    {"name": "Winter window", "opens": "01-19", "closes": "02-27", "assumed": "closes: the Friday before the game's regular season ends (before 1 March)"},
+    {"name": "Extra registration", "opens": "02-28", "closes": "03-20", "max_signings": 1, "assumed": "opens: the day after the winter window closes"}
    ]
   }
  }
