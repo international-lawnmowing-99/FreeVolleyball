@@ -162,15 +162,15 @@ func resolve() -> AttackOutcome:
 	outcome.metadata["set_difficulty"] = set_difficulty
 	outcome.metadata["error_factor"] = error_factor
 	outcome.metadata["attack_lane"] = str(chosen_option.get("attack_lane", ""))
-	outcome.metadata["flight_origin"] = _serialise_vector3(contact)
+	outcome.metadata["flight_origin"] = VectorData.to_dict(contact)
 	outcome.metadata["gravity_scale"] = gravity_scale
 	outcome.metadata["projected_topspin"] = gravity_scale
-	outcome.metadata["intended_velocity"] = _serialise_vector3(intended)
-	outcome.metadata["attack_target"] = _serialise_vector3(target)
+	outcome.metadata["intended_velocity"] = VectorData.to_dict(intended)
+	outcome.metadata["attack_target"] = VectorData.to_dict(target)
 	outcome.metadata["spike_speed_kmh"] = actual.length() * 3.6
 	outcome.metadata["net_clearance"] = float(flight.get("net_clearance", -1.0))
-	outcome.metadata["landing_position"] = _serialise_vector3(flight["landing"])
-	outcome.metadata["projected_velocity"] = _serialise_vector3(actual)
+	outcome.metadata["landing_position"] = VectorData.to_dict(flight["landing"])
+	outcome.metadata["projected_velocity"] = VectorData.to_dict(actual)
 
 	var fault: String = str(flight["fault"])
 	if not fault.is_empty():
@@ -180,7 +180,7 @@ func resolve() -> AttackOutcome:
 		outcome.point_winner = ctx.team_without_ball
 		outcome.metadata["result"] = AttemptResults.SPIKE_ERROR
 		outcome.metadata["error_kind"] = fault
-		outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
+		outcome.metadata["projected_target_position"] = VectorData.to_dict(flight["end"])
 		outcome.metadata["projected_flight_time"] = float(flight["end_time"])
 		return outcome
 
@@ -206,7 +206,7 @@ func resolve() -> AttackOutcome:
 	outcome.success = true
 	outcome.terminal = false
 	outcome.metadata["result"] = AttemptResults.SPIKE_IN_PLAY
-	outcome.metadata["projected_target_position"] = _serialise_vector3(block_point)
+	outcome.metadata["projected_target_position"] = VectorData.to_dict(block_point)
 	outcome.metadata["projected_flight_time"] = time_to_block
 	return outcome
 
@@ -414,6 +414,3 @@ static func _in_block_shadow(contact_local: Vector3, spot: Vector3, blockers: Ar
 		if absf(z_at_block - float(blocker["z"])) <= BLOCK_HALF_WIDTH and contact_height <= float(blocker["reach"]) + OVER_BLOCK_MARGIN:
 			return true
 	return false
-
-func _serialise_vector3(value: Vector3) -> Dictionary:
-	return {"x": value.x, "y": value.y, "z": value.z}

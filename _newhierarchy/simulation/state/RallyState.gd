@@ -139,3 +139,15 @@ func strategy_for(team: TeamData) -> TeamStrategy:
 		if match_data != null and match_data.team == team and match_data.strategy != null:
 			return match_data.strategy
 	return team.team_strategy
+
+## `team`'s match data, or null for a team that isn't in the match.
+func match_data_for(team: TeamData) -> TeamMatchData:
+	if team == serving_team:
+		return serving_team_match_data
+	if team == receiving_team:
+		return receiving_team_match_data
+	if team == team_without_ball:
+		return team_without_ball_match_data
+	if team == team_with_ball:
+		return team_with_ball_match_data
+	return null

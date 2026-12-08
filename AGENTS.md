@@ -126,6 +126,11 @@ godot --headless -s res://_newhierarchy/tests/run_all.gd -- match
 # one process, in file order (to see the output of a worker that crashed)
 godot --headless -s res://_newhierarchy/tests/run_all.gd -- --serial match
 
+# fingerprints of seeded matches and of a seeded career: run before and after a refactor of the
+# rally engine or the career loop, and the output must be the same
+godot --headless -s res://_newhierarchy/tests/framework/fingerprint_probe.gd
+godot --headless -s res://_newhierarchy/tests/framework/career_fingerprint_probe.gd
+
 # time seeded matches in detail and in background mode, before and after a speed change (P2)
 godot --headless -s res://_newhierarchy/tools/perf/bench_match.gd
 
@@ -228,29 +233,29 @@ godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --coho
 godot --headless --editor --quit
 ```
 
+- **Which tests to run:** the quick run is enough before a commit. Add the slow tests of what you
+  changed by name (`-- career_loop`, `-- calibration_bands` after a balance change); you don't need
+  the whole suite. It is there for a wide or risky change, or when the user asks. Docs-only changes
+  need no tests.
 - **Writing tests:** name files `*_test.gd` anywhere under `_newhierarchy/tests/`, extend
   `res://_newhierarchy/tests/framework/TestCase.gd`, and write `test_*` methods. Use `check`,
   `check_eq` and friends instead of `assert()`: a failed `assert` silently aborts the method in
   debug builds. Script errors and `push_error` during a test are reported as failures.
 - **Keep tests quick.** A full detailed match takes about 4 s headless (about 23 ms a rally;
-- **Which tests to run:** the quick run is enough before a commit. Add the slow tests of what you
-  changed by name (`-- career_loop`, `-- calibration_bands` after a balance change); you don't need
-  the whole suite. It is there for a wide or risky change, or when the user asks. Docs-only changes
-  need no tests.
   10 ms in background mode), so:
   - set `sim.record_detail = false` unless the test reads per-touch player snapshots, replay
     payloads or step output (the timeline still records every touch, result and command);
   - play a short format (`tests/framework/MatchFixtures.gd`, `short_rules()`) when a test
     only needs a complete match, not 25-point sets;
   - share a seeded match between a file's tests by caching it in a member variable;
+  - list a test that takes more than about 5 s in a full run in the file's
+    `const SLOW_TESTS := ["test_…"]`, so quick runs leave it out. If tests share one long cached
+    match, list all of them, or the next one just pays for it;
   - a file whose tests share nothing and each take seconds can declare
     `const PARALLEL_TESTS := true`, so its tests can run in different workers.
 - The main scene is the game: `_newhierarchy/presentation/game/GameMain.tscn` (title screen, new
   career, load, then the career hub; G1, 2026-12-04). The sim's debug harness is still
   `_newhierarchy/presentation/debug/SimulationScene.tscn`: open it in the editor and run it with F6
-  - list a test that takes more than about 5 s in a full run in the file's
-    `const SLOW_TESTS := ["test_…"]`, so quick runs leave it out. If tests share one long cached
-    match, list all of them, or the next one just pays for it;
   (its court is the 2D timeline player).
 
 ## Working in this repo

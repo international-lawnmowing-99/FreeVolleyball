@@ -15,7 +15,7 @@ func test_the_setter_takes_a_ball_in_reach() -> void:
 	var ctx: RallyState = setup["ctx"]
 	var setter: AthleteData = setup["setter"]
 	_place(ctx, setter, ctx.last_pass_target + Vector3(0.5, 0.0, 0.0))
-	var choice: Dictionary = setup["sim"].rally_engine._choose_second_ball(ctx, setup["passer"])
+	var choice: Dictionary = RallySetPlanner.choose_second_ball(setup["sim"].rally_engine, ctx, setup["passer"])
 	check(choice.get("player") == setter, "the setter")
 	check_eq(float(choice["lunge"]), 0.0, "on their feet")
 	check_false(bool(choice["free_ball"]), "and sets it")
@@ -29,9 +29,9 @@ func test_how_far_the_setter_chases_is_the_managers_call() -> void:
 	var strategy: TeamStrategy = ctx.strategy_for(ctx.team_with_ball)
 	strategy.setter_chase = 1.0
 	var engine: RallyEngine = setup["sim"].rally_engine
-	check(engine._choose_second_ball(ctx, setup["passer"]).get("player") == setter, "a setter told to dive goes for it")
+	check(RallySetPlanner.choose_second_ball(engine, ctx, setup["passer"]).get("player") == setter, "a setter told to dive goes for it")
 	strategy.setter_chase = 0.0
-	var other: Dictionary = engine._choose_second_ball(ctx, setup["passer"])
+	var other: Dictionary = RallySetPlanner.choose_second_ball(engine, ctx, setup["passer"])
 	check(other.get("player") != setter and other.get("player") != setup["passer"], "one told not to leaves it to the next in the chain")
 
 func test_the_chain_follows_the_managers_order() -> void:
@@ -51,9 +51,9 @@ func test_the_chain_follows_the_managers_order() -> void:
 			_place(ctx, athlete, ctx.last_pass_target + Vector3(7.0, 0.0, 0.0))
 	_place(ctx, near, ctx.last_pass_target + Vector3(0.3, 0.0, 0.0))
 	strategy.setter_fallback.assign(["standing_setter", "anyone"])
-	check(engine._choose_second_ball(ctx, setup["passer"]).get("player") == near, "the nearest who can set it on their feet")
+	check(RallySetPlanner.choose_second_ball(engine, ctx, setup["passer"]).get("player") == near, "the nearest who can set it on their feet")
 	_place(ctx, near, ctx.last_pass_target + Vector3(6.5, 0.0, 0.0))
-	var desperate: Dictionary = engine._choose_second_ball(ctx, setup["passer"])
+	var desperate: Dictionary = RallySetPlanner.choose_second_ball(engine, ctx, setup["passer"])
 	check(bool(desperate.get("free_ball", false)), "nobody near: it goes over as a free ball")
 
 func test_seeded_play_has_free_balls_over() -> void:

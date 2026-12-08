@@ -48,7 +48,7 @@ Each `Athlete` node (`Scripts/MatchScene/Athlete.gd`) runs a state machine
 
 ## 2. The new planner
 
-`PlayerMovementPlanner` is called once per touch, from `RallyEngine._record_ball_touch`, as
+`PlayerMovementPlanner` is called once per touch, from `RallyRecorder.record_ball_touch`, as
 `advance_phase(ctx, phase, …, end_time)`.
 
 - **Windows:** the window runs from the previous touch's time to `end_time`, which is when *this* touch's ball arrives.

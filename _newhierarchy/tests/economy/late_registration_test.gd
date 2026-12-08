@@ -77,4 +77,4 @@ func test_one_extra_registration_until_march_twenty() -> void:
 	Registrations.register(world, club, athlete, "", day)
 	check(Registrations.limit_problem(world, club, day).contains("allows 1 signing"), "a second isn't")
 	check_eq(Registrations.limit_problem(world, club, GameDate.from_ymd(2027, 2, 10)), "", "the winter window has no limit")
-	check(CareerLoop._limited_window(Economy.league_of(world, club).transfer_windows, GameDate.from_ymd(2027, 2, 28)), "no AI market in it")
+	check(CareerTransfers.limited_window(Economy.league_of(world, club).transfer_windows, GameDate.from_ymd(2027, 2, 28)), "no AI market in it")

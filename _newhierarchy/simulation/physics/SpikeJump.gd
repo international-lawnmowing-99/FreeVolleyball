@@ -12,7 +12,7 @@ extends RefCounted
 ## less how far the hitting hand is ahead of the body at contact. Back-row hitters must
 ## also take off behind the attack line.
 
-const GRAVITY: float = 9.8
+const GRAVITY: float = BallFlight.GRAVITY
 ## Share of the takeoff kinetic energy kept as horizontal speed, by default and at most.
 ## Front-row hitters brake hard to jump high; back-row hitters keep more momentum.
 const FRONT_HORIZONTAL_SHARE: float = 0.15

@@ -2,7 +2,7 @@ extends RefCounted
 
 class_name SetPlayAnalysis
 
-const GRAVITY: float = 9.8
+const GRAVITY: float = BallFlight.GRAVITY
 const MAX_SET_VELOCITY: float = 10.0
 const MIN_BINARY_SEARCH_SPEED: float = 0.1
 const BINARY_SEARCH_STEPS: int = 18

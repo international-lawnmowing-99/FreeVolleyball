@@ -172,7 +172,7 @@ func test_ai_clubs_bid_for_the_human_clubs_players() -> void:
 func test_a_bid_is_accepted_or_rejected() -> void:
 	var closes := GameDate.from_ymd(2026, 9, 30)
 	for _try in range(40):
-		_loop._raise_bids(_club.nation_id, closes)
+		CareerTransfers.raise_bids(_loop, _club.nation_id, closes)
 		if _loop.bids_for(_club.id).size() >= 1:
 			break
 	var bids := _loop.bids_for(_club.id)

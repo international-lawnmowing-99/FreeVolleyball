@@ -72,7 +72,7 @@ func resolve() -> ServeOutcome:
 	outcome.metadata["action"] = "serve"
 	outcome.metadata["serve_type"] = type_name
 	outcome.metadata["serve_aggression"] = aggression_name
-	outcome.metadata["attack_target"] = _serialise_vector3(attack_target)
+	outcome.metadata["attack_target"] = VectorData.to_dict(attack_target)
 	outcome.metadata["serve_target_strategy"] = ctx.serve_target_strategy
 	outcome.metadata["target_receiver_name"] = ctx.serve_target_receiver_name
 	outcome.metadata["target_receiver_reception"] = ctx.serve_target_reception
@@ -96,17 +96,17 @@ func resolve() -> ServeOutcome:
 	)
 	var flight: Dictionary = BallFlight.judge(origin, actual, gravity_scale, ctx.rules.net_height, RECEIVE_CONTACT_HEIGHT)
 
-	outcome.metadata["flight_origin"] = _serialise_vector3(origin)
+	outcome.metadata["flight_origin"] = VectorData.to_dict(origin)
 	outcome.metadata["gravity_scale"] = gravity_scale
-	outcome.metadata["intended_velocity"] = _serialise_vector3(intended)
+	outcome.metadata["intended_velocity"] = VectorData.to_dict(intended)
 	outcome.metadata["error_factor"] = error_factor
 	outcome.metadata["serve_speed_kmh"] = actual.length() * 3.6
 	outcome.metadata["net_clearance"] = float(flight.get("net_clearance", -1.0))
-	outcome.metadata["landing_position"] = _serialise_vector3(flight["landing"])
+	outcome.metadata["landing_position"] = VectorData.to_dict(flight["landing"])
 	outcome.metadata["arrival_speed"] = BallFlight.arrival_speed(actual.length(), Vector2(flight["landing"].x - origin.x, flight["landing"].z - origin.z).length())
-	outcome.metadata["projected_velocity"] = _serialise_vector3(actual)
+	outcome.metadata["projected_velocity"] = VectorData.to_dict(actual)
 	outcome.metadata["projected_topspin"] = gravity_scale
-	outcome.metadata["projected_target_position"] = _serialise_vector3(flight["end"])
+	outcome.metadata["projected_target_position"] = VectorData.to_dict(flight["end"])
 	outcome.metadata["projected_flight_time"] = float(flight["end_time"])
 
 	outcome.metadata["lands_in"] = bool(flight["lands_in"])
@@ -246,10 +246,3 @@ func _serve_aggression_name(serve_aggression: int) -> String:
 			return "moderate"
 		_:
 			return "aggressive"
-
-func _serialise_vector3(value: Vector3) -> Dictionary:
-	return {
-		"x": value.x,
-		"y": value.y,
-		"z": value.z
-	}

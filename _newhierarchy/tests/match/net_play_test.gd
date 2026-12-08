@@ -23,7 +23,7 @@ func test_a_blocker_reaching_over_on_a_tight_set_is_a_fault() -> void:
 	ctx.chosen_blocker = _front(ctx.team_without_ball_match_data)
 	ctx.chosen_set_option = {"attacker": attacker, "contact_position": _world(ctx, Vector3(0.05, 3.2, 1.0))}
 	sim.rally_engine.net_fault_scale = 1000.0
-	check(sim.rally_engine._reaches_beyond_net(ctx, attacker), "forced")
+	check(RallyFaults.reaches_beyond_net(sim.rally_engine, ctx, attacker), "forced")
 	var fault: AttemptOutcome = ctx.event_log.events.back()
 	check_eq([fault.metadata.get("result"), fault.metadata.get("rule")], [AttemptResults.FAULT_BLOCK_BEYOND_NET, "14.6.1"], "recorded")
 	check_eq(fault.actor, ctx.chosen_blocker, "the blocker's fault")
@@ -55,7 +55,7 @@ func test_a_ball_in_the_net_is_played_out_of_it() -> void:
 		ctx.team_touches = touches
 		ctx.last_toucher = attacker
 		var outcome := _into_net(ctx, attacker)
-		check(sim.rally_engine._ball_out_of_net(ctx, attacker, outcome), "saved with %d touch(es) used" % touches)
+		check(RallyRescues.ball_out_of_net(sim.rally_engine, ctx, attacker, outcome), "saved with %d touch(es) used" % touches)
 		check_eq(str(outcome.metadata["result"]), AttemptResults.SPIKE_INTO_NET, "not an attack error")
 		check_false(ctx.is_terminal, "the rally goes on")
 		var last: AttemptOutcome = ctx.event_log.events.back()
@@ -69,7 +69,7 @@ func test_a_ball_in_the_net_is_played_out_of_it() -> void:
 	var ctx := sim._create_rally_context()
 	var attacker := _front(ctx.team_with_ball_match_data)
 	ctx.team_touches = 3
-	check_false(sim.rally_engine._ball_out_of_net(ctx, attacker, _into_net(ctx, attacker)), "no touch left")
+	check_false(RallyRescues.ball_out_of_net(sim.rally_engine, ctx, attacker, _into_net(ctx, attacker)), "no touch left")
 
 func test_a_first_hit_outside_the_antenna_can_be_chased() -> void:
 	var sim := _sim(98)
@@ -80,14 +80,14 @@ func test_a_first_hit_outside_the_antenna_can_be_chased() -> void:
 	var chaser: AthleteData = match_data.court_players[1]
 	var outcome := _wide_pass(ctx, passer)
 	ctx.incoming_flight = sim.rally_engine._flight_from_record(outcome.metadata["origin_world"], outcome, ctx.team_with_ball)
-	check(sim.rally_engine._crossed_outside_antennae(ctx, ctx.incoming_flight), "it crossed outside the antenna")
+	check(RallyFaults.crossed_outside_antennae(ctx, ctx.incoming_flight), "it crossed outside the antenna")
 	for athlete in match_data.court_players:
 		PlayerMovementPlanner.place_at_contact(ctx, athlete, _world(ctx, Vector3(8.5, 0.0, -4.0)))
-	check_false(sim.rally_engine._chase_through_external_space(ctx, outcome), "nobody near: out")
+	check_false(RallyRescues.chase_through_external_space(sim.rally_engine, ctx, outcome), "nobody near: out")
 	PlayerMovementPlanner.place_at_contact(ctx, chaser, _world(ctx, Vector3(1.0, 0.0, 4.8)))
 	ctx.team_touches = 1
 	ctx.last_toucher = passer
-	check(sim.rally_engine._chase_through_external_space(ctx, outcome), "chased round the post")
+	check(RallyRescues.chase_through_external_space(sim.rally_engine, ctx, outcome), "chased round the post")
 	var events := ctx.event_log.events
 	check(bool(events.back().metadata.get("external_space", false)), "played back and over")
 	check_false(ctx.is_terminal, "in play")

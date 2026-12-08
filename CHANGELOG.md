@@ -35,6 +35,7 @@ was done, why, and how it measured at the time.
 | F8 | Gender setting and competition rules | done | 2026-12-02 | `RulesProfile` (net, squad, substitutions, timeouts, match format) chosen by world gender and competition. Open: F8.1. |
 | F8.1 | The rest of `RulesProfile` | partial | 2026-12-05 | Timeouts, technical timeouts and the set interval come from the profile (clock and rest); court dimensions are still fixed. Open: F8.1. |
 | F9 | One source of court geometry | done | 2026-11-30 | `CourtGeometry` with real 9 m halves is the one source of court dimensions; symmetry test. |
+| F10 | Split the longest sim files | done | 2026-12-08 | `RallyEngine` and `CareerLoop` keep the flow and the state; static helper classes hold the rest. `career_fingerprint_probe.gd` checks career refactors. |
 
 ### Phase 1: Match engine
 
@@ -245,7 +246,6 @@ git rm --cached save_test.tres Scenes.zip Scripts.zip _newhierarchy.zip _newhier
 
 **Plan as written.** Add `_newhierarchy/tests/run_all.gd` (a SceneTree script) that finds `*_test.gd`, runs each test, prints pass/fail, always `quit(code)`s, and never hangs on a failed assertion. Use explicit checks instead of `assert`. Fix or update `SystemValidatorSmokeTest` (it fails at line 20). *Done:* `godot --headless -s res://_newhierarchy/tests/run_all.gd` exits 0 or 1.
 
-### F3 · Cut the Console/UI dependency from sim data
 ### F2.1 · Quick test run
 *done · 2026-12-08*
 
@@ -255,6 +255,7 @@ git rm --cached save_test.tres Scenes.zip Scripts.zip _newhierarchy.zip _newhier
 
 **Plan as written.** Make the tests faster, add a quick run, and don't require every test once it exists (the user, 2026-12-08).
 
+### F3 · Cut the Console/UI dependency from sim data
 *done · 2026-11-30*
 
 **Summary.** Sim data no longer touches `Console` or `PlayerChoiceState`; `AthleteGenerator(rng)`; a headless match plays to the end.
@@ -341,6 +342,15 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 *Moved from `AGENTS.md`, 2026-12-08:* the sim uses real dimensions (9 m from net to end line, 9 m wide, attack line at 3 m), all from `CourtGeometry`. Depth values in strategy and role data were doubled from the old 4.5 m half-court, so the layout is unchanged but at real scale; the pass target when the setter passes (3.13 m) was already real-scale and left alone. Local z mirroring was inconsistent; all conversions now go through `CourtGeometry`. The debug scene's 2D minimap panel was laid out for a square court and now maps 18 m onto the same panel, so it draws depth at half the scale of width (R3 retires it). Back-row attack contact was then about 5.5–5.9 m from the net. *Since:* M2c takes contact depth from the spike jump (`docs/spike-contact.md`).
 
 **Plan as written.** The new sim treats a half-court as 4.5 m deep (`RallyEngine.COURT_HALF_LENGTH`, serve-target bounds, server position), but a real half-court is 9 m, and the legacy 3D scene uses real depths. Put court dimensions in one `CourtGeometry` (later part of F8's `RulesProfile`), use real dimensions, and fix the inconsistent local-Z mirroring (see `AGENTS.md`, "Known geometry issues"). Expect rally balance to shift, so do this before M10 calibration.
+
+### F10 · Split the longest sim files
+*done · 2026-12-08*
+
+**Summary.** `RallyEngine` and `CareerLoop` keep the flow and the state; static helper classes hold the rest. `career_fingerprint_probe.gd` checks career refactors.
+
+**Landed.** The same play and the same careers: both fingerprint probes are unchanged, and so is the time a rally takes. `RallyEngine.gd` went from 2,109 to about 990 lines: `RallyRecorder` (touches, snapshots, step text), `RallyFaults` (rule faults), `RallyRescues` (balls that went wrong, free balls) and `RallySetPlanner` (the second ball, the dump). `CareerLoop.gd` went from 1,629 to about 850: `CareerCommands` (one function per command; the club check and the journal entry are in one place), `CareerBoard` (targets, verdicts, the job market) and `CareerTransfers` (windows, bids, the winter market and their news). The new classes are static functions that take the engine or the loop, so saves and the public API are unchanged. `VectorData` replaces 13 copies of the Vector3-to-dictionary helpers, `RallyState.match_data_for()` two copies of that lookup, and gravity is defined only in `BallFlight`. New: `tests/framework/career_fingerprint_probe.gd`, three seasons of a manager who sends every kind of command, is sacked and takes a new job, then a detailed match day. `PlayerMovementPlanner` and `MatchSimulation` are long but each does one job, so they were left.
+
+**Plan as written.** Split the two longest and most often changed sim files along their own seams without changing behaviour (the user, 2026-12-08).
 
 ## Phase 1: Match engine
 

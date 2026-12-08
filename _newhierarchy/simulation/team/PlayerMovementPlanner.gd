@@ -2,7 +2,7 @@ class_name PlayerMovementPlanner
 extends RefCounted
 
 
-const GRAVITY: float = 9.8
+const GRAVITY: float = BallFlight.GRAVITY
 const COURT_HALF_LENGTH: float = CourtGeometry.HALF_LENGTH
 const SERVICE_LINE_BUFFER: float = 0.12
 const NET_BUFFER: float = 0.1
@@ -73,8 +73,8 @@ static func advance_phase(
 		initialise_rally_tracking(ctx)
 
 	var start_time: float = ctx.movement_time
-	_plan_team_phase(ctx, phase, source_team, _match_data_for(ctx, source_team), ctx.court_side_for(source_team), outcome, start_time, end_time, true)
-	_plan_team_phase(ctx, phase, target_team, _match_data_for(ctx, target_team), ctx.court_side_for(target_team), outcome, start_time, end_time, false)
+	_plan_team_phase(ctx, phase, source_team, ctx.match_data_for(source_team), ctx.court_side_for(source_team), outcome, start_time, end_time, true)
+	_plan_team_phase(ctx, phase, target_team, ctx.match_data_for(target_team), ctx.court_side_for(target_team), outcome, start_time, end_time, false)
 	ctx.movement_time = end_time
 
 static func _initialise_team_tracking(ctx: RallyState, team_match_data: TeamMatchData, team_side: float, is_serving_team: bool) -> void:
@@ -312,7 +312,7 @@ static func _plan_receive_phase(
 		# M12 change 4: the passer plays the ball where it met them and recovers into
 		# transition from there, rather than running after the pass.
 		var incoming: Dictionary = outcome.metadata.get("incoming_ball", {})
-		var contact: Vector3 = _vector3_from_metadata(incoming.get("position", {}), state.get("position", Vector3.ZERO))
+		var contact: Vector3 = VectorData.from_dict(incoming.get("position", {}), state.get("position", Vector3.ZERO))
 		state["position"] = Vector3(contact.x, 0.0, contact.z)
 		var recovery: Vector3 = _receive_transition_target(team_match_data, athlete, team_side, ctx.last_pass_target,
 			ctx.chosen_set_option)
@@ -330,7 +330,7 @@ static func _plan_receive_phase(
 		if athlete == ctx.second_ball.get("player"):
 			# Decision 40 with M12 change 1: whoever plays the second ball goes to where the
 			# pass is actually going, not to the planned setting window.
-			var pass_target: Vector3 = _vector3_from_metadata(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
+			var pass_target: Vector3 = VectorData.from_dict(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
 			_apply_ground_plan(state, athlete, Vector3(pass_target.x, 0.0, pass_target.z), "receive", "chase_second_ball",
 				"free_ball_over" if bool(ctx.second_ball.get("free_ball", false)) else "set_the_ball", start_time, end_time)
 			return
@@ -509,12 +509,12 @@ static func _apply_serve_setup_state(state: Dictionary, athlete: AthleteData, te
 			{
 				"label": "serve_start",
 				"timestamp": 0.0,
-				"target_position": _vector3_to_dict(serve_plan["start_position"])
+				"target_position": VectorData.to_dict(serve_plan["start_position"])
 			},
 			{
 				"label": "serve_takeoff",
 				"timestamp": 0.0,
-				"target_position": _vector3_to_dict(serve_plan["takeoff_position"])
+				"target_position": VectorData.to_dict(serve_plan["takeoff_position"])
 			}
 		]
 	else:
@@ -570,12 +570,12 @@ static func _apply_ground_plan(
 			{
 				"label": movement_state,
 				"timestamp": start_time,
-				"target_position": _vector3_to_dict(target_position)
+				"target_position": VectorData.to_dict(target_position)
 			},
 			{
 				"label": "arrival",
 				"timestamp": expected_arrival_time,
-				"target_position": _vector3_to_dict(target_position)
+				"target_position": VectorData.to_dict(target_position)
 			}
 		]
 	else:
@@ -656,27 +656,27 @@ static func _apply_jump_recovery_plan(
 			{
 				"label": "runup_start",
 				"timestamp": start_time,
-				"target_position": _vector3_to_dict(start_position)
+				"target_position": VectorData.to_dict(start_position)
 			},
 			{
 				"label": "takeoff",
 				"timestamp": takeoff_time,
-				"target_position": _vector3_to_dict(takeoff_position)
+				"target_position": VectorData.to_dict(takeoff_position)
 			},
 			{
 				"label": "contact",
 				"timestamp": contact_time,
-				"target_position": _vector3_to_dict(contact_position)
+				"target_position": VectorData.to_dict(contact_position)
 			},
 			{
 				"label": "landing",
 				"timestamp": landing_time,
-				"target_position": _vector3_to_dict(landing_position)
+				"target_position": VectorData.to_dict(landing_position)
 			},
 			{
 				"label": "recovery",
 				"timestamp": recovery_arrival_time,
-				"target_position": _vector3_to_dict(recovery_position)
+				"target_position": VectorData.to_dict(recovery_position)
 			}
 		]
 	else:
@@ -704,7 +704,7 @@ static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team
 	var contact_z: float = clamp(serve_target.z * 0.25, -3.5, 3.5)
 	var contact_position := Vector3(contact_x, 0.0, contact_z)
 	if outcome != null and outcome.metadata.has("flight_origin"):
-		var origin: Vector3 = _vector3_from_metadata(outcome.metadata["flight_origin"], contact_position)
+		var origin: Vector3 = VectorData.from_dict(outcome.metadata["flight_origin"], contact_position)
 		contact_position = Vector3(origin.x, 0.0, origin.z)
 	var approach_direction := (Vector3(-team_side * COURT_HALF_LENGTH, 0.0, serve_target.z) - contact_position).normalized()
 	if approach_direction.length() <= 0.001:
@@ -719,7 +719,7 @@ static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team
 	else:
 		start_position.x = max(start_position.x, service_line_limit + 0.15)
 		takeoff_position.x = max(takeoff_position.x, service_line_limit + 0.02)
-	var recovery_position: Vector3 = _match_data_for(ctx, ctx.serving_team).get_phase_position_for_player(athlete, "block", team_side)
+	var recovery_position: Vector3 = ctx.match_data_for(ctx.serving_team).get_phase_position_for_player(athlete, "block", team_side)
 
 	return {
 		"start_position": start_position,
@@ -875,30 +875,3 @@ static func _duplicate_tracking_snapshot(states: Dictionary) -> Dictionary:
 
 static func _tracking_key(team: TeamData, player_key: String) -> String:
 	return "%s::%s" % [team.team_name if team != null else "UnknownTeam", player_key]
-
-static func _vector3_to_dict(value: Vector3) -> Dictionary:
-	return {
-		"x": value.x,
-		"y": value.y,
-		"z": value.z
-	}
-
-static func _match_data_for(ctx: RallyState, team: TeamData) -> TeamMatchData:
-	if team == ctx.serving_team:
-		return ctx.serving_team_match_data
-	if team == ctx.receiving_team:
-		return ctx.receiving_team_match_data
-	if team == ctx.team_without_ball:
-		return ctx.team_without_ball_match_data
-	if team == ctx.team_with_ball:
-		return ctx.team_with_ball_match_data
-	return null
-
-static func _vector3_from_metadata(serialised: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
-	if typeof(serialised) != TYPE_DICTIONARY:
-		return fallback
-	return Vector3(
-		float(serialised.get("x", fallback.x)),
-		float(serialised.get("y", fallback.y)),
-		float(serialised.get("z", fallback.z))
-	)

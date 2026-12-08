@@ -88,14 +88,14 @@ func test_only_a_front_row_setter_dumps_a_tight_pass() -> void:
 	setter.rotation_position = 2
 	var dumps := 0
 	for _i in range(200):
-		if engine._setter_dumps(ctx, setter, tight):
+		if RallySetPlanner.setter_dumps(engine, ctx, setter, tight):
 			dumps += 1
-		check_false(engine._setter_dumps(ctx, setter, off_net), "never off a pass 2.5 m from the net")
+		check_false(RallySetPlanner.setter_dumps(engine, ctx, setter, off_net), "never off a pass 2.5 m from the net")
 	check(dumps > 0, "a front-row setter with a good dump rating dumps a ball on the net sometimes (%d/200)" % dumps)
 	check(dumps < 200, "but not every time")
 	setter.rotation_position = 1
 	for _i in range(50):
-		check_false(engine._setter_dumps(ctx, setter, tight), "never from the back row")
+		check_false(RallySetPlanner.setter_dumps(engine, ctx, setter, tight), "never from the back row")
 	setter.rotation_position = saved_position
 	var hitter: AthleteData = null
 	for athlete in data.court_players:
@@ -103,7 +103,7 @@ func test_only_a_front_row_setter_dumps_a_tight_pass() -> void:
 			hitter = athlete
 	hitter.rotation_position = 3
 	for _i in range(50):
-		check_false(engine._setter_dumps(ctx, hitter, tight), "only a role that may dump")
+		check_false(RallySetPlanner.setter_dumps(engine, ctx, hitter, tight), "only a role that may dump")
 
 ## Dumps are about 2 % of attacks, so a match can go without one: up to three are played.
 func test_seeded_dumps_are_the_setters_attacks() -> void:

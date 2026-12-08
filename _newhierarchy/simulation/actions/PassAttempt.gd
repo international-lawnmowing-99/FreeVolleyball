@@ -32,7 +32,7 @@ extends Attempt
 ## The record says "receive" for the first contact after a serve and "dig" for every
 ## other first contact, so the box score keeps reception and dig lines apart.
 
-const GRAVITY: float = 9.8
+const GRAVITY: float = BallFlight.GRAVITY
 const PASS_TOPSPIN: float = 1.0
 ## Target tolerance for "perfect": precise on an easy ball, loose on the hardest.
 const PERFECT_DISTANCE: float = 0.25
@@ -198,10 +198,10 @@ func resolve() -> AttemptOutcome:
 	outcome.metadata["miss_distance"] = miss_from_target
 	outcome.metadata["perfect_tolerance"] = float(tolerance["perfect"])
 	outcome.metadata["reception_grade"] = reception_grade_for(result, miss_from_target, float(tolerance["good"]))
-	outcome.metadata["reception_target"] = _serialise_vector3(reception_target)
-	outcome.metadata["projected_target_position"] = _serialise_vector3(reception_target)
+	outcome.metadata["reception_target"] = VectorData.to_dict(reception_target)
+	outcome.metadata["projected_target_position"] = VectorData.to_dict(reception_target)
 	outcome.metadata["ball_max_height"] = ball_max_height
-	outcome.metadata["projected_velocity"] = _serialise_vector3(result_velocity)
+	outcome.metadata["projected_velocity"] = VectorData.to_dict(result_velocity)
 	outcome.metadata["projected_topspin"] = PASS_TOPSPIN
 	outcome.metadata["projected_flight_time"] = _time_till_ball_at_position(ctx.ball_position, result_velocity, reception_target)
 
@@ -375,14 +375,7 @@ func _time_till_ball_at_position(position: Vector3, linear_velocity: Vector3, re
 
 func _serialise_ball_state(position: Vector3, velocity: Vector3, topspin: float) -> Dictionary:
 	return {
-		"position": _serialise_vector3(position),
-		"velocity": _serialise_vector3(velocity),
+		"position": VectorData.to_dict(position),
+		"velocity": VectorData.to_dict(velocity),
 		"topspin": topspin
-	}
-
-func _serialise_vector3(value: Vector3) -> Dictionary:
-	return {
-		"x": value.x,
-		"y": value.y,
-		"z": value.z
 	}

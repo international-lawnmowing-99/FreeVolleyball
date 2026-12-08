@@ -207,12 +207,9 @@ func _write_flight(outcome: AttemptOutcome) -> void:
 		time = Vector2(target.x - origin.x, target.z - origin.z).length() / maxf(horizontal, 0.01)
 		outcome.metadata["rebound_speed"] = velocity.length()
 
-	outcome.metadata["flight_origin"] = _serialise_vector3(origin)
+	outcome.metadata["flight_origin"] = VectorData.to_dict(origin)
 	outcome.metadata["gravity_scale"] = gravity_scale
 	outcome.metadata["projected_topspin"] = gravity_scale
-	outcome.metadata["projected_velocity"] = _serialise_vector3(velocity)
-	outcome.metadata["projected_target_position"] = _serialise_vector3(target)
+	outcome.metadata["projected_velocity"] = VectorData.to_dict(velocity)
+	outcome.metadata["projected_target_position"] = VectorData.to_dict(target)
 	outcome.metadata["projected_flight_time"] = time
-
-func _serialise_vector3(value: Vector3) -> Dictionary:
-	return {"x": value.x, "y": value.y, "z": value.z}

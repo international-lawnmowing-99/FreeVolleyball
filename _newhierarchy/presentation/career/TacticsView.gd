@@ -40,8 +40,8 @@ func _init() -> void:
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 16)
 	add_child(grid)
-	for key in CareerLoop.TACTIC_RANGES:
-		var bounds: Array = CareerLoop.TACTIC_RANGES[key]
+	for key in CareerCommands.TACTIC_RANGES:
+		var bounds: Array = CareerCommands.TACTIC_RANGES[key]
 		grid.add_child(_text(LABELS[key]))
 		var slider := HSlider.new()
 		slider.min_value = float(bounds[0])

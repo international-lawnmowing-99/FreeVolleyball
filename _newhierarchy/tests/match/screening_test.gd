@@ -82,7 +82,7 @@ func test_a_screened_serve_is_a_serve_fault() -> void:
 	outcome.metadata["result"] = AttemptResults.SERVE_IN_PLAY
 	outcome.metadata["projected_velocity"] = velocity
 	outcome.metadata["gravity_scale"] = 1.0
-	sim.rally_engine._check_screening(ctx, outcome)
+	RallyFaults.check_screening(ctx, outcome)
 	check_eq([outcome.metadata["result"], outcome.metadata.get("fault_kind", "")], [AttemptResults.SERVE_FAULT, "screening"],
 		"screened serve faulted")
 	check(outcome.point_winner == ctx.receiving_team, "point to the receivers")

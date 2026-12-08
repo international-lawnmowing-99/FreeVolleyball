@@ -147,7 +147,7 @@ func test_attack_faults_from_the_front_zone() -> void:
 		"contact_position": CourtGeometry.to_world(Vector3(1.0, 3.2, 0.0), side),
 		"horizontal_share": SpikeJump.BACK_HORIZONTAL_SHARE,
 	}
-	check(engine._attack_rule_fault(ctx, back_row), "a back-row hit from the front zone is a fault")
+	check(RallyFaults.attack_rule_fault(engine, ctx, back_row), "a back-row hit from the front zone is a fault")
 	var fault: AttemptOutcome = ctx.event_log.events.back()
 	check_eq([fault.metadata["result"], fault.metadata["rule"]], [AttemptResults.FAULT_BACK_ROW_ATTACK, "13.3.3"], "recorded")
 	check_eq(ctx.point_winner, ctx.team_without_ball, "point to the opponents")
@@ -157,14 +157,14 @@ func test_attack_faults_from_the_front_zone() -> void:
 		"contact_position": CourtGeometry.to_world(Vector3(SpikeJump.ideal_contact_distance(back_row, true), 3.2, 0.0), side),
 		"horizontal_share": SpikeJump.BACK_HORIZONTAL_SHARE,
 	}
-	check_false(engine._attack_rule_fault(ctx, back_row), "a legal back-row attack")
+	check_false(RallyFaults.attack_rule_fault(engine, ctx, back_row), "a legal back-row attack")
 
 	ctx = sim._create_rally_context()
 	ctx.chosen_set_option = {
 		"contact_position": CourtGeometry.to_world(Vector3(1.0, 3.2, 0.0), side),
 		"libero_front_zone_overhand_set": true,
 	}
-	check(engine._attack_rule_fault(ctx, ctx.team_with_ball_match_data.court_players[2]),
+	check(RallyFaults.attack_rule_fault(engine, ctx, ctx.team_with_ball_match_data.court_players[2]),
 		"an attack above the net off a libero's front-zone finger set is a fault")
 	check_eq(ctx.event_log.events.back().metadata["rule"], "19.3.1.4", "rule recorded")
 

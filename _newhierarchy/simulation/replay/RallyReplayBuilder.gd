@@ -91,8 +91,8 @@ static func _build_setup_keyframe(ctx: RallyState) -> Dictionary:
 		"is_keyframe": true,
 		"source": "setup_stub",
 		"ball": {
-			"position": _vector3_to_dict(ball_position),
-			"velocity": _vector3_to_dict(Vector3.ZERO),
+			"position": VectorData.to_dict(ball_position),
+			"velocity": VectorData.to_dict(Vector3.ZERO),
 			"topspin": 0.0
 		},
 		"teams": [serving_context, receiving_context],
@@ -111,8 +111,8 @@ static func _build_touch_keyframe(index: int, touch: Dictionary, context: Dictio
 	var ball_state: Dictionary = context.get("ball_state", {})
 	if ball_state.is_empty():
 		ball_state = {
-			"position": touch.get("position", _vector3_to_dict(Vector3.ZERO)),
-			"velocity": touch.get("velocity", _vector3_to_dict(Vector3.ZERO)),
+			"position": touch.get("position", VectorData.to_dict(Vector3.ZERO)),
+			"velocity": touch.get("velocity", VectorData.to_dict(Vector3.ZERO)),
 			"topspin": touch.get("topspin", 0.0)
 		}
 
@@ -145,8 +145,8 @@ static func _build_terminal_stub_keyframe(ctx: RallyState) -> Dictionary:
 		"is_keyframe": true,
 		"source": "terminal_stub",
 		"ball": {
-			"position": _vector3_to_dict(ctx.ball_position),
-			"velocity": _vector3_to_dict(ctx.ball_velocity),
+			"position": VectorData.to_dict(ctx.ball_position),
+			"velocity": VectorData.to_dict(ctx.ball_velocity),
 			"topspin": ctx.ball_topspin
 		},
 		"teams": [],
@@ -171,13 +171,6 @@ static func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return "Unknown Athlete"
 	return "%s %s" % [athlete.first_name, athlete.last_name]
-
-static func _vector3_to_dict(value: Vector3) -> Dictionary:
-	return {
-		"x": value.x,
-		"y": value.y,
-		"z": value.z
-	}
 
 static func _lerp_vector3_dict(from: Dictionary, to: Dictionary, weight: float) -> Dictionary:
 	return {

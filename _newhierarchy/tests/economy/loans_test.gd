@@ -107,7 +107,7 @@ func test_ai_clubs_ask_to_borrow_and_lend_down() -> void:
 	var closes := GameDate.from_ymd(2026, 9, 30)
 	var loan_requests: Array = []
 	for _try in range(40):
-		_loop._raise_bids(_club.nation_id, closes)
+		CareerTransfers.raise_bids(_loop, _club.nation_id, closes)
 		loan_requests = _loop.bids_for(_club.id).filter(func(b: Dictionary) -> bool: return b.get("kind", "") == "loan")
 		if not loan_requests.is_empty():
 			break
@@ -161,7 +161,7 @@ func test_ai_clubs_offer_their_youngsters() -> void:
 	var closes := GameDate.from_ymd(2026, 9, 30)
 	var loan_offers: Array = []
 	for _try in range(40):
-		_loop._raise_bids(_club.nation_id, closes)
+		CareerTransfers.raise_bids(_loop, _club.nation_id, closes)
 		loan_offers = _loop.bids_for(_club.id).filter(func(b: Dictionary) -> bool: return b.get("kind", "") == "loan_offer")
 		if not loan_offers.is_empty():
 			break

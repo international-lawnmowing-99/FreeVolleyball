@@ -50,7 +50,7 @@ func test_ai_clubs_buy_in_the_winter_window() -> void:
 	var cleared := false
 	for _try in range(10):
 		loop.season.presimulated["x"] = []
-		loop._on_ai_winter_window(italy[0], loop.calendar)
+		CareerTransfers.on_ai_winter_window(loop, italy[0])
 		if not loop.season.presimulated.has("x"):
 			cleared = true
 			break

@@ -54,21 +54,21 @@ func test_touch_fault_rules() -> void:
 	var ctx := RallyState.new()
 	var first := AthleteData.new()
 	var second := AthleteData.new()
-	check_eq(RallyEngine.touch_fault_for(ctx, first), "", "first contact is legal")
+	check_eq(RallyFaults.touch_fault_for(ctx, first), "", "first contact is legal")
 	ctx.team_touches = 1
 	ctx.last_toucher = first
-	check_eq(RallyEngine.touch_fault_for(ctx, first), "double_contact", "same player twice")
-	check_eq(RallyEngine.touch_fault_for(ctx, second), "", "a team-mate may play the second ball")
+	check_eq(RallyFaults.touch_fault_for(ctx, first), "double_contact", "same player twice")
+	check_eq(RallyFaults.touch_fault_for(ctx, second), "", "a team-mate may play the second ball")
 	ctx.team_touches = 3
 	ctx.last_toucher = second
-	check_eq(RallyEngine.touch_fault_for(ctx, first), "four_touches", "fourth contact")
+	check_eq(RallyFaults.touch_fault_for(ctx, first), "four_touches", "fourth contact")
 
 func test_touch_fault_ends_the_rally_for_the_other_team() -> void:
 	var ctx := _dig_context()
 	var engine := RallyEngine.new(_rng(1))
 	var player := AthleteData.new()
 	ctx.team_touches = 3
-	check(engine._touch_fault(ctx, player, "set"), "fourth contact should fault")
+	check(RallyFaults.touch_fault(engine, ctx, player, "set"), "fourth contact should fault")
 	check(ctx.is_terminal, "a fault ends the rally")
 	check_eq(ctx.point_winner, ctx.team_without_ball, "the other team wins the point")
 	var fault: AttemptOutcome = ctx.event_log.events.back()

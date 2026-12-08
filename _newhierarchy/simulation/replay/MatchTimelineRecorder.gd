@@ -115,12 +115,12 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 		event.time = clock + maxf(float(context.get("timestamp", 0.0)) - flight_time, 0.0)
 		event.actor = MatchStatsRecorder.athlete_key(outcome.actor)
 		event.team = _slot_of_name(sim, str(touch.get("team_name", "")))
-		var end := _vector(touch.get("position", {}))
+		var end := VectorData.from_variant(touch.get("position", {}))
 		# Each touch starts where the last one sent the ball; the serve from the hand.
 		if outcome.metadata.has("flight_origin"):
-			origin = _vector(outcome.metadata["flight_origin"])
+			origin = VectorData.from_variant(outcome.metadata["flight_origin"])
 		if flight_time > 0.0 and outcome.metadata.has("projected_velocity"):
-			event.ball = {"origin": origin, "velocity": _vector(touch.get("velocity", {})),
+			event.ball = {"origin": origin, "velocity": VectorData.from_variant(touch.get("velocity", {})),
 				"gravity_scale": float(touch.get("topspin", 1.0)), "duration": flight_time}
 		# The players as they stood at this contact (M12): the snapshot before was taken at
 		# the end of the last flight, which is this touch's contact; the first touch has its
@@ -139,7 +139,7 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 		if not actor_contact.is_empty():
 			for player in event.players:
 				if str(player["athlete"]) == str(actor_contact["athlete"]):
-					player["position"] = _vector(actor_contact["position"])
+					player["position"] = VectorData.from_variant(actor_contact["position"])
 		event.details = _touch_details(outcome)
 		timeline.append(event)
 		origin = end
@@ -252,7 +252,7 @@ static func _players_from_context(context: Dictionary, ball_target: Vector3) -> 
 			continue
 		var slot := str(team_context.get("team_slot", ""))
 		for player in team_context.get("players", []):
-			var position := _vector(player.get("position", {}))
+			var position := VectorData.from_variant(player.get("position", {}))
 			var movement: Dictionary = player.get("internal_state", {}).get("movement", {})
 			var to_ball := ball_target - position
 			players.append({
@@ -299,10 +299,3 @@ static func _slot_of_name(sim: MatchSimulation, team_name: String) -> String:
 	if team_name == sim.team_b.team_name:
 		return "b"
 	return ""
-
-static func _vector(value: Variant) -> Vector3:
-	if value is Vector3:
-		return value
-	if value is Dictionary:
-		return Vector3(float(value.get("x", 0.0)), float(value.get("y", 0.0)), float(value.get("z", 0.0)))
-	return Vector3.ZERO

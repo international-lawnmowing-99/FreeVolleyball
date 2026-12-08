@@ -175,23 +175,10 @@ func _listen() -> void:
 	calendar.on("season_end", _on_season_end)
 	calendar.on("international_competition", _on_international)
 	calendar.on("club_competition", _on_club_competition)
-	calendar.on("contract_reminder", _on_contract_reminder)
-	calendar.on("transfer_window", _on_transfer_window)
-	calendar.on("ai_winter_window", _on_ai_winter_window)
+	calendar.on("contract_reminder", func(event: Dictionary, _calendar_arg: Calendar) -> void: CareerTransfers.on_contract_reminder(self, event))
+	calendar.on("transfer_window", func(event: Dictionary, _calendar_arg: Calendar) -> void: CareerTransfers.on_transfer_window(self, event))
+	calendar.on("ai_winter_window", func(event: Dictionary, _calendar_arg: Calendar) -> void: CareerTransfers.on_ai_winter_window(self, event))
 
-## Tactics a human manager may set from the hub (G4), with their ranges: plain values
-## sent as a command (seam 1), checked here and applied to the manager, then the team.
-const TACTIC_RANGES := {
-	"set_distribution": [0.0, 1.0], "front_court_sets": [0.2, 2.5], "back_court_sets": [0.2, 2.5],
-	"middle_sets": [0.2, 2.5], "outside_sets": [0.2, 2.5], "block_commit": [0.3, 1.7],
-	"dog_shot": [0.0, 1.0],
-	"setter_chase": [0.0, 1.0],
-}
-## `preferred_system` is checked against the manager's systems (ManagerData.has_system).
-const TACTIC_CHOICES := {
-	"libero_style": LiberoPlan.STYLES,
-	"setter_opposite_double_sub": [true, false],
-}
 ## Every command the career accepted, with the day it was given (seam 4: its logical
 ## position), so a career can be audited or replayed.
 var command_journal: Array[Dictionary] = []
@@ -201,8 +188,6 @@ var first_servers: Dictionary = {}
 ## G4: club id -> the system id the club plays in its next match only (the match plan);
 ## the manager's usual system comes back once that match's result is in.
 var match_systems: Dictionary = {}
-## G4: how many systems a manager's playbook holds.
-const PLAYBOOK_SIZE := 20
 ## P2: whether each round of the domestic season is played on worker threads (LiveSeason).
 ## The results are the same either way.
 var parallel_rounds: bool = true
@@ -211,262 +196,12 @@ var parallel_rounds: bool = true
 var honours: Array[Dictionary] = []
 
 ## A command from the hub's screens: {"type": "tactics", "club": id, "values": {…}}.
-## Returns "" when applied, else why not. UI code never changes the world itself.
+## Returns "" when applied, else why not (CareerCommands has the checks). UI code never
+## changes the world itself.
 func submit(command: Dictionary) -> String:
 	# P2: anything the manager does may change a squad, so what was played ahead goes.
 	_join_presimulation(false)
-	match str(command.get("type", "")):
-		"tactics":
-			var club_id := str(command.get("club", ""))
-			if not human_clubs.has(club_id):
-				return "you don't manage that club"
-			var values: Dictionary = command.get("values", {})
-			for key in values:
-				if TACTIC_RANGES.has(key):
-					var bounds: Array = TACTIC_RANGES[key]
-					if not (values[key] is float or values[key] is int) or float(values[key]) < float(bounds[0]) or float(values[key]) > float(bounds[1]):
-						return "%s must be between %s and %s" % [key, bounds[0], bounds[1]]
-				elif TACTIC_CHOICES.has(key):
-					if not (TACTIC_CHOICES[key] as Array).has(values[key]):
-						return "%s can't be %s" % [key, str(values[key])]
-				elif key == "preferred_system":
-					var owner := _manager_for(club_id)
-					if not values[key] is String or owner == null or not owner.has_system(values[key]):
-						return "no system called %s" % str(values[key])
-				else:
-					return "no tactic called %s" % key
-			var manager := _manager_for(club_id)
-			var team := _club_team(club_id)
-			if manager == null or team == null:
-				return "no manager for that club"
-			for key in values:
-				manager.set(key, float(values[key]) if TACTIC_RANGES.has(key) else values[key])
-			_apply_manager(club_id)
-			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-			return ""
-		"lineup":
-			# G5's pre-match: the starting six in system slot order (each plays their slot's role).
-			var club_id := str(command.get("club", ""))
-			if not human_clubs.has(club_id):
-				return "you don't manage that club"
-			var team := _club_team(club_id)
-			var keys: Array = command.get("six", [])
-			if keys.size() != 6:
-				return "a lineup has six players"
-			var six: Array[AthleteData] = []
-			for key in keys:
-				var athlete: AthleteData = null
-				for candidate in team.match_players:
-					if candidate.athlete_id == str(key):
-						athlete = candidate
-				if athlete == null:
-					return "%s is not in the squad" % str(key)
-				if six.has(athlete):
-					return "%s is in the lineup twice" % athlete.last_name
-				if team.unavailable.has(athlete):
-					return "%s can't play yet (registered late)" % athlete.last_name
-				six.append(athlete)
-			team.court_players = six
-			team.bench_players.clear()
-			for athlete in team.match_players:
-				if not six.has(athlete) and not team.unavailable.has(athlete):
-					team.bench_players.append(athlete)
-			team._sync_rotation_positions()
-			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-			return ""
-		"sign", "buy", "renew", "release":
-			# E1/E2: the manager's squad business (Economy has the rules).
-			var club_id := str(command.get("club", ""))
-			if not human_clubs.has(club_id):
-				return "you don't manage that club"
-			var club := _club(club_id)
-			var athlete := find_athlete(str(command.get("athlete", "")))
-			if athlete == null:
-				return "no such player"
-			var wage := float(command.get("wage", 0.0))
-			var seasons := int(command.get("seasons", 2))
-			var problem := ""
-			if str(command["type"]) in ["sign", "buy"]:
-				problem = Economy.window_problem(world, club, current_day())
-				if problem == "":
-					problem = Registrations.limit_problem(world, club, current_day())
-				if problem != "":
-					return problem
-			if str(command["type"]) == "renew" and Loans.on_loan(world, athlete):
-				return "%s is here on loan: his parent club holds his contract" % athlete.last_name
-			var previous := Economy.club_of(world, athlete)
-			var previous_nation := previous.nation_id if previous != null else ""
-			match str(command["type"]):
-				"sign":
-					problem = Economy.sign_free_agent(world, club, athlete, wage, seasons, season_year)
-				"buy":
-					problem = Economy.buy(world, club, athlete, float(command.get("fee", 0.0)), wage, seasons, season_year)
-				"renew":
-					problem = Economy.renew(club, athlete, wage, seasons, season_year)
-				"release":
-					problem = Economy.release(world, club, athlete, season_year)
-			if problem == "":
-				command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-				var what: String = {"sign": "signed", "buy": "bought", "renew": "renewed", "release": "released"}[str(command["type"])]
-				_news("squad", "%s %s %s." % [club.name, what, "%s %s" % [athlete.first_name, athlete.last_name]],
-					{"club": club_id, "athlete": athlete.athlete_id})
-				if str(command["type"]) in ["sign", "buy"]:
-					_late_registration_news(club, athlete, Registrations.register(world, club, athlete, previous_nation, current_day()))
-			return problem
-		"match_plan":
-			# G5's pre-match: who serves first (the starting rotation) and the libero.
-			var club_id := str(command.get("club", ""))
-			if not human_clubs.has(club_id):
-				return "you don't manage that club"
-			var team := _club_team(club_id)
-			var server := str(command.get("server", ""))
-			if server != "" and not team.court_players.any(func(a: AthleteData) -> bool: return a.athlete_id == server):
-				return "the first server must be in the starting six"
-			var libero := str(command.get("libero", ""))
-			if libero != "" and not team.bench_players.any(func(a: AthleteData) -> bool: return a.athlete_id == libero):
-				return "the libero must come from the bench"
-			var system_id := str(command.get("system", ""))
-			var manager := _manager_for(club_id)
-			if system_id != "" and (manager == null or not manager.has_system(system_id)):
-				return "no system called %s" % system_id
-			first_servers[club_id] = server
-			team.team_strategy.libero_choice = libero
-			if command.has("system"):
-				if system_id == "":
-					match_systems.erase(club_id)
-				else:
-					match_systems[club_id] = system_id
-				_apply_manager(club_id)
-			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-			return ""
-		"save_system", "delete_system":
-			# G4: the manager's playbook (systems as plain data, TeamSystem.to_dict()).
-			var club_id := str(command.get("club", ""))
-			if not human_clubs.has(club_id):
-				return "you don't manage that club"
-			var manager := _manager_for(club_id)
-			if manager == null:
-				return "no manager for that club"
-			var problem := _save_system(manager, command) if str(command["type"]) == "save_system" \
-				else _delete_system(manager, club_id, str(command.get("system_id", "")))
-			if problem == "":
-				_apply_manager(club_id)
-				command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-			return problem
-		"scout":
-			# G3: send the scouts to follow a club's matches, or call them back.
-			var club_id := str(command.get("club", ""))
-			if not human_clubs.has(club_id):
-				return "you don't manage that club"
-			var target := str(command.get("target", ""))
-			if _club(target) == null:
-				return "no such club"
-			if human_clubs.has(target):
-				return "you see your own club's matches already"
-			if bool(command.get("on", true)):
-				if scouting.assignments.has(target):
-					return "your scouts already follow %s" % _name(target)
-				if scouting.assignments.size() >= Scouting.SCOUTS:
-					return "your %d scouts are all busy" % Scouting.SCOUTS
-				scouting.assignments.append(target)
-			else:
-				if not scouting.assignments.has(target):
-					return "your scouts don't follow %s" % _name(target)
-				scouting.assignments.erase(target)
-			_sync_scouted_clubs()
-			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-			return ""
-		"ratings_visible":
-			# G3's option: every player's ratings visible, without scouting.
-			if not command.get("on") is bool:
-				return "on is true or false"
-			scouting.ratings_visible = command["on"]
-			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-			return ""
-		"accept_bid", "reject_bid":
-			# E2 (decision 60): the answer to an AI club's bid for one of the manager's players.
-			var bid: Dictionary = {}
-			for pending in pending_bids:
-				if pending["id"] == str(command.get("bid", "")):
-					bid = pending
-			if bid.is_empty() or int(bid["closes"]) < current_day():
-				return "no such bid (it may have lapsed)"
-			if not human_clubs.has(str(bid["club"])):
-				return "you don't manage that club"
-			var athlete := find_athlete(str(bid["athlete"]))
-			var club := _club(str(bid["club"]))
-			if str(command["type"]) == "reject_bid":
-				pending_bids.erase(bid)
-				command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-				return ""
-			if str(bid.get("kind", "")) == "loan_offer":
-				return _accept_loan_offer(bid, club, athlete, command)
-			if athlete == null or not club.team.match_players.has(athlete):
-				pending_bids.erase(bid)
-				return "that player isn't in your squad any more"
-			var problem := Economy.window_problem(world, club, current_day())
-			if problem != "":
-				return problem
-			if str(bid.get("kind", "transfer")) == "loan":
-				return _accept_loan_request(bid, club, athlete, command)
-			var buyer := _club(str(bid["buyer"]))
-			# A full squad releases its weakest player first, as it planned when it bid.
-			if Economy._bid_problem(world, buyer, athlete, float(bid["wage"]), season_year) != "":
-				pending_bids.erase(bid)
-				return "the bid fell through: %s can't sign them now" % buyer.name
-			Economy.make_room(world, buyer, season_year)
-			problem = Economy.buy(world, buyer, athlete, float(bid["fee"]), float(bid["wage"]), 2, season_year)
-			if problem != "":
-				pending_bids.erase(bid)
-				return "the bid fell through: %s" % problem
-			pending_bids = pending_bids.filter(func(b: Dictionary) -> bool: return b["athlete"] != bid["athlete"])
-			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-			_news("squad", "%s sold %s %s to %s for %s." % [club.name, athlete.first_name, athlete.last_name, buyer.name,
-				Economy.money(float(bid["fee"]))], {"club": club.id, "athlete": athlete.athlete_id})
-			return ""
-		"loan_out", "loan_in", "exercise_option":
-			return _loan_command(command)
-		"take_job":
-			var club_id := str(command.get("club", ""))
-			if not job_offers.has(club_id):
-				return "that club hasn't offered you a job"
-			_move_human_to(club_id)
-			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-			return ""
-	return "unknown command"
-
-## Adds a system to the playbook, or replaces the one with its id. A new system gets the
-## next free "custom-<n>" id here, so ids never depend on the client or the clock.
-func _save_system(manager: ManagerData, command: Dictionary) -> String:
-	var data: Variant = command.get("system")
-	var problem := TeamSystem.problem_with(data)
-	if problem != "":
-		return problem
-	var entry := TeamSystem.from_dict(data).to_dict()
-	var existing: Variant = manager.playbook_entry(entry["id"])
-	if existing != null:
-		manager.systems[manager.systems.find(existing)] = entry
-		return ""
-	if manager.systems.size() >= PLAYBOOK_SIZE:
-		return "the playbook holds %d systems" % PLAYBOOK_SIZE
-	var number := 1
-	while manager.playbook_entry("custom-%d" % number) != null:
-		number += 1
-	entry["id"] = "custom-%d" % number
-	manager.systems.append(entry)
-	return ""
-
-## Removes a system from the playbook; a club that was going to play it plays the 5-1.
-func _delete_system(manager: ManagerData, club_id: String, system_id: String) -> String:
-	var entry: Variant = manager.playbook_entry(system_id)
-	if entry == null:
-		return "no system called %s in your playbook" % system_id
-	manager.systems.erase(entry)
-	if manager.preferred_system == system_id:
-		manager.preferred_system = "five_one"
-	if str(match_systems.get(club_id, "")) == system_id:
-		match_systems.erase(club_id)
-	return ""
+	return CareerCommands.submit(self, command)
 
 ## Sets a human club up the way its manager wants, with the match plan's system for the
 ## next match on top (G4).
@@ -731,14 +466,14 @@ func _start_season(year: int) -> void:
 	ClubCircuit.schedule(calendar, year)
 	InternationalCircuit.schedule(calendar, year + 1)
 	# E1: a reminder of the contracts that end with this season, in time to renew them.
-	calendar.schedule(GameDate.from_ymd(year + 1, CONTRACT_REMINDER.x, CONTRACT_REMINDER.y), "contract_reminder",
+	calendar.schedule(GameDate.from_ymd(year + 1, CareerTransfers.CONTRACT_REMINDER.x, CareerTransfers.CONTRACT_REMINDER.y), "contract_reminder",
 		{"year": year}, [], false)
 	calendar.schedule(GameDate.from_ymd(year + 1, SEASON_END.x, SEASON_END.y), "season_end",
 		{"year": year}, [Calendar.FLAG_YOUTH], true)
 	_news("season_start", "The %d/%02d season starts in October." % [year, (year + 1) % 100], {"year": year})
-	_schedule_transfer_windows(year)
-	_schedule_ai_winter_windows(year)
-	_set_expectations(year)
+	CareerTransfers.schedule_transfer_windows(self, year)
+	CareerTransfers.schedule_ai_winter_windows(self, year)
+	CareerBoard.set_expectations(self, year)
 
 ## The season's play Callable: the play policy (human leagues in detail) or the quick model.
 func _play_for(year: int) -> Callable:
@@ -926,11 +661,11 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	# E1/E3: the season's accounts, and contracts that end now (before the athletes' year,
 	# so free agents are there for the squads to refill from).
 	# E2 (decision 61): loans end first, so the players are home for their contracts.
-	_loan_end_news(Loans.end_season(world, year, human_clubs))
+	CareerTransfers.loan_end_news(self, Loans.end_season(world, year, human_clubs))
 	var money_news := Economy.season_end(world, year, _finishes(outcomes), human_clubs, _rng)
-	_board_review(outcomes, year)
+	CareerBoard.board_review(self, outcomes, year)
 	var transfers := Economy.ai_transfers(world, year + 1, human_clubs, _rng)
-	_transfer_news(transfers)
+	CareerTransfers.transfer_news(self, transfers)
 	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs)
 	Economy.ensure_contracts(world, year + 1, _rng)
 	var emergency := Economy.emergency_signings(world, human_clubs, year + 1, _rng)
@@ -942,112 +677,6 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 		for line in money_news.get(club_id, []) + emergency.get(club_id, []):
 			_news("finance", line, {"club": club_id})
 	_start_season(year + 1)
-
-## How many of the summer's AI transfers make the news: the biggest fees, and every one
-## in or out of a club in the human manager's league.
-const TRANSFER_HEADLINES := 5
-
-func _transfer_news(transfers: Array) -> void:
-	var watched := {}
-	for club_id in human_clubs:
-		var club := _club(club_id)
-		var league := Economy.league_of(world, club)
-		if league != null:
-			for other in league.clubs:
-				watched[other.id] = true
-	var lines: PackedStringArray = []
-	for index in range(transfers.size()):
-		var move: Dictionary = transfers[index]
-		var from: ClubData = move["from"]
-		var to: ClubData = move["to"]
-		if index < TRANSFER_HEADLINES or watched.has(from.id) or watched.has(to.id):
-			var athlete: AthleteData = move["athlete"]
-			lines.append("%s %s to %s from %s (%s)" % [athlete.first_name, athlete.last_name, to.name, from.name,
-				Economy.money(float(move["fee"]))])
-	if not lines.is_empty():
-		_news("transfers", "The summer's transfers (%d in all): %s." % [transfers.size(), "; ".join(lines)], {})
-
-## club id -> [tier, rank, league size] from a finished season's league tables (E3's prize
-## money).
-## The day (month, day) of the season's contract reminder.
-const CONTRACT_REMINDER := Vector2i(2, 1)
-
-## E2: news (and a stop) when each human club's transfer window opens and a week before it
-## closes, for the season starting on 1 July `year`.
-func _schedule_transfer_windows(year: int) -> void:
-	var nations := {}
-	for club_id in human_clubs:
-		var league := Economy.league_of(world, _club(club_id))
-		if league != null:
-			nations[league.nation_id] = league.transfer_windows
-	for nation_id in nations:
-		for window in TransferWindows.in_season(nations[nation_id], year):
-			var data := {"nation": nation_id, "name": window["name"], "closes": window["closes"]}
-			data["phase"] = "open"
-			if int(window["opens"]) > calendar.today:
-				calendar.schedule(window["opens"], "transfer_window", data, [], true)
-			elif int(window["closes"]) >= calendar.today:
-				_on_transfer_window({"data": data}, calendar)
-			var reminder := int(window["closes"]) - TransferWindows.CLOSING_REMINDER_DAYS
-			if reminder > int(window["opens"]) and reminder >= calendar.today:
-				data["phase"] = "closing"
-				calendar.schedule(reminder, "transfer_window", data, [], true)
-
-func _on_transfer_window(event: Dictionary, _calendar: Calendar) -> void:
-	var data: Dictionary = event["data"]
-	if not human_clubs.any(func(club_id: String) -> bool: return _club(club_id).nation_id == str(data["nation"])):
-		return
-	var closes := GameDate.describe(int(data["closes"]))
-	var text: String = "The %s is open until %s: sign players in the Transfers tab." % [data["name"], closes] if data["phase"] == "open" \
-		else "The %s closes in %d days, on %s." % [data["name"], TransferWindows.CLOSING_REMINDER_DAYS, closes]
-	_news("transfer_window", text, data.duplicate())
-	_raise_bids(str(data["nation"]), int(data["closes"]))
-
-## E2 (decision 60): AI clubs bid for the players of the human clubs in `nation_id` whose
-## window is open until `closes`; each bid is news and waits for accept_bid or reject_bid.
-func _raise_bids(nation_id: String, closes: int) -> void:
-	for club_id in human_clubs:
-		var club := _club(club_id)
-		if club == null or club.nation_id != nation_id:
-			continue
-		for bid in Economy.ai_bids(world, club, season_year, human_clubs, _rng):
-			var athlete := find_athlete(str(bid["athlete"]))
-			if pending_bids.any(func(b: Dictionary) -> bool: return b["athlete"] == bid["athlete"] and b["buyer"] == bid["buyer"]):
-				continue
-			var entry := bid.duplicate()
-			entry["id"] = "bid-%d" % _next_bid
-			_next_bid += 1
-			entry["club"] = club_id
-			entry["closes"] = closes
-			pending_bids.append(entry)
-			_news("bid", "%s bid %s for %s %s (wage %s). Accept or reject it in the Transfers tab before %s." % [
-				_name(str(bid["buyer"])), Economy.money(float(bid["fee"])), athlete.first_name, athlete.last_name,
-				Economy.money(float(bid["wage"])), GameDate.describe(closes)], entry.duplicate())
-		# E2: and AI clubs offer the club their spare youngsters on loan.
-		for offer in Loans.ai_offers(world, club, season_year, human_clubs, _rng):
-			if pending_bids.any(func(b: Dictionary) -> bool: return b["athlete"] == offer["athlete"] and b["club"] == club_id):
-				continue
-			var athlete := find_athlete(str(offer["athlete"]))
-			var entry := {"id": "bid-%d" % _next_bid, "kind": "loan_offer", "buyer": offer["lender"], "athlete": offer["athlete"],
-				"fee": offer["fee"], "option": offer["option"], "wage": athlete.wage, "club": club_id, "closes": closes}
-			_next_bid += 1
-			pending_bids.append(entry)
-			_news("bid", "%s offer you %s %s (aged %d, overall %.0f) on loan for the season, for a fee of %s%s (you pay the wage, %s). Accept or reject it in the Transfers tab before %s." % [
-				_name(str(offer["lender"])), athlete.first_name, athlete.last_name, athlete.age_on(current_day()),
-				athlete.overall(), Economy.money(float(offer["fee"])), Loans.option_text(float(offer["option"])),
-				Economy.money(athlete.wage), GameDate.describe(closes)], entry.duplicate())
-		# E2 (decision 61): and lower clubs ask to borrow its youngsters.
-		for request in Loans.ai_requests(world, club, season_year, human_clubs, _rng):
-			if pending_bids.any(func(b: Dictionary) -> bool: return b["athlete"] == request["athlete"] and b["buyer"] == request["borrower"]):
-				continue
-			var athlete := find_athlete(str(request["athlete"]))
-			var entry := {"id": "bid-%d" % _next_bid, "kind": "loan", "buyer": request["borrower"], "athlete": request["athlete"],
-				"fee": request["fee"], "option": request["option"], "wage": athlete.wage, "club": club_id, "closes": closes}
-			_next_bid += 1
-			pending_bids.append(entry)
-			_news("bid", "%s ask to borrow %s %s for the season, for a fee of %s%s. Accept or reject it in the Transfers tab before %s." % [
-				_name(str(request["borrower"])), athlete.first_name, athlete.last_name, Economy.money(float(request["fee"])),
-				Loans.option_text(float(request["option"])), GameDate.describe(closes)], entry.duplicate())
 
 ## The bids waiting for an answer for `club_id`'s players, lapsed ones left out.
 func bids_for(club_id: String) -> Array[Dictionary]:
@@ -1063,15 +692,8 @@ func transfer_window_text(club_id: String) -> String:
 	var league := Economy.league_of(world, _club(club_id))
 	return TransferWindows.describe(league.transfer_windows, current_day()) if league != null else ""
 
-func _on_contract_reminder(event: Dictionary, _calendar: Calendar) -> void:
-	var year := int(event["data"]["year"])
-	for club_id in human_clubs:
-		var ending: Array = _club(club_id).team.match_players.filter(func(a: AthleteData) -> bool: return a.contract_until <= year)
-		if ending.is_empty():
-			continue
-		_news("contracts", "Contracts ending this season: %s. Renew them in the Squad tab before 30 June, or they leave." % ", ".join(
-			ending.map(func(a: AthleteData) -> String: return "%s %s" % [a.first_name, a.last_name])), {"club": club_id})
-
+## club id -> [tier, rank, league size] from a finished season's league tables (E3's prize
+## money).
 func _finishes(outcomes: Dictionary) -> Dictionary:
 	var finishes := {}
 	var tiers := {}
@@ -1104,315 +726,12 @@ func _nation_of(club_id: String) -> String:
 			return club.nation_id
 	return ""
 
-# --- E6: the board and the job market ---------------------------------------------------
-
-## How far above their own reputation a club may be and still offer a manager a job.
-const OFFER_REACH := 0.1
-## Offers a manager gets: after a sacking (at least this many), and unasked after a season.
-const OFFERS_AFTER_SACKING := 3
-const OFFERS_UNASKED := 2
-
 ## The human manager, or null.
 func human_manager() -> ManagerData:
 	for manager in world.managers:
 		if manager.id == human_manager_id:
 			return manager
 	return null
-
-## Every club's target for the season, from its squad's strength in its league.
-func _set_expectations(year: int) -> void:
-	expectations.clear()
-	for nation_id in world.leagues_by_nation:
-		var leagues: Array = world.leagues_by_nation[nation_id]
-		for league in leagues:
-			var below := 0
-			for other in leagues:
-				if other.tier == league.tier + 1:
-					below = other.promotion_places
-			expectations.merge(Board.expectations_for(league, below))
-	for club in world.clubs:
-		if not board_confidence.has(club.id):
-			board_confidence[club.id] = Board.START_CONFIDENCE
-	for club_id in human_clubs:
-		var expectation: Dictionary = expectations.get(club_id, {})
-		if not expectation.is_empty():
-			_news("board", "The board's target for %d/%02d: %s (they rank your squad %s of %d). Their confidence in you is %d %%." % [
-				year, (year + 1) % 100, expectation["text"], Board.ordinal(_strength_rank(club_id)), int(expectation["size"]),
-				roundi(float(board_confidence.get(club_id, Board.START_CONFIDENCE)) * 100.0)], {"club": club_id})
-
-## Where the board ranks the club's squad in its league (1 = strongest).
-func _strength_rank(club_id: String) -> int:
-	var club := _club(club_id)
-	var expectation: Dictionary = expectations.get(club_id, {})
-	var rank := 1
-	for league in world.leagues:
-		if league.id == str(expectation.get("league", "")):
-			for other in league.clubs:
-				if Board.strength(other.team) > Board.strength(club.team):
-					rank += 1
-	return rank
-
-## The season's verdicts: every board judges its manager, AI managers who run out of
-## confidence are replaced, the human may be sacked, and clubs with a new vacancy may make
-## the human an offer.
-func _board_review(outcomes: Dictionary, year: int) -> void:
-	var finishes := _finishes(outcomes)
-	var moved := {}
-	var champions := {}
-	for nation_id in outcomes:
-		for club_id in outcomes[nation_id]["promoted"]:
-			moved[club_id] = "promoted"
-		for club_id in outcomes[nation_id]["relegated"]:
-			moved[club_id] = "relegated"
-		for league_outcome in outcomes[nation_id]["leagues"]:
-			champions[str(league_outcome.get("champion", ""))] = true
-	var vacancies: Array = []
-	var day := current_day()
-	var sacked_human := ""
-	for club in world.clubs:
-		var expectation: Dictionary = expectations.get(club.id, {})
-		if expectation.is_empty() or not finishes.has(club.id):
-			continue
-		var verdict := Board.judge(float(board_confidence.get(club.id, Board.START_CONFIDENCE)), expectation,
-			finishes[club.id], str(moved.get(club.id, "")), club.balance)
-		board_confidence[club.id] = verdict["confidence"]
-		var manager := _manager_for(club.id)
-		if manager != null:
-			manager.reputation = Board.reputation_after(manager.reputation, expectation, finishes[club.id],
-				str(moved.get(club.id, "")), champions.has(club.id))
-		if human_clubs.has(club.id):
-			_news("board", "%s %s" % [club.name, verdict["text"]], {"club": club.id})
-			if verdict["sacked"]:
-				sacked_human = club.id
-		elif verdict["sacked"]:
-			_hire_ai_manager(club, year, day)
-			vacancies.append(club.id)
-	var manager := human_manager()
-	if manager == null:
-		return
-	if sacked_human != "":
-		var club := _club(sacked_human)
-		manager.leave_job("club", day)
-		_hire_ai_manager(club, year, day)
-		club.team.is_human = false
-		human_clubs.erase(sacked_human)
-		_sync_scouted_clubs()
-		first_servers.erase(sacked_human)
-		job_offers = Board.offers_for(world, vacancies, manager.reputation, 0.0, OFFERS_AFTER_SACKING, sacked_human)
-		if job_offers.size() < OFFERS_AFTER_SACKING:
-			# Clubs further down will always take a manager on: the strongest of those
-			# below the manager's reputation, from their own nation first.
-			for extra in _clubs_that_would_hire(manager, sacked_human):
-				if job_offers.size() >= OFFERS_AFTER_SACKING:
-					break
-				if not job_offers.has(extra):
-					job_offers.append(extra)
-		job_offers_required = not job_offers.is_empty()
-		_news("sacked", "%s have sacked you. Choose your next club from the offers on the Home tab: %s." % [club.name,
-			", ".join(job_offers.map(func(id: String) -> String: return _name(id)))], {"club": sacked_human})
-	else:
-		var current := _club(str(human_clubs[0])) if not human_clubs.is_empty() else null
-		job_offers = Board.offers_for(world, vacancies, manager.reputation, OFFER_REACH, OFFERS_UNASKED,
-			current.id if current != null else "").filter(func(id: String) -> bool:
-				return current == null or _club(id).reputation > current.reputation)
-		job_offers_required = false
-		if not job_offers.is_empty():
-			_news("offers", "Job offers: %s want you as their manager (Home tab). Ignore them to stay." % ", ".join(
-				job_offers.map(func(id: String) -> String: return _name(id))), {})
-
-## Clubs below the manager's reputation (not `excluding`), the manager's own nation first,
-## then the strongest: they would sack their manager to hire this one.
-func _clubs_that_would_hire(manager: ManagerData, excluding: String) -> Array:
-	var candidates: Array = world.clubs.filter(func(club: ClubData) -> bool:
-		return club.id != excluding and club.reputation <= manager.reputation)
-	if candidates.is_empty():
-		candidates = world.clubs.filter(func(club: ClubData) -> bool: return club.id != excluding)
-	var home := _nation_of(excluding)
-	candidates.sort_custom(func(a: ClubData, b: ClubData) -> bool:
-		if (a.nation_id == home) != (b.nation_id == home):
-			return a.nation_id == home
-		return a.reputation > b.reputation if a.reputation != b.reputation else a.id < b.id)
-	return candidates.map(func(club: ClubData) -> String: return club.id)
-
-## A new AI manager for `club` (the old one, if any, leaves), set up for the squad.
-func _hire_ai_manager(club: ClubData, year: int, day: int) -> ManagerData:
-	var old := _manager_for(club.id)
-	if old != null and not old.is_human:
-		old.leave_job("club", day)
-	var wanted := clampf(club.reputation * 0.8 + 0.1, 0.0, 1.0)
-	var manager := _unemployed_manager_for(club, wanted, day)
-	if manager == null:
-		manager = ManagerData.generate("M-%s-%d" % [club.id, year], club.nation_id, hash([career_seed, "manager", club.id, year]))
-		manager.reputation = wanted
-		world.managers.append(manager)
-	manager.take_job(club.id, "club", day)
-	world.manager_of[club.id] = manager.id
-	manager.apply_to(club.team)
-	board_confidence[club.id] = Board.START_CONFIDENCE
-	return manager
-
-## E6: an AI manager out of work whom the club would hire: no job at all, never at this
-## club before, and with a reputation within REHIRE_BAND of what the club looks for (not
-## more than that above it), the best reputation first, ties by id. Null if nobody fits.
-## Managers sacked this day stay out for now (they are only just available).
-func _unemployed_manager_for(club: ClubData, wanted: float, day: int) -> ManagerData:
-	var best: ManagerData = null
-	for manager in world.managers:
-		if manager.is_human or manager.current_team("club") != "" or manager.current_team("national") != "":
-			continue
-		if absf(manager.reputation - wanted) > REHIRE_BAND or manager.history.is_empty():
-			continue
-		var fits := true
-		for job in manager.history:
-			if str(job["team"]) == club.id or int(job["to_day"]) >= day:
-				fits = false
-		if not fits:
-			continue
-		if best == null or manager.reputation > best.reputation or (manager.reputation == best.reputation and manager.id < best.id):
-			best = manager
-	return best
-
-## How far an out-of-work manager's reputation may be from what a club looks for (E6).
-const REHIRE_BAND := 0.1
-
-## The human manager takes the job at `club_id` (E6): their old club, if any, hires an AI
-## manager; the new club's manager leaves; the season's matches follow the manager.
-func _move_human_to(club_id: String) -> void:
-	var manager := human_manager()
-	var day := current_day()
-	for old_id in human_clubs.duplicate():
-		var old := _club(old_id)
-		manager.leave_job("club", day)
-		_hire_ai_manager(old, season_year, day)
-		old.team.is_human = false
-		first_servers.erase(old_id)
-		match_systems.erase(old_id)
-	var club := _club(club_id)
-	var previous := _manager_for(club_id)
-	if previous != null:
-		previous.leave_job("club", day)
-	manager.take_job(club_id, "club", day)
-	world.manager_of[club_id] = manager.id
-	manager.apply_to(club.team)
-	club.team.is_human = true
-	human_clubs = [club_id]
-	scouting.assignments.erase(club_id)
-	_sync_scouted_clubs()
-	board_confidence[club_id] = Board.START_CONFIDENCE
-	job_offers.clear()
-	job_offers_required = false
-	if season != null:
-		season.set_human_clubs(human_clubs)
-		season.play = _play_for(season_year)
-	var expectation: Dictionary = expectations.get(club_id, {})
-	_news("new_job", "You are the new manager of %s.%s" % [club.name, "" if expectation.is_empty() else
-		" The board's target: %s." % expectation["text"]], {"club": club_id})
-
-## E2 (decision 61): accepting an AI club's request to borrow one of the manager's players.
-func _accept_loan_request(request: Dictionary, club: ClubData, athlete: AthleteData, command: Dictionary) -> String:
-	var problem := Economy.window_problem(world, club, current_day())
-	if problem != "":
-		return problem
-	var borrower := _club(str(request["buyer"]))
-	problem = Loans.borrow_problem(world, borrower, athlete, float(request["fee"]), season_year, true)
-	if problem == "" and club.team.match_players.size() <= Economy.MIN_SQUAD:
-		problem = "you'd have fewer than %d players" % (Economy.MIN_SQUAD)
-	if problem != "":
-		pending_bids.erase(request)
-		return "the loan fell through: %s" % problem
-	Loans.start(world, club, borrower, athlete, float(request["fee"]), float(request["option"]), season_year, true)
-	pending_bids = pending_bids.filter(func(b: Dictionary) -> bool: return b["athlete"] != request["athlete"])
-	command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-	_news("squad", "%s loaned %s %s to %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
-		borrower.name, Economy.money(float(request["fee"])), Loans.option_text(float(request["option"]))],
-		{"club": club.id, "athlete": athlete.athlete_id})
-	return ""
-
-## E2 (decision 61): the manager's own loans. "loan_out" {club, athlete, fee, option, borrower
-## (optional: the most reputable interested club otherwise)}; "loan_in" {club, athlete, fee,
-## option}; "exercise_option" {club, athlete}. Fees and options are money; option 0 is none.
-func _loan_command(command: Dictionary) -> String:
-	var club_id := str(command.get("club", ""))
-	if not human_clubs.has(club_id):
-		return "you don't manage that club"
-	var club := _club(club_id)
-	var athlete := find_athlete(str(command.get("athlete", "")))
-	if athlete == null:
-		return "no such player"
-	var kind := str(command["type"])
-	var fee := float(command.get("fee", 0.0))
-	var option := maxf(float(command.get("option", 0.0)), 0.0)
-	var text := ""
-	if kind == "exercise_option":
-		var loan := Loans.loan_of(world, athlete.athlete_id)
-		if loan.is_empty() or loan["borrower"] != club_id:
-			return "%s isn't here on loan" % athlete.last_name
-		var problem := Loans.exercise(world, athlete.athlete_id, season_year)
-		if problem != "":
-			return problem
-		text = "%s took up the option and bought %s %s from %s for %s." % [club.name, athlete.first_name, athlete.last_name,
-			_name(str(loan["parent"])), Economy.money(float(loan["option"]))]
-	else:
-		if Loans.on_loan(world, athlete):
-			return "%s is already on loan" % athlete.last_name
-		var problem := Economy.window_problem(world, club, current_day())
-		if problem != "":
-			return problem
-		if kind == "loan_out":
-			if not club.team.match_players.has(athlete):
-				return "not in your squad"
-			if club.team.match_players.size() <= Economy.MIN_SQUAD:
-				return "you'd have fewer than %d players" % Economy.MIN_SQUAD
-			var keen := Loans.interested(world, club, athlete, fee, option, season_year, human_clubs)
-			var borrower: ClubData = null
-			for candidate in keen:
-				if candidate.id == str(command.get("borrower", candidate.id)):
-					borrower = candidate
-					break
-			if borrower == null:
-				return "no club will take %s on loan for a fee of %s%s" % [athlete.last_name, Economy.money(fee),
-					"" if option > 0.0 else " (an option to buy might tempt one)"]
-			Loans.start(world, club, borrower, athlete, fee, option, season_year, true)
-			text = "%s loaned %s %s to %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
-				borrower.name, Economy.money(fee), Loans.option_text(option)]
-		else:
-			var parent := Economy.club_of(world, athlete)
-			if parent == null:
-				return "%s has no club: sign them as a free agent" % athlete.last_name
-			if parent == club:
-				return "already in the squad"
-			if human_clubs.has(parent.id):
-				return "that club is managed by a person"
-			problem = Registrations.limit_problem(world, club, current_day())
-			if problem != "":
-				return problem
-			problem = Loans.lend_problem(world, parent, athlete, fee, option, season_year)
-			if problem == "":
-				problem = Loans.borrow_problem(world, club, athlete, fee, season_year)
-			if problem != "":
-				return problem
-			Loans.start(world, parent, club, athlete, fee, option, season_year)
-			text = "%s borrowed %s %s from %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
-				parent.name, Economy.money(fee), Loans.option_text(option)]
-			_late_registration_news(club, athlete, Registrations.register(world, club, athlete, parent.nation_id, current_day()))
-	command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-	_news("squad", text, {"club": club_id, "athlete": athlete.athlete_id})
-	return ""
-
-## News of the loans that ended at the season's end, for the human clubs.
-func _loan_end_news(ended: Dictionary) -> void:
-	for what in ["bought", "returned"]:
-		for loan in ended[what]:
-			for side in ["parent", "borrower"]:
-				var club_id := str(loan[side])
-				if not human_clubs.has(club_id):
-					continue
-				var athlete := find_athlete(str(loan["athlete"]))
-				var athlete_name := "%s %s" % [athlete.first_name, athlete.last_name] if athlete != null else str(loan["athlete"])
-				var line := "%s took up the option to buy %s from %s for %s." % [_name(str(loan["borrower"])), athlete_name,
-					_name(str(loan["parent"])), Economy.money(float(loan["option"]))] if what == "bought" \
-					else "%s's loan at %s is over: back to %s." % [athlete_name, _name(str(loan["borrower"])), _name(str(loan["parent"]))]
-				_news("squad", line, {"club": club_id, "athlete": str(loan["athlete"])})
 
 # --- P2 (decision 63): playing ahead while the manager reads ------------------------------
 
@@ -1532,98 +851,3 @@ func _call_up_news(entry: Dictionary, circuit: InternationalCircuit) -> void:
 func _nation_name(nation_id: String) -> String:
 	var nation := world.nations.get_nation(nation_id) if world.nations != null else null
 	return nation.name if nation != null else nation_id
-
-## E2: accepting an AI club's offer of one of its players on loan. A full squad stays full
-## (the manager makes room first; the offer waits until it lapses).
-func _accept_loan_offer(offer: Dictionary, club: ClubData, athlete: AthleteData, command: Dictionary) -> String:
-	var lender := _club(str(offer["buyer"]))
-	if athlete == null or lender == null or not lender.team.match_players.has(athlete) or Loans.on_loan(world, athlete):
-		pending_bids.erase(offer)
-		return "the offer fell through: the player is no longer available"
-	var problem := Economy.window_problem(world, club, current_day())
-	if problem == "":
-		problem = Registrations.limit_problem(world, club, current_day())
-	if problem == "":
-		problem = Loans.borrow_problem(world, club, athlete, float(offer["fee"]), season_year)
-	if problem != "":
-		return problem
-	Loans.start(world, lender, club, athlete, float(offer["fee"]), float(offer["option"]), season_year)
-	_late_registration_news(club, athlete, Registrations.register(world, club, athlete, lender.nation_id, current_day()))
-	pending_bids.erase(offer)
-	command_journal.append({"day": current_day(), "command": command.duplicate(true)})
-	_news("squad", "%s borrowed %s %s from %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
-		lender.name, Economy.money(float(offer["fee"])), Loans.option_text(float(offer["option"]))],
-		{"club": club.id, "athlete": athlete.athlete_id})
-	return ""
-
-# --- E2: AI clubs in the winter windows ---------------------------------------------------
-
-## The first day of the year from which a window counts as a winter one (not the summer's).
-const WINTER_FROM := Vector2i(11, 1)
-## How much less often an AI club buys in a winter window than in the summer (a first guess).
-const WINTER_ACTIVITY := 0.35
-
-## E2: AI clubs buy in their league's winter windows too: an event on each day a winter window
-## opens somewhere, for the season starting on 1 July `year`.
-func _schedule_ai_winter_windows(year: int) -> void:
-	var by_day := {}
-	var winter_from := GameDate.from_ymd(year, WINTER_FROM.x, WINTER_FROM.y)
-	for nation_id in world.leagues_by_nation:
-		var leagues: Array = world.leagues_by_nation[nation_id]
-		if leagues.is_empty():
-			continue
-		for window in TransferWindows.in_season((leagues[0] as LeagueData).transfer_windows, year):
-			var opens := int(window["opens"])
-			if opens < winter_from or opens < calendar.today or _limited_window((leagues[0] as LeagueData).transfer_windows, opens):
-				continue
-			if not by_day.has(opens):
-				by_day[opens] = []
-			if not (by_day[opens] as Array).has(nation_id):
-				(by_day[opens] as Array).append(nation_id)
-	var days: Array = by_day.keys()
-	days.sort()
-	for day in days:
-		var nations: Array = by_day[day]
-		nations.sort()
-		calendar.schedule(day, "ai_winter_window", {"nations": nations, "year": year}, [], false)
-
-## A winter window opens for some leagues: their AI clubs may buy from clubs whose own window
-## is open that day, less often than in the summer. The squads change, so anything played
-## ahead is thrown away (P2).
-func _on_ai_winter_window(event: Dictionary, _calendar: Calendar) -> void:
-	var data: Dictionary = event["data"]
-	var buyers := {}
-	for nation_id in data["nations"]:
-		buyers[nation_id] = true
-	var open := {}
-	for nation_id in world.leagues_by_nation:
-		var leagues: Array = world.leagues_by_nation[nation_id]
-		if not leagues.is_empty() and not TransferWindows.open_on((leagues[0] as LeagueData).transfer_windows, calendar.today).is_empty():
-			open[nation_id] = true
-	var moves := Economy.ai_transfers(world, int(data["year"]), human_clubs, _rng, buyers, open, WINTER_ACTIVITY)
-	if moves.is_empty():
-		return
-	if season != null:
-		season.presimulated.clear()
-	var home_nations := {}
-	for club_id in human_clubs:
-		home_nations[_club(club_id).nation_id] = true
-	var local: Array = moves.filter(func(move: Dictionary) -> bool:
-		return home_nations.has((move["to"] as ClubData).nation_id) or home_nations.has((move["from"] as ClubData).nation_id))
-	for move in local.slice(0, 5):
-		var athlete: AthleteData = move["athlete"]
-		_news("transfers", "%s sign %s %s from %s (%s)." % [(move["to"] as ClubData).name, athlete.first_name, athlete.last_name,
-			(move["from"] as ClubData).name, Economy.money(float(move["fee"]))], {})
-	if local.size() > 5:
-		_news("transfers", "%d more winter transfers in your league." % (local.size() - 5), {})
-
-## E2: a player registered late plays only from a later round (Registrations.gd).
-func _late_registration_news(club: ClubData, athlete: AthleteData, from_round: int) -> void:
-	if from_round > 0:
-		_news("squad", "%s %s was registered after the window's first period: he plays from round %d of the league." % [
-			athlete.first_name, athlete.last_name, from_round], {"club": club.id, "athlete": athlete.athlete_id})
-
-## Whether the window opening on `day` limits signings (Italy's extra registration): the AI
-## market doesn't run in those.
-static func _limited_window(windows: Array, day: int) -> bool:
-	return TransferWindows.open_on(windows, day).has("max_signings")

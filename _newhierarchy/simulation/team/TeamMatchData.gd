@@ -378,8 +378,8 @@ func _serialise_player_context(
 				"y": court_position.y,
 				"z": court_position.z
 			},
-			"goal_position": _vector3_to_dict(movement_state.get("goal_position", court_position)),
-			"start_position": _vector3_to_dict(movement_state.get("start_position", court_position)),
+			"goal_position": VectorData.to_dict(movement_state.get("goal_position", court_position)),
+			"start_position": VectorData.to_dict(movement_state.get("start_position", court_position)),
 			"phase": str(movement_state.get("phase", phase)),
 			"state": str(movement_state.get("movement_state", "")),
 			"intent": str(movement_state.get("movement_intent", "")),
@@ -528,10 +528,3 @@ func _role_name(athlete: AthleteData) -> String:
 	if RoleResolver.slot_for(self, athlete) < 0:
 		return "unknown"
 	return RoleResolver.role_of(self, athlete).display_name
-
-func _vector3_to_dict(value: Vector3) -> Dictionary:
-	return {
-		"x": value.x,
-		"y": value.y,
-		"z": value.z
-	}

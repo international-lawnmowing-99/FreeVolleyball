@@ -1,7 +1,7 @@
 extends Attempt
 class_name SetAttempt
 
-const GRAVITY: float = 9.8
+const GRAVITY: float = BallFlight.GRAVITY
 const SET_TOPSPIN: float = 0.35
 const MAX_SET_SPEED: float = 10.0
 ## Hitter's read of a bad set (choose_contact).
@@ -102,9 +102,9 @@ func resolve() -> SetOutcome:
 		outcome.metadata["contact_adjustment"] = contact["adjustment"]
 		outcome.metadata["hitter_late_by"] = float(contact.get("late_by", 0.0))
 
-	outcome.metadata["projected_velocity"] = _serialise_vector3(projected_velocity)
+	outcome.metadata["projected_velocity"] = VectorData.to_dict(projected_velocity)
 	outcome.metadata["projected_topspin"] = SET_TOPSPIN
-	outcome.metadata["projected_target_position"] = _serialise_vector3(actual_target)
+	outcome.metadata["projected_target_position"] = VectorData.to_dict(actual_target)
 	outcome.metadata["projected_flight_time"] = _time_till_ball_at_position(set_origin, projected_velocity, actual_target)
 	outcome.metadata["set_quality"] = set_quality
 	outcome.metadata["result"] = _result_for(set_quality, actual_target)
@@ -347,10 +347,3 @@ func _time_till_ball_at_position(position: Vector3, linear_velocity: Vector3, re
 
 	var ball_xz_distance: float = Vector3(position.x - reception_target.x, 0.0, position.z - reception_target.z).length()
 	return ball_xz_distance / ball_xz_velocity
-
-func _serialise_vector3(value: Vector3) -> Dictionary:
-	return {
-		"x": value.x,
-		"y": value.y,
-		"z": value.z
-	}

@@ -82,22 +82,22 @@ func test_out_of_work_managers_are_rehired() -> void:
 	var day := _loop.current_day()
 	var sacked := _loop._manager_for(first.id)
 	var count := _world.managers.size()
-	var replacement := _loop._hire_ai_manager(first, _loop.season_year, day)
+	var replacement := CareerBoard.hire_ai_manager(_loop, first, _loop.season_year, day)
 	check(replacement != sacked and sacked.current_team() == "", "the sacked manager is out of work")
 	check_eq(_world.managers.size(), count + 1, "nobody fit on the day of the sacking, so a new manager")
 	# The next day another club looks for a manager of about the same standing.
 	second.reputation = (sacked.reputation - 0.1) / 0.8
-	var hired := _loop._hire_ai_manager(second, _loop.season_year, day + 1)
+	var hired := CareerBoard.hire_ai_manager(_loop, second, _loop.season_year, day + 1)
 	check(hired == sacked, "the out-of-work manager is hired again")
 	check_eq(sacked.current_team(), second.id, "at the new club")
 	check_eq(str(_world.manager_of[second.id]), sacked.id, "the world knows it")
 	check_eq(_world.managers.size(), count + 1, "no new manager made")
 	# Never back at the club that let them go.
-	var again := _loop._hire_ai_manager(second, _loop.season_year, day + 2)
+	var again := CareerBoard.hire_ai_manager(_loop, second, _loop.season_year, day + 2)
 	check(again != sacked, "a club doesn't rehire the manager it just let go")
 	second.reputation = -1.0
 	var count_before := _world.managers.size()
-	_loop._hire_ai_manager(second, _loop.season_year + 1, day + 3)
+	CareerBoard.hire_ai_manager(_loop, second, _loop.season_year + 1, day + 3)
 	check_eq(_world.managers.size(), count_before + 1, "a club far from anyone's standing makes a new one")
 
 func test_the_board_state_is_saved() -> void:

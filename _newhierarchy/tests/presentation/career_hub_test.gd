@@ -3,6 +3,14 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## G2: the hub shows the career (date, club, next match, inbox, table) and its continue
 ## button moves the career on.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := [
+	"test_match_day_play_and_watch",
+	"test_the_match_plan_sets_the_rotation_and_libero",
+	"test_a_match_day_can_be_watched_live",
+	"test_the_hub_shows_the_board_and_the_job_offers",
+]
+
 func test_the_hub_shows_the_career_and_continues_it() -> void:
 	var world := SimulationWorldState.new()
 	world.generation_settings = WorldGenerationSettings.new()

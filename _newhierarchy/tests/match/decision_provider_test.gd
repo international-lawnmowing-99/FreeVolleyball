@@ -176,4 +176,4 @@ func test_a_manager_can_call_the_attack_type_and_the_dump() -> void:
 	data.decision_provider = caller
 	ctx.decide = other.rally_engine._decide
 	var origin := CourtGeometry.to_world(Vector3(0.3, ctx.rules.net_height + 0.2, -1.0), ctx.court_side_for(ctx.team_with_ball))
-	check(other.rally_engine._setter_dumps(ctx, setter, origin), "the manager's call wins over a poor dumper's roll")
+	check(RallySetPlanner.setter_dumps(other.rally_engine, ctx, setter, origin), "the manager's call wins over a poor dumper's roll")
