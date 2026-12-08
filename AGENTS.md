@@ -15,7 +15,7 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
 | Path | What it is |
 |---|---|
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
-| `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim (to move to `presentation/` in R3). |
+| `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim. R3 moves `simulation_scene.gd` onto `MatchPlaybackController` and retires `CourtMiniMap`. |
 | `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); and the career screens (`career/`, G2+), which read the world and only ask the career loop to act. |
 | `_newhierarchy/server/` | The dedicated server (N1+): message layer, rooms, loopback clients. Drives the sim through commands and decision answers only. |
 | `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness, A1 ageing curves). Not sim code. |
@@ -34,7 +34,7 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
    `tests/match/sim_boundary_test.gd` enforces this.
 2. **Every random roll goes through an injected `RandomNumberGenerator`.** Never call the global
    `randf()`/`randi()`/`randomize()` in sim code, and never derive IDs from `Time`. The same seed
-   and inputs must give the same result (F6 adds a test for this).
+   and inputs must give the same result; `tests/match/determinism_test.gd` checks this.
 3. **The sim doesn't print.** Use `SimulationEventLog` for diagnostics, or the opt-in
    `echo_to_console` flag on `MatchSimulation`/`RallyEngine`. Use `push_error` only for real
    errors: the test runner counts it as a failure.
@@ -80,27 +80,24 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
   `ctx.rules`; in a match, `MatchSimulation.rules`. Never add a rulebook number as a constant.
 
 ### Known geometry issues (don't build on these; fix them deliberately)
-- **(Fixed.)** The sim now uses real dimensions: 9 m from net to end line, 9 m wide, attack line at
-  3 m, all from `CourtGeometry`. Depth values in strategy and role data were doubled from the old
-  4.5 m half-court, so the layout is unchanged but at real scale. Some values deserve a volleyball
-  check: back-row attack contact is about 5.5–5.9 m from the net (3.5–4 m is typical), the
-  setter target is 1.7 m off the net, and the pass target when the setter passes (3.13 m) was
-  already real-scale and left alone.
-- **The 2D minimap panel was laid out for a square court.** It now maps 18 m onto the same panel,
-  so depth is drawn at half the scale of width until the panel is reshaped.
-- **(Fixed.)** Local z mirroring was inconsistent; all conversions now go through `CourtGeometry`.
-- **(Fixed in M1.)** `RallyState` now uses `team_with_ball` / `team_without_ball`.
+- **Some depths still need a volleyball check.** Depths in strategy and role data were scaled up
+  from a 4.5 m half-court, not chosen at real scale. Check the setter target (1.7 m off the net)
+  and the pass target when the setter passes (3.13 m, which was not scaled). Attack contact depth
+  is not one of these: it comes from `SpikeJump` (`docs/spike-contact.md`). The 5.5–5.9 m back-row
+  depths in `TeamAttackStrategy.ATTACK_CONTACT_BY_ROLE` only give the hitter's phase position and
+  lane.
+- **The debug scene's 2D minimap (`CourtMiniMap`) draws depth at half the scale of width,** because
+  its panel was laid out for a square court. R3 retires the panel; `TimelineCourt2D` draws the court
+  at real proportions.
 
 ## Code style
 
 - New code: `snake_case` for functions and variables, `PascalCase` for `class_name` and file
   names of classes, `UPPER_SNAKE` for constants. Use static typing wherever the type is known.
-- Everything under `_newhierarchy/` follows these conventions, including the fields and
-  methods first copied from legacy classes (`AthleteData`, `TeamData`, `TeamStrategy`,
-  `SimulationWorldState`), which were renamed to snake_case on 2026-12-03 together with every
-  legacy caller. Legacy-only code in `Scripts/` and `Scenes/` still uses `PascalCase` methods
-  and `camelCase` fields (`PopulateTeam`, `nationalPlayers`); keep those as they are when
-  touching it, but a field the sim shares with a legacy class takes the sim's snake_case name.
+- Everything under `_newhierarchy/` follows these conventions. Legacy-only code in `Scripts/` and
+  `Scenes/` uses `PascalCase` methods and `camelCase` fields (`PopulateTeam`, `nationalPlayers`);
+  keep those as they are when touching it, but a field the sim shares with a legacy class (for
+  example through `AthleteData` or `TeamData`) takes the sim's snake_case name.
 - **Australian spelling everywhere we choose the words**: identifiers, comments, UI text, docs,
   commit messages. Prefer **-ise** (`initialise`, `serialise`, `prioritise`, `localise`) and
   British/Australian forms: `colour`, `centre`, `behaviour`, `defence`, `offence`,
