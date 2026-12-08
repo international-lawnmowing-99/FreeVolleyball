@@ -1,6 +1,7 @@
 # Athlete models for the player editor: options and recommendation
 
-2026-12-08, for G7 (the player editor, decision 69). Nothing is built yet.
+2026-12-08, for G7 (the player editor, decision 69). Nothing is built yet. **The user chose option A on
+2026-12-09** (decision 77).
 
 **Recommendation: stay with MakeHuman, but use its data rather than its exported characters.** Make
 one base athlete with MPFB (MakeHuman's Blender add-on), keep about 15–25 body and face targets as

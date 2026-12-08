@@ -157,34 +157,24 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
 4. **G4.3** A system per opponent, kept as standing orders.
 5. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
    in the movement planner.
-6. **E5** Season goals (ask first: section 6).
+6. **E5** Season goals (decisions 65 and 76).
 7. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
    and Great Britain at the Olympics only.
 
 Balance and calibration wait until just before polish (decision 64).
 
-When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
+When the user is ready: the remaining questions for A2 (training) and A3 (form and niggles). The injury
+part of A3 is designed (docs/injuries.md).
 
 ## 6. Waiting on the user
 
-- **G7** The player editor: is the approach in docs/athlete-models.md right (MakeHuman targets as blend
-  shapes, a small prototype first)? Can a player be edited during a career, or only before it starts?
-- **E4** (after decision 70) Proposed split: the manager decides signings, sales, contracts, lineups and
-  style; the club sets the budget, the wage limit and one to three stated goals, and can only hire
-  and sack. Should a club ever block the sale of a star? Should owners have stylistic goals ("play
-  our youth"), or only pick managers whose style they like?
-- **A3** Injuries (decision 72). Is brittleness hidden from the manager, and do age, fatigue and earlier
-  injuries raise it? How many injuries a season should a typical 14-player squad have? (A regular
-  starter plays about 5,000 points a season, so the chance per point must be tiny, and the scale
-  has to be skewed or season-ending injuries would be as common as a day off.) Can a player play
-  on with a niggle? Do AI-only leagues roll per match instead of per point (the quick model)? How
-  much can a major injury take, and can any of it come back? How does form work: the sine waves in the
-  spec, recent results, or both?
+- **E4** Should owners have stylistic goals ("play our youth"), or only pick managers whose style they like?
+- **A3** Injuries are designed (docs/injuries.md). Still open: can a player play on with a niggle (the
+  spec's "ongoing" injuries), and at what cost? How does form work: the sine waves in the spec,
+  recent results, or both?
 - **A2** Training: how much does the manager set (a weekly plan, individual focus, or intensity only)?
   Does an assistant do it by default? Do sessions happen daily, each with its injury roll?
-- **E5 season goals** How goals are set is decision 65, and missing them can cost the manager the job
-  (decision 70). Do they also steer squad building, young players' minutes, and the owner's and fans'
-  mood? Are managers sacked mid-season, or only at its end as now?
+- **E6** Are managers sacked mid-season, or only at its end as now?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
   variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
@@ -269,7 +259,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | G1 | Career start (spec below). | partial | E6 for national-team modes |
 | G4.2 | Editing tactical positions and serving formations in systems; M6c's screening warning needs a serving formation before anything can trigger it. | todo | — |
 | G4.3 | A system per opponent, kept as standing orders. | todo | — |
-| G7 | Player editor (spec below). | blocked:user | the model approach (section 6) |
+| G7 | Player editor (spec below). | todo | — |
 
 **Phase 8: Persistence, performance, polish**
 
@@ -304,6 +294,13 @@ numbers stay as they are until then)
 | N8.1 | How long a rating period is (a server setting); the official global ladder (N13). | todo | — |
 | N14.1 | Chat outside rooms (lobbies), a word filter for free text, admin tools to read reports. | todo | — |
 | N5, N6, N9–N13, N15, N16 | Coach shouts, match speeds, shared career worlds, live career match days, absence, async leagues, server list and guide, web and mobile clients, spectators. | todo | Phase 7, P1, P2 (specs: docs/multiplayer.md §7) |
+
+**After the first release**
+
+| ID | What | Status | Needs |
+| - | - | - | - |
+| G7.1 | A savefile editor (decision 78). | late | G7 |
+| E5.2 | Revisit what season goals drive: squad building, young players' minutes, the owner's and fans' mood (decision 76). | late | E5 |
 
 ### Specs
 
@@ -387,7 +384,8 @@ something opponents erode:
 `ask-first` (decision 52)
 - **Decided (72):** injuries come from a per-athlete brittleness number, rolled before each point and
   each training session; how far under the roll falls sets the severity, from a day off to the season;
-  major ones can permanently lower physical attributes. The open questions are in section 6.
+  major ones can permanently lower physical attributes. Brittleness is visible; age, major injuries and
+  fatigue raise it (74). Formulae and numbers: docs/injuries.md. Open questions: section 6.
 - **Scope as first planned:** a condition stage (the old `PlayerConditionStage` stub went in P4.2).
   Form comes from stacked sine
   waves plus a separate training/match-performance term. Injuries are either *acute* (out for a set
@@ -453,7 +451,8 @@ something opponents erode:
 - **Left:** real manager names (data); acting on the strategic preferences (youth or stars, rest
   policy, contract style), which is E5; decision 70: managers' stylistic preferences in signings and
   lineups (players who fit the roles of the manager's system), with the manager in charge of signings
-  and the club judging them by its stated goals (E6). The details to agree are in section 6.
+  and the club judging them by its stated goals (E6). Decision 75: the club sets the budget, the wage limit and
+  one to three stated goals, can only hire and sack, and can't block a sale.
 - **Done when:** to agree.
 
 #### E5 · AI manager decisions
@@ -468,7 +467,7 @@ something opponents erode:
 - **Done when** (decision 59): AI managers sign, keep and start players by their preferences (youth
   or stars, contract style), and a seeded run over several seasons shows it (youth-minded clubs end
   up younger; star-minded ones needn't end up stronger, decision 73); season goals
-  are set and steer the squad. Season goals' done-when is to agree.
+  are set by decision 65's criteria and judge the manager, and nothing else for now (decision 76).
 
 #### E6 · Manager job market
 `partial` · landed: boards, targets, sackings, offers, rehiring (CHANGELOG E6)
@@ -487,9 +486,12 @@ something opponents erode:
 - **Done when:** to agree.
 
 #### G7 · Player editor
-`blocked:user` (hold off until the model approach is chosen) · decision 69
+`todo` · decisions 69 and 77
 - **Scope:** a screen with an athlete's stats on one side and a 3D model with modifiable physical
-  attributes on the other. Edits go through commands, and appearance is saved data the sim never reads.
+  attributes on the other, open only before a game is started (decision 77). MakeHuman targets as blend
+  shapes on one base athlete. Edits go through commands, and appearance is saved data the sim never
+  reads.
+- **First:** the prototype in docs/athlete-models.md, which decides whether the approach holds.
 - **Done when:** to agree.
 - **Read first:** docs/athlete-models.md.
 
@@ -578,9 +580,10 @@ something opponents erode:
 | File | What it holds |
 | - | - |
 | `CHANGELOG.md` | Every chunk that has landed: a one-line summary each, then the full entries. |
-| `docs/decisions.md` | Every answered design question, numbered (decisions 1–73). |
+| `docs/decisions.md` | Every answered design question, numbered (decisions 1–78). |
 | `docs/nation-data.md` | Where GDP and volleyball culture come from, the formula, and when Great Britain plays. |
 | `docs/athlete-models.md` | Options for customisable 3D athletes and the recommendation (G7). |
+| `docs/injuries.md` | Brittleness and injuries: the research, the formulae and the numbers (A3, A3b). |
 | `docs/technical-notes.md` | Background simulation threads; GDScript against C#, C++ or Rust. |
 | `docs/timeouts.md` | The timeout research and the model M7c built. |
 | `docs/legacy-inventory.md` | Every legacy file and what happens to it. |

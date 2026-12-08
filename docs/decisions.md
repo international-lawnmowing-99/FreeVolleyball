@@ -175,3 +175,15 @@ here so they can be found.
 72. **Injuries come from brittleness** (A3, A3b; answers part of decision 52): each athlete has a base number, "brittleness". Before each point (for each athlete on court) and each training session there is a roll, and an athlete who comes in under is injured during it. How far under sets how bad the injury is, from a day off to the end of the season. Major injuries can permanently lower physical attributes.
 
 73. **Star-minded clubs needn't be stronger** (E5.1, refines decision 59): a manager's preference for stars isn't meant to make the team better. It affects how they choose between even and skewed squads, and between established players and talented newcomers; a rich club's manager can opt for bigger names or for more potential. No extra money and no bigger drops in reputation.
+
+## Answered 2026-12-09: follow-ups to decisions 69–72
+
+74. **Brittleness is a visible stat** (A3, refines decision 72): the manager can see it. It rises permanently with age and after major injuries, and temporarily with fatigue. The rate at which it rises with age stays hidden, but a summary is shown when stats are adjusted. Frequencies, severities and formulae come from research: docs/injuries.md.
+
+75. **Managers decide, clubs hire and sack** (E4, settles decision 70): the manager decides signings, sales, contracts, lineups and style. The club sets the budget, the wage limit and one to three stated goals, and can only hire and sack. A club can't block a sale.
+
+76. **Season goals drive only the manager's job for now** (E5, completes decision 65): no effect on squad building, young players' minutes or the owner's and fans' mood. Revisit after the first release.
+
+77. **The player editor uses MakeHuman targets as blend shapes** (G7, settles decision 69): option A in docs/athlete-models.md. Players can be edited only before a game is started.
+
+78. **A savefile editor comes after the first release** (G7.1).
