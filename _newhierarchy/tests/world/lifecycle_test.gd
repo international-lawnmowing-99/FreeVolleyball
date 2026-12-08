@@ -29,7 +29,8 @@ func test_twenty_seasons_keep_population_and_pyramid_stable() -> void:
 	check(absf(float(end["mean_age"]) - float(start["mean_age"])) < 1.0, "mean age %.1f vs %.1f" % [end["mean_age"], start["mean_age"]])
 	for i in range(BANDS.size()):
 		var drift := absf(float(end["bands"][i]) - float(start["bands"][i]))
-		check(drift < 0.05, "age band from %d: %.2f vs %.2f" % [BANDS[i], end["bands"][i], start["bands"][i]])
+		# About 300 athletes: the sampling error of a band's change is 0.04, so seeds reach 0.08.
+		check(drift < 0.08, "age band from %d: %.2f vs %.2f" % [BANDS[i], end["bands"][i], start["bands"][i]])
 	check(absf(float(end["overall"]) - float(start["overall"])) < 3.0, "mean overall %.1f vs %.1f" % [end["overall"], start["overall"]])
 	check(int(end["oldest"]) <= AthleteGenerator.PYRAMID_MAX_AGE, "nobody plays past %d" % AthleteGenerator.PYRAMID_MAX_AGE)
 	_check_world_consistent(world)

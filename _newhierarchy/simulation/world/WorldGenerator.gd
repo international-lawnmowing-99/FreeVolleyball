@@ -14,8 +14,10 @@ const NATIONAL_ROLE_COUNTS := {
 	RoleTemplates.SETTER_ID: 2, RoleTemplates.LIBERO_ID: 2, RoleTemplates.OPPOSITE_ID: 2,
 	RoleTemplates.MIDDLE_ID: 4, RoleTemplates.OUTSIDE_ID: 4,
 }
-## Budget per unit of reputation per dollar of GDP per person (first guess, E3 tunes it).
-const BUDGET_PER_GDP := 60.0
+## Budget per unit of reputation per dollar of GDP per person (first guess, E3 tunes it). Refitted
+## for real GDP data (W1.1) so the median club of a default world still spends its wage share, as
+## it did at 60 when every nation had the default GDP.
+const BUDGET_PER_GDP := 20.0
 
 var talent_model := TalentPoolModel.new()
 

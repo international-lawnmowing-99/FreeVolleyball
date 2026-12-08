@@ -8,43 +8,14 @@ extends SceneTree
 ##   godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910
 ##   godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 ##
-## An export preset for a headless server build is left for the user's machine: the
-## repository's export_presets.cfg is still in Godot 3's format with local paths.
+## An exported build ignores `-s`, so the dedicated-server export starts ServerMain.tscn instead
+## (project.godot's main scene for the "dedicated_server" feature) with the same arguments. The
+## work is in ServerNode; this script runs it from the project.
 
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran", "Gus", "Hal"]
 
-var _transport: WebSocketServerTransport
-
 func _initialize() -> void:
-	var seed_value := 7
-	var listen_port := 0
-	var bind := "127.0.0.1"
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--seed="):
-			seed_value = int(arg.trim_prefix("--seed="))
-		elif arg.begins_with("--listen="):
-			listen_port = int(arg.trim_prefix("--listen="))
-		elif arg.begins_with("--bind="):
-			bind = arg.trim_prefix("--bind=")
-	if listen_port > 0:
-		_transport = WebSocketServerTransport.new(RoomManager.new(teams_for_seed))
-		var error := _transport.listen(listen_port, bind)
-		print("FreeVolleyball server: %s on ws://%s:%d (protocol %d)" % [
-			"listening" if error == OK else error_string(error), bind, listen_port, ServerMessages.PROTOCOL_VERSION])
-		if error != OK:
-			quit(1)
-		return
-	var started := Time.get_ticks_msec()
-	var result := play_loopback_match(seed_value)
-	print("room %s: sets %d-%d, %d events streamed to each client, %d messages, %.1f s" % [
-		result["room"], result["sets"][0], result["sets"][1], result["events"], result["messages"],
-		(Time.get_ticks_msec() - started) / 1000.0])
-	quit(0)
-
-func _process(_delta: float) -> bool:
-	if _transport != null:
-		_transport.poll()
-	return false
+	root.add_child(ServerNode.new())
 
 ## Two generated squads for a room's seed.
 static func teams_for_seed(seed_value: int) -> Array:

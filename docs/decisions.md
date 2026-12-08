@@ -130,7 +130,7 @@ here so they can be found.
 
 51. **Fog of war: scouted by default** (2026-12-04, G3), with an option to see everything. Scouts are exact because they only count touches; nobody reports a rating.
 
-52. **Training (A2) and form and injuries (A3) wait** (2026-12-03). When they come up, ask the user many clarifying questions before designing anything.
+52. **Training (A2) and form and injuries (A3) wait** (2026-12-03). When they come up, ask the user many clarifying questions before designing anything. *(Decision 72 answers how injuries happen.)*
 
 53. **The Club World Championship pauses the league** (2026-12-05, C3.2): a nation with a club in the Club World Championship plays no league round during it (16–21 December); everyone else plays on.
 
@@ -144,7 +144,7 @@ here so they can be found.
 
 58. **G0 is done** (2026-12-05) when the title screen offers both a one-off game (two teams chosen or random, random weighted by nation, with team evaluations, watched live) and a tournament mode (the Olympics, VNL or Champions League format, or a custom format, with world teams or a team from a save), each played to the end.
 
-59. **E5 is done** (2026-12-05) when AI managers sign, keep and start players by their preferences (youth or stars, contract style), and a seeded run over several seasons shows it: youth-minded clubs end up younger, star-minded ones stronger now.
+59. **E5 is done** (2026-12-05) when AI managers sign, keep and start players by their preferences (youth or stars, contract style), and a seeded run over several seasons shows it: youth-minded clubs end up younger, star-minded ones stronger now. *(Decision 73: star-minded clubs needn't end up stronger.)*
 
 60. **E2 next: AI bids first** (2026-12-05): AI clubs bid for the human's players, as inbox decisions to accept or reject; loans come later.
 
@@ -159,3 +159,19 @@ here so they can be found.
 65. **Season goals: how they are set** (2026-12-06): a club's goal comes from several criteria (expected finish from squad strength, last season, reputation, the manager's ambition and others), and different clubs weight them differently. Goals may be conditional, such as "finish better than last season OR two places above the expected finish". What the goals drive is still to ask (the user asked for more questions on 2026-12-07).
 
 66. **National-team call-ups** (2026-12-06): a player called up for a national-team event during the club season misses his club's matches on those dates. Players may decline a call-up (an older star skipping a summer event, say).
+
+## Answered 2026-12-08: the "Waiting on the user" list
+
+67. **Nation data** (W1.1): GDP per capita is at purchasing power parity. Volleyball culture is a number for now, from Olympic and other tournament qualification and results, and player numbers and fan engagement where known. Formula and sources: docs/nation-data.md.
+
+68. **The home nations and Great Britain both stay** (W1.3): England, Scotland, Wales and Northern Ireland play as themselves in some competitions and together as Great Britain in others, as in real life. In practice Great Britain plays the Olympics and the home nations everything else (docs/nation-data.md).
+
+69. **Backers are shelved; a player editor is wanted** (W4b.1, G7): no backers in the game for now. The editor is a screen with the stats on one side and a 3D model with modifiable physical attributes on the other. Hold off building it until the model approach is chosen (docs/athlete-models.md).
+
+70. **Managers run the club's sport; clubs sack them** (E4, E6): managers have stylistic preferences. The user leans towards managers controlling everything, signings included, with the club able to sack them if its stated goals aren't reached.
+
+71. **Box scores wherever a club is interested** (M11b.1): statistics are generated for every match, national-team ones included, that at least one observing club has an interest in. If no rival is scouting, the data isn't generated.
+
+72. **Injuries come from brittleness** (A3, A3b; answers part of decision 52): each athlete has a base number, "brittleness". Before each point (for each athlete on court) and each training session there is a roll, and an athlete who comes in under is injured during it. How far under sets how bad the injury is, from a day off to the end of the season. Major injuries can permanently lower physical attributes.
+
+73. **Star-minded clubs needn't be stronger** (E5.1, refines decision 59): a manager's preference for stars isn't meant to make the team better. It affects how they choose between even and skewed squads, and between established players and talented newcomers; a rich club's manager can opt for bigger names or for more potential. No extra money and no bigger drops in reputation.

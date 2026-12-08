@@ -235,7 +235,7 @@ South America
 Argentina 			44494502	ARG		ARG
 Bolivia 			11353142	BOL		BOL
 Brazil 				209469333	BRA		BRA
-Chile 				170499		CHI		CHI
+Chile 				18729160		CHI		CHI
 Colombia 			49648685	COL		COL
 Ecuador 			17084357	ECU		ECU
 Paraguay			6956071		PAR		PAR

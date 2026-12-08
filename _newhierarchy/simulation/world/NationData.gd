@@ -5,7 +5,7 @@ extends RefCounted
 ## Every nation gets a league and a national team, however small (decision 1: the Vatican
 ## stays, and so does Antarctica with its 3,000 people).
 
-## Values used while the data file has none (null): neutral, so no nation is favoured.
+## Values used where the data file has none (null): Antarctica's and the Penguins' GDP.
 const DEFAULT_GDP_PER_CAPITA: float = 10000.0
 const DEFAULT_VOLLEYBALL_CULTURE: float = 0.5
 
@@ -18,8 +18,9 @@ var confederation: String = ""
 var population: int = 0
 var ioc: String = ""
 var fifa: String = ""
+## ISO 3166-1 alpha-2; the UK's home nations have their 3166-2 codes (GB-ENG).
 var iso: String = ""
-## US dollars per person; for gate takings and naturalisation (E2, E3).
+## Per person at purchasing power parity, in international dollars (docs/nation-data.md); for gate takings and naturalisation (E2, E3).
 var gdp_per_capita: float = DEFAULT_GDP_PER_CAPITA
 ## 0..1: how big the sport is there; drives the talent pool (W2).
 var volleyball_culture: float = DEFAULT_VOLLEYBALL_CULTURE

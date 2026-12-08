@@ -21,7 +21,12 @@ func test_the_nation_catalogue() -> void:
 	check_eq(catalogue.get_nation("AUS").confederation, "AVC", "Oceania in AVC")
 	for confederation in NationCatalogue.CONFEDERATIONS:
 		check(catalogue.in_confederation(confederation).size() > 5, "%s has members" % confederation)
-	check(catalogue.get_nation("BRA").has_defaults, "GDP and culture are defaults until filled in")
+	for nation in catalogue.nations:
+		# W1.1: only the two nations without an economy keep the default GDP.
+		check_eq(nation.has_defaults, nation.id in ["ANT", "PEN"], "%s has GDP and culture data" % nation.id)
+		check(nation.volleyball_culture >= 0.1 and nation.volleyball_culture <= 1.0, "%s's culture is in range" % nation.id)
+	check(catalogue.get_nation("POL").volleyball_culture > catalogue.get_nation("IND").volleyball_culture, "Poland is keener than India")
+	check_eq(catalogue.get_nation("SCO").iso, "GB-SCT", "the home nations use their subdivision codes")
 
 func test_talent_pools_follow_population_and_culture() -> void:
 	var model := TalentPoolModel.new()

@@ -378,6 +378,13 @@ func _next_match_text() -> String:
 				return "Next: %s against %s (%s), %s" % [GameDate.describe(day), _club_name(opponent),
 					"home" if data["home"] == club_id else "away", data["competition"]]
 		day += 1
+	# Only each competition's next round is on the calendar, so a club resting in a league with an
+	# odd number of clubs has no match there yet.
+	var club := _club_data()
+	var league := Economy.league_of(loop.world, club) if club != null else null
+	for event in loop.calendar.pending_of(LiveSeason.EVENT_KIND):
+		if league != null and str(event["data"]["competition"]) == league.id:
+			return "Next: your club rests in the next league round"
 	return "No match scheduled"
 
 func _club_data() -> ClubData:

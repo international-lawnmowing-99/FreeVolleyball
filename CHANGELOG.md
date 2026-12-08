@@ -86,11 +86,12 @@ was done, why, and how it measured at the time.
 
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
-| W1 | Data-driven nations | done | 2026-12-02 | `Data/nations.json` (222 nations) read by `NationCatalogue`. Open: W1.1, W1.2. |
+| W1 | Data-driven nations | done | 2026-12-02 | `Data/nations.json` (222 nations) read by `NationCatalogue`. Open: W1.2. |
+| W1.1 | Nation data | done | 2026-12-08 | GDP per capita (PPP), ISO codes and a results-based volleyball culture for every nation (docs/nation-data.md). Open: W1.3. |
 | W2 | Talent pool model | done | 2026-12-02 | `TalentPoolModel`: pool size and mean skill from population and culture. |
 | W3 | Clubs & leagues | done | 2026-12-02 → 2026-12-03 | `WorldGenerator` builds clubs and league pyramids at a scale (default 0.1; small nations play two-club leagues). Open: W3.1. |
 | W4 | Initial rosters | done | 2026-12-02 | Best players to the best clubs, some abroad, the rest free agents. |
-| W4b | Backer and easter-egg injection | done | 2026-12-03 | `Data/injections.json` places hand-made athletes, clubs and sponsors (Vatican Jesus, Venus Packaging). Open: W4b.1, W4b.2. |
+| W4b | Backer and easter-egg injection | done | 2026-12-03 | `Data/injections.json` places hand-made athletes, clubs and sponsors (Vatican Jesus, Venus Packaging). Open: W4b.2; the backers (W4b.1) are shelved. |
 | W5 | National teams | done | 2026-12-02 | 14 nationals picked by role fit at generation; A4 reselects them every year. |
 
 ### Phase 4: Calendar and competitions
@@ -158,7 +159,7 @@ was done, why, and how it measured at the time.
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
 | N0 | Command journal replay test (can be done any time) | done | 2026-12-02 | A match rebuilds from seed and command journal to the same hash. |
-| N1 | Dedicated server shell | done | 2026-12-03 | Rooms, loopback clients, a server-owned `MatchSimulation`. Open: N1.1. |
+| N1 | Dedicated server shell | done | 2026-12-03 | Rooms, loopback clients, a server-owned `MatchSimulation`; runs from the project or as an exported server. Open: N1.2. |
 | N2 | Protocol & transport | done | 2026-12-03 | WebSocket server on localhost: sessions, reconnect and resume, size and rate limits. Open: N2.1. |
 | N2.1 | Server hardening | partial | 2026-12-05 | Sessions expire after 24 h disconnected; docs/protocol.md documents every message. Open: N2.1 (TLS in practice). |
 | N3 | Accounts | done | 2026-12-03 | Accounts with PBKDF2 passwords, expiring tokens, mute and block lists. |
@@ -752,11 +753,20 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 ### W1 · Data-driven nations
 *done · 2026-12-02*
 
-**Summary.** `Data/nations.json` (222 nations) read by `NationCatalogue`. Open: W1.1, W1.2.
+**Summary.** `Data/nations.json` (222 nations) read by `NationCatalogue`. Open: W1.2.
 
-**Landed.** Done except the data only you can supply. `Data/nations.json` (222 nations, generated from `nationsAndPop.txt`, which legacy code still reads): id (IOC, else FIFA), name, continent, confederation (by continent; Israel in CEV, Kazakhstan in AVC, Oceania and Antarctica in AVC), population, IOC and FIFA codes, and `iso`, `gdp_per_capita` and `volleyball_culture` left null: `NationData` then uses neutral defaults (GDP 10,000, culture 0.5) and flags them. `name_region` is the continent; there are no regional name lists yet. `NationCatalogue` loads it. **Needs you:** GDP, culture values and ISO codes; whether England, Scotland, Wales and Northern Ireland should stay alongside Great Britain.
+**Landed.** Done except the data only you can supply. `Data/nations.json` (222 nations, generated from `nationsAndPop.txt`, which legacy code still reads): id (IOC, else FIFA), name, continent, confederation (by continent; Israel in CEV, Kazakhstan in AVC, Oceania and Antarctica in AVC), population, IOC and FIFA codes, and `iso`, `gdp_per_capita` and `volleyball_culture` left null: `NationData` then uses neutral defaults (GDP 10,000, culture 0.5) and flags them. `name_region` is the continent; there are no regional name lists yet. `NationCatalogue` loads it. **Needs you:** GDP, culture values and ISO codes; whether England, Scotland, Wales and Northern Ireland should stay alongside Great Britain. *Since:* W1.1 (2026-12-08) filled the data in, and decision 68 keeps all five.
 
 **Plan as written.** Convert `nationsAndPop.txt` to structured data (JSON or `.tres`) with an ISO/IOC code, continent/confederation (CAVB, AVC, CEV, NORCECA, CSV), population, GDP (for gate takings and naturalisation) and a **volleyball-culture factor**. Keep Antarctica (pop. 3,000). The GDD groups it with Oceania and Asia as one of "five continents". Add a name-pool region per nation; currently first and last names are one global list.
+
+### W1.1 · Nation data
+*done · 2026-12-08*
+
+**Summary.** GDP per capita (PPP), ISO codes and a results-based volleyball culture for every nation. Open: W1.3.
+
+**Landed.** 2026-12-08 (decisions 67, 68). `tools/nation_data/nation_inputs.csv` holds the raw figures and `build_nations.py` turns them into `Data/nations.json`; docs/nation-data.md has the formula, the sources, their weak spots and which competitions Great Britain plays. Antarctica and the Penguins keep the default GDP. Chile's population was 170,499 and is now 18,729,160 (also in `nationsAndPop.txt`). The strongest national squads in a default world (seed 91) were India, Pakistan, China, Indonesia and the USA, and are now Brazil, the USA, Italy, China and Poland; the world is 8,098 athletes and 535 clubs (8,627 and 559 before). `WorldGenerator.BUDGET_PER_GDP` went from 60 to 20, because with real GDP the median club spent only 26 % of its budget on wages; it is 63 % again. Two things the new data brought up: the hub said "No match scheduled" for a club resting in a league with an odd number of clubs, and now says it rests; and `lifecycle_test`'s age-band tolerance was inside the sampling noise of its 300 athletes (the old data broke it on 4 of 8 seeds), so it is 0.08, not 0.05. Tests: `tests/world/world_generation_test.gd`, `tests/presentation/career_hub_test.gd`.
+
+**Plan as written.** Nation data from the user: GDP per capita, volleyball culture and ISO codes for each nation, and whether England, Scotland, Wales and Northern Ireland stay alongside Great Britain.
 
 ### W2 · Talent pool model
 *done · 2026-12-02*
@@ -788,7 +798,7 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 ### W4b · Backer and easter-egg injection
 *done · 2026-12-03*
 
-**Summary.** `Data/injections.json` places hand-made athletes, clubs and sponsors (Vatican Jesus, Venus Packaging). Open: W4b.1, W4b.2.
+**Summary.** `Data/injections.json` places hand-made athletes, clubs and sponsors (Vatican Jesus, Venus Packaging). Open: W4b.2; the backers (W4b.1) are shelved.
 
 **Landed.** Mechanism done, 2026-12-03, with one easter egg. `simulation/world/WorldInjections.gd` reads `Data/injections.json` (`WorldGenerationSettings.injections_path`, "" for none) after rosters are assigned and before national teams are picked. Athletes are generated like any other from an RNG seeded by their entry's id, then their `ratings` override the draw; they join the named club of their nation (else its top club), pushing the weakest out to the free agents, or become free agents. Club entries rename a generated club; sponsors go to `world.sponsors` for E3. `AthleteData.presentation_tags` carries flourishes for R5 (the sim never reads them). The file has Vatican Jesus (placeholder ratings, tagged `block_crucifix`, picked for the Vatican's national team) and Venus Packaging as the default sponsor. **Answered 2026-12-03:** the Penguins are the PEN nation itself (12 million penguins, not humans), so nothing more is needed for them; Vatican Jesus keeps his ratings. **Needs you:** the backers (the GDD's funding gimmick: people who fund the game appear as players in a minor professional league) — whether to keep the idea; the elephant stadium upgrade waits for E3's stadiums. Tests: `tests/world/injections_test.gd`.
 
@@ -1209,9 +1219,11 @@ An expelled or disqualified player leaves through M7d's chain, which can leave t
 ### N1 · Dedicated server shell
 *done · 2026-12-03*
 
-**Summary.** Rooms, loopback clients, a server-owned `MatchSimulation`. Open: N1.1.
+**Summary.** Rooms, loopback clients, a server-owned `MatchSimulation`; runs from the project or as an exported server. Open: N1.2.
 
 **Landed.** Done except the export preset, 2026-12-03. `_newhierarchy/server/`: `ServerMessages` (protocol v1: plain dictionaries through `var_to_bytes`/`bytes_to_var` with objects never allowed, a 256 KB cap, version checks), `RoomManager` (hello with protocol and timeline versions first, then create a room, join a seat, commands, decision answers, advance; it never blocks and returns the replies to send), `MatchRoom` (the server-owned MatchSimulation; a seated client's in-rally decisions come through a `ScriptedDecisionProvider`, so the match stops at them until the client answers; commands only for your own team; the timeline streamed to both seats as it grows) and `LoopbackClient` (an in-process client holding only the timeline it was sent; it answers decisions with the AI's choice unless given its own). `server_main.gd` is the entry script: without `--listen` it plays a loopback match and prints it (seed 7: 1,522 events streamed to each client, about 1,300 messages, 4.5 s). A test plays a full match between two loopback clients: both hold the server's exact timeline, and with AI answers it is the same match as the AI playing alone. **Needs you:** the headless server export preset; `export_presets.cfg` is still Godot 3's, with paths on your machine. *Since:* the user removed that Godot 3 file on 2026-12-05; the preset is N1.1. Tests: `tests/server/loopback_match_test.gd`.
+
+**Landed.** The server export (N1.1), 2026-12-08. An exported build ignores `-s`, so the server's work moved from `server_main.gd` to `ServerNode.gd`, and `project.godot` gives the `dedicated_server` feature its own main scene, `ServerMain.tscn`. `export_presets.cfg` is the user's and gitignored: it now has a "Linux Server" preset (the Linux one with `dedicated_server=true`) beside the user's Windows and Linux ones, and all three include `Data/*.txt`, without which an export has no name lists. Checked with a release export: it plays the seed 7 loopback match as the project does (1–3, 1,792 events). The build is about 580 MB of mostly models and textures (open: N1.2).
 
 **Plan as written.** A headless server export preset and entry script, a room manager, and an in-process loopback "client" that plays a head-to-head match through the message layer with no network. *Done:* a headless test plays a full match between two loopback clients.
 

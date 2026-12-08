@@ -18,7 +18,8 @@ func test_the_hub_shows_the_career_and_continues_it() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 91
 	SimulationDirector.new().generate_game_world(world, rng)
-	var club_id: String = world.leagues_by_nation["ITA"][0].clubs[0].id
+	# Five clubs: the first one rests in the first round (tested below), the second one plays.
+	var club_id: String = world.leagues_by_nation["ITA"][0].clubs[1].id
 	var loop := CareerLoop.new()
 	loop.detailed_human_leagues = false
 	loop.hold_match_days = false
@@ -41,6 +42,24 @@ func test_the_hub_shows_the_career_and_continues_it() -> void:
 	var profile := SquadView.profile_text(club.team.match_players[0], loop.current_day())
 	check(not profile.contains("temper") and not profile.contains("potential"), "hidden traits stay hidden")
 	check_eq(CompetitionsView.competition_name("vnl"), "Volleyball Nations League", "competition names")
+	hub.free()
+
+func test_the_hub_says_when_the_club_rests() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["ITA"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	SimulationDirector.new().generate_game_world(world, rng)
+	check_eq(world.leagues_by_nation["ITA"][0].clubs.size() % 2, 1, "an odd league, so one club rests each round")
+	var club_id: String = world.leagues_by_nation["ITA"][0].clubs[0].id
+	var loop := CareerLoop.new()
+	loop.detailed_human_leagues = false
+	loop.hold_match_days = false
+	loop.start(world, [club_id], 2026, 2)
+	var hub := CareerHub.new()
+	hub.show_career(loop, club_id)
+	check(hub._next.text.contains("rests"), "not just that no match is scheduled (%s)" % hub._next.text)
 	hub.free()
 
 func test_tactics_go_through_the_career_as_a_command() -> void:

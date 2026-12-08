@@ -204,6 +204,13 @@ godot --headless -s res://_newhierarchy/tools/world/save_world.gd -- --scale=0.1
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 
+# export the server and run it (N1.1; export_presets.cfg is local, with Data/*.txt in every preset)
+godot --headless --export-release "Linux Server" ../FreeVolleyballServer.x86_64
+../FreeVolleyballServer.x86_64 --headless -- --listen=8910
+
+# rebuild GDP, ISO codes and culture in Data/nations.json from their inputs (W1.1, docs/nation-data.md)
+python3 tools/nation_data/build_nations.py
+
 # open the career hub (G2; needs a display: in the cloud, wrap it in xvfb-run -a), or save a
 # screenshot of it after a few presses of "continue"
 godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT

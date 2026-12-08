@@ -158,6 +158,8 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
 5. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
    in the movement planner.
 6. **E5** Season goals (ask first: section 6).
+7. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
+   and Great Britain at the Olympics only.
 
 Balance and calibration wait until just before polish (decision 64).
 
@@ -165,23 +167,24 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 ## 6. Waiting on the user
 
-- **W1.1** Nation data: GDP per capita, volleyball culture and ISO codes for each nation, and
-  whether England, Scotland, Wales and Northern Ireland stay alongside Great Britain.
-- **W4b.1** The backers (the GDD's funding gimmick: people who fund the game appear as players in a
-  minor professional league): keep the idea?
-- **E4** The questions in `docs/Just a note about managers and clubs.odt`: how roles fit signing and
-  lineups, and whether owners have stylistic goals.
-- **M11b.1** Should quick-model national-team matches count box scores, and who would watch them?
-- **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
-  the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
-- **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
-- **E5 season goals** How goals are set is decision 65; what they drive (squad building, youth
-  minutes, job security, owner and fan mood?) is to ask: the user asked for more questions on
-  2026-12-07.
-- **E5.1** (for the balance pass, decision 64) With no cap on buys (decision 62), star-minded clubs end up only slightly stronger (half a
-  point on the starting six after five summers). What holds them back is money and wage room, and
-  that a player joins only a club at most 0.05 below his own in reputation. Should star-minded
-  managers get more money (owners, E3), should players drop further for more pay, or is this enough?
+- **G7** The player editor: is the approach in docs/athlete-models.md right (MakeHuman targets as blend
+  shapes, a small prototype first)? Can a player be edited during a career, or only before it starts?
+- **E4** (after decision 70) Proposed split: the manager decides signings, sales, contracts, lineups and
+  style; the club sets the budget, the wage limit and one to three stated goals, and can only hire
+  and sack. Should a club ever block the sale of a star? Should owners have stylistic goals ("play
+  our youth"), or only pick managers whose style they like?
+- **A3** Injuries (decision 72). Is brittleness hidden from the manager, and do age, fatigue and earlier
+  injuries raise it? How many injuries a season should a typical 14-player squad have? (A regular
+  starter plays about 5,000 points a season, so the chance per point must be tiny, and the scale
+  has to be skewed or season-ending injuries would be as common as a day off.) Can a player play
+  on with a niggle? Do AI-only leagues roll per match instead of per point (the quick model)? How
+  much can a major injury take, and can any of it come back? How does form work: the sine waves in the
+  spec, recent results, or both?
+- **A2** Training: how much does the manager set (a weekly plan, individual focus, or intensity only)?
+  Does an assistant do it by default? Do sessions happen daily, each with its injury roll?
+- **E5 season goals** How goals are set is decision 65, and missing them can cost the manager the job
+  (decision 70). Do they also steer squad building, young players' minutes, and the owner's and fans'
+  mood? Are managers sacked mid-season, or only at its end as now?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
   variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
@@ -202,7 +205,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — |
 | M9.1 | Per-set box-score lines, for a by-set filter like the legacy stats screen (decision 22). | todo | a screen that needs it |
-| M11b.1 | Box scores for national-team quick matches (see section 6). | blocked:user | — |
+| M11b.1 | Box scores for national-team quick matches that at least one observing club has an interest in (decision 71); none when nobody is scouting. Clubs' matches have this already (`CareerLoop._watched_clubs`). | todo | — |
 
 **Phase 2: Replay and presentation**
 
@@ -219,10 +222,10 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| W1.1 | Nation data from the user (section 6). | blocked:user | — |
 | W1.2 | Regional name lists: `name_region` is the continent and names are one global list. | todo | name data |
+| W1.3 | Great Britain at the Olympics only (spec below). | todo | — |
 | W3.1 | Club names and cities (no data yet); promotion places beyond the default of 2. | todo | data |
-| W4b.1 | The backers (section 6). | blocked:user | — |
+| W4b.1 | The backers: shelved (decision 69). | idea | — |
 | W4b.2 | The elephant stadium upgrade easter egg. | todo | E3's stadiums |
 
 **Phase 4: Calendar and competitions**
@@ -255,7 +258,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | E1 | Contracts and free agency (spec below). | partial | — |
 | E2 | Transfers (spec below). | partial | — |
 | E3 | Finances (spec below). | partial | — |
-| E4 | Managers as entities (spec below). | partial | user (section 6) |
+| E4 | Managers as entities (spec below). | partial | — |
 | E5 | AI manager decisions (spec below). | partial | A3 for rest rotation |
 | E6 | Manager job market (spec below). | partial | — |
 
@@ -266,6 +269,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | G1 | Career start (spec below). | partial | E6 for national-team modes |
 | G4.2 | Editing tactical positions and serving formations in systems; M6c's screening warning needs a serving formation before anything can trigger it. | todo | — |
 | G4.3 | A system per opponent, kept as standing orders. | todo | — |
+| G7 | Player editor (spec below). | blocked:user | the model approach (section 6) |
 
 **Phase 8: Persistence, performance, polish**
 
@@ -284,17 +288,16 @@ numbers stay as they are until then)
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| P3 | Balance passes (spec below), including every chunk's first-guess numbers (economy, loans, managers' leans, ageing). | late | the other phases' features |
+| P3 | Balance passes (spec below), including every chunk's first-guess numbers (nation culture, economy, loans, managers' leans, ageing). | late | the other phases' features |
 | M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | late | P3 |
 | M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | late | P3 |
 | C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | late | targets |
-| E5.1 | Star-minded clubs only slightly stronger (see section 6's E5 question). | late | P3 |
 
 **Phase 9: Multiplayer**
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| N1.1 | The headless server export preset (section 6). | blocked:user | — |
+| N1.2 | A smaller server build: it carries the game's models and textures (about 580 MB). | todo | — |
 | N2.1 | TLS in practice: `listen()` takes `TLSOptions` but nothing sets up a certificate or tests `wss://` (or document the reverse-proxy route). Session expiry and docs/protocol.md are done. | partial | — |
 | N4 | Head-to-head match: the client side (spec below). | partial | R6 |
 | N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby. | todo | N4 |
@@ -331,6 +334,16 @@ before starting.
 - **Scope:** once R5 and R6 match the old features, archive the `Scripts/State/*` state machines and
   the `TeamNode`/`MatchManager` logic (decision 23).
 - **Done when:** to agree.
+
+#### W1.3 · Great Britain at the Olympics only
+`todo` · decision 68
+- **Scope:** Great Britain plays the Olympics and the home nations everything else. A home nation that
+  qualifies qualifies Great Britain, which takes one place however many of them do; the squad is
+  picked from all four nations' players. Great Britain has no clubs, league or players of its own
+  (now it has, counting the UK's people twice) and no ranking. Saves made before this must still load.
+- **Done when:** in a seeded Olympic year no home nation plays the Olympics, Great Britain plays there
+  only if one of them qualified, and no other competition has Great Britain in it.
+- **Read first:** docs/nation-data.md; `InternationalCircuit.gd`.
 
 #### A2 · Training
 `ask-first` (decision 52)
@@ -372,6 +385,9 @@ something opponents erode:
 
 #### A3 · Form and injuries
 `ask-first` (decision 52)
+- **Decided (72):** injuries come from a per-athlete brittleness number, rolled before each point and
+  each training session; how far under the roll falls sets the severity, from a day off to the season;
+  major ones can permanently lower physical attributes. The open questions are in section 6.
 - **Scope as first planned:** a condition stage (the old `PlayerConditionStage` stub went in P4.2).
   Form comes from stacked sine
   waves plus a separate training/match-performance term. Injuries are either *acute* (out for a set
@@ -380,8 +396,8 @@ something opponents erode:
 - **Done when:** to agree with the user.
 
 #### A3b · In-match injuries
-`todo` · needs A3
-- **Scope:** players can be injured during a rally, with A3's risk (load, age, niggles) and a higher
+`todo` · needs A3 · decision 72 (a roll before each point for each athlete on court)
+- **Scope:** players can be injured during a rally, with A3's risk (brittleness, load, age, niggles) and a higher
   chance on landings near the net (M6b) and on dives. A serious injury stops the rally, which is
   replayed (17.1.1). The player leaves through M7d's chain, down to the team being incomplete and
   losing the set or the match. AI managers may also take off a player whose niggle is getting
@@ -435,7 +451,9 @@ something opponents erode:
 #### E4 · Managers as entities
 `partial` · landed: `ManagerData` for every club and national team (CHANGELOG E4)
 - **Left:** real manager names (data); acting on the strategic preferences (youth or stars, rest
-  policy, contract style), which is E5; the user's questions (section 6).
+  policy, contract style), which is E5; decision 70: managers' stylistic preferences in signings and
+  lineups (players who fit the roles of the manager's system), with the manager in charge of signings
+  and the club judging them by its stated goals (E6). The details to agree are in section 6.
 - **Done when:** to agree.
 
 #### E5 · AI manager decisions
@@ -449,7 +467,7 @@ something opponents erode:
   the result against the goal, morale, and the next training focus (with A2).
 - **Done when** (decision 59): AI managers sign, keep and start players by their preferences (youth
   or stars, contract style), and a seeded run over several seasons shows it (youth-minded clubs end
-  up younger; how much stronger star-minded ones get is E5.1, in the balance pass); season goals
+  up younger; star-minded ones needn't end up stronger, decision 73); season goals
   are set and steer the squad. Season goals' done-when is to agree.
 
 #### E6 · Manager job market
@@ -467,6 +485,13 @@ something opponents erode:
   policy must then cover national teams, decision 39); difficulty; showing the stadium and budget
   and setting up training and budget allocation at the start (E3, A2).
 - **Done when:** to agree.
+
+#### G7 · Player editor
+`blocked:user` (hold off until the model approach is chosen) · decision 69
+- **Scope:** a screen with an athlete's stats on one side and a 3D model with modifiable physical
+  attributes on the other. Edits go through commands, and appearance is saved data the sim never reads.
+- **Done when:** to agree.
+- **Read first:** docs/athlete-models.md.
 
 #### P2 · Performance
 `partial` · landed: three passes; playing ahead while the manager reads (CHANGELOG P2)
@@ -489,11 +514,12 @@ something opponents erode:
 #### P3 · Balance passes
 `late` · decision 64: just before polish
 - **Scope:** use the M10 harness at world scale and check that dynasties, upsets and talent flows
-  look plausible. Known leads: the strongest national teams are the most populous nations (W2
-  weights population heavily and most nations have the default culture; W1.1 would help); national
+  look plausible. Known leads: small strong nations (Slovenia, Serbia) come out too weak and India and
+  Indonesia too strong, since culture comes from results and W2 counts population again
+  (docs/nation-data.md); clubs in rich nations have far more wage room than the rest (budgets follow
+  GDP, wages don't); national
   teams' mean overall rises about 3.5 over 20 years (A4); a tiny world's intake can run dry (E2);
-  every club's mean age falls from 28 to about 25 over five year ends (E5, 2026-12-06); star-minded
-  clubs are only slightly stronger (E5.1).
+  every club's mean age falls from 28 to about 25 over five year ends (E5, 2026-12-06).
 - **Done when:** to agree; this chunk needs measurable targets before it starts.
 
 #### P4 · Remove legacy
@@ -545,14 +571,16 @@ something opponents erode:
 | Process flow: JumpDecayModel fatigue | M8 |
 | Process flow: form sine waves, acute vs ongoing injuries | A3 |
 | Process flow: remove `_phase_trajectory`, `_choose_player_by_skill` | M1b |
-| Note on managers and clubs (`docs/Just a note about managers and clubs.odt`) | E4 (questions open) |
+| Note on managers and clubs (`docs/Just a note about managers and clubs.odt`) | E4 (decision 70) |
 
 ## 9. Other documents
 
 | File | What it holds |
 | - | - |
 | `CHANGELOG.md` | Every chunk that has landed: a one-line summary each, then the full entries. |
-| `docs/decisions.md` | Every answered design question, numbered (decisions 1–52). |
+| `docs/decisions.md` | Every answered design question, numbered (decisions 1–73). |
+| `docs/nation-data.md` | Where GDP and volleyball culture come from, the formula, and when Great Britain plays. |
+| `docs/athlete-models.md` | Options for customisable 3D athletes and the recommendation (G7). |
 | `docs/technical-notes.md` | Background simulation threads; GDScript against C#, C++ or Rust. |
 | `docs/timeouts.md` | The timeout research and the model M7c built. |
 | `docs/legacy-inventory.md` | Every legacy file and what happens to it. |

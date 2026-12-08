@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "notes": "Generated from nationsAndPop.txt (W1). Confederations follow the continent sections, except Israel (CEV) and Kazakhstan (AVC); Oceania and Antarctica are in AVC, as the GDD groups them. iso, gdp_per_capita and volleyball_culture are null until filled in: the loader then uses neutral defaults (NationData).",
+ "notes": "Generated from nationsAndPop.txt (W1). Confederations follow the continent sections, except Israel (CEV) and Kazakhstan (AVC); Oceania and Antarctica are in AVC, as the GDD groups them. iso, gdp_per_capita (PPP, international dollars) and volleyball_culture are written by tools/nation_data/build_nations.py: see docs/nation-data.md.",
  "nations": [
   {
    "id": "ALG",
@@ -10,9 +10,9 @@
    "population": 42228429,
    "ioc": "ALG",
    "fifa": "ALG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "DZ",
+   "gdp_per_capita": 18586,
+   "volleyball_culture": 0.192,
    "name_region": "africa"
   },
   {
@@ -23,9 +23,9 @@
    "population": 30809762,
    "ioc": "ANG",
    "fifa": "ANG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AO",
+   "gdp_per_capita": 10251,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -36,9 +36,9 @@
    "population": 11485048,
    "ioc": "BEN",
    "fifa": "BEN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BJ",
+   "gdp_per_capita": 4817,
+   "volleyball_culture": 0.118,
    "name_region": "africa"
   },
   {
@@ -49,9 +49,9 @@
    "population": 2254126,
    "ioc": "BOT",
    "fifa": "BOT",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BW",
+   "gdp_per_capita": 20698,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -62,9 +62,9 @@
    "population": 19751535,
    "ioc": "BFA",
    "fifa": "BFA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BF",
+   "gdp_per_capita": 3072,
+   "volleyball_culture": 0.125,
    "name_region": "africa"
   },
   {
@@ -75,9 +75,9 @@
    "population": 11175378,
    "ioc": "BDI",
    "fifa": "BDI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BI",
+   "gdp_per_capita": 1248,
+   "volleyball_culture": 0.115,
    "name_region": "africa"
   },
   {
@@ -88,9 +88,9 @@
    "population": 25216237,
    "ioc": "CMR",
    "fifa": "CMR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CM",
+   "gdp_per_capita": 5788,
+   "volleyball_culture": 0.268,
    "name_region": "africa"
   },
   {
@@ -101,9 +101,9 @@
    "population": 543767,
    "ioc": "CPV",
    "fifa": "CPV",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CV",
+   "gdp_per_capita": 12165,
+   "volleyball_culture": 0.112,
    "name_region": "africa"
   },
   {
@@ -114,9 +114,9 @@
    "population": 4666377,
    "ioc": "CAF",
    "fifa": "CTA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CF",
+   "gdp_per_capita": 1314,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -127,9 +127,9 @@
    "population": 15477751,
    "ioc": "CHA",
    "fifa": "CHA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TD",
+   "gdp_per_capita": 2903,
+   "volleyball_culture": 0.113,
    "name_region": "africa"
   },
   {
@@ -140,9 +140,9 @@
    "population": 832322,
    "ioc": "COM",
    "fifa": "COM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KM",
+   "gdp_per_capita": 4238,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -153,9 +153,9 @@
    "population": 5244363,
    "ioc": "CGO",
    "fifa": "CGO",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CG",
+   "gdp_per_capita": 7248,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -166,9 +166,9 @@
    "population": 84068091,
    "ioc": "COD",
    "fifa": "COD",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CD",
+   "gdp_per_capita": 1920,
+   "volleyball_culture": 0.141,
    "name_region": "africa"
   },
   {
@@ -179,9 +179,9 @@
    "population": 25069229,
    "ioc": "CIV",
    "fifa": "CIV",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CI",
+   "gdp_per_capita": 8209,
+   "volleyball_culture": 0.115,
    "name_region": "africa"
   },
   {
@@ -192,9 +192,9 @@
    "population": 958920,
    "ioc": "DJI",
    "fifa": "DJI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "DJ",
+   "gdp_per_capita": 8452,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -205,9 +205,9 @@
    "population": 98423595,
    "ioc": "EGY",
    "fifa": "EGY",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "EG",
+   "gdp_per_capita": 20204,
+   "volleyball_culture": 0.329,
    "name_region": "africa"
   },
   {
@@ -218,9 +218,9 @@
    "population": 1308974,
    "ioc": "GEQ",
    "fifa": "EQG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GQ",
+   "gdp_per_capita": 16133,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -231,9 +231,9 @@
    "population": 3213972,
    "ioc": "ERI",
    "fifa": "ERI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ER",
+   "gdp_per_capita": 700,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -244,9 +244,9 @@
    "population": 109224559,
    "ioc": "ETH",
    "fifa": "ETH",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ET",
+   "gdp_per_capita": 3622,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -257,9 +257,9 @@
    "population": 2119275,
    "ioc": "GAB",
    "fifa": "GAB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GA",
+   "gdp_per_capita": 22218,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -270,9 +270,9 @@
    "population": 2280102,
    "ioc": "GAM",
    "fifa": "GAM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GM",
+   "gdp_per_capita": 3706,
+   "volleyball_culture": 0.103,
    "name_region": "africa"
   },
   {
@@ -283,9 +283,9 @@
    "population": 29767108,
    "ioc": "GHA",
    "fifa": "GHA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GH",
+   "gdp_per_capita": 8610,
+   "volleyball_culture": 0.119,
    "name_region": "africa"
   },
   {
@@ -296,9 +296,9 @@
    "population": 12414318,
    "ioc": "GUI",
    "fifa": "GUI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GN",
+   "gdp_per_capita": 4935,
+   "volleyball_culture": 0.101,
    "name_region": "africa"
   },
   {
@@ -309,9 +309,9 @@
    "population": 1874309,
    "ioc": "GNB",
    "fifa": "GNB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GW",
+   "gdp_per_capita": 3293,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -322,9 +322,9 @@
    "population": 51393010,
    "ioc": "KEN",
    "fifa": "KEN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KE",
+   "gdp_per_capita": 7016,
+   "volleyball_culture": 0.311,
    "name_region": "africa"
   },
   {
@@ -335,9 +335,9 @@
    "population": 2108132,
    "ioc": "LES",
    "fifa": "LES",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LS",
+   "gdp_per_capita": 3184,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -348,9 +348,9 @@
    "population": 4818977,
    "ioc": "LBR",
    "fifa": "LBR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LR",
+   "gdp_per_capita": 1981,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -361,9 +361,9 @@
    "population": 6678567,
    "ioc": "LBY",
    "fifa": "LBY",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LY",
+   "gdp_per_capita": 16521,
+   "volleyball_culture": 0.147,
    "name_region": "africa"
   },
   {
@@ -374,9 +374,9 @@
    "population": 26262368,
    "ioc": "MAD",
    "fifa": "MAD",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MG",
+   "gdp_per_capita": 1952,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -387,9 +387,9 @@
    "population": 18143315,
    "ioc": "MWI",
    "fifa": "MWI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MW",
+   "gdp_per_capita": 1899,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -400,9 +400,9 @@
    "population": 19077690,
    "ioc": "MLI",
    "fifa": "MLI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ML",
+   "gdp_per_capita": 3503,
+   "volleyball_culture": 0.127,
    "name_region": "africa"
   },
   {
@@ -413,9 +413,9 @@
    "population": 4403319,
    "ioc": "MTN",
    "fifa": "MTN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MR",
+   "gdp_per_capita": 7676,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -426,9 +426,9 @@
    "population": 1265303,
    "ioc": "MRI",
    "fifa": "MRI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MU",
+   "gdp_per_capita": 33667,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -439,9 +439,9 @@
    "population": 36029138,
    "ioc": "MAR",
    "fifa": "MAR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MA",
+   "gdp_per_capita": 11112,
+   "volleyball_culture": 0.136,
    "name_region": "africa"
   },
   {
@@ -452,9 +452,9 @@
    "population": 29495962,
    "ioc": "MOZ",
    "fifa": "MOZ",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MZ",
+   "gdp_per_capita": 1698,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -465,9 +465,9 @@
    "population": 2448255,
    "ioc": "NAM",
    "fifa": "NAM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NA",
+   "gdp_per_capita": 11986,
+   "volleyball_culture": 0.11,
    "name_region": "africa"
   },
   {
@@ -478,9 +478,9 @@
    "population": 22442948,
    "ioc": "NIG",
    "fifa": "NIG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NE",
+   "gdp_per_capita": 2177,
+   "volleyball_culture": 0.147,
    "name_region": "africa"
   },
   {
@@ -491,9 +491,9 @@
    "population": 195874740,
    "ioc": "NGA",
    "fifa": "NGA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NG",
+   "gdp_per_capita": 9532,
+   "volleyball_culture": 0.194,
    "name_region": "africa"
   },
   {
@@ -504,9 +504,9 @@
    "population": 12301939,
    "ioc": "RWA",
    "fifa": "RWA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "RW",
+   "gdp_per_capita": 4164,
+   "volleyball_culture": 0.187,
    "name_region": "africa"
   },
   {
@@ -517,9 +517,9 @@
    "population": 211028,
    "ioc": "STP",
    "fifa": "STP",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ST",
+   "gdp_per_capita": 6388,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -530,9 +530,9 @@
    "population": 15854360,
    "ioc": "SEN",
    "fifa": "SEN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SN",
+   "gdp_per_capita": 5463,
+   "volleyball_culture": 0.16,
    "name_region": "africa"
   },
   {
@@ -543,9 +543,9 @@
    "population": 96762,
    "ioc": "SEY",
    "fifa": "SEY",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SC",
+   "gdp_per_capita": 35854,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -556,9 +556,9 @@
    "population": 7650154,
    "ioc": "SLE",
    "fifa": "SLE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SL",
+   "gdp_per_capita": 3717,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -569,9 +569,9 @@
    "population": 15008154,
    "ioc": "SOM",
    "fifa": "SOM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SO",
+   "gdp_per_capita": 1643,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -582,9 +582,9 @@
    "population": 57779622,
    "ioc": "RSA",
    "fifa": "RSA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ZA",
+   "gdp_per_capita": 15906,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -595,9 +595,9 @@
    "population": 10975920,
    "ioc": "SSD",
    "fifa": "SSD",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SS",
+   "gdp_per_capita": 1582,
+   "volleyball_culture": 0.125,
    "name_region": "africa"
   },
   {
@@ -608,9 +608,9 @@
    "population": 41801533,
    "ioc": "SDN",
    "fifa": "SDN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SD",
+   "gdp_per_capita": 2192,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -621,9 +621,9 @@
    "population": 1136191,
    "ioc": "SWZ",
    "fifa": "SWZ",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SZ",
+   "gdp_per_capita": 12529,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -634,9 +634,9 @@
    "population": 56318348,
    "ioc": "TAN",
    "fifa": "TAN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TZ",
+   "gdp_per_capita": 4471,
+   "volleyball_culture": 0.108,
    "name_region": "africa"
   },
   {
@@ -647,9 +647,9 @@
    "population": 7889094,
    "ioc": "TOG",
    "fifa": "TOG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TG",
+   "gdp_per_capita": 4079,
+   "volleyball_culture": 0.1,
    "name_region": "africa"
   },
   {
@@ -660,9 +660,9 @@
    "population": 11565204,
    "ioc": "TUN",
    "fifa": "TUN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TN",
+   "gdp_per_capita": 15233,
+   "volleyball_culture": 0.28,
    "name_region": "africa"
   },
   {
@@ -673,9 +673,9 @@
    "population": 42723139,
    "ioc": "UGA",
    "fifa": "UGA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "UG",
+   "gdp_per_capita": 3488,
+   "volleyball_culture": 0.167,
    "name_region": "africa"
   },
   {
@@ -686,9 +686,9 @@
    "population": 17351822,
    "ioc": "ZAM",
    "fifa": "ZAM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ZM",
+   "gdp_per_capita": 4379,
+   "volleyball_culture": 0.12,
    "name_region": "africa"
   },
   {
@@ -699,9 +699,9 @@
    "population": 14439018,
    "ioc": "ZIM",
    "fifa": "ZIM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ZW",
+   "gdp_per_capita": 6470,
+   "volleyball_culture": 0.124,
    "name_region": "africa"
   },
   {
@@ -712,9 +712,9 @@
    "population": 3000,
    "ioc": "ANT",
    "fifa": "ANT",
-   "iso": null,
+   "iso": "AQ",
    "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "volleyball_culture": 0.1,
    "name_region": "antarctica"
   },
   {
@@ -727,7 +727,7 @@
    "fifa": "PEN",
    "iso": null,
    "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "volleyball_culture": 0.1,
    "name_region": "antarctica"
   },
   {
@@ -738,9 +738,9 @@
    "population": 37172386,
    "ioc": "AFG",
    "fifa": "AFG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AF",
+   "gdp_per_capita": 2236,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -751,9 +751,9 @@
    "population": 1569439,
    "ioc": "BHR",
    "fifa": "BHR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BH",
+   "gdp_per_capita": 70997,
+   "volleyball_culture": 0.216,
    "name_region": "asia"
   },
   {
@@ -764,9 +764,9 @@
    "population": 161356039,
    "ioc": "BAN",
    "fifa": "BAN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BD",
+   "gdp_per_capita": 10154,
+   "volleyball_culture": 0.15,
    "name_region": "asia"
   },
   {
@@ -777,9 +777,9 @@
    "population": 754394,
    "ioc": "BHU",
    "fifa": "BHU",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BT",
+   "gdp_per_capita": 19594,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -790,9 +790,9 @@
    "population": 428962,
    "ioc": "BRU",
    "fifa": "BRU",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BN",
+   "gdp_per_capita": 92430,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -803,9 +803,9 @@
    "population": 16249798,
    "ioc": "CAM",
    "fifa": "CAM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KH",
+   "gdp_per_capita": 8543,
+   "volleyball_culture": 0.113,
    "name_region": "asia"
   },
   {
@@ -816,9 +816,9 @@
    "population": 1392730000,
    "ioc": "CHN",
    "fifa": "CHN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CN",
+   "gdp_per_capita": 29333,
+   "volleyball_culture": 0.569,
    "name_region": "asia"
   },
   {
@@ -829,9 +829,9 @@
    "population": 23780452,
    "ioc": "TPE",
    "fifa": "TPE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TW",
+   "gdp_per_capita": 103743,
+   "volleyball_culture": 0.258,
    "name_region": "asia"
   },
   {
@@ -842,9 +842,9 @@
    "population": 1267972,
    "ioc": "TLS",
    "fifa": "TLS",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TL",
+   "gdp_per_capita": 4809,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -855,9 +855,9 @@
    "population": 7451000,
    "ioc": "HKG",
    "fifa": "HKG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "HK",
+   "gdp_per_capita": 80423,
+   "volleyball_culture": 0.142,
    "name_region": "asia"
   },
   {
@@ -868,9 +868,9 @@
    "population": 1352617328,
    "ioc": "IND",
    "fifa": "IND",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "IN",
+   "gdp_per_capita": 11748,
+   "volleyball_culture": 0.23,
    "name_region": "asia"
   },
   {
@@ -881,9 +881,9 @@
    "population": 267663435,
    "ioc": "IDN",
    "fifa": "IDN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ID",
+   "gdp_per_capita": 17660,
+   "volleyball_culture": 0.252,
    "name_region": "asia"
   },
   {
@@ -894,9 +894,9 @@
    "population": 81800269,
    "ioc": "IRI",
    "fifa": "IRN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "IR",
+   "gdp_per_capita": 19699,
+   "volleyball_culture": 0.389,
    "name_region": "asia"
   },
   {
@@ -907,9 +907,9 @@
    "population": 38433600,
    "ioc": "IRQ",
    "fifa": "IRQ",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "IQ",
+   "gdp_per_capita": 14267,
+   "volleyball_culture": 0.14,
    "name_region": "asia"
   },
   {
@@ -920,9 +920,9 @@
    "population": 8882800,
    "ioc": "ISR",
    "fifa": "ISR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "IL",
+   "gdp_per_capita": 59717,
+   "volleyball_culture": 0.252,
    "name_region": "asia"
   },
   {
@@ -933,9 +933,9 @@
    "population": 126529100,
    "ioc": "JPN",
    "fifa": "JPN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "JP",
+   "gdp_per_capita": 55422,
+   "volleyball_culture": 0.696,
    "name_region": "asia"
   },
   {
@@ -946,9 +946,9 @@
    "population": 9956011,
    "ioc": "JOR",
    "fifa": "JOR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "JO",
+   "gdp_per_capita": 12632,
+   "volleyball_culture": 0.144,
    "name_region": "asia"
   },
   {
@@ -959,9 +959,9 @@
    "population": 25549819,
    "ioc": "PRK",
    "fifa": "PRK",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KP",
+   "gdp_per_capita": 600,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -972,9 +972,9 @@
    "population": 51606633,
    "ioc": "KOR",
    "fifa": "KOR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KR",
+   "gdp_per_capita": 63125,
+   "volleyball_culture": 0.396,
    "name_region": "asia"
   },
   {
@@ -985,9 +985,9 @@
    "population": 4137309,
    "ioc": "KUW",
    "fifa": "KUW",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KW",
+   "gdp_per_capita": 56468,
+   "volleyball_culture": 0.142,
    "name_region": "asia"
   },
   {
@@ -998,9 +998,9 @@
    "population": 6322800,
    "ioc": "KGZ",
    "fifa": "KGZ",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KG",
+   "gdp_per_capita": 9220,
+   "volleyball_culture": 0.179,
    "name_region": "asia"
   },
   {
@@ -1011,9 +1011,9 @@
    "population": 7061507,
    "ioc": "LAO",
    "fifa": "LAO",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LA",
+   "gdp_per_capita": 10383,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -1024,9 +1024,9 @@
    "population": 6848925,
    "ioc": "LBN",
    "fifa": "LBN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LB",
+   "gdp_per_capita": 11917,
+   "volleyball_culture": 0.117,
    "name_region": "asia"
   },
   {
@@ -1037,9 +1037,9 @@
    "population": 631636,
    "ioc": null,
    "fifa": "MAC",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MO",
+   "gdp_per_capita": 137031,
+   "volleyball_culture": 0.149,
    "name_region": "asia"
   },
   {
@@ -1050,9 +1050,9 @@
    "population": 31528585,
    "ioc": "MAS",
    "fifa": "MAS",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MY",
+   "gdp_per_capita": 41498,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -1063,9 +1063,9 @@
    "population": 515696,
    "ioc": "MDV",
    "fifa": "MDV",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MV",
+   "gdp_per_capita": 28555,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -1076,9 +1076,9 @@
    "population": 3170208,
    "ioc": "MGL",
    "fifa": "MGL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MN",
+   "gdp_per_capita": 20798,
+   "volleyball_culture": 0.138,
    "name_region": "asia"
   },
   {
@@ -1089,9 +1089,9 @@
    "population": 53708395,
    "ioc": "MYA",
    "fifa": "MYA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MM",
+   "gdp_per_capita": 6012,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -1102,9 +1102,9 @@
    "population": 28087871,
    "ioc": "NEP",
    "fifa": "NEP",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NP",
+   "gdp_per_capita": 6175,
+   "volleyball_culture": 0.114,
    "name_region": "asia"
   },
   {
@@ -1115,9 +1115,9 @@
    "population": 4829483,
    "ioc": "OMA",
    "fifa": "OMA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "OM",
+   "gdp_per_capita": 42295,
+   "volleyball_culture": 0.165,
    "name_region": "asia"
   },
   {
@@ -1128,9 +1128,9 @@
    "population": 212215030,
    "ioc": "PAK",
    "fifa": "PAK",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PK",
+   "gdp_per_capita": 6573,
+   "volleyball_culture": 0.215,
    "name_region": "asia"
   },
   {
@@ -1141,9 +1141,9 @@
    "population": 5000000,
    "ioc": "PLE",
    "fifa": "PAL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PS",
+   "gdp_per_capita": 5000,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -1154,9 +1154,9 @@
    "population": 106651922,
    "ioc": "PHI",
    "fifa": "PHI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PH",
+   "gdp_per_capita": 12577,
+   "volleyball_culture": 0.317,
    "name_region": "asia"
   },
   {
@@ -1167,9 +1167,9 @@
    "population": 2781677,
    "ioc": "QAT",
    "fifa": "QAT",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "QA",
+   "gdp_per_capita": 128883,
+   "volleyball_culture": 0.211,
    "name_region": "asia"
   },
   {
@@ -1180,9 +1180,9 @@
    "population": 33699947,
    "ioc": "KSA",
    "fifa": "KSA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SA",
+   "gdp_per_capita": 73784,
+   "volleyball_culture": 0.155,
    "name_region": "asia"
   },
   {
@@ -1193,9 +1193,9 @@
    "population": 5638676,
    "ioc": "SIN",
    "fifa": "SIN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SG",
+   "gdp_per_capita": 163354,
+   "volleyball_culture": 0.144,
    "name_region": "asia"
   },
   {
@@ -1206,9 +1206,9 @@
    "population": 21670000,
    "ioc": "SRI",
    "fifa": "SRI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LK",
+   "gdp_per_capita": 17065,
+   "volleyball_culture": 0.166,
    "name_region": "asia"
   },
   {
@@ -1219,9 +1219,9 @@
    "population": 16906283,
    "ioc": "SYR",
    "fifa": "SYR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SY",
+   "gdp_per_capita": 4905,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -1232,9 +1232,9 @@
    "population": 9100837,
    "ioc": "TJK",
    "fifa": "TJK",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TJ",
+   "gdp_per_capita": 5923,
+   "volleyball_culture": 0.127,
    "name_region": "asia"
   },
   {
@@ -1245,9 +1245,9 @@
    "population": 69428524,
    "ioc": "THA",
    "fifa": "THA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TH",
+   "gdp_per_capita": 26250,
+   "volleyball_culture": 0.45,
    "name_region": "asia"
   },
   {
@@ -1258,9 +1258,9 @@
    "population": 5850908,
    "ioc": "TKM",
    "fifa": "TKM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TM",
+   "gdp_per_capita": 22602,
+   "volleyball_culture": 0.159,
    "name_region": "asia"
   },
   {
@@ -1271,9 +1271,9 @@
    "population": 9630959,
    "ioc": "UAE",
    "fifa": "UAE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AE",
+   "gdp_per_capita": 79344,
+   "volleyball_culture": 0.154,
    "name_region": "asia"
   },
   {
@@ -1284,9 +1284,9 @@
    "population": 32955400,
    "ioc": "UZB",
    "fifa": "UZB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "UZ",
+   "gdp_per_capita": 13601,
+   "volleyball_culture": 0.132,
    "name_region": "asia"
   },
   {
@@ -1297,9 +1297,9 @@
    "population": 95540395,
    "ioc": "VIE",
    "fifa": "VIE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "VN",
+   "gdp_per_capita": 18088,
+   "volleyball_culture": 0.37,
    "name_region": "asia"
   },
   {
@@ -1310,9 +1310,9 @@
    "population": 28498687,
    "ioc": "YEM",
    "fifa": "YEM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "YE",
+   "gdp_per_capita": 1571,
+   "volleyball_culture": 0.1,
    "name_region": "asia"
   },
   {
@@ -1323,9 +1323,9 @@
    "population": 2866376,
    "ioc": "ALB",
    "fifa": "ALB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AL",
+   "gdp_per_capita": 28221,
+   "volleyball_culture": 0.176,
    "name_region": "europe"
   },
   {
@@ -1336,9 +1336,9 @@
    "population": 77006,
    "ioc": "AND",
    "fifa": "AND",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AD",
+   "gdp_per_capita": 79567,
+   "volleyball_culture": 0.1,
    "name_region": "europe"
   },
   {
@@ -1349,9 +1349,9 @@
    "population": 2951776,
    "ioc": "ARM",
    "fifa": "ARM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AM",
+   "gdp_per_capita": 24754,
+   "volleyball_culture": 0.1,
    "name_region": "europe"
   },
   {
@@ -1362,9 +1362,9 @@
    "population": 8840521,
    "ioc": "AUT",
    "fifa": "AUT",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AT",
+   "gdp_per_capita": 76778,
+   "volleyball_culture": 0.23,
    "name_region": "europe"
   },
   {
@@ -1375,9 +1375,9 @@
    "population": 9939800,
    "ioc": "AZE",
    "fifa": "AZE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AZ",
+   "gdp_per_capita": 26113,
+   "volleyball_culture": 0.197,
    "name_region": "europe"
   },
   {
@@ -1388,9 +1388,9 @@
    "population": 9483499,
    "ioc": "BLR",
    "fifa": "BLR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BY",
+   "gdp_per_capita": 34716,
+   "volleyball_culture": 0.292,
    "name_region": "europe"
   },
   {
@@ -1401,9 +1401,9 @@
    "population": 11433256,
    "ioc": "BEL",
    "fifa": "BEL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BE",
+   "gdp_per_capita": 74676,
+   "volleyball_culture": 0.452,
    "name_region": "europe"
   },
   {
@@ -1414,9 +1414,9 @@
    "population": 3323929,
    "ioc": "BIH",
    "fifa": "BIH",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BA",
+   "gdp_per_capita": 25814,
+   "volleyball_culture": 0.214,
    "name_region": "europe"
   },
   {
@@ -1427,9 +1427,9 @@
    "population": 7025037,
    "ioc": "BUL",
    "fifa": "BUL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BG",
+   "gdp_per_capita": 44451,
+   "volleyball_culture": 0.481,
    "name_region": "europe"
   },
   {
@@ -1440,9 +1440,9 @@
    "population": 4087843,
    "ioc": "CRO",
    "fifa": "CRO",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "HR",
+   "gdp_per_capita": 50946,
+   "volleyball_culture": 0.293,
    "name_region": "europe"
   },
   {
@@ -1453,9 +1453,9 @@
    "population": 1189265,
    "ioc": "CYP",
    "fifa": "CYP",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CY",
+   "gdp_per_capita": 64575,
+   "volleyball_culture": 0.183,
    "name_region": "europe"
   },
   {
@@ -1466,9 +1466,9 @@
    "population": 10629928,
    "ioc": "CZE",
    "fifa": "CZE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CZ",
+   "gdp_per_capita": 60487,
+   "volleyball_culture": 0.431,
    "name_region": "europe"
   },
   {
@@ -1479,9 +1479,9 @@
    "population": 5793636,
    "ioc": "DEN",
    "fifa": "DEN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "DK",
+   "gdp_per_capita": 83218,
+   "volleyball_culture": 0.25,
    "name_region": "europe"
   },
   {
@@ -1492,9 +1492,9 @@
    "population": 56000000,
    "ioc": null,
    "fifa": "ENG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GB-ENG",
+   "gdp_per_capita": 65451,
+   "volleyball_culture": 0.102,
    "name_region": "europe"
   },
   {
@@ -1505,9 +1505,9 @@
    "population": 1321977,
    "ioc": "EST",
    "fifa": "EST",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "EE",
+   "gdp_per_capita": 52106,
+   "volleyball_culture": 0.263,
    "name_region": "europe"
   },
   {
@@ -1518,9 +1518,9 @@
    "population": 48497,
    "ioc": "FRO",
    "fifa": "FRO",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "FO",
+   "gdp_per_capita": 82089,
+   "volleyball_culture": 0.154,
    "name_region": "europe"
   },
   {
@@ -1531,9 +1531,9 @@
    "population": 5515525,
    "ioc": "FIN",
    "fifa": "FIN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "FI",
+   "gdp_per_capita": 65884,
+   "volleyball_culture": 0.42,
    "name_region": "europe"
   },
   {
@@ -1544,9 +1544,9 @@
    "population": 66977107,
    "ioc": "FRA",
    "fifa": "FRA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "FR",
+   "gdp_per_capita": 63975,
+   "volleyball_culture": 0.578,
    "name_region": "europe"
   },
   {
@@ -1557,9 +1557,9 @@
    "population": 3726549,
    "ioc": "GEO",
    "fifa": "GEO",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GE",
+   "gdp_per_capita": 29414,
+   "volleyball_culture": 0.117,
    "name_region": "europe"
   },
   {
@@ -1570,9 +1570,9 @@
    "population": 82905782,
    "ioc": "GER",
    "fifa": "GER",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "DE",
+   "gdp_per_capita": 75407,
+   "volleyball_culture": 0.567,
    "name_region": "europe"
   },
   {
@@ -1583,9 +1583,9 @@
    "population": 33718,
    "ioc": "GIB",
    "fifa": "GIB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GI",
+   "gdp_per_capita": 61700,
+   "volleyball_culture": 0.1,
    "name_region": "europe"
   },
   {
@@ -1596,9 +1596,9 @@
    "population": 66650000,
    "ioc": "GBR",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GB",
+   "gdp_per_capita": 64606,
+   "volleyball_culture": 0.114,
    "name_region": "europe"
   },
   {
@@ -1609,9 +1609,9 @@
    "population": 10731726,
    "ioc": "GRE",
    "fifa": "GRE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GR",
+   "gdp_per_capita": 45264,
+   "volleyball_culture": 0.373,
    "name_region": "europe"
   },
   {
@@ -1622,9 +1622,9 @@
    "population": 17231624,
    "ioc": "NED",
    "fifa": "NED",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NL",
+   "gdp_per_capita": 87320,
+   "volleyball_culture": 0.486,
    "name_region": "europe"
   },
   {
@@ -1635,9 +1635,9 @@
    "population": 9775564,
    "ioc": "HUN",
    "fifa": "HUN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "HU",
+   "gdp_per_capita": 49838,
+   "volleyball_culture": 0.279,
    "name_region": "europe"
   },
   {
@@ -1648,9 +1648,9 @@
    "population": 352721,
    "ioc": "ISL",
    "fifa": "ISL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "IS",
+   "gdp_per_capita": 83431,
+   "volleyball_culture": 0.108,
    "name_region": "europe"
   },
   {
@@ -1661,9 +1661,9 @@
    "population": 60421760,
    "ioc": "ITA",
    "fifa": "ITA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "IT",
+   "gdp_per_capita": 62803,
+   "volleyball_culture": 0.923,
    "name_region": "europe"
   },
   {
@@ -1674,9 +1674,9 @@
    "population": 18272430,
    "ioc": "KAZ",
    "fifa": "KAZ",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KZ",
+   "gdp_per_capita": 44293,
+   "volleyball_culture": 0.238,
    "name_region": "europe"
   },
   {
@@ -1687,9 +1687,9 @@
    "population": 1845300,
    "ioc": "KOS",
    "fifa": "KVX",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "XK",
+   "gdp_per_capita": 19263,
+   "volleyball_culture": 0.145,
    "name_region": "europe"
   },
   {
@@ -1700,9 +1700,9 @@
    "population": 1927174,
    "ioc": "LVA",
    "fifa": "LVA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LV",
+   "gdp_per_capita": 46137,
+   "volleyball_culture": 0.253,
    "name_region": "europe"
   },
   {
@@ -1713,9 +1713,9 @@
    "population": 37910,
    "ioc": "LIE",
    "fifa": "LIE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LI",
+   "gdp_per_capita": 210600,
+   "volleyball_culture": 0.108,
    "name_region": "europe"
   },
   {
@@ -1726,9 +1726,9 @@
    "population": 2801543,
    "ioc": "LTU",
    "fifa": "LTU",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LT",
+   "gdp_per_capita": 56838,
+   "volleyball_culture": 0.13,
    "name_region": "europe"
   },
   {
@@ -1739,9 +1739,9 @@
    "population": 607950,
    "ioc": "LUX",
    "fifa": "LUX",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LU",
+   "gdp_per_capita": 156542,
+   "volleyball_culture": 0.137,
    "name_region": "europe"
   },
   {
@@ -1752,9 +1752,9 @@
    "population": 2082958,
    "ioc": "MKD",
    "fifa": "MKD",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MK",
+   "gdp_per_capita": 28029,
+   "volleyball_culture": 0.194,
    "name_region": "europe"
   },
   {
@@ -1765,9 +1765,9 @@
    "population": 484630,
    "ioc": "MLT",
    "fifa": "MLT",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MT",
+   "gdp_per_capita": 72210,
+   "volleyball_culture": 0.108,
    "name_region": "europe"
   },
   {
@@ -1778,9 +1778,9 @@
    "population": 2706049,
    "ioc": "MDA",
    "fifa": "MDA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MD",
+   "gdp_per_capita": 19996,
+   "volleyball_culture": 0.1,
    "name_region": "europe"
   },
   {
@@ -1791,9 +1791,9 @@
    "population": 38682,
    "ioc": "MON",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MC",
+   "gdp_per_capita": 270100,
+   "volleyball_culture": 0.1,
    "name_region": "europe"
   },
   {
@@ -1804,9 +1804,9 @@
    "population": 622227,
    "ioc": "MNE",
    "fifa": "MNE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ME",
+   "gdp_per_capita": 35423,
+   "volleyball_culture": 0.212,
    "name_region": "europe"
   },
   {
@@ -1817,9 +1817,9 @@
    "population": 1882000,
    "ioc": null,
    "fifa": "NIR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GB-NIR",
+   "gdp_per_capita": 54489,
+   "volleyball_culture": 0.17,
    "name_region": "europe"
   },
   {
@@ -1830,9 +1830,9 @@
    "population": 5311916,
    "ioc": "NOR",
    "fifa": "NOR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NO",
+   "gdp_per_capita": 104044,
+   "volleyball_culture": 0.149,
    "name_region": "europe"
   },
   {
@@ -1843,9 +1843,9 @@
    "population": 37974750,
    "ioc": "POL",
    "fifa": "POL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PL",
+   "gdp_per_capita": 54262,
+   "volleyball_culture": 0.828,
    "name_region": "europe"
   },
   {
@@ -1856,9 +1856,9 @@
    "population": 10283822,
    "ioc": "POR",
    "fifa": "POR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PT",
+   "gdp_per_capita": 53146,
+   "volleyball_culture": 0.286,
    "name_region": "europe"
   },
   {
@@ -1869,9 +1869,9 @@
    "population": 4867309,
    "ioc": "IRL",
    "fifa": "IRL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "IE",
+   "gdp_per_capita": 155089,
+   "volleyball_culture": 0.161,
    "name_region": "europe"
   },
   {
@@ -1882,9 +1882,9 @@
    "population": 19466145,
    "ioc": "ROU",
    "fifa": "ROU",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "RO",
+   "gdp_per_capita": 50895,
+   "volleyball_culture": 0.338,
    "name_region": "europe"
   },
   {
@@ -1895,9 +1895,9 @@
    "population": 144478050,
    "ioc": "RUS",
    "fifa": "RUS",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "RU",
+   "gdp_per_capita": 49568,
+   "volleyball_culture": 0.767,
    "name_region": "europe"
   },
   {
@@ -1908,9 +1908,9 @@
    "population": 33785,
    "ioc": "SMR",
    "fifa": "SMR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SM",
+   "gdp_per_capita": 78810,
+   "volleyball_culture": 0.225,
    "name_region": "europe"
   },
   {
@@ -1921,9 +1921,9 @@
    "population": 5454000,
    "ioc": null,
    "fifa": "SCO",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GB-SCT",
+   "gdp_per_capita": 61214,
+   "volleyball_culture": 0.226,
    "name_region": "europe"
   },
   {
@@ -1934,9 +1934,9 @@
    "population": 6982604,
    "ioc": "SRB",
    "fifa": "SRB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "RS",
+   "gdp_per_capita": 33910,
+   "volleyball_culture": 0.634,
    "name_region": "europe"
   },
   {
@@ -1947,9 +1947,9 @@
    "population": 5446771,
    "ioc": "SVK",
    "fifa": "SVK",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SK",
+   "gdp_per_capita": 49309,
+   "volleyball_culture": 0.276,
    "name_region": "europe"
   },
   {
@@ -1960,9 +1960,9 @@
    "population": 2073894,
    "ioc": "SVN",
    "fifa": "SVN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SI",
+   "gdp_per_capita": 59245,
+   "volleyball_culture": 0.531,
    "name_region": "europe"
   },
   {
@@ -1973,9 +1973,9 @@
    "population": 46796540,
    "ioc": "ESP",
    "fifa": "ESP",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "ES",
+   "gdp_per_capita": 59868,
+   "volleyball_culture": 0.29,
    "name_region": "europe"
   },
   {
@@ -1986,9 +1986,9 @@
    "population": 10175214,
    "ioc": "SWE",
    "fifa": "SWE",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SE",
+   "gdp_per_capita": 72529,
+   "volleyball_culture": 0.353,
    "name_region": "europe"
   },
   {
@@ -1999,9 +1999,9 @@
    "population": 8513227,
    "ioc": "SUI",
    "fifa": "SUI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CH",
+   "gdp_per_capita": 102513,
+   "volleyball_culture": 0.305,
    "name_region": "europe"
   },
   {
@@ -2012,9 +2012,9 @@
    "population": 82319724,
    "ioc": "TUR",
    "fifa": "TUR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TR",
+   "gdp_per_capita": 45288,
+   "volleyball_culture": 0.624,
    "name_region": "europe"
   },
   {
@@ -2025,9 +2025,9 @@
    "population": 44622516,
    "ioc": "UKR",
    "fifa": "UKR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "UA",
+   "gdp_per_capita": 18905,
+   "volleyball_culture": 0.433,
    "name_region": "europe"
   },
   {
@@ -2038,9 +2038,9 @@
    "population": 3136000,
    "ioc": null,
    "fifa": "WAL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GB-WLS",
+   "gdp_per_capita": 48864,
+   "volleyball_culture": 0.1,
    "name_region": "europe"
   },
   {
@@ -2051,9 +2051,9 @@
    "population": 900,
    "ioc": "VAT",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "VA",
+   "gdp_per_capita": 62803,
+   "volleyball_culture": 0.1,
    "name_region": "europe"
   },
   {
@@ -2064,9 +2064,9 @@
    "population": 15094,
    "ioc": null,
    "fifa": "AIA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AI",
+   "gdp_per_capita": 31000,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2077,9 +2077,9 @@
    "population": 96286,
    "ioc": "ATG",
    "fifa": "ATG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AG",
+   "gdp_per_capita": 35832,
+   "volleyball_culture": 0.202,
    "name_region": "north_america"
   },
   {
@@ -2090,9 +2090,9 @@
    "population": 105845,
    "ioc": "ARU",
    "fifa": "ARU",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AW",
+   "gdp_per_capita": 51712,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2103,9 +2103,9 @@
    "population": 385640,
    "ioc": "BAH",
    "fifa": "BAH",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BS",
+   "gdp_per_capita": 41258,
+   "volleyball_culture": 0.161,
    "name_region": "north_america"
   },
   {
@@ -2116,9 +2116,9 @@
    "population": 286641,
    "ioc": "BRB",
    "fifa": "BRB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BB",
+   "gdp_per_capita": 25894,
+   "volleyball_culture": 0.21,
    "name_region": "north_america"
   },
   {
@@ -2129,9 +2129,9 @@
    "population": 383071,
    "ioc": "BLZ",
    "fifa": "BLZ",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BZ",
+   "gdp_per_capita": 14966,
+   "volleyball_culture": 0.168,
    "name_region": "north_america"
   },
   {
@@ -2142,9 +2142,9 @@
    "population": 63973,
    "ioc": "BER",
    "fifa": "BER",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BM",
+   "gdp_per_capita": 118728,
+   "volleyball_culture": 0.179,
    "name_region": "north_america"
   },
   {
@@ -2155,9 +2155,9 @@
    "population": 29802,
    "ioc": "VGB",
    "fifa": "VGB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "VG",
+   "gdp_per_capita": 40500,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2168,9 +2168,9 @@
    "population": 37057765,
    "ioc": "CAN",
    "fifa": "CAN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CA",
+   "gdp_per_capita": 66746,
+   "volleyball_culture": 0.542,
    "name_region": "north_america"
   },
   {
@@ -2181,9 +2181,9 @@
    "population": 64174,
    "ioc": "CAY",
    "fifa": "CAY",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KY",
+   "gdp_per_capita": 92201,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2194,9 +2194,9 @@
    "population": 4999441,
    "ioc": "CRC",
    "fifa": "CRC",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CR",
+   "gdp_per_capita": 33815,
+   "volleyball_culture": 0.153,
    "name_region": "north_america"
   },
   {
@@ -2207,9 +2207,9 @@
    "population": 11338138,
    "ioc": "CUB",
    "fifa": "CUB",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CU",
+   "gdp_per_capita": 23700,
+   "volleyball_culture": 0.492,
    "name_region": "north_america"
   },
   {
@@ -2220,9 +2220,9 @@
    "population": 159800,
    "ioc": "CUW",
    "fifa": "CUW",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CW",
+   "gdp_per_capita": 32741,
+   "volleyball_culture": 0.142,
    "name_region": "north_america"
   },
   {
@@ -2233,9 +2233,9 @@
    "population": 71625,
    "ioc": "DMA",
    "fifa": "DMA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "DM",
+   "gdp_per_capita": 22713,
+   "volleyball_culture": 0.173,
    "name_region": "north_america"
   },
   {
@@ -2246,9 +2246,9 @@
    "population": 10627165,
    "ioc": "DOM",
    "fifa": "DOM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "DO",
+   "gdp_per_capita": 28721,
+   "volleyball_culture": 0.395,
    "name_region": "north_america"
   },
   {
@@ -2259,9 +2259,9 @@
    "population": 6420744,
    "ioc": "SLV",
    "fifa": "SLV",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SV",
+   "gdp_per_capita": 14101,
+   "volleyball_culture": 0.168,
    "name_region": "north_america"
   },
   {
@@ -2272,9 +2272,9 @@
    "population": 111454,
    "ioc": "GRN",
    "fifa": "GRN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GD",
+   "gdp_per_capita": 21346,
+   "volleyball_culture": 0.156,
    "name_region": "north_america"
   },
   {
@@ -2285,9 +2285,9 @@
    "population": 17247807,
    "ioc": "GUA",
    "fifa": "GUA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GT",
+   "gdp_per_capita": 15197,
+   "volleyball_culture": 0.169,
    "name_region": "north_america"
   },
   {
@@ -2298,9 +2298,9 @@
    "population": 779004,
    "ioc": "GUY",
    "fifa": "GUY",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GY",
+   "gdp_per_capita": 97899,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2311,9 +2311,9 @@
    "population": 11123176,
    "ioc": "HAI",
    "fifa": "HAI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "HT",
+   "gdp_per_capita": 3134,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2324,9 +2324,9 @@
    "population": 9587522,
    "ioc": "HON",
    "fifa": "HON",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "HN",
+   "gdp_per_capita": 7871,
+   "volleyball_culture": 0.159,
    "name_region": "north_america"
   },
   {
@@ -2337,9 +2337,9 @@
    "population": 2934855,
    "ioc": "JAM",
    "fifa": "JAM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "JM",
+   "gdp_per_capita": 13291,
+   "volleyball_culture": 0.204,
    "name_region": "north_america"
   },
   {
@@ -2350,9 +2350,9 @@
    "population": 126190788,
    "ioc": "MEX",
    "fifa": "MEX",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MX",
+   "gdp_per_capita": 25868,
+   "volleyball_culture": 0.377,
    "name_region": "north_america"
   },
   {
@@ -2363,9 +2363,9 @@
    "population": 5900,
    "ioc": null,
    "fifa": "MSR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MS",
+   "gdp_per_capita": 19300,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2376,9 +2376,9 @@
    "population": 6465513,
    "ioc": "NCA",
    "fifa": "NCA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NI",
+   "gdp_per_capita": 9284,
+   "volleyball_culture": 0.196,
    "name_region": "north_america"
   },
   {
@@ -2389,9 +2389,9 @@
    "population": 4176873,
    "ioc": "PAN",
    "fifa": "PAN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PA",
+   "gdp_per_capita": 43902,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2402,9 +2402,9 @@
    "population": 3195153,
    "ioc": "PUR",
    "fifa": "PUR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PR",
+   "gdp_per_capita": 52196,
+   "volleyball_culture": 0.334,
    "name_region": "north_america"
   },
   {
@@ -2415,9 +2415,9 @@
    "population": 52441,
    "ioc": "SKN",
    "fifa": "SKN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KN",
+   "gdp_per_capita": 36777,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2428,9 +2428,9 @@
    "population": 181889,
    "ioc": "LCA",
    "fifa": "LCA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "LC",
+   "gdp_per_capita": 28674,
+   "volleyball_culture": 0.216,
    "name_region": "north_america"
   },
   {
@@ -2441,9 +2441,9 @@
    "population": 110210,
    "ioc": "VIN",
    "fifa": "VIN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "VC",
+   "gdp_per_capita": 22799,
+   "volleyball_culture": 0.12,
    "name_region": "north_america"
   },
   {
@@ -2454,9 +2454,9 @@
    "population": 575991,
    "ioc": "SUR",
    "fifa": "SUR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SR",
+   "gdp_per_capita": 22652,
+   "volleyball_culture": 0.158,
    "name_region": "north_america"
   },
   {
@@ -2467,9 +2467,9 @@
    "population": 1389858,
    "ioc": "TRI",
    "fifa": "TRI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TT",
+   "gdp_per_capita": 37121,
+   "volleyball_culture": 0.156,
    "name_region": "north_america"
   },
   {
@@ -2480,9 +2480,9 @@
    "population": 37665,
    "ioc": "TCA",
    "fifa": "TCA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TC",
+   "gdp_per_capita": 38010,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2493,9 +2493,9 @@
    "population": 326687501,
    "ioc": "USA",
    "fifa": "USA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "US",
+   "gdp_per_capita": 90027,
+   "volleyball_culture": 0.775,
    "name_region": "north_america"
   },
   {
@@ -2506,9 +2506,9 @@
    "population": 106977,
    "ioc": "VIR",
    "fifa": "VIR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "VI",
+   "gdp_per_capita": 49785,
+   "volleyball_culture": 0.1,
    "name_region": "north_america"
   },
   {
@@ -2519,9 +2519,9 @@
    "population": 55465,
    "ioc": "ASA",
    "fifa": "ASA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AS",
+   "gdp_per_capita": 11200,
+   "volleyball_culture": 0.104,
    "name_region": "oceania"
   },
   {
@@ -2532,9 +2532,9 @@
    "population": 24982688,
    "ioc": "AUS",
    "fifa": "AUS",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AU",
+   "gdp_per_capita": 71934,
+   "volleyball_culture": 0.259,
    "name_region": "oceania"
   },
   {
@@ -2545,9 +2545,9 @@
    "population": 17379,
    "ioc": "COK",
    "fifa": "COK",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CK",
+   "gdp_per_capita": 29800,
+   "volleyball_culture": 0.101,
    "name_region": "oceania"
   },
   {
@@ -2558,9 +2558,9 @@
    "population": 883483,
    "ioc": "FIJ",
    "fifa": "FIJ",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "FJ",
+   "gdp_per_capita": 16338,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2571,9 +2571,9 @@
    "population": 165768,
    "ioc": "GUM",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "GU",
+   "gdp_per_capita": 35600,
+   "volleyball_culture": 0.115,
    "name_region": "oceania"
   },
   {
@@ -2584,9 +2584,9 @@
    "population": 115847,
    "ioc": "KIR",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "KI",
+   "gdp_per_capita": 3937,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2597,9 +2597,9 @@
    "population": 58413,
    "ioc": "MHL",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "MH",
+   "gdp_per_capita": 8964,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2610,9 +2610,9 @@
    "population": 112640,
    "ioc": "FSM",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "FM",
+   "gdp_per_capita": 4604,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2623,9 +2623,9 @@
    "population": 12704,
    "ioc": "NRU",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NR",
+   "gdp_per_capita": 14200,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2636,9 +2636,9 @@
    "population": 284060,
    "ioc": "NCL",
    "fifa": "NCL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NC",
+   "gdp_per_capita": 34600,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2649,9 +2649,9 @@
    "population": 4841000,
    "ioc": "NZL",
    "fifa": "NZL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "NZ",
+   "gdp_per_capita": 57350,
+   "volleyball_culture": 0.15,
    "name_region": "oceania"
   },
   {
@@ -2662,9 +2662,9 @@
    "population": 17907,
    "ioc": "PLW",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PW",
+   "gdp_per_capita": 23052,
+   "volleyball_culture": 0.105,
    "name_region": "oceania"
   },
   {
@@ -2675,9 +2675,9 @@
    "population": 8606316,
    "ioc": "PNG",
    "fifa": "PNG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PG",
+   "gdp_per_capita": 5215,
+   "volleyball_culture": 0.109,
    "name_region": "oceania"
   },
   {
@@ -2688,9 +2688,9 @@
    "population": 196130,
    "ioc": "SAM",
    "fifa": "SAM",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "WS",
+   "gdp_per_capita": 9319,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2701,9 +2701,9 @@
    "population": 652858,
    "ioc": "SOL",
    "fifa": "SOL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "SB",
+   "gdp_per_capita": 2788,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2714,9 +2714,9 @@
    "population": 189517,
    "ioc": null,
    "fifa": "TAH",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PF",
+   "gdp_per_capita": 23300,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2727,9 +2727,9 @@
    "population": 103197,
    "ioc": "TGA",
    "fifa": "TGA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TO",
+   "gdp_per_capita": 8675,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2740,9 +2740,9 @@
    "population": 11508,
    "ioc": "TUV",
    "fifa": null,
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "TV",
+   "gdp_per_capita": 6759,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2753,9 +2753,9 @@
    "population": 292680,
    "ioc": "VAN",
    "fifa": "VAN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "VU",
+   "gdp_per_capita": 4525,
+   "volleyball_culture": 0.1,
    "name_region": "oceania"
   },
   {
@@ -2766,9 +2766,9 @@
    "population": 44494502,
    "ioc": "ARG",
    "fifa": "ARG",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "AR",
+   "gdp_per_capita": 32587,
+   "volleyball_culture": 0.512,
    "name_region": "south_america"
   },
   {
@@ -2779,9 +2779,9 @@
    "population": 11353142,
    "ioc": "BOL",
    "fifa": "BOL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BO",
+   "gdp_per_capita": 12873,
+   "volleyball_culture": 0.171,
    "name_region": "south_america"
   },
   {
@@ -2792,9 +2792,9 @@
    "population": 209469333,
    "ioc": "BRA",
    "fifa": "BRA",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "BR",
+   "gdp_per_capita": 23433,
+   "volleyball_culture": 0.891,
    "name_region": "south_america"
   },
   {
@@ -2802,12 +2802,12 @@
    "name": "Chile",
    "continent": "South America",
    "confederation": "CSV",
-   "population": 170499,
+   "population": 18729160,
    "ioc": "CHI",
    "fifa": "CHI",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CL",
+   "gdp_per_capita": 37774,
+   "volleyball_culture": 0.273,
    "name_region": "south_america"
   },
   {
@@ -2818,9 +2818,9 @@
    "population": 49648685,
    "ioc": "COL",
    "fifa": "COL",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "CO",
+   "gdp_per_capita": 22640,
+   "volleyball_culture": 0.319,
    "name_region": "south_america"
   },
   {
@@ -2831,9 +2831,9 @@
    "population": 17084357,
    "ioc": "ECU",
    "fifa": "ECU",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "EC",
+   "gdp_per_capita": 16757,
+   "volleyball_culture": 0.117,
    "name_region": "south_america"
   },
   {
@@ -2844,9 +2844,9 @@
    "population": 6956071,
    "ioc": "PAR",
    "fifa": "PAR",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PY",
+   "gdp_per_capita": 20181,
+   "volleyball_culture": 0.1,
    "name_region": "south_america"
   },
   {
@@ -2857,9 +2857,9 @@
    "population": 31989256,
    "ioc": "PER",
    "fifa": "PER",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "PE",
+   "gdp_per_capita": 18816,
+   "volleyball_culture": 0.209,
    "name_region": "south_america"
   },
   {
@@ -2870,9 +2870,9 @@
    "population": 3449299,
    "ioc": "URU",
    "fifa": "URU",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "UY",
+   "gdp_per_capita": 38315,
+   "volleyball_culture": 0.1,
    "name_region": "south_america"
   },
   {
@@ -2883,9 +2883,9 @@
    "population": 28870195,
    "ioc": "VEN",
    "fifa": "VEN",
-   "iso": null,
-   "gdp_per_capita": null,
-   "volleyball_culture": null,
+   "iso": "VE",
+   "gdp_per_capita": 9902,
+   "volleyball_culture": 0.231,
    "name_region": "south_america"
   }
  ]

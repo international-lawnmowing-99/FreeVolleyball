@@ -16,6 +16,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="FreeVolleyball"
 run/main_scene="res://_newhierarchy/presentation/game/GameMain.tscn"
+run/main_scene.dedicated_server="res://_newhierarchy/server/ServerMain.tscn"
 config/features=PackedStringArray("4.7")
 boot_splash/image="res://icon.png"
 config/icon="res://icon.png"
