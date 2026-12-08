@@ -2,7 +2,8 @@ class_name GameMain
 extends Control
 
 ## The game (G1): the title screen (new career, continue the latest save, load a save,
-## settings, quit), the new-career screen, and the career hub once a career is running. The hub's
+## the one-off game and the tournament mode (G0), settings, quit), the new-career screen, and
+## the career hub once a career is running. The hub's
 ## Save button writes the career (CareerSaves) and Menu comes back here.
 
 const BACKGROUND := Color(0.07, 0.08, 0.1)
@@ -13,6 +14,12 @@ const HIGHLIGHT := Color(1.0, 0.82, 0.3)
 ## The screen showing now.
 var screen: Control
 var hub: CareerHub
+## G0: the one-off game's and the tournament's screens, kept while one of their matches is
+## shown live, so the player comes back to where they were.
+var one_off: OneOffScreen
+var tournament: TournamentScreen
+## The match shown live outside a career, or null.
+var live: LiveMatchView
 ## The game's settings (G0), loaded from user:// when the game starts.
 var settings: GameSettings
 
@@ -44,6 +51,8 @@ func show_title() -> void:
 		func() -> void: open_save(str(latest["name"])), column)
 	resume.disabled = latest.is_empty()
 	_button("New career", show_new_career, column)
+	_button("One-off game", show_one_off, column)
+	_button("Tournament", show_tournament, column)
 	var load := _button("Load career", show_load, column)
 	load.disabled = saves.is_empty()
 	_button("Settings", show_settings, column)
@@ -95,6 +104,69 @@ func show_settings() -> void:
 	column.add_child(_label("An autosave keeps one save per club, named after it, and is made after \"continue\".", 14, DIM))
 	_button("Back", show_title, column)
 	_show(page)
+
+## G0: the one-off game's screen (kept across its matches).
+func show_one_off() -> void:
+	if one_off == null:
+		one_off = OneOffScreen.new()
+		one_off.threaded = true
+		one_off.play.connect(func(sim: MatchSimulation, human_slot: String) -> void:
+			show_live(sim, human_slot, func() -> void:
+				OneOffGame.release(sim)
+				show_one_off()))
+		one_off.cancelled.connect(func() -> void:
+			_drop_mode_screens()
+			show_title())
+	_show(one_off)
+
+## G0: the tournament's screen (kept across its matches).
+func show_tournament() -> void:
+	if tournament == null:
+		tournament = TournamentScreen.new()
+		tournament.threaded = true
+		tournament.watch.connect(func(sim: MatchSimulation, human_slot: String) -> void:
+			show_live(sim, human_slot, func() -> void:
+				tournament.match_finished()
+				show_tournament()))
+		tournament.cancelled.connect(func() -> void:
+			_drop_mode_screens()
+			show_title())
+	_show(tournament)
+
+## G0: a match outside a career, live, with a way back (`back`; a match left before the end
+## is finished by the assistant where a tournament needs its result).
+func show_live(sim: MatchSimulation, human_slot: String, back: Callable) -> void:
+	var page := Control.new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := ColorRect.new()
+	background.color = BACKGROUND
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_child(background)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	page.add_child(margin)
+	var column := VBoxContainer.new()
+	margin.add_child(column)
+	live = LiveMatchView.new()
+	column.add_child(live)
+	var leave := Button.new()
+	leave.text = "Back"
+	leave.custom_minimum_size = Vector2(150, 40)
+	leave.pressed.connect(func() -> void:
+		live = null
+		back.call())
+	column.add_child(leave)
+	_show(page)
+	live.watch(sim, human_slot)
+
+func _drop_mode_screens() -> void:
+	for kept in [one_off, tournament]:
+		if kept != null and kept != screen:
+			kept.queue_free()
+	one_off = null
+	tournament = null
 
 func show_new_career() -> void:
 	var start := NewCareerScreen.new()
@@ -152,10 +224,15 @@ func open_career(loop: CareerLoop, club_id: String) -> void:
 	hub.show_career(loop, club_id)
 
 func _show(next: Control) -> void:
-	if screen != null:
-		screen.queue_free()
+	if screen != null and screen != next:
+		# The one-off and tournament screens are kept for when the player comes back.
+		if screen == one_off or screen == tournament:
+			remove_child(screen)
+		else:
+			screen.queue_free()
 	screen = next
-	add_child(next)
+	if next.get_parent() == null:
+		add_child(next)
 
 static func _button(text: String, action: Callable, parent: Control) -> Button:
 	var button := Button.new()
@@ -172,3 +249,9 @@ static func _label(text: String, font_size: int, colour: Color) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", colour)
 	return label
+
+func _exit_tree() -> void:
+	# A kept screen that isn't showing is out of the tree, so it is freed here.
+	for kept in [one_off, tournament]:
+		if kept != null and kept.get_parent() == null:
+			kept.free()

@@ -143,6 +143,9 @@ var block_strategy: TeamBlockStrategy
 @export var rest_tired_below: float = 0.93
 ## The manager's hidden temperament (E4), for coaches' outbursts on the bench (P6).
 @export var coach_temperament: float = 0.5
+## E5 (decision 59): 0–1, how much the manager favours prospects when picking the six (1 for
+## youth_vs_stars 0, nothing from 0.5 up). TeamLineupStrategy reads it.
+@export_range(0.0, 1.0) var youth_lean: float = 0.0
 ## G5: the manager's chosen libero (an athlete id from the bench), or "" for the best
 ## libero by role fit. LiberoReplacement.designate puts them first.
 @export var libero_choice: String = ""

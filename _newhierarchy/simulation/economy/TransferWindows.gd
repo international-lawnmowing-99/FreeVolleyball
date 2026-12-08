@@ -23,6 +23,8 @@ static func for_nation(nation_id: String) -> Array:
 		var parsed := {"name": str(window["name"]), "opens": _month_day(window["opens"]), "closes": _month_day(window["closes"])}
 		if window.has("eligible_from_round"):
 			parsed["eligible_from_round"] = int(window["eligible_from_round"])
+		if window.has("max_signings"):
+			parsed["max_signings"] = int(window["max_signings"])
 		windows.append(parsed)
 	return windows
 

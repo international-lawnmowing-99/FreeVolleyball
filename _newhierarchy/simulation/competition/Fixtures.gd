@@ -82,6 +82,40 @@ static func knockout_first_round(seeded: Array) -> Array:
 		pairs.append([a, b])
 	return pairs
 
+## First-round pairs for seeded teams that came out of pools, kept apart from their own
+## pool where the bracket allows (C2.1): `pool_of` maps a team to its pool. Starting from
+## knockout_first_round(), a pair of two teams from one pool swaps its lower seed with
+## another pair's lower seed, the nearest in seeding first, when that leaves both pairs
+## with teams from different pools. Byes are never moved. The swap is a fixed rule rather
+## than a random draw, so a competition still plays the same from the same seed; it does
+## what the real draws' constraint does (no first-round rematch from a pool).
+static func knockout_first_round_apart(seeded: Array, pool_of: Dictionary) -> Array:
+	var pairs := knockout_first_round(seeded)
+	var same_pool := func(a: String, b: String) -> bool:
+		return pool_of.has(a) and pool_of.has(b) and pool_of[a] == pool_of[b]
+	for i in range(pairs.size()):
+		var pair: Array = pairs[i]
+		if str(pair[0]).is_empty() or str(pair[1]).is_empty() or not same_pool.call(pair[0], pair[1]):
+			continue
+		var seed_i := seeded.find(pair[1])
+		var candidates: Array = []
+		for j in range(pairs.size()):
+			var other: Array = pairs[j]
+			if j != i and not str(other[0]).is_empty() and not str(other[1]).is_empty():
+				candidates.append(j)
+		candidates.sort_custom(func(x: int, y: int) -> bool:
+			var dx: int = absi(seeded.find(pairs[x][1]) - seed_i)
+			var dy: int = absi(seeded.find(pairs[y][1]) - seed_i)
+			return dx < dy or (dx == dy and x < y))
+		for j in candidates:
+			var other: Array = pairs[j]
+			if not same_pool.call(pair[0], other[1]) and not same_pool.call(other[0], pair[1]):
+				var moved: String = pair[1]
+				pair[1] = other[1]
+				other[1] = moved
+				break
+	return pairs
+
 ## The next round from the winners of the last, in bracket order.
 static func next_round(winners: Array) -> Array:
 	var pairs: Array = []

@@ -40,6 +40,33 @@ const TACTIC_RANGES := {
 	"prefer_outside_sets": Vector2(0.2, 2.5),
 }
 
+## G4.1: the serve and receive editors' settings, as "<group>:<name>" keys. A serve group's
+## weights steer which target, serve type and aggression the servers pick (TeamServeStrategy);
+## a receive priority (0 none, 1 secondary, 2 primary: PlayerRoleDefinition.ReceivePriority)
+## overrides what a player's role asks of them in serve receive, named by athlete key.
+const SERVE_WEIGHT_GROUPS := {
+	"serve_target": TeamServeStrategy.DEFAULT_SERVE_TARGET_WEIGHTS,
+	"serve_type": TeamServeStrategy.DEFAULT_SERVE_TYPE_WEIGHTS,
+	"serve_aggression": TeamServeStrategy.DEFAULT_SERVE_AGGRESSION_WEIGHTS,
+}
+const SERVE_WEIGHT_RANGE := Vector2(0.0, 3.0)
+const RECEIVE_PRIORITY := "receive_priority"
+
+## The allowed range of a tactic key (TACTIC_RANGES, a serve weight or a receive priority),
+## or null when the key can't change during a match. A receive priority's athlete is checked
+## by the queue, which knows the team.
+static func tactic_range(key: String) -> Variant:
+	if TACTIC_RANGES.has(key):
+		return TACTIC_RANGES[key]
+	var parts := key.split(":")
+	if parts.size() != 2:
+		return null
+	if SERVE_WEIGHT_GROUPS.has(parts[0]) and (SERVE_WEIGHT_GROUPS[parts[0]] as Dictionary).has(parts[1]):
+		return SERVE_WEIGHT_RANGE
+	if parts[0] == RECEIVE_PRIORITY and parts[1] != "":
+		return Vector2(PlayerRoleDefinition.ReceivePriority.NONE, PlayerRoleDefinition.ReceivePriority.PRIMARY)
+	return null
+
 ## Slot value meaning "the incoming player takes the outgoing player's slot" (their role
 ## in the team's system).
 const KEEP_OUTGOING_SLOT := -1

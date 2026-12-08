@@ -15,7 +15,9 @@ extends RefCounted
 ## - **Cup:** early rounds on Wednesdays every three weeks from November; the last four
 ##   meet at a Final Four weekend, the first weekend of February (semi-finals on Saturday,
 ##   the final on Sunday), like the Coppa Italia.
-## Not yet: clash checks with the international and club calendars.
+## The league keeps off the cup's days: its early-round Wednesdays, the Wednesday before the
+## Final Four (where a late early round can land) and the Final Four weekend itself (C3.1).
+## CalendarClashes checks these dates against the club and international calendars.
 
 const LEAGUE_START := Vector2i(10, 15)      # month, day: the first Sunday on or after
 const LEAGUE_WEEKDAY := 6                   # Sunday (GameDate.weekday)
@@ -76,7 +78,8 @@ func table(competition_id: String) -> Array:
 ## Gives each result a match day: one per round slot, in the order the runner played them
 ## (a stage's rounds, a series' games, the bronze match with the final), on the dates of a
 ## `kind` ("league" or "cup") of the season starting in `year`.
-static func date_results(results: Array, kind: String, year: int) -> Array:
+static func date_results(results: Array, kind: String, year: int, paused: Array = []) -> Array:
+	# `paused`: days the competition plays no round (league: skip_pauses; cup: skip_cup_pauses).
 	var slots: Array = []
 	var slot_of := {}
 	for result in results:
@@ -96,9 +99,10 @@ static func date_results(results: Array, kind: String, year: int) -> Array:
 		var stage := int(result.get("stage", 0))
 		var day: int
 		if kind == "cup":
-			day = cup_slot_day(year, round_number(result), total_rounds)
+			day = skip_cup_pauses(cup_slot_day(year, round_number(result), total_rounds), paused)
 		else:
 			day = league_slot_day(year, stage, last_day, last_stage, regular_total - regular_played)
+			day = skip_pauses(day, paused, year, stage, regular_total - regular_played)
 		if stage == 0:
 			regular_played += 1
 		days.append(day)
@@ -119,11 +123,16 @@ static func league_slot_day(year: int, stage: int, last_day: int, last_stage: in
 		if last_day < 0:
 			return first_weekday_on_or_after(GameDate.from_ymd(year, LEAGUE_START.x, LEAGUE_START.y), LEAGUE_WEEKDAY)
 		var sunday := first_weekday_on_or_after(last_day + 1, LEAGUE_WEEKDAY)
+		while is_cup_finals_weekend(year, sunday):
+			sunday += 7
 		var deadline := GameDate.from_ymd(year + 1, REGULAR_SEASON_END.x, REGULAR_SEASON_END.y) - 1
 		var sundays_left := 0 if sunday > deadline else (deadline - sunday) / 7 + 1
+		var finals_sunday := cup_finals_day(year) + 1
+		if finals_sunday >= sunday and finals_sunday <= deadline:
+			sundays_left -= 1
 		if regular_left > sundays_left:
 			var wednesday := first_weekday_on_or_after(last_day + PLAYOFF_GAP, MIDWEEK_WEEKDAY)
-			while is_cup_midweek(year, wednesday):
+			while is_cup_midweek(year, wednesday) or wednesday == cup_finals_day(year) - 3:
 				wednesday += 7
 			if wednesday < sunday:
 				return wednesday
@@ -131,24 +140,72 @@ static func league_slot_day(year: int, stage: int, last_day: int, last_stage: in
 	if last_day < 0:
 		return first_weekday_on_or_after(GameDate.from_ymd(year + 1, REGULAR_SEASON_END.x, REGULAR_SEASON_END.y), LEAGUE_WEEKDAY)
 	if last_stage == 0:
-		return first_weekday_on_or_after(last_day + PLAYOFF_BREAK, LEAGUE_WEEKDAY)
-	return mini(first_weekday_on_or_after(last_day + PLAYOFF_GAP, LEAGUE_WEEKDAY),
-		first_weekday_on_or_after(last_day + PLAYOFF_GAP, MIDWEEK_WEEKDAY))
+		var start := first_weekday_on_or_after(last_day + PLAYOFF_BREAK, LEAGUE_WEEKDAY)
+		while is_cup_day(year, start):
+			start += 7
+		return start
+	var day := last_day + PLAYOFF_GAP
+	while true:
+		day = mini(first_weekday_on_or_after(day, LEAGUE_WEEKDAY), first_weekday_on_or_after(day, MIDWEEK_WEEKDAY))
+		if not is_cup_day(year, day):
+			return day
+		day += 1
+	return day
+
+## A league slot day moved past any of `paused` (first and last days, Vector2i) it falls in:
+## the next slot after the pause (C3.2, decision 53: a nation with a club in the Club World
+## Championship plays no league round during it). `stage` and `regular_left` as for
+## league_slot_day().
+static func skip_pauses(day: int, paused: Array, year: int, stage: int, regular_left: int = 0) -> int:
+	var moved := true
+	while moved:
+		moved = false
+		for span in paused:
+			var pause := span as Vector2i
+			if day >= pause.x and day <= pause.y:
+				day = league_slot_day(year, stage, pause.y, stage, regular_left)
+				moved = true
+	return day
+
+## A cup round's day moved past any of `paused` it falls in, to the first cup weekday after
+## (decision 57: the Club World Championship). Later rounds keep their own dates, which are
+## three weeks apart, so the round still comes before the next.
+static func skip_cup_pauses(day: int, paused: Array) -> int:
+	for span in paused:
+		var pause := span as Vector2i
+		if day >= pause.x and day <= pause.y:
+			day = first_weekday_on_or_after(pause.y + 1, CUP_WEEKDAY)
+	return day
+
+## Whether the cup may be playing on `day`, so the league keeps off it: an early-round
+## Wednesday, the Wednesday before the Final Four, or the Final Four weekend.
+static func is_cup_day(year: int, day: int) -> bool:
+	return is_cup_midweek(year, day) or day == cup_finals_day(year) - 3 or is_cup_finals_weekend(year, day)
 
 ## The day of a cup round (1 first) of `total_rounds`: Wednesdays three weeks apart, then
 ## the Final Four weekend for the semi-finals (Saturday) and the final (Sunday).
 static func cup_slot_day(year: int, round: int, total_rounds: int) -> int:
-	var finals := first_weekday_on_or_after(GameDate.from_ymd(year + 1, CUP_FINALS.x, CUP_FINALS.y), CUP_FINALS_WEEKDAY)
+	var finals := cup_finals_day(year)
 	if round >= total_rounds:
 		return finals + 1
 	if round == total_rounds - 1:
 		return finals
 	return mini(_cup_first_day(year) + (round - 1) * CUP_DAYS_BETWEEN, finals - 3)
 
+## The Saturday of the cup's Final Four weekend in the season starting in `year`.
+static func cup_finals_day(year: int) -> int:
+	return first_weekday_on_or_after(GameDate.from_ymd(year + 1, CUP_FINALS.x, CUP_FINALS.y), CUP_FINALS_WEEKDAY)
+
+## Whether `day` is the Saturday or Sunday of the cup's Final Four weekend.
+static func is_cup_finals_weekend(year: int, day: int) -> bool:
+	var finals := cup_finals_day(year)
+	return day == finals or day == finals + 1
+
 ## Whether `day` is one of the cup's early-round Wednesdays (the league keeps off them).
+## The cadence stops at the Final Four: the cup has no early rounds after it.
 static func is_cup_midweek(year: int, day: int) -> bool:
 	var first := _cup_first_day(year)
-	return day >= first and (day - first) % CUP_DAYS_BETWEEN == 0
+	return day >= first and day < cup_finals_day(year) - 3 and (day - first) % CUP_DAYS_BETWEEN == 0
 
 static func _cup_first_day(year: int) -> int:
 	return first_weekday_on_or_after(GameDate.from_ymd(year, CUP_START.x, CUP_START.y), CUP_WEEKDAY)

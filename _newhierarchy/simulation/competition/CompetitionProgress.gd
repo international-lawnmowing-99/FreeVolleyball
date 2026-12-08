@@ -45,6 +45,36 @@ func played() -> Array:
 			out.append(result)
 	return out
 
+## P2 (decision 63): the matches of the next `slots` round slots whose teams are certain
+## whatever the results still to come, for pre-simulation: those the competition would play
+## next both if every unknown match went to the home side and if it went to the away side.
+## [{"home", "away", "key", "stage", "round"}], in the order they are played.
+func upcoming(slots: int) -> Array:
+	var home_side := _lookahead(slots, [Vector2i(25, 0), Vector2i(25, 0), Vector2i(25, 0)])
+	var away_side := {}
+	for fixture in _lookahead(slots, [Vector2i(0, 25), Vector2i(0, 25), Vector2i(0, 25)]):
+		away_side[fixture["key"]] = true
+	return home_side.filter(func(fixture: Dictionary) -> bool: return away_side.has(fixture["key"]))
+
+## Runs the competition with `placeholder` for every unknown result and lists the unknown
+## matches of the first `slots` slots met.
+func _lookahead(slots: int, placeholder: Array) -> Array:
+	var found: Array = []
+	var seen: Array = []
+	var play := func(home: String, away: String, key: String) -> Array:
+		if results.has(key):
+			return results[key]
+		var parts := key.split("|")
+		var fixture := {"home": home, "away": away, "key": key, "stage": int(parts[0].trim_prefix("s")), "round": parts[1]}
+		var slot := SeasonSchedule.slot_key(fixture)
+		if not seen.has(slot):
+			seen.append(slot)
+		if seen.find(slot) < slots:
+			found.append(fixture)
+		return placeholder
+	CompetitionRunner.run(format, teams, play)
+	return found
+
 func _probe() -> Dictionary:
 	var next: Array = []
 	# Lambdas capture locals by value, so the first unknown slot is kept in a dictionary.

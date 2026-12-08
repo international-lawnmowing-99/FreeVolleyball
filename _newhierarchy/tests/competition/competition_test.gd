@@ -78,6 +78,40 @@ func test_serpentine_pools_and_brackets() -> void:
 	check_eq(with_byes[2], ["2", ""], "so does the second")
 	check_eq(with_byes[1], ["4", "5"], "4 plays 5")
 
+func test_first_round_keeps_pools_apart() -> void:
+	var seeded := ["A1", "B1", "A2", "B2"]
+	var pool_of := {"A1": 0, "A2": 0, "B1": 1, "B2": 1}
+	check_eq(Fixtures.knockout_first_round(seeded), [["A1", "B2"], ["B1", "A2"]], "1 v 4 and 2 v 3 are already apart")
+	check_eq(Fixtures.knockout_first_round_apart(seeded, pool_of), [["A1", "B2"], ["B1", "A2"]], "so nothing moves")
+	var clashing := ["A1", "B1", "B2", "A2"]
+	check_eq(Fixtures.knockout_first_round_apart(clashing, pool_of), [["A1", "B2"], ["B1", "A2"]],
+		"1 v 4 and 2 v 3 from one pool each swap their lower seeds")
+	var with_bye := Fixtures.knockout_first_round_apart(["A1", "B1", "A2"], {"A1": 0, "A2": 0, "B1": 1})
+	check_eq(with_bye, [["A1", ""], ["B1", "A2"]], "byes stay with the top seed")
+	var stuck := Fixtures.knockout_first_round_apart(["A1", "A2"], {"A1": 0, "A2": 0})
+	check_eq(stuck, [["A1", "A2"]], "with nowhere to swap, the pair stays")
+
+func test_a_competition_summary_keeps_tables_and_bracket() -> void:
+	var teams: Array = []
+	for i in range(1, 13):
+		teams.append("T%02d" % i)
+	var run := CompetitionRunner.run(CompetitionFormat.olympics(), teams, _stronger_seed_wins(teams))
+	var stages := CompetitionSummary.compact(run)
+	check_eq(stages.size(), 2, "pools, then the knockout")
+	var pools: Dictionary = stages[0]
+	check_eq(pools["type"], "pools", "pools first")
+	check_eq((pools["tables"] as Array).size(), 3, "three pools")
+	var first_row: Dictionary = pools["tables"][0][0]
+	check_eq([first_row["team"], first_row["wins"], first_row["losses"], first_row["points"]], ["T01", 3, 0, 9], "T01 tops pool A")
+	var knockout: Dictionary = stages[1]
+	var sizes: Array = (knockout["rounds"] as Array).map(func(ties: Array) -> int: return ties.size())
+	check_eq(sizes, [4, 2, 1], "quarter-finals, semi-finals, final")
+	var final: Dictionary = knockout["rounds"][2][0]
+	check_eq(final["winner"], "T01", "T01 wins the final")
+	check_eq(final["games"], ["3-1"] if final["home"] == "T01" else ["1-3"], "one game, from the first-named side")
+	check(knockout.has("third_place"), "and a bronze match")
+	check_eq(JSON.parse_string(JSON.stringify(stages)).size(), 2, "plain data a save can keep")
+
 func test_series() -> void:
 	var series := Series.new("H", "L", 5)
 	check_eq(series.wins_needed(), 3, "best of five: three wins")
@@ -115,7 +149,15 @@ func test_olympic_format_with_made_up_results() -> void:
 	check_eq(run["results"].size(), 18 + 4 + 2 + 1 + 1, "pools, quarter-finals, semis, final, bronze")
 	check_eq(run["ranking"].size(), 12, "everyone ranked")
 	check_eq(run["ranking"].slice(0, 3), ["T01", "T02", "T03"], "medals")
-	# T04 was runner-up in T03's pool, so it met T03 in the quarter-finals.
+	# T04 was runner-up in T03's pool, so the bracket's 3 v 6 would have been a rematch; the
+	# first round keeps pools apart (C2.1), and T03 meets T05 instead.
+	var quarters: Array = (run["results"] as Array).filter(func(r: Dictionary) -> bool: return int(r["stage"]) == 1 and str(r["round"]).begins_with("round 1 "))
+	var pairs: Array = quarters.map(func(r: Dictionary) -> Array: return [r["home"], r["away"]])
+	check(pairs.has(["T03", "T05"]) or pairs.has(["T05", "T03"]), "T03 plays T05, not its pool's T04 (%s)" % str(pairs))
+	var pools: Array = run["stages"][0]["pools"]
+	for pair in pairs:
+		var same := pools.any(func(pool: Array) -> bool: return pool.has(pair[0]) and pool.has(pair[1]))
+		check(not same, "no quarter-final between teams from one pool (%s)" % str(pair))
 	var unique := {}
 	for team in run["ranking"]:
 		unique[team] = true

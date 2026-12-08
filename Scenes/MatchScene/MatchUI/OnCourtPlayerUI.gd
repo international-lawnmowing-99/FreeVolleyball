@@ -22,3 +22,8 @@ func UpdateFields():
 
 func UpdateFreshnessBar(freshness):
 	freshnessBar.UpdateBar(freshness)
+
+## Shows or hides this player's tactics picker (was InteractWithOnCourtPlayerButton.gd, P4.1).
+func _on_interact_pressed() -> void:
+	var picker: Control = $VBoxContainer/InteractWithOnCourtPlayer/AthleteTacticsPickerUI
+	picker.visible = not picker.visible

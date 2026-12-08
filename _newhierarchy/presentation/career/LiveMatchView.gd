@@ -11,6 +11,9 @@ extends VBoxContainer
 ##
 ## It never changes the match itself: it asks the career loop to play and to pass on the
 ## manager's calls as plain MatchCommand data (AGENTS.md rules 4 and 5).
+##
+## G0: `watch()` shows a match outside a career (the one-off game, a tournament): the calls go
+## to the match as MatchCommands for the player's side, or, watching neutral, there are none.
 
 signal finished(sim: MatchSimulation)
 
@@ -22,10 +25,23 @@ const TACTIC_NAMES := {
 	"block_commit_tendency": "Block commitment", "set_distribution_preference": "Feed the best hitter",
 	"prefer_front_court_sets": "Front-court sets", "prefer_back_court_sets": "Back-row sets",
 	"prefer_middle_sets": "Middle sets", "prefer_outside_sets": "Outside sets", "dog_shot_rate": "Dog shot", "setter_chase": "Setter chases",
+	# G4.1: the serve editor (MatchCommand.SERVE_WEIGHT_GROUPS): how often each choice is made.
+	"serve_target:target_weakest_receiver": "Serve at: weakest receiver", "serve_target:target_libero": "Serve at: the libero",
+	"serve_target:target_strongest_receiver": "Serve at: strongest receiver", "serve_target:target_middle_attacker": "Serve at: middle attacker",
+	"serve_target:target_deep_middle": "Serve at: deep middle", "serve_target:target_short_zone": "Serve at: short",
+	"serve_target:target_seam": "Serve at: the seams", "serve_type:underarm": "Serve: underarm", "serve_type:float": "Serve: float",
+	"serve_type:jump": "Serve: jump", "serve_aggression:safety": "Serve: safe", "serve_aggression:moderate": "Serve: moderate",
+	"serve_aggression:aggressive": "Serve: aggressive",
 }
+## G4.1: the receive editor's priorities (PlayerRoleDefinition.ReceivePriority order).
+const RECEIVE_PRIORITY_NAMES: Array[String] = ["Doesn't receive", "Secondary receiver", "Primary receiver"]
 
 var loop: CareerLoop
 var sim: MatchSimulation
+## G0: whether the player coaches a side (false: watching a match outside a career).
+var coaching: bool = true
+## The rows of calls, hidden when only watching.
+var _calls_rows: Array[Control] = []
 ## The human club's side in the match ("a" or "b").
 var slot: String = ""
 var player: TimelinePlayer2D
@@ -45,6 +61,9 @@ var _tactic_value: HSlider
 var _tactic_label: Label
 var _change_tactic: Button
 var _libero: OptionButton
+var _receiver: OptionButton
+var _receive_priority: OptionButton
+var _change_receiver: Button
 var _change_libero: Button
 var _stats: CheckButton
 
@@ -67,11 +86,16 @@ func _init() -> void:
 	auto.tooltip_text = "Play rally after rally until you pause"
 	calls.add_child(auto)
 	_timeout = _button("Timeout", call_timeout, calls)
-	calls.add_child(_label("Sub off", 14, DIM))
+	_calls_rows.append(_timeout)
+	var sub_off_label := _label("Sub off", 14, DIM)
+	calls.add_child(sub_off_label)
+	_calls_rows.append(sub_off_label)
 	_sub_out = OptionButton.new()
 	_sub_out.custom_minimum_size = Vector2(170, 0)
 	calls.add_child(_sub_out)
-	calls.add_child(_label("on", 14, DIM))
+	var sub_on_label := _label("on", 14, DIM)
+	calls.add_child(sub_on_label)
+	_calls_rows.append(sub_on_label)
 	_sub_in = OptionButton.new()
 	_sub_in.custom_minimum_size = Vector2(170, 0)
 	calls.add_child(_sub_in)
@@ -88,6 +112,7 @@ func _init() -> void:
 	var more := HBoxContainer.new()
 	more.add_theme_constant_override("separation", 10)
 	add_child(more)
+	_calls_rows.append(more)
 	more.add_child(_label("Tactic", 14, DIM))
 	_tactic = OptionButton.new()
 	for key in TACTIC_NAMES:
@@ -109,6 +134,21 @@ func _init() -> void:
 	_libero.custom_minimum_size = Vector2(170, 0)
 	more.add_child(_libero)
 	_change_libero = _button("Swap libero", swap_libero, more)
+	# G4.1: the receive editor: a player's part in serve receive for the rest of the match.
+	var receive := HBoxContainer.new()
+	receive.add_theme_constant_override("separation", 10)
+	add_child(receive)
+	_calls_rows.append(receive)
+	receive.add_child(_label("Receive", 14, DIM))
+	_receiver = OptionButton.new()
+	_receiver.custom_minimum_size = Vector2(170, 0)
+	_receiver.item_selected.connect(func(_index: int) -> void: _show_receiver())
+	receive.add_child(_receiver)
+	_receive_priority = OptionButton.new()
+	for name in RECEIVE_PRIORITY_NAMES:
+		_receive_priority.add_item(name)
+	receive.add_child(_receive_priority)
+	_change_receiver = _button("Set", change_receiver, receive)
 	_status = _label("", 14, HIGHLIGHT)
 	add_child(_status)
 	box_score = BoxScoreView.new()
@@ -129,11 +169,23 @@ func resume(career: CareerLoop) -> bool:
 	player.controller.seek(player.controller.end_time())
 	return true
 
-func _show_match(match_sim: MatchSimulation, message: String) -> bool:
+## G0: shows a match outside a career. `human_slot` ("a", "b") is the side the player coaches;
+## "" only watches (the scoreline reads from the home side, and there are no calls).
+func watch(match_sim: MatchSimulation, human_slot: String, message: String = "") -> bool:
+	loop = null
+	coaching = human_slot != ""
+	for control in _calls_rows:
+		control.visible = coaching
+	for control in [_sub_out, _sub_in, _substitute]:
+		control.visible = coaching
+	return _show_match(match_sim, message if message != "" else "Play the first rally when you're ready.",
+		human_slot if coaching else "a")
+
+func _show_match(match_sim: MatchSimulation, message: String, human_slot: String = "") -> bool:
 	sim = match_sim
 	if sim == null:
 		return false
-	slot = loop.human_slot(sim)
+	slot = loop.human_slot(sim) if loop != null else human_slot
 	player.set_timeline(sim.timeline)
 	box_score.visible = false
 	_stats.set_pressed_no_signal(false)
@@ -172,6 +224,14 @@ func change_tactic() -> void:
 	_send(MatchCommand.tactic_change(slot, key, _tactic_value.value, "manager").to_dict(),
 		"%s set to %.2f for the rest of the match." % [TACTIC_NAMES[key], _tactic_value.value])
 
+## G4.1: gives the chosen player the chosen part in serve receive for the rest of the match.
+func change_receiver() -> void:
+	if _receiver.selected < 0:
+		return
+	var key := str(_receiver.get_item_metadata(_receiver.selected))
+	_send(MatchCommand.tactic_change(slot, MatchCommand.RECEIVE_PRIORITY + ":" + key, _receive_priority.selected, "manager").to_dict(),
+		"%s: %s for the rest of the match." % [_receiver.get_item_text(_receiver.selected), RECEIVE_PRIORITY_NAMES[_receive_priority.selected].to_lower()])
+
 ## Makes the other designated libero the acting one.
 func swap_libero() -> void:
 	if _libero.selected < 0:
@@ -184,7 +244,12 @@ func finish() -> void:
 	if sim == null:
 		return
 	if not sim.match_over:
-		loop.finish_match_day(sim)
+		if loop != null:
+			loop.finish_match_day(sim)
+		else:
+			if coaching and not sim.assisted_slots.has(slot):
+				sim.assisted_slots.append(slot)
+			sim.play_match()
 		player.timeline_grew()
 		_end(false)
 	refresh()
@@ -236,6 +301,14 @@ func _fill_choices(data: TeamMatchData) -> void:
 			continue
 		_sub_in.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
 		_sub_in.set_item_metadata(_sub_in.item_count - 1, MatchStatsRecorder.athlete_key(athlete))
+	var chosen_receiver := str(_receiver.get_item_metadata(_receiver.selected)) if _receiver.selected >= 0 else ""
+	_receiver.clear()
+	for athlete in data.court_players:
+		_receiver.add_item("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
+		_receiver.set_item_metadata(_receiver.item_count - 1, MatchStatsRecorder.athlete_key(athlete))
+		if MatchStatsRecorder.athlete_key(athlete) == chosen_receiver:
+			_receiver.select(_receiver.item_count - 1)
+	_show_receiver()
 	_libero.clear()
 	for athlete in data.liberos:
 		if athlete == data.acting_libero or not data.is_available(athlete):
@@ -248,18 +321,50 @@ func _show_tactic() -> void:
 	if sim == null:
 		return
 	var key := str(_tactic.get_item_metadata(maxi(_tactic.selected, 0)))
-	var bounds: Vector2 = MatchCommand.TACTIC_RANGES[key]
+	var bounds: Vector2 = MatchCommand.tactic_range(key)
 	_tactic_value.min_value = bounds.x
 	_tactic_value.max_value = bounds.y
-	_tactic_value.value = float(sim.match_data_for_slot(slot).strategy.get(key))
+	_tactic_value.value = tactic_value(sim.match_data_for_slot(slot).strategy, key)
 	_tactic_label.text = "%.2f" % _tactic_value.value
 
+## A tactic's value in a match's strategy; a serve weight is the one set, or the default.
+static func tactic_value(strategy: TeamStrategy, key: String) -> float:
+	if not key.contains(":"):
+		return float(strategy.get(key))
+	var group := key.get_slice(":", 0)
+	var name := key.get_slice(":", 1)
+	var configured: Dictionary = strategy.serving_strategies
+	match group:
+		"serve_type":
+			configured = strategy.serving_strategies.get("serve_types", {})
+		"serve_aggression":
+			configured = strategy.serving_strategies.get("aggression", {})
+	return float(configured.get(name, (MatchCommand.SERVE_WEIGHT_GROUPS[group] as Dictionary)[name]))
+
+## The receive editor shows the chosen player's current part in serve receive.
+func _show_receiver() -> void:
+	if sim == null or _receiver.selected < 0:
+		return
+	var data := sim.match_data_for_slot(slot)
+	var athlete := data.find_athlete(str(_receiver.get_item_metadata(_receiver.selected)))
+	if athlete != null:
+		_receive_priority.select(int(RoleResolver.behaviours_for(data, athlete, PlayerRoleException.Phase.RECEIVE).receive_priority))
+
 func _send(command: Dictionary, done: String) -> void:
-	var problem := loop.submit_match_command(sim, command)
+	var problem := ""
+	if loop != null:
+		problem = loop.submit_match_command(sim, command)
+	elif not coaching or sim.match_over:
+		problem = "you're only watching" if not coaching else "the match is over"
+	elif str(command.get("team", "")) != slot:
+		problem = "you can only coach your own team"
+	else:
+		var parsed := MatchCommand.from_dict(command)
+		problem = sim.submit_command(parsed) if parsed != null else "not a match command"
 	_status.text = done if problem == "" else problem
 
 func _end(record: bool = true) -> void:
-	if record:
+	if record and loop != null:
 		loop.finish_match_day(sim)
 	auto.button_pressed = false
 	_stats.set_pressed_no_signal(true)

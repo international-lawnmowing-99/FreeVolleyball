@@ -49,9 +49,8 @@ international tournaments; matches are simulated first and *replayed* by the gra
   (decision 39), a generated world of 222 nations, domestic seasons, club and international
   competitions on real-world calendars, ageing, intake and retirement, first versions of
   contracts, transfers, finances, AI managers and the job market, and a headless server with
-  head-to-head logic.
-- **Not yet:** training, form and injuries (A2, A3: ask first); national-team careers and the one-off
-  and tournament modes (G0, G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
+  head-to-head logic. The title screen also offers a one-off game and a tournament mode (G0).
+- **Not yet:** training, form and injuries (A2, A3: ask first); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
   multiplayer clients and shared worlds (N4 on).
 - **Code:** `_newhierarchy/` is about 40k lines of GDScript. The legacy `Scripts/` and `Scenes/`
   (about 11.5k) still hold the 3D match scene, its assets and the system editor the career uses.
@@ -137,26 +136,30 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | - | - | - | - |
 | **0. Foundations** | The sim runs headless with tests; repo clean; legacy dependency cut | Done | — |
 | **1. Match engine** | Full rally loop, FIVB rules, libero, subs, timeouts, fatigue, box score, AI decisions, calibration | Done; follow-ups | 0 |
-| **2. Replay & presentation** | Timeline, text printer, 2D player, then 3D replay and the replay viewer | 2D done; R3 partial; 3D, V and R8+ not started | 1 |
+| **2. Replay & presentation** | Timeline, text printer, 2D player, then 3D replay and the replay viewer | 2D and the playback controller done; 3D, V and R8+ not started | 1 |
 | **3. World model** | Nations, talent pools, athletes, clubs, leagues, national teams | Done; data follow-ups | 0 |
 | **4. Calendar & competitions** | Daily calendar, formats, domestic, club and international competitions, rankings | Done; follow-ups | 3, 1 |
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
-| **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0, G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, performance, balance, retiring legacy, polish | P1, P6 done; P2 partial | all |
+| **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
+| **8. Persistence, performance, polish** | Save/load, performance, then balance and calibration (last before polish, decision 64), retiring legacy, polish | P1, P4.1, P4.2, P6 done; P2 partial | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
 
 ## 5. Next up
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **P4.1** Archive the dead legacy files (small).
-2. **R3** Move the debug scene onto the playback controller and retire `CourtMiniMap`.
-3. **C3.1** Clash checks between the domestic, club and international calendars.
-4. **G0** The one-off game and tournament modes.
-5. **E5** AI squad building and lineups (rest rotation waits for A3).
-6. **E2** Loans and AI bids for the human's players.
-7. **P2** A time budget per in-game day and background pre-simulation.
+1. **P6.1** Suspensions for later matches after a disqualification (TeamData.unavailable, from E2's
+   late registrations, can carry them).
+2. **C5.3** The real VNL's weekly pools; with C5.2's qualifiers, the first national-team events in the
+   club season, which C5.4.1's call-ups then apply to.
+3. **C5.1** The other multi-sport games.
+4. **G4.3** A system per opponent, kept as standing orders.
+5. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
+   in the movement planner.
+6. **E5** Season goals (ask first: section 6).
+
+Balance and calibration wait until just before polish (decision 64).
 
 When the user is ready: question sessions for A2 (training) and A3 (form and injuries).
 
@@ -172,10 +175,16 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 - **N1.1** The headless server export preset. There is no `export_presets.cfg` now (the user removed
   the old Godot 3 one on 2026-12-05), so presets need the user's export setup.
 - **A2, A3** Training, and form and injuries: ask many clarifying questions first (decision 52).
+- **E5 season goals** How goals are set is decision 65; what they drive (squad building, youth
+  minutes, job security, owner and fan mood?) is to ask: the user asked for more questions on
+  2026-12-07.
+- **E5.1** (for the balance pass, decision 64) With no cap on buys (decision 62), star-minded clubs end up only slightly stronger (half a
+  point on the starting six after five summers). What holds them back is money and wage room, and
+  that a player joins only a club at most 0.05 below his own in reputation. Should star-minded
+  managers get more money (owners, E3), should players drop further for more pay, or is this enough?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
-  variation goes), docs/replay-viewer.md §8 (live layout, how long to keep timelines, replays from
-  older sim versions).
+  variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
 
 ## 7. Open chunks
 
@@ -185,7 +194,7 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| F8.1 | Read the rest of `RulesProfile`: court dimensions (`CourtGeometry` from the profile; `validate()` rejects a non-standard court until then), timeout length, technical timeouts, the set interval. The warm-up is P8. | todo | — |
+| F8.1 | Court dimensions from `RulesProfile`: `CourtGeometry` per match instead of static (`validate()` rejects a non-standard court until then). Timeouts, technical timeouts and the set interval are read already. The warm-up is P8. | partial | — |
 
 **Phase 1: Match engine**
 
@@ -193,18 +202,13 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — |
 | M9.1 | Per-set box-score lines, for a by-set filter like the legacy stats screen (decision 22). | todo | a screen that needs it |
-| M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | todo | — |
-| M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | todo | — |
 | M11b.1 | Box scores for national-team quick matches (see section 6). | blocked:user | — |
-| M11b.2 | Setting errors in quick-model box scores. | todo | — |
 
 **Phase 2: Replay and presentation**
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| R2b.1 | Check whether two team-mates still stand on the same spot between touches (seen on seed 7, rally 2, before M12). | todo | — |
-| R3 | Presentation adapter: move the debug scene onto the controller (spec below). | partial | — |
-| R4 | 3D court replay, ball only (spec below). | todo | R3 |
+| R4 | 3D court replay, ball only (spec below). | todo | — |
 | R5 | 3D athletes (spec below). | late | R4 |
 | R6.1 | Re-host the legacy match-UI panel layouts (lineups, subs, tactics) on the live screen; the calls themselves already work. | todo | — |
 | R7 | Retire legacy match logic (spec below). | late | R5, R6.1 |
@@ -225,14 +229,12 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| C2.1 | Knockout draws that keep teams from the same pool apart (brackets follow the qualifying order now). | todo | — |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
-| C3.1 | Clash checks between the domestic (`SeasonSchedule`), club (`ClubCircuit`) and international (`InternationalCircuit`) calendars. | todo | — |
 | C5.1 | The other multi-sport games: African, European, Pacific, Arab and Commonwealth Games. | todo | — |
 | C5.2 | Qualification tournaments, such as the continental Olympic qualifiers. | todo | — |
 | C5.3 | The real VNL's weekly pools (one twelve-round stage now). | todo | — |
-| C5.4 | National-team call-ups and rest around the club season. | todo | — |
-| C6.1 | Check the ranking constants against the current FIVB document; tune the club-coefficient points (first guesses). | todo | — |
+| C5.4.1 | A called-up player misses his club's matches during the event (decision 66), once a calendar puts a national-team event in the club season (none does now; `CalendarClashes`' `national_team` kind finds them). | todo | an overlapping event (C5.2, C5.3) |
+| C5.4.2 | Rest after a summer of national duty. | todo | A3 |
 
 **Phase 5: Athlete lifecycle**
 
@@ -261,35 +263,39 @@ When the user is ready: question sessions for A2 (training) and A3 (form and inj
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| G0 | Main menu and game modes (spec below). | partial | — |
 | G1 | Career start (spec below). | partial | E6 for national-team modes |
-| G4.1 | The legacy match-UI tactic editors (serve, receive and block options; docs/legacy-inventory.md §8), each edit a `MatchCommand`. | todo | — |
 | G4.2 | Editing tactical positions and serving formations in systems; M6c's screening warning needs a serving formation before anything can trigger it. | todo | — |
 | G4.3 | A system per opponent, kept as standing orders. | todo | — |
-| G6.1 | Drawn brackets; tables and brackets for the club and international competitions (only their champions are kept now). | todo | — |
 
 **Phase 8: Persistence, performance, polish**
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| P1.1 | A replay storage policy (docs/replay-viewer.md §6). | todo | — |
 | P2 | Performance (spec below). | partial | — |
 | P2b | Native sim core (spec below). | idea | P2 |
-| P3 | Balance passes (spec below). | todo | — |
 | P4 | Remove legacy (spec below). | late | R7 |
-| P4.1 | Archive the dead legacy files (spec below). | todo | — |
-| P4.2 | Fill or archive the stub flow stages (spec below). | todo | — |
 | P5 | Calendar display in local calendars (spec below). | late | — |
 | P6.1 | Suspensions for later matches after a disqualification (C2's competition rules). | todo | — |
 | P7 | Revisit simultaneous contacts (spec below). | late | — |
 | P8 | Watchable warm-up (spec below). | late | R5 |
+
+**Balance and calibration** (decision 64: all of it waits until just before polish; first-guess
+numbers stay as they are until then)
+
+| ID | What | Status | Needs |
+| - | - | - | - |
+| P3 | Balance passes (spec below), including every chunk's first-guess numbers (economy, loans, managers' leans, ageing). | late | the other phases' features |
+| M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | late | P3 |
+| M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | late | P3 |
+| C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | late | targets |
+| E5.1 | Star-minded clubs only slightly stronger (see section 6's E5 question). | late | P3 |
 
 **Phase 9: Multiplayer**
 
 | ID | What | Status | Needs |
 | - | - | - | - |
 | N1.1 | The headless server export preset (section 6). | blocked:user | — |
-| N2.1 | TLS (`wss://`; `listen()` takes `TLSOptions`, or a reverse proxy), session expiry, a protocol document beyond `ServerMessages`' header. | todo | — |
+| N2.1 | TLS in practice: `listen()` takes `TLSOptions` but nothing sets up a certificate or tests `wss://` (or document the reverse-proxy route). Session expiry and docs/protocol.md are done. | partial | — |
 | N4 | Head-to-head match: the client side (spec below). | partial | R6 |
 | N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby. | todo | N4 |
 | N8.1 | How long a rating period is (a server setting); the official global ladder (N13). | todo | — |
@@ -302,16 +308,8 @@ Each spec says why, what is left, when it is done, and what to read first where 
 "Done when: to agree" means the original plan gave no checkable criterion; agree one with the user
 before starting.
 
-#### R3 · Presentation adapter scaffold
-`partial` · landed: `MatchPlaybackController` (CHANGELOG R3)
-- **Left:** move `simulation_scene.gd` onto `MatchPlaybackController` as a thin debug UI; retire
-  `CourtMiniMap`, the debug scene's step-through view (*Next Rally Step*, *Replay Last Point*) and
-  the old per-rally dictionaries (`_snapshots_for_rally_steps`) it reads. R1 and R2 left this here.
-- **Done when:** the debug scene reads only the timeline through the controller, nothing references
-  `CourtMiniMap`, and the UI is checked by eye (a screenshot under xvfb).
-
 #### R4 · 3D court replay, ball only
-`todo` · needs R3 · decision 7
+`todo` · decision 7
 - **Scope:** port the court and camera (`CameraController`) and drive `Ball` from the trajectory
   parameters in the record.
 - **Done when:** to agree.
@@ -336,7 +334,8 @@ before starting.
 
 #### A2 · Training
 `ask-first` (decision 52)
-- **Scope as first planned:** `TrainingStage` (a stub today) for time split per player by skill
+- **Scope as first planned:** a training stage (the old `TrainingStage` stub went in P4.2) for a
+  weekly schedule around fixtures, travel and recovery, and time split per player by skill
   focus, physical training (jump, speed, acceleration, arm swing; needed from about 28 to slow
   decline), load, and the connection (chemistry) bonus. Setter–hitter connection allows riskier
   quick sets off bad passes. Clubs only; national teams don't train long-term. A1's training age
@@ -373,7 +372,8 @@ something opponents erode:
 
 #### A3 · Form and injuries
 `ask-first` (decision 52)
-- **Scope as first planned:** `PlayerConditionStage` (a stub today). Form comes from stacked sine
+- **Scope as first planned:** a condition stage (the old `PlayerConditionStage` stub went in P4.2).
+  Form comes from stacked sine
   waves plus a separate training/match-performance term. Injuries are either *acute* (out for a set
   time) or *ongoing niggles* (reduced physicals and higher acute risk while the player pushes
   through). Risk depends on load and age. A physio shortens recovery (E3).
@@ -400,17 +400,23 @@ something opponents erode:
 #### E1 · Contracts and free agency
 `partial` · landed: wages, contract ends, AI renewals, the human's Renew and Release (CHANGELOG E1)
 - **Left:** negotiation beyond the player's demand, promises (playing time), happiness, agents.
-  `WorldBootstrapStage`'s `negotiate_contracts` TODOs were the original hook (see P4.2). Retirement
+  The first plan (the old `negotiate_contracts` stub, removed in P4.2): clubs' spending priorities
+  against each athlete's goals, promises, wage demand and expected court time; happiness and the
+  wish to re-sign from the offer's quality and whether promises were kept. Retirement
   driven by contract (A4 retires by age and ability only).
 - **Done when:** to agree. Numbers so far are placeholders.
 
 #### E2 · Transfers
-`partial` · landed: the Transfers tab, AI transfers at the season's end, transfer windows (CHANGELOG E2)
-- **Left:** loans; AI bids for the human's players, arriving as stop events (from G2's plan);
-  naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
+`partial` · landed: the Transfers tab, AI transfers in the summer and winter windows, transfer windows with Italy's registration rules, AI bids, loans and loan offers (CHANGELOG E2)
+- **Left:** naturalisation (a player from a lower-GDP nation who signs in a richer one may naturalise, unless
   national-team pay or a move to another country stops it; national-team eligibility follows);
-  Italy's late-registration rule and the extra registration each Italian team may make until
-  20 March are in the data but not enforced; AI clubs don't use winter windows.
+  late registrations by AI clubs (only the human's are restricted: the AI's summer moves fall in
+  the first period); league-specific foreign-player caps. Real roster rules to revisit (decision 62): Italy's SuperLega requires a
+  minimum number of Italians on court (set by Lega Pallavolo Serie A each season; figures to find in
+  its RAC rules); Turkey's leagues have used "3+1" and later "2+1" foreign-player rules (two on court,
+  one on the bench); Korea's V-League allows one foreign and one Asian-quota player (three from
+  2027-28) with fixed salaries and replacements only to the fifth round; Japan's SV.League allows
+  three foreign players from 2026-27.
 - **Done when:** to agree.
 
 #### E3 · Finances
@@ -422,6 +428,7 @@ something opponents erode:
     prize money for the club competitions (C4).
   - *Costs:* coach salary, stadium overheads and upgrades, facilities spending.
   - *Staff:* physio, assistant coaches, fitness coach, scouts (G3's two scouts are a placeholder).
+  - The club's budget split between training, facilities, staff, scouting and operations.
   - Board expectations beyond E6's league target.
 - **Done when:** to agree.
 
@@ -432,10 +439,18 @@ something opponents erode:
 - **Done when:** to agree.
 
 #### E5 · AI manager decisions
-`partial` · landed: system choice by squad fit (CHANGELOG E5)
-- **Left:** squad building, lineup and rest rotation (waits for A3), and season goals, all driven by
-  the manager's preferences (E4).
-- **Done when:** to agree.
+`partial` · landed: system choice by squad fit; signings, renewals and lineups by youth_vs_stars and contract style (CHANGELOG E5)
+- **Left:** rest rotation (waits for A3) and season goals,
+  driven by the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
+  (the squad from fatigue, injuries and fit; libero use; the starting rotation; serve targets such
+  as a weak passer or the libero; receive plans and play calls); *season planning* (a goal such as
+  a top-half finish or a semi-final, sponsor and fan expectations, depth and contingency lineups,
+  minutes for young players, resting stars to peak for decisive matches); and *after each match*,
+  the result against the goal, morale, and the next training focus (with A2).
+- **Done when** (decision 59): AI managers sign, keep and start players by their preferences (youth
+  or stars, contract style), and a seeded run over several seasons shows it (youth-minded clubs end
+  up younger; how much stronger star-minded ones get is E5.1, in the balance pass); season goals
+  are set and steer the squad. Season goals' done-when is to agree.
 
 #### E6 · Manager job market
 `partial` · landed: boards, targets, sackings, offers, rehiring (CHANGELOG E6)
@@ -443,13 +458,6 @@ something opponents erode:
   depending on game mode (offered on performance, assigned automatically, or declined: decision 5,
   G1); board goals beyond the league (cups, finances, youth); out-of-work managers' reputations
   fading. Numbers are first guesses.
-- **Done when:** to agree.
-
-#### G0 · Main menu and game modes
-`partial` · landed: settings with autosave, the Antarctica fix (CHANGELOG G0)
-- **Left:** the one-off game (pick two teams or random, with team evaluations; random picks weighted
-  by nation) and the tournament mode (pick the Olympics, VNL, Champions League or a custom format,
-  and optionally use a team from a save), both from the title screen (`GameMain`).
 - **Done when:** to agree.
 
 #### G1 · Career start
@@ -461,12 +469,15 @@ something opponents erode:
 - **Done when:** to agree.
 
 #### P2 · Performance
-`partial` · landed: two passes (CHANGELOG P2)
-- **Left:** a time budget per in-game day; background pre-simulation (docs/technical-notes.md §1);
-  the movement planner's dictionaries (about a third of a background rally); caching role
+`partial` · landed: three passes; playing ahead while the manager reads (CHANGELOG P2)
+- **Left:** the budget holds only once the manager has spent about 2 s on the hub (on 2 cores), since a
+  week's work is about 7 s of one core's time, mostly the human league's detailed matches. Make that work
+  cheaper: the movement planner (about a third of a background rally) holds each player's state in a
+  dictionary of string keys, which typed per-player state would cut; caching role
   resolution across rallies (needs invalidation on rotation, substitution and tactic changes); the
   condition tracker writing ratings before each rally. Then decide on P2b.
-- **Done when:** to agree, starting with the budget's number.
+- **Done when** (decision 63): "continue" through a match day takes at most 1 s on a default-size
+  world, with the other matches simulated in the background while the human plays.
 - **Read first:** `tools/perf/bench_match.gd`.
 
 #### P2b · Native sim core
@@ -476,11 +487,13 @@ something opponents erode:
 - **Done when:** it matches the GDScript version seed for seed on the M10 harness.
 
 #### P3 · Balance passes
-`todo`
+`late` · decision 64: just before polish
 - **Scope:** use the M10 harness at world scale and check that dynasties, upsets and talent flows
   look plausible. Known leads: the strongest national teams are the most populous nations (W2
   weights population heavily and most nations have the default culture; W1.1 would help); national
-  teams' mean overall rises about 3.5 over 20 years (A4); a tiny world's intake can run dry (E2).
+  teams' mean overall rises about 3.5 over 20 years (A4); a tiny world's intake can run dry (E2);
+  every club's mean age falls from 28 to about 25 over five year ends (E5, 2026-12-06); star-minded
+  clubs are only slightly stronger (E5.1).
 - **Done when:** to agree; this chunk needs measurable targets before it starts.
 
 #### P4 · Remove legacy
@@ -488,28 +501,6 @@ something opponents erode:
 - **Scope:** archive whatever in `Scripts/` and `Scenes/` has been superseded
   (docs/legacy-inventory.md) and promote `_newhierarchy/` to the top level.
 - **Done when:** to agree.
-
-#### P4.1 · Archive the dead legacy files
-`todo`
-- **Scope:** archive the files docs/legacy-inventory.md marks for P4.1 (they were marked "now" on
-  2026-12-01 and are still tracked): `Scripts/SubstitutionInfo.gd`,
-  `Scripts/Stats/AthleteMatchPassingStats.gd`, `Scripts/GlobalVariables.gd`,
-  `Scripts/Logs/MatchLog.gd`, `Scenes/MatchScene/FrameStepper.gd`,
-  `Scenes/MatchScene/MatchUI/AthleteTacticsPickerUI.gd`,
-  `Scenes/MatchScene/MatchUI/InteractWithOnCourtPlayerButton.gd`, `Scenes/sillydebug.gd`,
-  `Scripts/AthleteDebugTextHolder.gd`. Follow `AGENTS.md`: check no scene or script references
-  each one by path or `uid://` first.
-- **Done when:** none is tracked, the project imports without errors and the tests pass.
-
-#### P4.2 · Fill or archive the stub flow stages
-`todo`
-- **Scope:** `simulation/flow/stages/` still has stubs that only log and hold TODOs:
-  `WorldBootstrapStage`, `NationalProgrammeStage`, `SeasonPlanningStage`, `TrainingStage`,
-  `PlayerConditionStage`, `MatchPreparationStage` and `MatchReviewStage`. Their work has moved
-  elsewhere (`WorldGenerator`, `AthleteLifecycle`, `InternationalCircuit`, `Board`, `CareerLoop`) or
-  belongs to open chunks (A2, A3, E1). For each, move its TODOs to the chunk that owns them, then
-  delete the stub or point it at the real code.
-- **Done when:** no stage is a stub, `SimulationDirector` runs only real stages, and the tests pass.
 
 #### P5 · Calendar display
 `late` (fun)
@@ -566,6 +557,7 @@ something opponents erode:
 | `docs/timeouts.md` | The timeout research and the model M7c built. |
 | `docs/legacy-inventory.md` | Every legacy file and what happens to it. |
 | `docs/multiplayer.md` | Multiplayer design and the specs of chunks N5 on. |
+| `docs/protocol.md` | The server's wire protocol as the code has it (N2.1). |
 | `docs/animation.md` | IK and procedural animation, and chunks V0–V9. |
 | `docs/replay-viewer.md` | Rewind, slow motion and cameras, and chunks R8–R16. |
 | `docs/role-model.md`, `docs/movement-review.md`, `docs/spike-contact.md` | Designs behind M5, M12 and M2c's spike contact. |

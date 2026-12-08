@@ -90,6 +90,8 @@ func describe(event: TimelineEvent) -> String:
 			return head + "SANCTION %s%s: %s -> %s (rule %s)" % [_team(event.team),
 				(" " + _name(member)) if not member.is_empty() else "", str(event.details.get("conduct", "")).replace("_", " "),
 				str(event.details.get("sanction", "")).replace("_", " "), str(event.details.get("rule", ""))]
+		"technical_timeout":
+			return head + "TECHNICAL TIMEOUT at %d" % int(event.details.get("at", 0))
 		"incomplete_set", "incomplete_match", "default":
 			return head + "%s: %s" % [event.type.to_upper().replace("_", " "), _team(event.team)]
 	# A touch.

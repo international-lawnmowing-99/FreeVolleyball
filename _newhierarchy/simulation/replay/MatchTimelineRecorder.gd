@@ -79,6 +79,8 @@ func record_decisions(sim: MatchSimulation, decision_events: Array) -> void:
 			match type:
 				"timeout":
 					clock += sim.rules.timeout_seconds
+				"technical_timeout":
+					clock += sim.rules.technical_timeout_seconds
 				"substitution", "forced_removal":
 					clock += SUBSTITUTION_SECONDS
 

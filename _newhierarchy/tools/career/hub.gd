@@ -7,18 +7,27 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=30 --tab=2 --screenshot=/tmp/competitions.png
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=40 --tab=3 --page=4 --screenshot=/tmp/circuits.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --watch --screenshot=/tmp/match.png  # match day, watched
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --screenshot=/tmp/systems.png  # the system editor (G4)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --loan --screenshot=/tmp/loans.png  # a player loaned out (E2)
 
 var _screenshot := ""
 var _frames := 0
 var _tab := 0
+## --page=N: the page of the Competitions tab to show (G6: 4 is "Club and international").
+var _page := -1
+## --until-bid: press "continue" (up to 60 times) until an AI club has bid for the club's players (E2).
+var _until_bid := false
 var _watch := false
 ## --live=N: watch the match day live and play N rallies before the screenshot.
 var _live := -1
 ## --systems: open the Tactics tab's system editor (G4).
 var _systems := false
+## --loan: loan the club's most promising spare player out, with an option to buy, and show
+## the Transfers tab's own squad (E2 loans).
+var _loan := false
 
 func _initialize() -> void:
 	var settings := WorldGenerationSettings.new()
@@ -41,6 +50,12 @@ func _initialize() -> void:
 			_live = int(arg.trim_prefix("--live="))
 		elif arg == "--systems":
 			_systems = true
+		elif arg.begins_with("--page="):
+			_page = int(arg.trim_prefix("--page="))
+		elif arg == "--loan":
+			_loan = true
+		elif arg == "--until-bid":
+			_until_bid = true
 		elif arg.begins_with("--tab="):
 			_tab = int(arg.trim_prefix("--tab="))
 		elif arg.begins_with("--screenshot="):
@@ -57,12 +72,27 @@ func _initialize() -> void:
 	loop.start(world, [club_id], 2026, seed_value)
 	for _i in range(stops):
 		loop.continue_to_next_stop()
+	if _until_bid:
+		for _i in range(60):
+			if not loop.bids_for(club_id).is_empty():
+				break
+			loop.continue_to_next_stop()
+	if _loan:
+		var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]
+		var spare: Array = club.team.match_players.filter(func(a: AthleteData) -> bool: return not Economy.is_core(club, a))
+		spare.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.potential > b.potential)
+		var athlete: AthleteData = spare[0]
+		var option := snappedf(Economy.value(athlete, loop.season_year) * 1.5, 1000.0)
+		print("loan out: ", loop.submit({"type": "loan_out", "club": club_id, "athlete": athlete.athlete_id,
+			"fee": Loans.fee_for(athlete, loop.season_year, true), "option": option}))
 	root.size = Vector2i(1280, 820)
 	root.title = "FreeVolleyball: career hub"
 	var hub := CareerHub.new()
 	root.add_child(hub)
 	hub.show_career(loop, club_id)
 	hub._tabs.current_tab = _tab
+	if _page >= 0:
+		hub._competitions._pages.current_tab = _page
 	if _live >= 0:
 		hub.watch_live()
 		for _i in range(_live):
@@ -70,6 +100,10 @@ func _initialize() -> void:
 		hub.live.player.controller.pause()
 		hub.live.player.controller.seek(hub.live.player.controller.end_time() - 1.0)
 		hub.live.player.refresh()
+	elif _loan:
+		hub._tabs.current_tab = hub._transfers.get_index()
+		hub._transfers._scope.select(2)
+		hub._transfers.refresh()
 	elif _systems:
 		hub._tabs.current_tab = 2
 		hub._tactics.open_editor.call_deferred()

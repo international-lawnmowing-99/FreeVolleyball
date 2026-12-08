@@ -26,7 +26,7 @@ func test_jump_decay_has_a_free_phase_then_falls() -> void:
 		"fitter athletes last longer")
 
 func test_recovery_curve_between_sets_and_matches() -> void:
-	var after_set := JumpDecayModel.recover(100.0, MatchConditionTracker.SET_BREAK_SECONDS, 0.5)
+	var after_set := JumpDecayModel.recover(100.0, RulesProfile.new().set_interval_seconds, 0.5)
 	check(after_set < 100.0 and after_set > 90.0, "a set break gives back a few per cent (%.1f)" % after_set)
 	check(JumpDecayModel.recover(100.0, 24.0 * 3600.0, 0.5) < 1.0, "a day's rest clears nearly all of it")
 	check(JumpDecayModel.recover(100.0, 600.0, 1.0) < JumpDecayModel.recover(100.0, 600.0, 0.0), "fitter recovers faster")
@@ -66,7 +66,7 @@ func test_load_lowers_effective_ratings_on_the_match_copy_only() -> void:
 	check_eq(_spikes(team_a), club_spikes, "the club's athletes are untouched")
 
 	var before := sim.condition_tracker.load_of(MatchStatsRecorder.athlete_key(tired))
-	sim.condition_tracker.rest_everyone(MatchConditionTracker.SET_BREAK_SECONDS)
+	sim.condition_tracker.rest_everyone(sim.rules.set_interval_seconds)
 	check(sim.condition_tracker.load_of(MatchStatsRecorder.athlete_key(tired)) < before, "rest lowers the load")
 
 func test_pressure_reaches_court_players_late_in_a_close_set() -> void:

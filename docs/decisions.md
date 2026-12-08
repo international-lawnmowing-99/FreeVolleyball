@@ -131,3 +131,31 @@ here so they can be found.
 51. **Fog of war: scouted by default** (2026-12-04, G3), with an option to see everything. Scouts are exact because they only count touches; nobody reports a rating.
 
 52. **Training (A2) and form and injuries (A3) wait** (2026-12-03). When they come up, ask the user many clarifying questions before designing anything.
+
+53. **The Club World Championship pauses the league** (2026-12-05, C3.2): a nation with a club in the Club World Championship plays no league round during it (16–21 December); everyone else plays on.
+
+54. **The Pan American Games get second teams** (2026-12-05, C5.5): in the year before an Olympics, when the Games overlap the VNL, a VNL member sends a second team (its best players not in the national squad), as real federations do.
+
+55. **Ranking points follow the FIVB** (2026-12-05, C6.2): multi-sport games (the Asian and Pan American Games) and friendlies give no world-ranking points.
+
+56. **Other teams' replays are regenerated, not kept** (2026-12-05, P1.1): a save keeps the timelines of the human managers' own matches only; any other match is replayed from its seed and inputs when wanted, while the sim version that played it is current.
+
+57. **Club competitions pause the domestic calendar** (2026-12-05, C3.3, extending decision 53): a nation with a club in the Club World Championship also plays no cup round during it, and a nation with a club in a continental club championship (South American, African, Asian, European) plays no league or play-off round during it.
+
+58. **G0 is done** (2026-12-05) when the title screen offers both a one-off game (two teams chosen or random, random weighted by nation, with team evaluations, watched live) and a tournament mode (the Olympics, VNL or Champions League format, or a custom format, with world teams or a team from a save), each played to the end.
+
+59. **E5 is done** (2026-12-05) when AI managers sign, keep and start players by their preferences (youth or stars, contract style), and a seeded run over several seasons shows it: youth-minded clubs end up younger, star-minded ones stronger now.
+
+60. **E2 next: AI bids first** (2026-12-05): AI clubs bid for the human's players, as inbox decisions to accept or reject; loans come later.
+
+61. **Loans** (2026-12-06): loans go every way: AI clubs ask to borrow the human's players (as inbox decisions, like bids), AI clubs lend to each other, and the human loans players in and out. The borrower pays the whole wage and a loan fee. A loan lasts to the season's end with no recall, and a loaned player may play against his parent club. A loan may carry an option to buy, a sweetener that makes the deal more attractive to the other side. (Real volleyball loans are at most one league season, by FIVB's transfer rules, and mostly send young players down a division.)
+
+62. **No cap on a club's transfers** (2026-12-06): a club may release its whole roster and buy a new team in one summer; most won't, but nothing arbitrary stops it. Money, squad size, wage room, players' willingness and real league rules are the only limits. Real leagues' roster rules are to be noted and revisited (ROADMAP E2).
+
+63. **P2's budget** (2026-12-06): "continue" through a match day takes at most 1 s on a default-size world, with the other matches simulated in the background while the human plays.
+
+64. **Balance and calibration last** (2026-12-06): all balance and calibration work (P3, the M10b follow-ups, C6.1's coefficient points, every chunk's first-guess numbers, E5.1) moves to just before polish. Features come first.
+
+65. **Season goals: how they are set** (2026-12-06): a club's goal comes from several criteria (expected finish from squad strength, last season, reputation, the manager's ambition and others), and different clubs weight them differently. Goals may be conditional, such as "finish better than last season OR two places above the expected finish". What the goals drive is still to ask (the user asked for more questions on 2026-12-07).
+
+66. **National-team call-ups** (2026-12-06): a player called up for a national-team event during the club season misses his club's matches on those dates. Players may decline a call-up (an older star skipping a summer event, say).

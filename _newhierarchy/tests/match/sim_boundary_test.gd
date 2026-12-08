@@ -2,13 +2,11 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
 ## Guards the sim/presentation boundary (the architecture rules in ROADMAP.md): simulation code
 ## must not reach into UI autoloads, legacy UI state or the scene tree.
-## Debug UI files under simulation/ are exempt until R3 moves them out.
+## The debug UI that used to live under simulation/ moved to presentation/debug/ in R3, so
+## nothing is exempt now; the list stays for a deliberate exception.
 
 const SIM_ROOT := "res://_newhierarchy/simulation"
-const EXEMPT := [
-	"res://_newhierarchy/simulation/ui",
-	"res://_newhierarchy/simulation/simulation_scene.gd",
-]
+const EXEMPT: Array[String] = []
 const FORBIDDEN := [
 	"Console.",
 	"GlobalVariables",

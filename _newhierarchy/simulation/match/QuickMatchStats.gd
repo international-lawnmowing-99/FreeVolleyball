@@ -4,7 +4,7 @@ extends RefCounted
 ## M11b: box-score lines for a quick-model match (QuickMatchModel), so scouts have touches
 ## to count in matches nobody plays in detail. The quick model decides only who wins each
 ## rally; this class then tells a short story of the rally that ends that way (the serve,
-## the reception, each attack and how it ended, who blocked or dug it) and counts it the
+## the reception, each set that went wrong, each attack and how it ended, who blocked or dug it) and counts it the
 ## way MatchStatsRecorder counts a detailed rally. Stories are drawn from each player's
 ## ratings and role, and redrawn until one ends with the quick model's winner, so the box
 ## score always reconciles with the score.
@@ -61,6 +61,12 @@ static var SOLO_BLOCK: float = 0.65
 ## Chance the setter makes the set (and so the assist) off a reception, and off a dig.
 static var SETTER_SETS_FIRST: float = 0.97
 static var SETTER_SETS_TRANSITION: float = 0.88
+## Setting errors (M11b.2): the logit of the set going wrong (a ball-handling fault or a set
+## nobody can play) before an attack, moved per point of the setter's set rating against the
+## match's mean skill and by the quality of the ball they set (1 off a perfect pass).
+static var SET_ERROR_LOGIT: float = -5.9
+static var SET_ERROR_SLOPE: float = -0.18
+static var SET_ERROR_QUALITY: float = -1.5
 ## Safety cap on attacks in one story, and on redraws to match the quick model's winner.
 const MAX_ATTACKS := 20
 const MAX_DRAWS := 40
@@ -204,6 +210,9 @@ func _attack_step(attacking: int, rotations: Array, quality: float, first: bool)
 	var defending := 1 - attacking
 	var hitter := _hitter(attacking, rotations[attacking], quality)
 	var setter := _set_by(attacking, rotations[attacking], first)
+	if setter != null and setter != hitter and rng.randf() < _logistic(SET_ERROR_LOGIT
+			+ SET_ERROR_SLOPE * (float(setter.set) - _mean_skill) + SET_ERROR_QUALITY * (quality - 1.0)):
+		return {"hitter": hitter, "setter": setter, "attacking": attacking, "set_error": true, "winner": defending}
 	var front: Array = _front(defending, rotations[defending])
 	var attack := _attack_skill(hitter)
 	var block := _mean_block(front)
@@ -280,6 +289,11 @@ func _count(story: Array, serving: int, winner: int) -> void:
 		var attacking := int(step["attacking"])
 		var defending := 1 - attacking
 		var hitter: AthleteData = step["hitter"]
+		if step.get("set_error", false):
+			# The set went wrong, so nobody attacked.
+			_line(attacking, step["setter"]).setting_errors += 1
+			winning.points_from_opponent_errors += 1
+			continue
 		_line(attacking, hitter).attack_attempts += 1
 		if step.get("kill", false):
 			_line(attacking, hitter).kills += 1

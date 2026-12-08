@@ -16,7 +16,7 @@ const EVENT_TYPES: Array[String] = [
 	"coin_toss", "lineup", "side_switch", "set_end", "match_end",
 	# Between rallies.
 	"timeout", "substitution", "tactic_change", "libero_change", "libero_replacement", "set_lineup",
-	"forced_removal", "incomplete_set", "incomplete_match", "default", "sanction",
+	"forced_removal", "incomplete_set", "incomplete_match", "default", "sanction", "technical_timeout",
 	# A rally: the teams line up, the touches, the end.
 	"rally_start", "serve", "receive", "dig", "set", "spike", "block", "fault", "landing", "net_cord", "point",
 ]

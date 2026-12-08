@@ -56,6 +56,8 @@ const UNLIMITED := -1
 ## Scores (leading team's points) at which a technical timeout is taken, in sets that
 ## aren't the deciding set. Empty for none (FIVB dropped them; some leagues keep them).
 @export var technical_timeouts_at: Array[int] = []
+## How long a technical timeout lasts, in seconds (60 s when the FIVB had them).
+@export var technical_timeout_seconds: float = 60.0
 
 @export_group("Match format")
 ## Sets needed to win the match: 3 for best of 5, 2 for best of 3.
@@ -131,4 +133,9 @@ func validate() -> String:
 		return "substitutions per set must be zero or more, or UNLIMITED"
 	if timeouts_per_set < 0:
 		return "timeouts per set can't be negative"
+	if timeout_seconds < 0.0 or technical_timeout_seconds < 0.0 or set_interval_seconds < 0.0:
+		return "timeouts and set intervals can't be negative"
+	for at in technical_timeouts_at:
+		if at < 1:
+			return "technical timeouts come at a positive score"
 	return ""

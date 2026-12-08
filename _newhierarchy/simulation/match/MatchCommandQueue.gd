@@ -85,11 +85,17 @@ func validate(sim: MatchSimulation, command: MatchCommand) -> String:
 				return "no set in progress"
 			return _validate_substitution(match_data, team_ledger, command)
 		MatchCommand.Type.TACTIC_CHANGE:
-			if not MatchCommand.TACTIC_RANGES.has(command.tactic_key):
+			var range_of: Variant = MatchCommand.tactic_range(command.tactic_key)
+			if range_of == null:
 				return "'%s' is not a tactic that can change during a match" % command.tactic_key
-			var allowed: Vector2 = MatchCommand.TACTIC_RANGES[command.tactic_key]
+			var allowed: Vector2 = range_of
 			if command.tactic_value < allowed.x or command.tactic_value > allowed.y:
 				return "%s must be between %s and %s" % [command.tactic_key, allowed.x, allowed.y]
+			if command.tactic_key.begins_with(MatchCommand.RECEIVE_PRIORITY + ":"):
+				if match_data.find_athlete(command.tactic_key.get_slice(":", 1)) == null:
+					return "no such player in the team"
+				if command.tactic_value != roundf(command.tactic_value):
+					return "a receive priority is 0, 1 or 2"
 			return ""
 		MatchCommand.Type.LIBERO_CHANGE:
 			var libero := match_data.find_athlete(command.libero)
@@ -141,7 +147,7 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 				ledger(command.team_slot).record_substitution(outgoing, incoming)
 				match_data.substitute(outgoing, incoming, command.slots_in[i])
 		MatchCommand.Type.TACTIC_CHANGE:
-			match_data.strategy.set(command.tactic_key, command.tactic_value)
+			_apply_tactic(match_data, command.tactic_key, command.tactic_value)
 		MatchCommand.Type.LIBERO_CHANGE:
 			var exchange := LiberoReplacement.change_acting(match_data, match_data.find_athlete(command.libero), sim.rally_number + 1)
 			if not exchange.is_empty():
@@ -204,3 +210,29 @@ func _validate_lineup(match_data: TeamMatchData, command: MatchCommand) -> Strin
 			return "%s may not play now" % key
 		seen[athlete] = true
 	return ""
+
+## A TACTIC_CHANGE on the match's own strategy copy (the club's saved tactics stay as they
+## are). G4.1: a serve weight goes into the copy's serving_strategies (copied first, so the
+## club's dictionary is never written); a receive priority into the match's overrides.
+static func _apply_tactic(match_data: TeamMatchData, key: String, value: float) -> void:
+	var group := key.get_slice(":", 0)
+	var name := key.get_slice(":", 1)
+	if key.begins_with(MatchCommand.RECEIVE_PRIORITY + ":"):
+		match_data.receive_priorities[name] = int(value)
+		return
+	if MatchCommand.SERVE_WEIGHT_GROUPS.has(group) and key.contains(":"):
+		var serving: Dictionary = match_data.strategy.serving_strategies.duplicate(true)
+		match group:
+			"serve_target":
+				serving[name] = value
+			"serve_type":
+				var types: Dictionary = serving.get("serve_types", {})
+				types[name] = value
+				serving["serve_types"] = types
+			"serve_aggression":
+				var aggression: Dictionary = serving.get("aggression", {})
+				aggression[name] = value
+				serving["aggression"] = aggression
+		match_data.strategy.serving_strategies = serving
+		return
+	match_data.strategy.set(key, value)

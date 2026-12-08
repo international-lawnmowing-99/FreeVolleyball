@@ -265,6 +265,8 @@ func _exit_tree() -> void:
 	if _worker != null:
 		_worker.wait_to_finish()
 		_worker = null
+	if loop != null:
+		loop.stop_presimulation()
 
 func _live_in_progress() -> bool:
 	return live != null and live.sim != null and not live.sim.match_over
@@ -328,6 +330,9 @@ func refresh() -> void:
 			var colour := HIGHLIGHT if str(row["team"]) == club_id else TEXT
 			for value in [row["rank"], _club_name(str(row["team"])), row["played"], row["wins"], row["losses"], row["match_points"]]:
 				_table.add_child(_label(str(value), 14, colour))
+	# P2 (decision 63): while the manager reads, the coming matches are played ahead.
+	if threaded and not busy() and not _live_in_progress():
+		loop.presimulate()
 
 ## The board's line and the job offers (E6).
 func _show_board(club: ClubData) -> void:

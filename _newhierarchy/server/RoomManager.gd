@@ -22,6 +22,15 @@ var _session_of: Dictionary = {}
 var _connection_of: Dictionary = {}
 var _session_by_token: Dictionary = {}
 var _crypto := Crypto.new()
+## Session expiry (N2.1): a session that stays disconnected for SESSION_EXPIRY seconds is
+## forgotten with its token, so it can't be resumed; its seats stay with the AI cover and
+## its login ends. A first guess: long enough to come back to a match after a dropped
+## connection or a restart, short enough that tokens don't pile up.
+const SESSION_EXPIRY := 24.0 * 3600.0
+## Session -> when its last connection closed, on the clock tick() is given.
+var _closed_at: Dictionary = {}
+## The time of the last tick(), for stamping closed connections.
+var _now: float = 0.0
 
 ## The server's accounts (N3), or null for a server that doesn't use them.
 var accounts: AccountStore = null
@@ -60,6 +69,7 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 			_session_by_token[token] = client
 		_session_of[connection] = client
 		_connection_of[client] = connection
+		_closed_at.erase(client)
 		_greeted[client] = true
 		var replies: Array = [_reply(client, "welcome", {"protocol": ServerMessages.PROTOCOL_VERSION,
 			"token": token, "resumed": resumed})]
@@ -191,6 +201,8 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 ## Runs every room's decision clock (N4); the transport calls this each poll. Returns the
 ## encoded messages to send.
 func tick(now: float) -> Array:
+	_now = now
+	expire_sessions(now)
 	var out: Array = []
 	for code in rooms:
 		var room: MatchRoom = rooms[code]
@@ -205,8 +217,25 @@ func connection_closed(connection: String) -> void:
 	_session_of.erase(connection)
 	if _connection_of.get(client, "") == connection:
 		_connection_of.erase(client)
+		_closed_at[client] = _now
 	for code in rooms:
 		(rooms[code] as MatchRoom).leave(client)
+
+## Forgets sessions disconnected for longer than SESSION_EXPIRY by `now` (tick()'s clock):
+## their tokens, greetings and logins. Returns the sessions forgotten.
+func expire_sessions(now: float) -> Array[String]:
+	var expired: Array[String] = []
+	for client in _closed_at.keys():
+		if now - float(_closed_at[client]) < SESSION_EXPIRY or _connection_of.has(client):
+			continue
+		expired.append(client)
+		_closed_at.erase(client)
+		_greeted.erase(client)
+		_account_of.erase(client)
+		for token in _session_by_token.keys():
+			if _session_by_token[token] == client:
+				_session_by_token.erase(token)
+	return expired
 
 ## Connections to close now (kicked or banned); the transport takes them each poll.
 func take_kicks() -> Array[String]:

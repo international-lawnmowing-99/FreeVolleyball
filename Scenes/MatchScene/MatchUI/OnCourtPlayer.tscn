@@ -1,9 +1,8 @@
-[gd_scene load_steps=6 format=3 uid="uid://bas6swl121cf5"]
+[gd_scene load_steps=5 format=3 uid="uid://bas6swl121cf5"]
 
 [ext_resource type="PackedScene" uid="uid://cpy4i6tqaavkk" path="res://Scenes/MatchScene/MatchUI/TirednessBar.tscn" id="1"]
 [ext_resource type="FontFile" path="res://Fonts/OnCourtPlayerFont.tres" id="2"]
 [ext_resource type="PackedScene" uid="uid://ddl3urafootyf" path="res://Scenes/MatchScene/MatchUI/AthleteTacticsPickerUI.tscn" id="3"]
-[ext_resource type="Script" uid="uid://fglss0poxqcb" path="res://Scenes/MatchScene/MatchUI/InteractWithOnCourtPlayerButton.gd" id="4"]
 [ext_resource type="Script" uid="uid://bg57xnsvni32e" path="res://Scenes/MatchScene/MatchUI/OnCourtPlayerUI.gd" id="5"]
 
 [node name="OnCourtPlayer" type="ColorRect"]
@@ -43,7 +42,6 @@ text = "5"
 [node name="InteractWithOnCourtPlayer" type="Button" parent="VBoxContainer"]
 layout_mode = 2
 text = "Interact"
-script = ExtResource("4")
 
 [node name="AthleteTacticsPickerUI" parent="VBoxContainer/InteractWithOnCourtPlayer" instance=ExtResource("3")]
 visible = false
@@ -53,4 +51,4 @@ offset_top = -65.0
 offset_right = 156.0
 offset_bottom = -65.0
 
-[connection signal="pressed" from="VBoxContainer/InteractWithOnCourtPlayer" to="VBoxContainer/InteractWithOnCourtPlayer" method="_on_InteractWithOnCourtPlayer_pressed"]
+[connection signal="pressed" from="VBoxContainer/InteractWithOnCourtPlayer" to="." method="_on_interact_pressed"]

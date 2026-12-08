@@ -24,6 +24,25 @@ var progress: Dictionary = {}
 ## competition id -> {"nation", "kind" ("league"/"cup"), "tier", "pending", "last_day", "last_stage",
 ## and "regular_left" (a league's regular rounds still to schedule) or "total_rounds" (a cup's)}
 var info: Dictionary = {}
+## Nation id -> [Vector2i first and last day] when its league plays no round (C3.2 and C3.3,
+## decisions 53 and 57: while one of its clubs plays a club competition). Set before start().
+var paused: Dictionary = {}
+## Nation id -> [Vector2i] when its cup plays no round (decision 57: the Club World
+## Championship).
+var cup_paused: Dictionary = {}
+
+## Pauses from the season's drawn club competitions (ClubCircuit.draw()): each nation with a
+## club in one pauses its league during it, and its cup too for the Club World Championship.
+func pause_for(competitions: Array) -> void:
+	for competition in competitions:
+		for nation in competition["nations"]:
+			if not paused.has(nation):
+				paused[nation] = []
+			paused[nation].append(competition["span"])
+			if str(competition["id"]) == "club_world_championship":
+				if not cup_paused.has(nation):
+					cup_paused[nation] = []
+				cup_paused[nation].append(competition["span"])
 ## Called with each match's event data (now with "sets") once it has been played, for the
 ## career's news.
 var on_result: Callable
@@ -141,8 +160,11 @@ func _schedule_next(id: String) -> void:
 	var day: int
 	if str(details["kind"]) == "cup":
 		day = SeasonSchedule.cup_slot_day(year, SeasonSchedule.round_number(fixtures[0]), int(details.get("total_rounds", 1)))
+		day = SeasonSchedule.skip_cup_pauses(day, cup_paused.get(str(details.get("nation", "")), []))
 	else:
 		day = SeasonSchedule.league_slot_day(year, stage, int(details.get("last_day", -1)), int(details.get("last_stage", -1)),
+			int(details.get("regular_left", 0)))
+		day = SeasonSchedule.skip_pauses(day, paused.get(str(details.get("nation", "")), []), year, stage,
 			int(details.get("regular_left", 0)))
 		if stage == 0:
 			details["regular_left"] = int(details.get("regular_left", 0)) - 1
@@ -160,11 +182,19 @@ func _schedule_next(id: String) -> void:
 ## scheduled. The event's data gains the result for whoever listens after (the news).
 func _on_match(event: Dictionary, _calendar_arg: Calendar) -> void:
 	var data: Dictionary = event["data"]
+	# E2: a league's late registrations play from their round; the squads change, so
+	# whatever was played ahead goes (P2).
+	if not world.late_registrations.is_empty() and Registrations.release(world, str(data["competition"]),
+			int(data.get("stage", 0)), SeasonSchedule.round_number(data)):
+		presimulated.clear()
 	if hold_human_matches and (human_clubs.has(data["home"]) or human_clubs.has(data["away"])):
 		# The manager's match waits for the match day (G5): played with play_awaiting().
 		awaiting.append(data)
 		return
 	var key := str(data["key"])
+	if presimulated.has(key):
+		_prefetched[key] = presimulated[key]
+		presimulated.erase(key)
 	if parallel and not _prefetched.has(key):
 		_prefetch_slot(str(data["competition"]))
 	var sets: Array = _prefetched[key] if _prefetched.has(key) else play.call(data["home"], data["away"], key)
@@ -189,12 +219,46 @@ func _prefetch_slot(competition_id: String) -> void:
 	for fixture in running.next_fixtures():
 		if hold_human_matches and (human_clubs.has(fixture["home"]) or human_clubs.has(fixture["away"])):
 			continue
+		if presimulated.has(fixture["key"]):
+			_prefetched[fixture["key"]] = presimulated[fixture["key"]]
+			presimulated.erase(fixture["key"])
+			continue
 		games.append([fixture["home"], fixture["away"], fixture["key"]])
 	if games.size() < 2:
 		return
 	var ahead := CompetitionRunner.prefetched(play, games)
 	for game in games:
 		_prefetched[game[2]] = ahead.call(game[0], game[1], game[2])
+
+## P2 (decision 63): results played ahead of their day on a background thread (CareerLoop's
+## pre-simulation), game key -> sets. A match's result depends only on its key (its seed)
+## and the two squads, so a result played early is the one the day would give, as long as
+## nothing changed the squads since: the career clears this whenever a command could have.
+## Not saved: a loaded career plays them again.
+var presimulated: Dictionary = {}
+
+## The matches worth playing ahead: those of the next `slots` round slots of every
+## competition whose teams are certain (CompetitionProgress.upcoming), without the human
+## clubs' and those already played ahead. [[home, away, key], …], soonest slots first.
+func upcoming_games(slots: int) -> Array:
+	var by_slot: Array = []
+	for id in progress:
+		var running: CompetitionProgress = progress[id]
+		var seen: Array = []
+		for fixture in running.upcoming(slots):
+			if human_clubs.has(fixture["home"]) or human_clubs.has(fixture["away"]) or presimulated.has(fixture["key"]) \
+					or _prefetched.has(fixture["key"]):
+				continue
+			var slot := SeasonSchedule.slot_key(fixture)
+			if not seen.has(slot):
+				seen.append(slot)
+			while by_slot.size() <= seen.find(slot):
+				by_slot.append([])
+			by_slot[seen.find(slot)].append([fixture["home"], fixture["away"], fixture["key"]])
+	var games: Array = []
+	for slot_games in by_slot:
+		games.append_array(slot_games)
+	return games
 
 ## G5: when true, a human club's match isn't played when its day comes but waits in
 ## `awaiting` for the match day screen, which plays it (watched or not) and hands the result
@@ -232,7 +296,20 @@ func to_dict() -> Dictionary:
 		competitions[id] = {"teams": running.teams.duplicate(), "results": running.results.duplicate(true),
 			"info": (info[id] as Dictionary).duplicate()}
 	return {"year": year, "human_clubs": human_clubs.duplicate(), "competitions": competitions,
-		"hold_human_matches": hold_human_matches, "awaiting": awaiting.duplicate(true)}
+		"hold_human_matches": hold_human_matches, "awaiting": awaiting.duplicate(true), "paused": _spans_to_data(paused),
+		"cup_paused": _spans_to_data(cup_paused)}
+
+static func _spans_to_data(spans: Dictionary) -> Dictionary:
+	var out := {}
+	for nation in spans:
+		out[nation] = (spans[nation] as Array).map(func(span: Vector2i) -> Array: return [span.x, span.y])
+	return out
+
+static func _spans_from_data(data: Dictionary) -> Dictionary:
+	var out := {}
+	for nation in data:
+		out[nation] = (data[nation] as Array).map(func(pair: Array) -> Vector2i: return Vector2i(int(pair[0]), int(pair[1])))
+	return out
 
 ## Rebuilds a season saved with to_dict() over `season_world` (formats come from its leagues
 ## and the cup preset), listening on `calendar` (whose events were saved with it).
@@ -245,6 +322,8 @@ static func from_dict(data: Dictionary, season_world: SimulationWorldState, cale
 	season.human_clubs = (data["human_clubs"] as Array).duplicate()
 	season.hold_human_matches = bool(data.get("hold_human_matches", false))
 	season.awaiting = (data.get("awaiting", []) as Array).duplicate(true)
+	season.paused = _spans_from_data(data.get("paused", {}))
+	season.cup_paused = _spans_from_data(data.get("cup_paused", {}))
 	if register:
 		season.listen(calendar)
 	else:

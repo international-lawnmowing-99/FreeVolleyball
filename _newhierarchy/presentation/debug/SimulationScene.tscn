@@ -1,0 +1,180 @@
+[gd_scene format=3 uid="uid://uxcy0qdrdfti"]
+
+[ext_resource type="Script" uid="uid://bqfk3t626gtaa" path="res://_newhierarchy/presentation/debug/simulation_scene.gd" id="1_dsvq6"]
+[ext_resource type="PackedScene" uid="uid://xuwu7itsxmff" path="res://_newhierarchy/presentation/debug/CourtLineupView.tscn" id="4_lineup"]
+
+[node name="SimulationScene" type="Node2D" unique_id=1582641790]
+script = ExtResource("1_dsvq6")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=259697111]
+
+[node name="Control" type="Control" parent="CanvasLayer" unique_id=533738356]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CanvasLayer/Control" unique_id=2081069878]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.02
+anchor_top = 0.02
+anchor_right = 0.3
+anchor_bottom = 0.4
+
+[node name="Buttons" type="HBoxContainer" parent="CanvasLayer/Control/VBoxContainer" unique_id=1647743793]
+layout_mode = 2
+
+[node name="GenerateWorldButton" type="Button" parent="CanvasLayer/Control/VBoxContainer/Buttons" unique_id=146707844]
+layout_mode = 2
+text = "Generate World"
+
+[node name="PlayPointButton" type="Button" parent="CanvasLayer/Control/VBoxContainer/Buttons" unique_id=1771507445]
+layout_mode = 2
+text = "Play Point"
+
+[node name="PlaySetButton" type="Button" parent="CanvasLayer/Control/VBoxContainer/Buttons" unique_id=767967441]
+layout_mode = 2
+text = "Play Set"
+
+[node name="StatusLabel" type="Label" parent="CanvasLayer/Control/VBoxContainer" unique_id=577530019]
+layout_mode = 2
+text = "Initializing..."
+
+[node name="RallyStepLabel" type="Label" parent="CanvasLayer/Control/VBoxContainer" unique_id=635190022]
+layout_mode = 2
+text = "Rally:"
+autowrap_mode = 3
+
+[node name="StrategyPanel" type="PanelContainer" parent="CanvasLayer/Control" unique_id=32200611]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.02
+anchor_top = 0.42
+anchor_right = 0.3
+anchor_bottom = 0.98
+
+[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/Control/StrategyPanel" unique_id=68300214]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="StrategyVBox" type="VBoxContainer" parent="CanvasLayer/Control/StrategyPanel/MarginContainer" unique_id=83700426]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StrategyTitle" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=73300839]
+layout_mode = 2
+text = "Team Alpha Strategy"
+
+[node name="StrategySummaryLabel" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=96500852]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+text = "Generate world to inspect strategy."
+autowrap_mode = 3
+
+[node name="SetterSystemRow" type="HBoxContainer" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=32500863]
+layout_mode = 2
+
+[node name="SetterSystemLabel" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/SetterSystemRow" unique_id=11400877]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+text = "Setter System"
+
+[node name="SetterSystemOption" type="OptionButton" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/SetterSystemRow" unique_id=55300890]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FixedSetterRow" type="HBoxContainer" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=87500904]
+layout_mode = 2
+
+[node name="FixedSetterLabel" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/FixedSetterRow" unique_id=40700917]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+text = "Fixed Setter Position"
+
+[node name="FixedSetterOption" type="OptionButton" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/FixedSetterRow" unique_id=20300928]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SetDistributionRow" type="HBoxContainer" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=61400941]
+layout_mode = 2
+
+[node name="SetDistributionLabel" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/SetDistributionRow" unique_id=91800953]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+text = "Set Distribution"
+
+[node name="SetDistributionOption" type="OptionButton" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/SetDistributionRow" unique_id=22200965]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FrontCourtRow" type="HBoxContainer" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=53700976]
+layout_mode = 2
+
+[node name="FrontCourtLabel" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/FrontCourtRow" unique_id=85000988]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+text = "Front-Court Bias"
+
+[node name="FrontCourtOption" type="OptionButton" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/FrontCourtRow" unique_id=17101000]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MiddleSetRow" type="HBoxContainer" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=48201011]
+layout_mode = 2
+
+[node name="MiddleSetLabel" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/MiddleSetRow" unique_id=77901025]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+text = "Middle Preference"
+
+[node name="MiddleSetOption" type="OptionButton" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/MiddleSetRow" unique_id=11801039]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="OutsideSetRow" type="HBoxContainer" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=43301051]
+layout_mode = 2
+
+[node name="OutsideSetLabel" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/OutsideSetRow" unique_id=73101063]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+text = "Outside Preference"
+
+[node name="OutsideSetOption" type="OptionButton" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/OutsideSetRow" unique_id=45001076]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BlockCommitRow" type="HBoxContainer" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox" unique_id=61201126]
+layout_mode = 2
+
+[node name="BlockCommitLabel" type="Label" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/BlockCommitRow" unique_id=90101139]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+text = "Block Commit"
+
+[node name="BlockCommitOption" type="OptionButton" parent="CanvasLayer/Control/StrategyPanel/MarginContainer/StrategyVBox/BlockCommitRow" unique_id=22001152]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CourtReplay" type="Control" parent="CanvasLayer/Control"]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.32
+anchor_top = 0.02
+anchor_right = 0.7
+anchor_bottom = 0.98
+
+[node name="CourtLineupView" parent="CanvasLayer/Control" unique_id=1539338070 instance=ExtResource("4_lineup")]
+custom_minimum_size = Vector2(0, 300)
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.7
+anchor_top = 0.03
+anchor_right = 0.98
+anchor_bottom = 0.75
+offset_bottom = -8.0

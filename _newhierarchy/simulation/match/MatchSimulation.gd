@@ -39,11 +39,9 @@ var timeline: MatchTimeline:
 	get:
 		return timeline_recorder.timeline
 var workflow_log: SimulationEventLog
-var pending_rally_steps: Array[String] = []
+## The rally resolved but not yet scored: set by _prepare_pending_rally(), cleared by
+## _commit_pending_rally().
 var pending_rally_result: Dictionary = {}
-var pending_court_snapshots: Array[Dictionary] = []
-var pending_court_snapshot_index: int = -1
-var pending_serve_plan_locked: bool = false
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -67,6 +65,8 @@ var stuffed_rallies: Dictionary = {}
 var _stuffs_counted: Dictionary = {}
 ## Commands applied at the decision point before the rally being played.
 var last_decision_events: Array[Dictionary] = []
+## Technical timeouts taken, "set|score" -> true (F8.1).
+var _technical_timeouts_taken: Dictionary = {}
 
 ## Misconduct and delays (P6, rules 16 and 21). Their rolls use their own generator,
 ## seeded from the match's, so the rallies of a seeded match are the same whether or not
@@ -274,58 +274,6 @@ func step() -> void:
 	if not match_over:
 		play_point()
 
-func next_rally_step() -> Dictionary:
-	if match_over and pending_rally_steps.is_empty():
-		var winner := score.get_match_winner()
-		return {
-			"type": "match_over",
-			"message": "Match complete",
-			"winner": winner,
-			"winner_name": winner.team_name if winner != null else ""
-		}
-
-	if pending_rally_steps.is_empty():
-		if not _prepare_pending_rally():
-			var winner := score.get_match_winner()
-			return {
-				"type": "match_over",
-				"message": "Match complete",
-				"winner": winner,
-				"winner_name": winner.team_name if winner != null else ""
-			}
-
-	var message: String = pending_rally_steps.pop_front()
-	var step_complete: bool = pending_rally_steps.is_empty()
-	var snapshot: Dictionary = {}
-	if not pending_court_snapshots.is_empty():
-		pending_court_snapshot_index = mini(pending_court_snapshot_index + 1, pending_court_snapshots.size() - 1)
-		snapshot = pending_court_snapshots[pending_court_snapshot_index].duplicate(true)
-	if message.contains("Serve plan locked in"):
-		pending_serve_plan_locked = true
-	if pending_serve_plan_locked:
-		var serve_target: Vector3 = pending_rally_result["rally_result"].serve_target
-		snapshot["target_position"] = {
-			"x": serve_target.x,
-			"y": serve_target.y,
-			"z": serve_target.z
-		} if serve_target != Vector3.ZERO else {}
-	else:
-		snapshot["target_position"] = {}
-	var result: Dictionary = {
-		"type": "rally_step",
-		"message": message,
-		"step_complete": step_complete,
-		"rally_committed": false,
-		"court_snapshot": snapshot
-	}
-
-	if step_complete:
-		var point_result := _commit_pending_rally()
-		result["rally_committed"] = true
-		result["point_result"] = point_result
-
-	return result
-
 ## Sets who makes a team's in-rally choices (M7b); null restores the AI.
 func set_decision_provider(slot: String, provider: DecisionProvider) -> void:
 	match_data_for_slot(slot).decision_provider = provider if provider != null else DecisionProvider.new()
@@ -345,8 +293,6 @@ func _play_rally() -> Dictionary:
 	if not _prepare_pending_rally() and not awaiting_decision.is_empty():
 		return {"type": "awaiting_decision", "request": awaiting_decision.duplicate(true), "point_winner": null,
 			"point_winner_name": "", "score_event": {"type": "point"}}
-	while not pending_rally_steps.is_empty():
-		pending_rally_steps.pop_front()
 	return _commit_pending_rally()
 
 
@@ -412,7 +358,7 @@ func _handle_score_event(score_attempt):
 func _prepare_pending_rally() -> bool:
 	if match_over:
 		return false
-	if not pending_rally_steps.is_empty():
+	if not pending_rally_result.is_empty():
 		return true
 
 	var resuming := not awaiting_decision.is_empty()
@@ -439,13 +385,7 @@ func _prepare_pending_rally() -> bool:
 		_rally_rng_state = rng.state
 		_rally_lane_history = {"a": team_a_match_data.set_lane_history.duplicate(),
 			"b": team_b_match_data.set_lane_history.duplicate()}
-	var start_message := ""
 	if workflow_log != null:
-		var team_name := serving_team.team_name if serving_team != null else "N/A"
-		var athlete_name := "N/A"
-		if rally_ctx.server != null:
-			athlete_name = "%s %s" % [rally_ctx.server.first_name, rally_ctx.server.last_name]
-		start_message = "[Sim][rally] Starting rally simulation. | Team=%s | Player=%s" % [team_name, athlete_name]
 		workflow_log.log("rally", "Starting rally simulation.", serving_team, rally_ctx.server)
 
 	var rally_result := _resolve_rally(rally_ctx)
@@ -453,18 +393,6 @@ func _prepare_pending_rally() -> bool:
 		awaiting_decision = rally_result.awaiting_decision.duplicate(true)
 		return false
 	awaiting_decision = {}
-	pending_rally_steps = rally_result.step_messages.duplicate()
-	if start_message != "":
-		pending_rally_steps.push_front(start_message)
-	if record_detail:
-		pending_court_snapshots = _snapshots_for_rally_steps(
-			_build_pending_court_snapshots(rally_result),
-			pending_rally_steps.size()
-		)
-	else:
-		pending_court_snapshots.clear()
-	pending_court_snapshot_index = -1
-	pending_serve_plan_locked = false
 	pending_rally_result = {
 		"rally_number": rally_number,
 		"previous_serving_team": serving_team,
@@ -533,9 +461,6 @@ func _commit_pending_rally() -> Dictionary:
 		"replay": replay_payload
 	}
 	pending_rally_result = {}
-	pending_rally_steps.clear()
-	pending_court_snapshots.clear()
-	pending_court_snapshot_index = -1
 	return point_result
 
 ## The decision point before each rally (M7). At the start of a set both teams
@@ -551,6 +476,7 @@ func _run_decision_point() -> void:
 		for slot in _decision_order():
 			_apply_pending(slot)
 	else:
+		_check_technical_timeout()
 		for slot in _decision_order():
 			if _coached_by_ai(slot):
 				command_queue.pending.append_array(point_break_stage.decide_commands(self, slot))
@@ -558,6 +484,24 @@ func _run_decision_point() -> void:
 	_check_misconduct()
 	_run_libero_replacements()
 	timeline_recorder.record_decisions(self, last_decision_events)
+
+## A technical timeout (F8.1): when the leading team has just reached one of the profile's
+## `technical_timeouts_at` scores, outside the deciding set, both teams rest for
+## `technical_timeout_seconds` before the next rally. Neither team called it, so it has no
+## hidden timeout effect (M7c). Each is taken once a set, even if a penalty point jumps past
+## the score in the same break (it is taken at the next decision point instead).
+func _check_technical_timeout() -> void:
+	if rules.technical_timeouts_at.is_empty() or rules.is_deciding_set(current_set_number()):
+		return
+	var leading := maxi(int(score.points[team_a]), int(score.points[team_b]))
+	for at in rules.technical_timeouts_at:
+		var key := "%d|%d" % [current_set_number(), at]
+		if leading >= at and not _technical_timeouts_taken.has(key):
+			_technical_timeouts_taken[key] = true
+			condition_tracker.rest_everyone(rules.technical_timeout_seconds)
+			last_decision_events.append({"type": "technical_timeout", "set": current_set_number(), "at": at,
+				"before_rally": rally_number + 1, "score": [int(score.points[team_a]), int(score.points[team_b])],
+				"applied": true})
 
 ## A team is incomplete (M7d, rules 6.4.3 and 7.3.1): it loses the set, or the match
 ## when it can't field six eligible players for the next set either. A team that can't
@@ -765,7 +709,7 @@ func _on_timeout(slot: String) -> void:
 	var margin := points_for_slot(slot) - points_for_slot(opponent)
 	_timeout_effect_by_slot[slot] = float(_timeout_effect_by_slot.get(slot, 0.0)) \
 		+ timeout_effect.rally_effect(run, margin)
-	condition_tracker.rest_everyone(MatchConditionTracker.TIMEOUT_SECONDS)
+	condition_tracker.rest_everyone(rules.timeout_seconds)
 
 ## Plays the rally. After a timeout with a non-zero hidden effect, the favoured
 ## team's chance to win is lifted by that effect: with probability
@@ -812,7 +756,7 @@ func _run_set_break() -> void:
 	for slot in ["a", "b"]:
 		_record_libero_event(LiberoReplacement.withdraw(match_data_for_slot(slot), rally_number + 1))
 	if current_set_number() > 1:
-		condition_tracker.rest_everyone(MatchConditionTracker.SET_BREAK_SECONDS)
+		condition_tracker.rest_everyone(rules.set_interval_seconds)
 	var set_types := [MatchCommand.Type.SET_LINEUP, MatchCommand.Type.TACTIC_CHANGE]
 	for slot in _decision_order():
 		var match_data := match_data_for_slot(slot)
@@ -842,75 +786,6 @@ func _run_set_break() -> void:
 	serving_team = first_server_of_set
 	if not match_over:
 		timeline_recorder.record_set_start(self)
-
-func _build_pending_court_snapshots(rally_result: RallyState) -> Array[Dictionary]:
-	var snapshots: Array[Dictionary] = []
-	if rally_result == null:
-		return snapshots
-	var setup_snapshot := {
-		"phase": "serve_setup",
-		"timestamp": 0.0,
-		"teams": [],
-		"target_position": {}
-	}
-	if rally_result.serving_team_match_data != null:
-		setup_snapshot["teams"].append(
-			rally_result.serving_team_match_data.build_phase_context(
-				"serve",
-				-1.0,
-				rally_result.server,
-				true,
-				rally_result.initial_player_tracking_states,
-				0.0
-			)
-		)
-	if rally_result.receiving_team_match_data != null:
-		setup_snapshot["teams"].append(
-			rally_result.receiving_team_match_data.build_phase_context(
-				"receive",
-				1.0,
-				null,
-				false,
-				rally_result.initial_player_tracking_states,
-				0.0
-			)
-		)
-	var setup_ball_position := {"x": -(CourtGeometry.HALF_LENGTH + 0.4), "y": 2.6, "z": 0.0}
-	if not setup_snapshot["teams"].is_empty():
-		for player_data in setup_snapshot["teams"][0].get("players", []):
-			var internal_state: Dictionary = player_data.get("internal_state", {})
-			if bool(internal_state.get("is_server", false)):
-				setup_ball_position = player_data.get("position", {}).duplicate(true)
-				setup_ball_position["y"] = 2.6
-				break
-		setup_snapshot["ball_state"] = {"position": setup_ball_position}
-	snapshots.append(setup_snapshot)
-
-	# The phase contexts are built once and never changed, so they are shared (P2).
-	for phase_context in rally_result.phase_context_history:
-		snapshots.append({
-			"phase": str(phase_context.get("phase", "")),
-			"timestamp": float(phase_context.get("timestamp", 0.0)),
-			"ball_state": phase_context.get("ball_state", {}),
-			"target_position": phase_context.get("target_position", {}),
-			"teams": phase_context.get("teams", [])
-		})
-
-	return snapshots
-
-func _snapshots_for_rally_steps(raw_snapshots: Array[Dictionary], step_count: int) -> Array[Dictionary]:
-	if raw_snapshots.is_empty() or step_count <= 0:
-		return []
-	# Shared, not copied (P2): nothing changes a snapshot once it is built, and the
-	# debug views that show them copy what they keep.
-	if step_count == 1:
-		return [raw_snapshots[0]]
-
-	var aligned: Array[Dictionary] = []
-	for step_index in range(step_count):
-		var raw_index := roundi(float(step_index) * float(raw_snapshots.size() - 1) / float(step_count - 1))
-		aligned.append(raw_snapshots[raw_index])
-	return aligned
 
 func create_save_data() -> MatchSaveData:
 	var save := MatchSaveData.new()

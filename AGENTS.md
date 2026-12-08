@@ -15,8 +15,7 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
 | Path | What it is |
 |---|---|
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
-| `_newhierarchy/simulation/ui/`, `simulation_scene.gd` | Debug UI for the sim. R3 moves `simulation_scene.gd` onto `MatchPlaybackController` and retires `CourtMiniMap`. |
-| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); and the career screens (`career/`, G2+), which read the world and only ask the career loop to act. |
+| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); the career screens (`career/`, G2+), which read the world and only ask the career loop to act; and the sim's debug harness (`debug/`, R3). |
 | `_newhierarchy/server/` | The dedicated server (N1+): message layer, rooms, loopback clients. Drives the sim through commands and decision answers only. |
 | `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness, A1 ageing curves). Not sim code. |
 | `_newhierarchy/tests/` | Headless tests and the runner. |
@@ -86,9 +85,6 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
   is not one of these: it comes from `SpikeJump` (`docs/spike-contact.md`). The 5.5–5.9 m back-row
   depths in `TeamAttackStrategy.ATTACK_CONTACT_BY_ROLE` only give the hitter's phase position and
   lane.
-- **The debug scene's 2D minimap (`CourtMiniMap`) draws depth at half the scale of width,** because
-  its panel was laid out for a square court. R3 retires the panel; `TimelineCourt2D` draws the court
-  at real proportions.
 
 ## Code style
 
@@ -130,6 +126,11 @@ godot --headless -s res://_newhierarchy/tests/run_all.gd -- --serial match
 # time seeded matches in detail and in background mode, before and after a speed change (P2)
 godot --headless -s res://_newhierarchy/tools/perf/bench_match.gd
 
+# how long "continue" takes through each stop of a default-world career (P2, budget 1 s a match
+# day), straight through or after the manager reads for a while (the career plays ahead meanwhile)
+godot --headless -s res://_newhierarchy/tools/perf/match_day_time.gd -- --stops=10
+godot --headless -s res://_newhierarchy/tools/perf/match_day_time.gd -- --stops=10 --reading=2000
+
 # M10 calibration report: seeded matches by strength gap (~110 s; report only, nothing fails)
 godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd
 # bigger run (60 matches per gap, ~10 min), or pick matches/gaps/seed
@@ -144,6 +145,9 @@ godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 
 
 # how far each toucher is from the ball at contact, per touch type (M12's measure)
 godot --headless -s res://_newhierarchy/tools/replay/touch_gaps.gd -- --matches=2 --seed=7
+
+# how often two team-mates stand within 0.5 m of each other in the replay (R2b.1)
+godot --headless -s res://_newhierarchy/tools/replay/teammate_gaps.gd -- --matches=2 --seed=7
 
 # how bad sets come out and how they're rescued (M3, decision 40(e))
 godot --headless -s res://_newhierarchy/tools/replay/bad_sets.gd -- --matches=4 --seed=7
@@ -178,6 +182,12 @@ godot --headless -s res://_newhierarchy/tools/world/run_international.gd -- --ye
 # competitions, Club World Championship) with the quick model and print the podiums
 godot --headless -s res://_newhierarchy/tools/world/run_club_competitions.gd -- --years=2
 
+# clashes between a season's domestic, club and international calendars (C3.1)
+godot --headless -s res://_newhierarchy/tools/calendar/clash_report.gd -- --year=2026 --examples=5
+
+# whether managers' youth or star preferences show in their squads over year ends (E5)
+godot --headless -s res://_newhierarchy/tools/world/manager_preferences.gd -- --years=5
+
 # generate a world, save it, load it back and print times and file size (P1)
 godot --headless -s res://_newhierarchy/tools/world/save_world.gd -- --scale=0.1
 
@@ -192,6 +202,8 @@ godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
 # the Tactics tab's system editor (G4)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --systems --screenshot=/tmp/systems.png
+# the Transfers tab after loaning a player out (E2 loans)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --loan --screenshot=/tmp/loans.png
 # the match day watched live (R6), 8 rallies in
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --screenshot=/tmp/live.png
 
@@ -199,6 +211,12 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=settings --screenshot=/tmp/settings.png
+# the game modes (G0): the one-off game's picker and its match live, a tournament set up and finished
+xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=one_off --screenshot=/tmp/one_off.png
+xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=tournament_done --screenshot=/tmp/tournament_done.png
+
+# the sim's debug harness (R3) after a few points, for a screenshot
+xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png
 
 # print how a cohort of 17-year-olds develops and declines to 37 (A1)
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
@@ -222,7 +240,8 @@ godot --headless --editor --quit
     `const PARALLEL_TESTS := true`, so each test runs in its own worker.
 - The main scene is the game: `_newhierarchy/presentation/game/GameMain.tscn` (title screen, new
   career, load, then the career hub; G1, 2026-12-04). The sim's debug harness is still
-  `_newhierarchy/simulation/SimulationScene.tscn`: open it in the editor and run it with F6.
+  `_newhierarchy/presentation/debug/SimulationScene.tscn`: open it in the editor and run it with F6
+  (its court is the 2D timeline player).
 
 ## Working in this repo
 

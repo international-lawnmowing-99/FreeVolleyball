@@ -34,7 +34,7 @@ func test_the_box_score_is_the_same_match() -> void:
 			check_eq(team.points_from_aces, team.player_total(&"aces"), "aces")
 			check_eq(team.points_from_kills, team.player_total(&"kills"), "kills")
 			check_eq(team.points_from_opponent_errors, other.player_total(&"service_errors") + other.player_total(&"attack_errors")
-				+ other.player_total(&"blocking_errors"), "the opponents' errors")
+				+ other.player_total(&"blocking_errors") + other.player_total(&"setting_errors"), "the opponents' errors")
 			check_eq(team.side_outs + other.break_points, other.serve_rallies, "side-outs and break points")
 
 func test_even_teams_fall_in_the_detailed_engines_bands() -> void:
@@ -100,6 +100,8 @@ func test_ratings_show_in_the_box_score() -> void:
 	check(float(strong.service_errors) / strong.serve_attempts < float(weak.service_errors) / weak.serve_attempts, "and misses fewer serves")
 	check(strong.reception_rating() > weak.reception_rating(), "and passes better")
 	check(weak.kill_rate() > 0.3, "the weaker team still kills (%.2f)" % weak.kill_rate())
+	check(weak.setting_errors > strong.setting_errors, "and the weaker team's sets go wrong more often (%d against %d)"
+		% [weak.setting_errors, strong.setting_errors])
 
 func test_scouted_clubs_play_quick_and_still_count() -> void:
 	var world := SimulationWorldState.new()

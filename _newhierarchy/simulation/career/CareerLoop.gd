@@ -50,6 +50,15 @@ var job_offers_required: bool = false
 ## G3: what the human manager knows of other clubs' players (counted in watched matches),
 ## and whether every rating is visible anyway.
 var scouting := Scouting.new()
+## P1.1, decision 56: the timelines of the human clubs' own matches played in detail, game key
+## -> MatchTimeline.to_dict(), kept in the save for replays. Other matches aren't kept: a
+## replay of one is played again from its seed and inputs while the sim version is current.
+var replays: Dictionary = {}
+## E2 (decision 60): AI clubs' bids for the human clubs' players, waiting for an answer:
+## {"id", "club" (the human's), "buyer", "athlete", "fee", "wage", "closes" (the window's
+## last day; the bid lapses after it)}. Raised when a window opens and a week before it shuts.
+var pending_bids: Array[Dictionary] = []
+var _next_bid: int = 1
 ## The clubs the scouts follow, as the play policy reads them (club id -> true): the same
 ## Dictionary for the whole career, refilled when the assignments change.
 var _scouted_clubs: Dictionary = {}
@@ -94,6 +103,7 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 ## Plain data for a save (P1): the calendar with every event still to come, the inbox,
 ## what has been revealed, and the loop's own random state.
 func to_dict() -> Dictionary:
+	_join_presimulation(true)
 	return {"calendar": calendar.to_dict(), "inbox": inbox.duplicate(true), "human_clubs": human_clubs.duplicate(),
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues, "hold_match_days": hold_match_days,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "season": season.to_dict(),
@@ -101,7 +111,8 @@ func to_dict() -> Dictionary:
 		"first_servers": first_servers.duplicate(), "match_systems": match_systems.duplicate(), "honours": honours.duplicate(true),
 		"human_manager_id": human_manager_id, "expectations": expectations.duplicate(true),
 		"board_confidence": board_confidence.duplicate(), "job_offers": job_offers.duplicate(),
-		"job_offers_required": job_offers_required, "scouting": scouting.to_dict(),
+		"job_offers_required": job_offers_required, "scouting": scouting.to_dict(), "replays": replays.duplicate(true),
+		"pending_bids": pending_bids.duplicate(true), "next_bid": _next_bid,
 		"live_match": match_snapshot(live_match) if live_match != null else saved_match.duplicate(true)}
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
@@ -122,6 +133,9 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.first_servers = (data.get("first_servers", {}) as Dictionary).duplicate()
 	loop.match_systems = (data.get("match_systems", {}) as Dictionary).duplicate()
 	loop.honours.assign(data.get("honours", []))
+	loop.replays = (data.get("replays", {}) as Dictionary).duplicate(true)
+	loop.pending_bids.assign(data.get("pending_bids", []))
+	loop._next_bid = int(data.get("next_bid", 1))
 	loop.human_manager_id = str(data.get("human_manager_id", ""))
 	loop.expectations = (data.get("expectations", {}) as Dictionary).duplicate(true)
 	loop.board_confidence = (data.get("board_confidence", {}) as Dictionary).duplicate()
@@ -163,6 +177,7 @@ func _listen() -> void:
 	calendar.on("club_competition", _on_club_competition)
 	calendar.on("contract_reminder", _on_contract_reminder)
 	calendar.on("transfer_window", _on_transfer_window)
+	calendar.on("ai_winter_window", _on_ai_winter_window)
 
 ## Tactics a human manager may set from the hub (G4), with their ranges: plain values
 ## sent as a command (seam 1), checked here and applied to the manager, then the team.
@@ -198,6 +213,8 @@ var honours: Array[Dictionary] = []
 ## A command from the hub's screens: {"type": "tactics", "club": id, "values": {…}}.
 ## Returns "" when applied, else why not. UI code never changes the world itself.
 func submit(command: Dictionary) -> String:
+	# P2: anything the manager does may change a squad, so what was played ahead goes.
+	_join_presimulation(false)
 	match str(command.get("type", "")):
 		"tactics":
 			var club_id := str(command.get("club", ""))
@@ -246,11 +263,13 @@ func submit(command: Dictionary) -> String:
 					return "%s is not in the squad" % str(key)
 				if six.has(athlete):
 					return "%s is in the lineup twice" % athlete.last_name
+				if team.unavailable.has(athlete):
+					return "%s can't play yet (registered late)" % athlete.last_name
 				six.append(athlete)
 			team.court_players = six
 			team.bench_players.clear()
 			for athlete in team.match_players:
-				if not six.has(athlete):
+				if not six.has(athlete) and not team.unavailable.has(athlete):
 					team.bench_players.append(athlete)
 			team._sync_rotation_positions()
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
@@ -269,8 +288,14 @@ func submit(command: Dictionary) -> String:
 			var problem := ""
 			if str(command["type"]) in ["sign", "buy"]:
 				problem = Economy.window_problem(world, club, current_day())
+				if problem == "":
+					problem = Registrations.limit_problem(world, club, current_day())
 				if problem != "":
 					return problem
+			if str(command["type"]) == "renew" and Loans.on_loan(world, athlete):
+				return "%s is here on loan: his parent club holds his contract" % athlete.last_name
+			var previous := Economy.club_of(world, athlete)
+			var previous_nation := previous.nation_id if previous != null else ""
 			match str(command["type"]):
 				"sign":
 					problem = Economy.sign_free_agent(world, club, athlete, wage, seasons, season_year)
@@ -285,6 +310,8 @@ func submit(command: Dictionary) -> String:
 				var what: String = {"sign": "signed", "buy": "bought", "renew": "renewed", "release": "released"}[str(command["type"])]
 				_news("squad", "%s %s %s." % [club.name, what, "%s %s" % [athlete.first_name, athlete.last_name]],
 					{"club": club_id, "athlete": athlete.athlete_id})
+				if str(command["type"]) in ["sign", "buy"]:
+					_late_registration_news(club, athlete, Registrations.register(world, club, athlete, previous_nation, current_day()))
 			return problem
 		"match_plan":
 			# G5's pre-match: who serves first (the starting rotation) and the libero.
@@ -356,6 +383,49 @@ func submit(command: Dictionary) -> String:
 			scouting.ratings_visible = command["on"]
 			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
 			return ""
+		"accept_bid", "reject_bid":
+			# E2 (decision 60): the answer to an AI club's bid for one of the manager's players.
+			var bid: Dictionary = {}
+			for pending in pending_bids:
+				if pending["id"] == str(command.get("bid", "")):
+					bid = pending
+			if bid.is_empty() or int(bid["closes"]) < current_day():
+				return "no such bid (it may have lapsed)"
+			if not human_clubs.has(str(bid["club"])):
+				return "you don't manage that club"
+			var athlete := find_athlete(str(bid["athlete"]))
+			var club := _club(str(bid["club"]))
+			if str(command["type"]) == "reject_bid":
+				pending_bids.erase(bid)
+				command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+				return ""
+			if str(bid.get("kind", "")) == "loan_offer":
+				return _accept_loan_offer(bid, club, athlete, command)
+			if athlete == null or not club.team.match_players.has(athlete):
+				pending_bids.erase(bid)
+				return "that player isn't in your squad any more"
+			var problem := Economy.window_problem(world, club, current_day())
+			if problem != "":
+				return problem
+			if str(bid.get("kind", "transfer")) == "loan":
+				return _accept_loan_request(bid, club, athlete, command)
+			var buyer := _club(str(bid["buyer"]))
+			# A full squad releases its weakest player first, as it planned when it bid.
+			if Economy._bid_problem(world, buyer, athlete, float(bid["wage"]), season_year) != "":
+				pending_bids.erase(bid)
+				return "the bid fell through: %s can't sign them now" % buyer.name
+			Economy.make_room(world, buyer, season_year)
+			problem = Economy.buy(world, buyer, athlete, float(bid["fee"]), float(bid["wage"]), 2, season_year)
+			if problem != "":
+				pending_bids.erase(bid)
+				return "the bid fell through: %s" % problem
+			pending_bids = pending_bids.filter(func(b: Dictionary) -> bool: return b["athlete"] != bid["athlete"])
+			command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+			_news("squad", "%s sold %s %s to %s for %s." % [club.name, athlete.first_name, athlete.last_name, buyer.name,
+				Economy.money(float(bid["fee"]))], {"club": club.id, "athlete": athlete.athlete_id})
+			return ""
+		"loan_out", "loan_in", "exercise_option":
+			return _loan_command(command)
 		"take_job":
 			var club_id := str(command.get("club", ""))
 			if not job_offers.has(club_id):
@@ -430,6 +500,7 @@ func current_day() -> int:
 ## Advances to the next stop and returns the news that came in on the way. A match day
 ## waiting to be played (G5) is played first, without watching.
 func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
+	_join_presimulation(true)
 	var before := inbox.size()
 	if job_offers_required:
 		# E6: a sacked manager takes a new job before the world goes on.
@@ -470,6 +541,16 @@ func play_match_day(record: bool = true) -> MatchSimulation:
 		var data := match_day()
 		season.complete_awaiting(_play_for(season_year).call(data["home"], data["away"], data["key"]))
 		return null
+	_join_presimulation(true)
+	var data := match_day()
+	if not record and str(_presim_own.get("key", "")) == str(data["key"]):
+		# P2: played ahead, exactly as below (the same seed, set-up and assistant).
+		var ahead: MatchSimulation = _presim_own["sim"]
+		_presim_own = {}
+		live_match = ahead
+		_live_key = str(data["key"])
+		finish_match_day(ahead)
+		return ahead
 	var sim := begin_match_day(false)
 	sim.record_detail = record
 	sim.play_match()
@@ -485,7 +566,16 @@ func begin_match_day(watching: bool = true) -> MatchSimulation:
 	var data := match_day()
 	if data.is_empty() or not detailed_human_leagues:
 		return null
+	_join_presimulation(true)
+	_presim_own = {}
 	var sim := _match_day_sim(data, watching)
+	_apply_first_servers(sim, data)
+	live_match = sim
+	_live_key = str(data["key"])
+	return sim
+
+## The manager's chosen first server for each side, as a lineup command (G5).
+func _apply_first_servers(sim: MatchSimulation, data: Dictionary) -> void:
 	for slot in ["a", "b"]:
 		var club_id := str(data["home"] if slot == "a" else data["away"])
 		var server := str(first_servers.get(club_id, ""))
@@ -499,9 +589,6 @@ func begin_match_day(watching: bool = true) -> MatchSimulation:
 			for athlete in TeamMatchData.rotated(six, offset):
 				keys.append(MatchStatsRecorder.athlete_key(athlete))
 			sim.submit_command(MatchCommand.set_lineup(slot, keys, "manager's rotation"))
-	live_match = sim
-	_live_key = str(data["key"])
-	return sim
 
 ## The match day's MatchSimulation before any command: its seed comes from the career and
 ## the match's key, so it is the same match every time it is made.
@@ -613,6 +700,9 @@ func finish_match_day(sim: MatchSimulation) -> void:
 			sim.assisted_slots.append(slot)
 		sim.play_match()
 	scouting.record(Scouting.lines_from(sim.build_match_result()), current_day())
+	var data := match_day()
+	if not data.is_empty():
+		_keep_replay(str(data["key"]), sim)
 	if live_match == sim:
 		live_match = null
 	saved_match = {}
@@ -629,6 +719,12 @@ func _start_season(year: int) -> void:
 	season.attach(calendar)
 	season.hold_human_matches = hold_match_days
 	season.parallel = parallel_rounds
+	# C3.2 and C3.3, decisions 53 and 57: the season's club competitions are drawn now, and
+	# the nations with a club in one pause their league (and, for the Club World
+	# Championship, their cup) while it is played.
+	if world.club_circuit != null:
+		var domestic := _previous_outcomes if not _previous_outcomes.is_empty() else LiveSeason.preseason_outcomes(world)
+		season.pause_for(world.club_circuit.draw(world, year, domestic, _rng))
 	season.start(calendar, world, year, _play_for(year), human_clubs)
 	# The club competitions of the coming winter qualify from the season just finished
 	# (C4), and the national teams play from May to September of the season's second year.
@@ -641,6 +737,7 @@ func _start_season(year: int) -> void:
 		{"year": year}, [Calendar.FLAG_YOUTH], true)
 	_news("season_start", "The %d/%02d season starts in October." % [year, (year + 1) % 100], {"year": year})
 	_schedule_transfer_windows(year)
+	_schedule_ai_winter_windows(year)
 	_set_expectations(year)
 
 ## The season's play Callable: the play policy (human leagues in detail) or the quick model.
@@ -652,6 +749,8 @@ func _play_for(year: int) -> Callable:
 ## G3: a detailed match has ended (maybe on a worker thread): if the manager's staff
 ## watched it (their club's or a scouted club's), its counts wait for its result.
 func _on_played(home: String, away: String, game_key: String, sim: MatchSimulation) -> void:
+	if human_clubs.has(home) or human_clubs.has(away):
+		_keep_replay(game_key, sim)
 	if not (_watches(home) or _watches(away)):
 		return
 	_keep_watched(game_key, Scouting.lines_from(sim.build_match_result()))
@@ -662,6 +761,20 @@ func _on_quick_result(home: String, away: String, game_key: String, result: Matc
 	if not (_watches(home) or _watches(away)):
 		return
 	_keep_watched(game_key, Scouting.lines_from(result))
+
+## The kept timeline of a human club's match (decision 56), or null.
+func replay(game_key: String) -> MatchTimeline:
+	_watched_lock.lock()
+	var data: Dictionary = replays.get(game_key, {})
+	_watched_lock.unlock()
+	return MatchTimeline.from_dict(data) if not data.is_empty() else null
+
+## Matches can finish on worker threads (P2), so this takes the lock.
+func _keep_replay(game_key: String, sim: MatchSimulation) -> void:
+	var data := sim.timeline.to_dict()
+	_watched_lock.lock()
+	replays[game_key] = data
+	_watched_lock.unlock()
 
 func _keep_watched(game_key: String, lines: Dictionary) -> void:
 	_watched_lock.lock()
@@ -713,6 +826,7 @@ func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 	var entry := circuit.play_competition(world, year, competition,
 		InternationalCircuit.quick_play(world, hash([career_seed, "international", year])), _rng)
 	if not entry.is_empty():
+		_call_up_news(entry, circuit)
 		_news("international", "%s %d: %s win, ahead of %s." % [str(entry["id"]).capitalize(), year, entry["champion"],
 			", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
 	var list := InternationalCircuit.competitions_in(year)
@@ -811,6 +925,8 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	_previous_outcomes = outcomes
 	# E1/E3: the season's accounts, and contracts that end now (before the athletes' year,
 	# so free agents are there for the squads to refill from).
+	# E2 (decision 61): loans end first, so the players are home for their contracts.
+	_loan_end_news(Loans.end_season(world, year, human_clubs))
 	var money_news := Economy.season_end(world, year, _finishes(outcomes), human_clubs, _rng)
 	_board_review(outcomes, year)
 	var transfers := Economy.ai_transfers(world, year + 1, human_clubs, _rng)
@@ -818,6 +934,9 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs)
 	Economy.ensure_contracts(world, year + 1, _rng)
 	var emergency := Economy.emergency_signings(world, human_clubs, year + 1, _rng)
+	var ai_loans := Loans.ai_loans(world, year + 1, human_clubs, _rng)
+	if not ai_loans.is_empty():
+		_news("transfers", "%d young players go out on loan for the season." % ai_loans.size(), {})
 	_news("year_end", "The athletes' year is done: %d retired, %d new." % [int(report.get("retired", 0)), int(report.get("entered", 0))], {})
 	for club_id in human_clubs:
 		for line in money_news.get(club_id, []) + emergency.get(club_id, []):
@@ -882,6 +1001,62 @@ func _on_transfer_window(event: Dictionary, _calendar: Calendar) -> void:
 	var text: String = "The %s is open until %s: sign players in the Transfers tab." % [data["name"], closes] if data["phase"] == "open" \
 		else "The %s closes in %d days, on %s." % [data["name"], TransferWindows.CLOSING_REMINDER_DAYS, closes]
 	_news("transfer_window", text, data.duplicate())
+	_raise_bids(str(data["nation"]), int(data["closes"]))
+
+## E2 (decision 60): AI clubs bid for the players of the human clubs in `nation_id` whose
+## window is open until `closes`; each bid is news and waits for accept_bid or reject_bid.
+func _raise_bids(nation_id: String, closes: int) -> void:
+	for club_id in human_clubs:
+		var club := _club(club_id)
+		if club == null or club.nation_id != nation_id:
+			continue
+		for bid in Economy.ai_bids(world, club, season_year, human_clubs, _rng):
+			var athlete := find_athlete(str(bid["athlete"]))
+			if pending_bids.any(func(b: Dictionary) -> bool: return b["athlete"] == bid["athlete"] and b["buyer"] == bid["buyer"]):
+				continue
+			var entry := bid.duplicate()
+			entry["id"] = "bid-%d" % _next_bid
+			_next_bid += 1
+			entry["club"] = club_id
+			entry["closes"] = closes
+			pending_bids.append(entry)
+			_news("bid", "%s bid %s for %s %s (wage %s). Accept or reject it in the Transfers tab before %s." % [
+				_name(str(bid["buyer"])), Economy.money(float(bid["fee"])), athlete.first_name, athlete.last_name,
+				Economy.money(float(bid["wage"])), GameDate.describe(closes)], entry.duplicate())
+		# E2: and AI clubs offer the club their spare youngsters on loan.
+		for offer in Loans.ai_offers(world, club, season_year, human_clubs, _rng):
+			if pending_bids.any(func(b: Dictionary) -> bool: return b["athlete"] == offer["athlete"] and b["club"] == club_id):
+				continue
+			var athlete := find_athlete(str(offer["athlete"]))
+			var entry := {"id": "bid-%d" % _next_bid, "kind": "loan_offer", "buyer": offer["lender"], "athlete": offer["athlete"],
+				"fee": offer["fee"], "option": offer["option"], "wage": athlete.wage, "club": club_id, "closes": closes}
+			_next_bid += 1
+			pending_bids.append(entry)
+			_news("bid", "%s offer you %s %s (aged %d, overall %.0f) on loan for the season, for a fee of %s%s (you pay the wage, %s). Accept or reject it in the Transfers tab before %s." % [
+				_name(str(offer["lender"])), athlete.first_name, athlete.last_name, athlete.age_on(current_day()),
+				athlete.overall(), Economy.money(float(offer["fee"])), Loans.option_text(float(offer["option"])),
+				Economy.money(athlete.wage), GameDate.describe(closes)], entry.duplicate())
+		# E2 (decision 61): and lower clubs ask to borrow its youngsters.
+		for request in Loans.ai_requests(world, club, season_year, human_clubs, _rng):
+			if pending_bids.any(func(b: Dictionary) -> bool: return b["athlete"] == request["athlete"] and b["buyer"] == request["borrower"]):
+				continue
+			var athlete := find_athlete(str(request["athlete"]))
+			var entry := {"id": "bid-%d" % _next_bid, "kind": "loan", "buyer": request["borrower"], "athlete": request["athlete"],
+				"fee": request["fee"], "option": request["option"], "wage": athlete.wage, "club": club_id, "closes": closes}
+			_next_bid += 1
+			pending_bids.append(entry)
+			_news("bid", "%s ask to borrow %s %s for the season, for a fee of %s%s. Accept or reject it in the Transfers tab before %s." % [
+				_name(str(request["borrower"])), athlete.first_name, athlete.last_name, Economy.money(float(request["fee"])),
+				Loans.option_text(float(request["option"])), GameDate.describe(closes)], entry.duplicate())
+
+## The bids waiting for an answer for `club_id`'s players, lapsed ones left out.
+func bids_for(club_id: String) -> Array[Dictionary]:
+	var today := current_day()
+	var out: Array[Dictionary] = []
+	for bid in pending_bids:
+		if bid["club"] == club_id and int(bid["closes"]) >= today:
+			out.append(bid)
+	return out
 
 ## E2: the transfer window line for the hub.
 func transfer_window_text(club_id: String) -> String:
@@ -1132,3 +1307,323 @@ func _move_human_to(club_id: String) -> void:
 	var expectation: Dictionary = expectations.get(club_id, {})
 	_news("new_job", "You are the new manager of %s.%s" % [club.name, "" if expectation.is_empty() else
 		" The board's target: %s." % expectation["text"]], {"club": club_id})
+
+## E2 (decision 61): accepting an AI club's request to borrow one of the manager's players.
+func _accept_loan_request(request: Dictionary, club: ClubData, athlete: AthleteData, command: Dictionary) -> String:
+	var problem := Economy.window_problem(world, club, current_day())
+	if problem != "":
+		return problem
+	var borrower := _club(str(request["buyer"]))
+	problem = Loans.borrow_problem(world, borrower, athlete, float(request["fee"]), season_year, true)
+	if problem == "" and club.team.match_players.size() <= Economy.MIN_SQUAD:
+		problem = "you'd have fewer than %d players" % (Economy.MIN_SQUAD)
+	if problem != "":
+		pending_bids.erase(request)
+		return "the loan fell through: %s" % problem
+	Loans.start(world, club, borrower, athlete, float(request["fee"]), float(request["option"]), season_year, true)
+	pending_bids = pending_bids.filter(func(b: Dictionary) -> bool: return b["athlete"] != request["athlete"])
+	command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+	_news("squad", "%s loaned %s %s to %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
+		borrower.name, Economy.money(float(request["fee"])), Loans.option_text(float(request["option"]))],
+		{"club": club.id, "athlete": athlete.athlete_id})
+	return ""
+
+## E2 (decision 61): the manager's own loans. "loan_out" {club, athlete, fee, option, borrower
+## (optional: the most reputable interested club otherwise)}; "loan_in" {club, athlete, fee,
+## option}; "exercise_option" {club, athlete}. Fees and options are money; option 0 is none.
+func _loan_command(command: Dictionary) -> String:
+	var club_id := str(command.get("club", ""))
+	if not human_clubs.has(club_id):
+		return "you don't manage that club"
+	var club := _club(club_id)
+	var athlete := find_athlete(str(command.get("athlete", "")))
+	if athlete == null:
+		return "no such player"
+	var kind := str(command["type"])
+	var fee := float(command.get("fee", 0.0))
+	var option := maxf(float(command.get("option", 0.0)), 0.0)
+	var text := ""
+	if kind == "exercise_option":
+		var loan := Loans.loan_of(world, athlete.athlete_id)
+		if loan.is_empty() or loan["borrower"] != club_id:
+			return "%s isn't here on loan" % athlete.last_name
+		var problem := Loans.exercise(world, athlete.athlete_id, season_year)
+		if problem != "":
+			return problem
+		text = "%s took up the option and bought %s %s from %s for %s." % [club.name, athlete.first_name, athlete.last_name,
+			_name(str(loan["parent"])), Economy.money(float(loan["option"]))]
+	else:
+		if Loans.on_loan(world, athlete):
+			return "%s is already on loan" % athlete.last_name
+		var problem := Economy.window_problem(world, club, current_day())
+		if problem != "":
+			return problem
+		if kind == "loan_out":
+			if not club.team.match_players.has(athlete):
+				return "not in your squad"
+			if club.team.match_players.size() <= Economy.MIN_SQUAD:
+				return "you'd have fewer than %d players" % Economy.MIN_SQUAD
+			var keen := Loans.interested(world, club, athlete, fee, option, season_year, human_clubs)
+			var borrower: ClubData = null
+			for candidate in keen:
+				if candidate.id == str(command.get("borrower", candidate.id)):
+					borrower = candidate
+					break
+			if borrower == null:
+				return "no club will take %s on loan for a fee of %s%s" % [athlete.last_name, Economy.money(fee),
+					"" if option > 0.0 else " (an option to buy might tempt one)"]
+			Loans.start(world, club, borrower, athlete, fee, option, season_year, true)
+			text = "%s loaned %s %s to %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
+				borrower.name, Economy.money(fee), Loans.option_text(option)]
+		else:
+			var parent := Economy.club_of(world, athlete)
+			if parent == null:
+				return "%s has no club: sign them as a free agent" % athlete.last_name
+			if parent == club:
+				return "already in the squad"
+			if human_clubs.has(parent.id):
+				return "that club is managed by a person"
+			problem = Registrations.limit_problem(world, club, current_day())
+			if problem != "":
+				return problem
+			problem = Loans.lend_problem(world, parent, athlete, fee, option, season_year)
+			if problem == "":
+				problem = Loans.borrow_problem(world, club, athlete, fee, season_year)
+			if problem != "":
+				return problem
+			Loans.start(world, parent, club, athlete, fee, option, season_year)
+			text = "%s borrowed %s %s from %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
+				parent.name, Economy.money(fee), Loans.option_text(option)]
+			_late_registration_news(club, athlete, Registrations.register(world, club, athlete, parent.nation_id, current_day()))
+	command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+	_news("squad", text, {"club": club_id, "athlete": athlete.athlete_id})
+	return ""
+
+## News of the loans that ended at the season's end, for the human clubs.
+func _loan_end_news(ended: Dictionary) -> void:
+	for what in ["bought", "returned"]:
+		for loan in ended[what]:
+			for side in ["parent", "borrower"]:
+				var club_id := str(loan[side])
+				if not human_clubs.has(club_id):
+					continue
+				var athlete := find_athlete(str(loan["athlete"]))
+				var athlete_name := "%s %s" % [athlete.first_name, athlete.last_name] if athlete != null else str(loan["athlete"])
+				var line := "%s took up the option to buy %s from %s for %s." % [_name(str(loan["borrower"])), athlete_name,
+					_name(str(loan["parent"])), Economy.money(float(loan["option"]))] if what == "bought" \
+					else "%s's loan at %s is over: back to %s." % [athlete_name, _name(str(loan["borrower"])), _name(str(loan["parent"]))]
+				_news("squad", line, {"club": club_id, "athlete": str(loan["athlete"])})
+
+# --- P2 (decision 63): playing ahead while the manager reads ------------------------------
+
+## How many round slots of each competition are played ahead.
+const PRESIM_SLOTS := 2
+## Games are played ahead a processor's worth at a time, checking between them whether to
+## stop, so a command waits for at most one match.
+
+var _presim_thread: Thread
+var _presim_stop := false
+## game key -> sets, filled by the thread; handed to the season when it is joined.
+var _presim_results: Dictionary = {}
+## The human club's match day played ahead (as play_match_day(false) would): {"key", "sim"}.
+var _presim_own: Dictionary = {}
+
+## Starts playing ahead on a background thread, while the manager reads the hub: the human
+## club's waiting match (as the assistant would coach it) and the next PRESIM_SLOTS round
+## slots of every competition whose teams are certain. Each match keeps its own seed and
+## plays on its own copies of the athletes, so the results are the ones the days would give
+## (docs/technical-notes.md §1). The next continue, match day or save waits for the thread
+## (it stops after the games in hand) and uses what it played; any command throws it all
+## away, since a command can change a squad. Does nothing while a match is being played.
+func presimulate() -> void:
+	if _presim_thread != null or season == null or live_match != null or job_offers_required:
+		return
+	var own: Dictionary = {}
+	var data := match_day()
+	if not data.is_empty() and detailed_human_leagues and not _presim_own.has("sim"):
+		own = data.duplicate()
+	var games: Array = season.upcoming_games(PRESIM_SLOTS)
+	if own.is_empty() and games.is_empty():
+		return
+	var play := season.play
+	_presim_stop = false
+	_presim_thread = Thread.new()
+	_presim_thread.start(_presimulate.bind(own, games, play))
+
+func is_presimulating() -> bool:
+	return _presim_thread != null and _presim_thread.is_alive()
+
+func _presimulate(own: Dictionary, games: Array, play: Callable) -> void:
+	# The human's match (the longest single job) goes with the first games, so every core
+	# is busy from the start; then the games a processor's worth at a time.
+	var jobs: Array = ([own] if not own.is_empty() else []) + games
+	var index := 0
+	var chunk_size := maxi(OS.get_processor_count(), 2)
+	while index < jobs.size() and not _presim_stop:
+		var chunk: Array = jobs.slice(index, index + chunk_size)
+		var results: Array = []
+		results.resize(chunk.size())
+		var task := func(i: int) -> void:
+			var job = chunk[i]
+			if job is Dictionary:
+				var sim := _match_day_sim(job, false)
+				_apply_first_servers(sim, job)
+				sim.record_detail = false
+				sim.play_match()
+				results[i] = sim
+			else:
+				results[i] = play.call(job[0], job[1], job[2])
+		var group := WorkerThreadPool.add_group_task(task, chunk.size(), -1, true, "pre-simulation")
+		WorkerThreadPool.wait_for_group_task_completion(group)
+		for i in range(chunk.size()):
+			if chunk[i] is Dictionary:
+				_presim_own = {"key": str(chunk[i]["key"]), "sim": results[i]}
+			else:
+				_presim_results[chunk[i][2]] = results[i]
+		index += chunk_size
+
+## Stops playing ahead and keeps what was played (the hub, when it closes).
+func stop_presimulation() -> void:
+	_join_presimulation(true)
+
+## Waits for the thread (asking it to stop after the games in hand). `keep` hands what it
+## played to the season; otherwise everything played ahead is thrown away.
+func _join_presimulation(keep: bool) -> void:
+	if _presim_thread != null:
+		_presim_stop = true
+		_presim_thread.wait_to_finish()
+		_presim_thread = null
+	if keep:
+		if season != null:
+			season.presimulated.merge(_presim_results, true)
+	else:
+		_presim_own = {}
+		if season != null:
+			season.presimulated.clear()
+	_presim_results = {}
+
+## C5.4 (decision 66): which of the manager's players were called up for a national-team
+## competition (first or second team), and who declined.
+func _call_up_news(entry: Dictionary, circuit: InternationalCircuit) -> void:
+	var title := str(entry["id"]).capitalize()
+	var declined: Dictionary = entry.get("declined", {})
+	for club_id in human_clubs:
+		var club := _club(club_id)
+		if club == null:
+			continue
+		var called: Array[String] = []
+		var refused: Array[String] = []
+		for athlete in club.team.match_players:
+			var nation := athlete.nationality_id
+			if (declined.get(nation, []) as Array).has(athlete.athlete_id):
+				refused.append(athlete.last_name)
+				continue
+			for team_id in [nation, nation + InternationalCircuit.SECOND_TEAM_SUFFIX]:
+				if not (entry["entrants"] as Array).has(team_id):
+					continue
+				var team: TeamData = world.national_team_by_nation.get(nation) if team_id == nation else circuit.second_teams.get(team_id)
+				if team != null and team.match_players.has(athlete):
+					called.append("%s (%s%s)" % [athlete.last_name, _nation_name(nation), "" if team_id == nation else " B"])
+		if not called.is_empty():
+			_news("squad", "Called up for the %s: %s." % [title, ", ".join(called)], {"club": club_id})
+		if not refused.is_empty():
+			_news("squad", "Declined a call-up for the %s: %s." % [title, ", ".join(refused)], {"club": club_id})
+
+func _nation_name(nation_id: String) -> String:
+	var nation := world.nations.get_nation(nation_id) if world.nations != null else null
+	return nation.name if nation != null else nation_id
+
+## E2: accepting an AI club's offer of one of its players on loan. A full squad stays full
+## (the manager makes room first; the offer waits until it lapses).
+func _accept_loan_offer(offer: Dictionary, club: ClubData, athlete: AthleteData, command: Dictionary) -> String:
+	var lender := _club(str(offer["buyer"]))
+	if athlete == null or lender == null or not lender.team.match_players.has(athlete) or Loans.on_loan(world, athlete):
+		pending_bids.erase(offer)
+		return "the offer fell through: the player is no longer available"
+	var problem := Economy.window_problem(world, club, current_day())
+	if problem == "":
+		problem = Registrations.limit_problem(world, club, current_day())
+	if problem == "":
+		problem = Loans.borrow_problem(world, club, athlete, float(offer["fee"]), season_year)
+	if problem != "":
+		return problem
+	Loans.start(world, lender, club, athlete, float(offer["fee"]), float(offer["option"]), season_year)
+	_late_registration_news(club, athlete, Registrations.register(world, club, athlete, lender.nation_id, current_day()))
+	pending_bids.erase(offer)
+	command_journal.append({"day": current_day(), "command": command.duplicate(true)})
+	_news("squad", "%s borrowed %s %s from %s for the season (fee %s%s)." % [club.name, athlete.first_name, athlete.last_name,
+		lender.name, Economy.money(float(offer["fee"])), Loans.option_text(float(offer["option"]))],
+		{"club": club.id, "athlete": athlete.athlete_id})
+	return ""
+
+# --- E2: AI clubs in the winter windows ---------------------------------------------------
+
+## The first day of the year from which a window counts as a winter one (not the summer's).
+const WINTER_FROM := Vector2i(11, 1)
+## How much less often an AI club buys in a winter window than in the summer (a first guess).
+const WINTER_ACTIVITY := 0.35
+
+## E2: AI clubs buy in their league's winter windows too: an event on each day a winter window
+## opens somewhere, for the season starting on 1 July `year`.
+func _schedule_ai_winter_windows(year: int) -> void:
+	var by_day := {}
+	var winter_from := GameDate.from_ymd(year, WINTER_FROM.x, WINTER_FROM.y)
+	for nation_id in world.leagues_by_nation:
+		var leagues: Array = world.leagues_by_nation[nation_id]
+		if leagues.is_empty():
+			continue
+		for window in TransferWindows.in_season((leagues[0] as LeagueData).transfer_windows, year):
+			var opens := int(window["opens"])
+			if opens < winter_from or opens < calendar.today or _limited_window((leagues[0] as LeagueData).transfer_windows, opens):
+				continue
+			if not by_day.has(opens):
+				by_day[opens] = []
+			if not (by_day[opens] as Array).has(nation_id):
+				(by_day[opens] as Array).append(nation_id)
+	var days: Array = by_day.keys()
+	days.sort()
+	for day in days:
+		var nations: Array = by_day[day]
+		nations.sort()
+		calendar.schedule(day, "ai_winter_window", {"nations": nations, "year": year}, [], false)
+
+## A winter window opens for some leagues: their AI clubs may buy from clubs whose own window
+## is open that day, less often than in the summer. The squads change, so anything played
+## ahead is thrown away (P2).
+func _on_ai_winter_window(event: Dictionary, _calendar: Calendar) -> void:
+	var data: Dictionary = event["data"]
+	var buyers := {}
+	for nation_id in data["nations"]:
+		buyers[nation_id] = true
+	var open := {}
+	for nation_id in world.leagues_by_nation:
+		var leagues: Array = world.leagues_by_nation[nation_id]
+		if not leagues.is_empty() and not TransferWindows.open_on((leagues[0] as LeagueData).transfer_windows, calendar.today).is_empty():
+			open[nation_id] = true
+	var moves := Economy.ai_transfers(world, int(data["year"]), human_clubs, _rng, buyers, open, WINTER_ACTIVITY)
+	if moves.is_empty():
+		return
+	if season != null:
+		season.presimulated.clear()
+	var home_nations := {}
+	for club_id in human_clubs:
+		home_nations[_club(club_id).nation_id] = true
+	var local: Array = moves.filter(func(move: Dictionary) -> bool:
+		return home_nations.has((move["to"] as ClubData).nation_id) or home_nations.has((move["from"] as ClubData).nation_id))
+	for move in local.slice(0, 5):
+		var athlete: AthleteData = move["athlete"]
+		_news("transfers", "%s sign %s %s from %s (%s)." % [(move["to"] as ClubData).name, athlete.first_name, athlete.last_name,
+			(move["from"] as ClubData).name, Economy.money(float(move["fee"]))], {})
+	if local.size() > 5:
+		_news("transfers", "%d more winter transfers in your league." % (local.size() - 5), {})
+
+## E2: a player registered late plays only from a later round (Registrations.gd).
+func _late_registration_news(club: ClubData, athlete: AthleteData, from_round: int) -> void:
+	if from_round > 0:
+		_news("squad", "%s %s was registered after the window's first period: he plays from round %d of the league." % [
+			athlete.first_name, athlete.last_name, from_round], {"club": club.id, "athlete": athlete.athlete_id})
+
+## Whether the window opening on `day` limits signings (Italy's extra registration): the AI
+## market doesn't run in those.
+static func _limited_window(windows: Array, day: int) -> bool:
+	return TransferWindows.open_on(windows, day).has("max_signings")
