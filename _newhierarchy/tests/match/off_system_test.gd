@@ -4,6 +4,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## recycling off the block) and the snick, a block touch that leaves the flight as it was
 ## but makes the blockers the last to touch it (decision 19).
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seeded_play_shows_every_attack_type_and_snicks"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 var _played: MatchSimulation

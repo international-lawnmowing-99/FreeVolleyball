@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## C3: a domestic season for every nation of a small world: tables, league and cup
 ## champions, and promotion and relegation.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_a_season_for_every_nation", "test_promotion_and_relegation_move_clubs", "test_seasons_are_repeatable"]
+
 ## Each test builds its own world or matches, so the runner may run them in parallel.
 const PARALLEL_TESTS := true
 

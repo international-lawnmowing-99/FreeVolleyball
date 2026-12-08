@@ -3,6 +3,13 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## M2: rallies cycle dig → set → attack → block → (dig | cover) until someone scores,
 ## with the touch rules enforced and a cap so no rally runs forever.
 
+## Left out of a quick run (run_all.gd --quick): they share one long seeded match.
+const SLOW_TESTS := [
+	"test_rallies_continue_through_digs_and_stay_bounded",
+	"test_dig_records_reach_the_box_score",
+	"test_turnover_after_a_dig_attacks_from_the_other_side",
+]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 150
 const SEED := 7

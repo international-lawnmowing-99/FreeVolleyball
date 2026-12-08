@@ -1,5 +1,8 @@
 extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
+
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_full_match_leaves_the_club_team_untouched"]
 # Matches here run in background mode (record_detail = false, about 3x faster): these
 # tests read scores, stats, commands and timeline events, never per-touch player snapshots.
 

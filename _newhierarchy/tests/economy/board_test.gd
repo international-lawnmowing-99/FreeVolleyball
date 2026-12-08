@@ -2,6 +2,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
 ## E6, first version: the board's target, its verdict, sacking and the job market.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_a_sacked_manager_must_take_a_new_job"]
+
 var _world: SimulationWorldState
 var _loop: CareerLoop
 var _club: ClubData

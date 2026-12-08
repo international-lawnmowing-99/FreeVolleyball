@@ -363,7 +363,7 @@ match fingerprint identical; behaviour changes only once the new model reproduce
 4. **M5d–M5g. Switch decision points one family at a time:** receive (d), second ball (e),
    attack options (f), block, defence and cover (g). Each step deletes the matching
    `Enums.Role` checks. *Done for each:* with the default system, the seeded match fingerprint
-   is unchanged, and symmetry, determinism and the full suite all pass.
+   is unchanged, and the symmetry, determinism and quick tests all pass.
    - *M5d (Done.)* Serve receive reads roles through `RoleResolver`:
      - `TeamMatchData.get_serve_receive_candidates` uses `receive_priority`: primary
        receivers, else secondary, else everyone.

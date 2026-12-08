@@ -8,6 +8,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## report. When a change moves a number outside its band, tune the engine back rather than
 ## widening the band, unless the real-world figure was wrong.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_even_teams_play_like_elite_volleyball", "test_a_big_gap_favours_the_stronger_team"]
+
 const PARALLEL_TESTS := true
 const MATCHES := 6
 

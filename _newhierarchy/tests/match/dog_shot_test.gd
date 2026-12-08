@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## M3: the dog shot, a team tactic. The receiver sends an easy serve straight back over
 ## on the first contact, from below the top of the net. Kevin Rudd has a gift for it.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_a_team_with_the_tactic_dog_shots_and_one_without_never_does"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 func test_a_team_with_the_tactic_dog_shots_and_one_without_never_does() -> void:

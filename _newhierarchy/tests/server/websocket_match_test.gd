@@ -4,6 +4,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## match; the AI covers its seat; it reconnects with its session token, gets the events it
 ## missed and takes its seat back.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_a_match_over_websocket_survives_a_reconnect"]
+
 const ServerMain = preload("res://_newhierarchy/server/server_main.gd")
 const MatchFixtures = preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
 

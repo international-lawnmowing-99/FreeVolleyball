@@ -5,6 +5,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## promotion and relegation, whole formats run with made-up results, and a small round
 ## robin played with the real match simulation.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_a_round_robin_with_the_match_engine"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 func test_points_rules() -> void:

@@ -38,5 +38,5 @@ echo "Importing the project..."
 timeout 600 godot --headless --editor --quit >/dev/null 2>&1 || true
 
 if [[ "${1:-}" != "--no-tests" ]]; then
-	godot --headless -s res://_newhierarchy/tests/run_all.gd
+	godot --headless -s res://_newhierarchy/tests/run_all.gd -- --quick
 fi

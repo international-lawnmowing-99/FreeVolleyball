@@ -26,6 +26,7 @@ was done, why, and how it measured at the time.
 | - | - | - | - | - |
 | F1 | Repo hygiene | done | 2026-11-30 | Saves and zip backups untracked, stray root files gone; saves go to `user://`. |
 | F2 | Headless test runner | done | 2026-11-30 | `tests/run_all.gd` finds `*_test.gd`, runs files in parallel workers, never hangs, exits 0 or 1. |
+| F2.1 | Quick test run | done | 2026-12-08 | `run_all.gd -- --quick` leaves out the tests files list in `SLOW_TESTS` (~27 s, the usual check before a commit); short files share a worker. |
 | F3 | Cut the Console/UI dependency from sim data | done | 2026-11-30 | Sim data no longer touches `Console` or `PlayerChoiceState`; `AthleteGenerator(rng)`; a headless match plays to the end. |
 | F4 | Own athlete model | done | 2026-12-03 | `AthleteData` is the sim's athlete (identity, physicals, skills, potential, hidden temperament); legacy `AthleteStats` subclasses it. |
 | F5 | Move Enums into the sim | done | 2026-11-30 | `SimEnums` in the sim; the boundary test forbids the legacy `Enums`. |
@@ -245,6 +246,15 @@ git rm --cached save_test.tres Scenes.zip Scripts.zip _newhierarchy.zip _newhier
 **Plan as written.** Add `_newhierarchy/tests/run_all.gd` (a SceneTree script) that finds `*_test.gd`, runs each test, prints pass/fail, always `quit(code)`s, and never hangs on a failed assertion. Use explicit checks instead of `assert`. Fix or update `SystemValidatorSmokeTest` (it fails at line 20). *Done:* `godot --headless -s res://_newhierarchy/tests/run_all.gd` exits 0 or 1.
 
 ### F3 · Cut the Console/UI dependency from sim data
+### F2.1 · Quick test run
+*done · 2026-12-08*
+
+**Summary.** `run_all.gd -- --quick` leaves out the tests files list in `SLOW_TESTS` (~27 s, the usual check before a commit); short files share a worker.
+
+**Landed.** On a 6-core, 12-thread machine the suite took about 84 s and 810 s of processor time, all of it busy. Short files (and short tests of `PARALLEL_TESTS` files) now share a worker, because starting a process and compiling the sim cost more than most files' tests; if a shared worker dies, its files run again one to a worker. Workers skip Godot's crash handler, which took over a minute to print a backtrace. `CalibrationHarness` plays in background mode (the same report, 2.35 times as fast, `run_calibration.gd` included), `determinism_test` plays six blocks of rallies instead of eight, and a filter applies before files are loaded with `--serial` too. A file's `SLOW_TESTS` (tests over about 5 s in a full run, plus those sharing the same long match) are left out by `--quick`; the runner fails a file whose list names a missing test. Full suite about 70 s; quick run about 27 s. `AGENTS.md` asks for the quick run before a commit, not the whole suite, and `tools/cloud_setup.sh` runs it.
+
+**Plan as written.** Make the tests faster, add a quick run, and don't require every test once it exists (the user, 2026-12-08).
+
 *done · 2026-11-30*
 
 **Summary.** Sim data no longer touches `Console` or `PlayerChoiceState`; `AthleteGenerator(rng)`; a headless match plays to the end.

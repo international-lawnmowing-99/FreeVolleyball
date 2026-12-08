@@ -3,6 +3,14 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## M2b: every attempt returns exactly one result from the process flow's outcome set
 ## (`AttemptResults`), and the rally is routed on it.
 
+## Left out of a quick run (run_all.gd --quick): they share one long seeded match.
+const SLOW_TESTS := [
+	"test_every_event_has_an_allowed_result",
+	"test_only_the_last_event_of_a_rally_is_terminal",
+	"test_main_outcomes_all_occur",
+	"test_ball_over_the_net_is_played_by_the_other_team",
+]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 200
 ## Several seeded matches, pooled: spike errors and overpasses each happen in under 1% of

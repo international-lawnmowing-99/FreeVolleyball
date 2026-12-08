@@ -2,6 +2,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
 ## G0 (decision 58): the one-off game and the tournament mode, on the simulation side.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_a_tournament_plays_to_a_champion_with_the_players_matches_waiting"]
+
 var _world: SimulationWorldState
 
 func before_each() -> void:

@@ -5,6 +5,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## ball driven into the net and played out of it (10.3), and a first-hit ball chased back
 ## through the external space (10.1.2) or out for crossing outside the antennae (8.4.3).
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seeded_play_stays_whole"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 func test_chances() -> void:

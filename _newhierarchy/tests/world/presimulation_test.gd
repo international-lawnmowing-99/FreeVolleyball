@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## P2 (decision 63): playing ahead on a background thread gives the same career as playing
 ## each day when it comes, and a command throws away what was played ahead.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_playing_ahead_changes_nothing", "test_a_command_throws_away_what_was_played_ahead"]
+
 const PARALLEL_TESTS := true
 
 func _career(seed_value: int) -> CareerLoop:

@@ -4,6 +4,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## hitter who can attacks it, else someone rolls it over (a down ball), else someone plays it
 ## over as a free ball.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seeded_rescues_are_rare_and_legal"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dee"]
 const MatchFixtures = preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
 

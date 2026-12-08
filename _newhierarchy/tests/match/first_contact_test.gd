@@ -4,6 +4,13 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## difficulty comes from the incoming ball, the target tolerance follows difficulty, and
 ## the box score still keeps reception and dig apart by what sent the ball.
 
+## Left out of a quick run (run_all.gd --quick): they share one long seeded match.
+const SLOW_TESTS := [
+	"test_one_attempt_class_plays_every_first_contact",
+	"test_box_score_splits_reception_and_dig_by_what_sent_the_ball",
+	"test_digs_are_harder_than_receptions_in_play",
+]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 150
 const SEED := 13

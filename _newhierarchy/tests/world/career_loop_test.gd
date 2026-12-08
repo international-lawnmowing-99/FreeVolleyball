@@ -3,6 +3,13 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## G2 (headless core): "continue" advances the career to the next stop, news arrives in the
 ## inbox, and a season's end plays the athletes' year and schedules the next season.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := [
+	"test_the_match_day_waits_to_be_played",
+	"test_a_match_day_can_be_played_a_rally_at_a_time",
+	"test_an_unwatched_match_is_coached_by_the_assistant",
+]
+
 func test_continue_stops_on_match_days_and_the_season_end() -> void:
 	var world := SimulationWorldState.new()
 	world.generation_settings = WorldGenerationSettings.new()

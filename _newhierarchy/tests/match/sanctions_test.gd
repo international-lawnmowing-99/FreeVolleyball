@@ -4,6 +4,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## match with its point, removal and record, delays from rejected requests, and how rarely
 ## seeded matches see any of it.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seeded_matches_see_sanctions_rarely"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 const MatchFixtures = preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
 

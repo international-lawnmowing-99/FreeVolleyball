@@ -17,11 +17,19 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## 60 rallies rather than a full match keeps this quick (a match is 4-8 s
 ## headless) while still crossing a set boundary and a change of ends.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := [
+	"test_another_seed_gives_identical_rallies",
+	"test_same_seed_gives_identical_rallies_on_the_other_side",
+	"test_different_seeds_give_different_rallies",
+]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 60
 const SEEDS: Array[int] = [11, 2024]
-## Each test plays its own matches, so the runner may run them in parallel.
-const PARALLEL_TESTS := true
+
+## One play of each (seed, side), kept so the last test needn't play them again.
+var _first_plays: Dictionary = {}
 
 func test_same_seed_gives_identical_rallies() -> void:
 	_check_repeatable(SEEDS[0], -1.0)
@@ -36,15 +44,21 @@ func test_same_seed_gives_identical_rallies_on_the_other_side() -> void:
 
 func test_different_seeds_give_different_rallies() -> void:
 	# Guards against a hash that ignores the replay (it would trivially match).
-	check(_play(SEEDS[0], -1.0).hash != _play(SEEDS[1], -1.0).hash, "different seeds should not give identical replays")
+	check(_first_play(SEEDS[0], -1.0).hash != _first_play(SEEDS[1], -1.0).hash, "different seeds should not give identical replays")
 
 func _check_repeatable(seed_value: int, team_a_side: float) -> void:
-	var first := _play(seed_value, team_a_side)
+	var first := _first_play(seed_value, team_a_side)
 	var second := _play(seed_value, team_a_side)
 	check_eq(second.score, first.score, "seed %d: score differs between runs" % seed_value)
 	check_eq(second.hash, first.hash, "seed %d: replay hash differs between runs" % seed_value)
 	if second.hash != first.hash:
 		_report_first_difference(first.rallies, second.rallies, seed_value)
+
+func _first_play(seed_value: int, team_a_side: float) -> Dictionary:
+	var key := [seed_value, team_a_side]
+	if not _first_plays.has(key):
+		_first_plays[key] = _play(seed_value, team_a_side)
+	return _first_plays[key]
 
 func _play(seed_value: int, team_a_side: float) -> Dictionary:
 	var rng := RandomNumberGenerator.new()

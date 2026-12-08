@@ -5,6 +5,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## (world x and z negated). Any asymmetry means some code converts between
 ## world and team-relative coordinates inconsistently.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_rallies_mirror_for_another_seed"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 40
 const SEEDS: Array[int] = [2024, 7]

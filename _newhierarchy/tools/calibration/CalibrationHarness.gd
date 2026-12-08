@@ -169,6 +169,7 @@ func play_match(gap: float, match_index: int, strong_slot: String) -> MatchResul
 	var weak := team_b if strong_slot == "a" else team_a
 	set_strength_gap(strong, weak, gap)
 	var sim := MatchSimulation.new(team_a, team_b, match_seed * 2 + 1)
+	sim.record_detail = false  # the box score is all the report reads
 	sim.timeout_effect = TimeoutEffectModel.with_effect(timeout_effect_pp)
 	sim.play_match()
 	return sim.build_match_result()

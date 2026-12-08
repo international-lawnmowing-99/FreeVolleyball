@@ -5,6 +5,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## (libero, nearest player who can set it on their feet, anyone), and a long lunge by a
 ## stand-in becomes a free ball over.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seeded_play_has_free_balls_over"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 func test_the_setter_takes_a_ball_in_reach() -> void:

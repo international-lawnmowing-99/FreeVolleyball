@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Headless test runner.
 ##
-##   godot --headless -s res://_newhierarchy/tests/run_all.gd
+##   godot --headless -s res://_newhierarchy/tests/run_all.gd -- --quick  # everyday run: no slow tests
+##   godot --headless -s res://_newhierarchy/tests/run_all.gd             # everything
 ##   godot --headless -s res://_newhierarchy/tests/run_all.gd -- match   # only files/tests containing "match"
 ##   godot --headless -s res://_newhierarchy/tests/run_all.gd -- --jobs=4
 ##   godot --headless -s res://_newhierarchy/tests/run_all.gd -- --serial  # one process, in file order
@@ -11,13 +12,17 @@ extends SceneTree
 ## "test_", and exits with code 0 when everything passes, 1 otherwise. It never
 ## waits for input, so a failing test can't hang the process.
 ##
-## By default the files run in parallel: one worker process per file (a worker is this
-## script with --worker-files), up to --jobs at a time (default: the processor count),
-## longest first by the times the last run recorded in user://test_timings.json. Each
-## file's results print as it finishes; the summary lists failures in file order. A
-## worker that dies without reporting fails its file; rerun that file with --serial to
-## see why. A file whose tests share nothing (no fixture cached across tests) can declare
-## `const PARALLEL_TESTS := true` to have each test run in its own worker.
+## A file lists its slow tests in `const SLOW_TESTS := ["test_…", …]`: --quick leaves them
+## out, and any other run includes them.
+##
+## By default the files run in parallel worker processes (a worker is this script with
+## --worker-jobs), up to --jobs at a time (default: the processor count), longest first by
+## the times the last run recorded in user://. Starting a process and compiling the sim
+## costs more than most files' tests, so short files share a worker. Each worker's results
+## print as it finishes; the summary lists failures by name. If a shared worker dies without
+## reporting, its files run again one to a worker; one that dies alone fails its file (rerun
+## it with --serial to see why). A file whose tests share nothing (no fixture cached across
+## tests) can declare `const PARALLEL_TESTS := true` so its tests can run in different workers.
 ##
 ## Autoloads are still created when running with -s, so their availability
 ## proves nothing. match/sim_boundary_test.gd checks instead that simulation
@@ -51,9 +56,14 @@ class ErrorCapture extends Logger:
 		return taken
 
 const TIMINGS_PATH := "user://test_timings.json"
+## A quick run leaves tests out, so its times are kept apart.
+const QUICK_TIMINGS_PATH := "user://test_timings_quick.json"
 const RESULTS_DIR := "user://test_runs"
 ## Process start-up and script loading, added to a file's own time when scheduling.
 const UNKNOWN_FILE_MS := 3000
+## Jobs shorter than this share a worker, up to about BATCH_MS of work each.
+const BATCH_JOB_MS := 4000
+const BATCH_MS := 8000
 
 var _capture := ErrorCapture.new()
 ## Workers share the parent's console, so they only report through their results file.
@@ -66,33 +76,39 @@ func _initialize() -> void:
 	files.sort()
 	var started := Time.get_ticks_msec()
 	var outcome: Dictionary
-	if options["worker_files"] != "":
+	if options["worker_jobs"] != "":
 		_quiet = true
 		var mine: Array[String] = []
-		mine.assign((options["worker_files"] as String).split(","))
-		outcome = _run_files(mine, options["filter"], options["worker_test"])
+		mine.assign((options["worker_jobs"] as String).split(","))
+		outcome = _run_jobs(mine, options["filter"], options["quick"])
 		_write_json(options["worker_out"], outcome)
 		quit(0)
 		return
+	files = _candidates(files, options["filter"])
 	if options["serial"] or int(options["jobs"]) <= 1:
-		outcome = _run_files(files, options["filter"])
+		outcome = _run_jobs(files, options["filter"], options["quick"])
 	else:
-		outcome = _run_parallel(_candidates(files, options["filter"]), options["filter"], int(options["jobs"]))
-	_save_timings(outcome["timings"])
+		outcome = _run_parallel(files, options["filter"], int(options["jobs"]), options["quick"])
+	var timings_path := QUICK_TIMINGS_PATH if options["quick"] else TIMINGS_PATH
+	_save_timings(timings_path, outcome["timings"])
 	var failed: Array = outcome["failed"]
 	print("")
 	print("%d passed, %d failed (%d ms)" % [outcome["passed"], failed.size(), Time.get_ticks_msec() - started])
+	if options["quick"]:
+		print("Quick run: slow tests were left out (run without --quick for all of them).")
 	for label in failed:
 		print("  FAILED: %s" % label)
 	if outcome["passed"] == 0 and failed.is_empty():
 		print("No tests matched.")
 	quit(0 if failed.is_empty() and int(outcome["passed"]) > 0 else 1)
 
-## Runs `files` in this process, printing as it goes:
-## {"passed", "failed" (labels), "timings" ({path: ms}), "lines" (what was printed)}.
-func _run_files(files: Array[String], filter: String, only_test: String = "") -> Dictionary:
+## Runs `jobs` (a file's path, or "path::test") in this process, printing as it goes:
+## {"passed", "failed" (labels), "timings" ({job: ms}), "lines" (what was printed)}.
+func _run_jobs(jobs: Array[String], filter: String, quick: bool) -> Dictionary:
 	var outcome := {"passed": 0, "failed": [], "timings": {}, "lines": []}
-	for path in files:
+	for job in jobs:
+		var path := job.get_slice("::", 0)
+		var only_test := job.get_slice("::", 1) if job.contains("::") else ""
 		var file_started := Time.get_ticks_msec()
 		var file_matches := filter == "" or path.contains(filter)
 		_capture.take()
@@ -110,7 +126,15 @@ func _run_files(files: Array[String], filter: String, only_test: String = "") ->
 			continue
 
 		var ran := false
-		for method_name in _test_methods(instance):
+		var methods := _test_methods(instance)
+		var slow := _slow_tests(FileAccess.get_file_as_string(path))
+		for slow_name in slow:
+			if not methods.has(slow_name):
+				outcome["failed"].append(path)
+				_report_fail(outcome, path, "SLOW_TESTS names %s, which doesn't exist" % slow_name, [] as Array[String])
+		for method_name in methods:
+			if quick and slow.has(method_name):
+				continue
 			var label := "%s::%s" % [path.get_file().get_basename(), method_name]
 			if not (file_matches or label.contains(filter)) or (only_test != "" and method_name != only_test):
 				continue
@@ -130,78 +154,117 @@ func _run_files(files: Array[String], filter: String, only_test: String = "") ->
 				outcome["failed"].append(label)
 				_report_fail(outcome, label, "", problems)
 		if ran and filter == "":
-			outcome["timings"][path + ("::" + only_test if only_test != "" else "")] = Time.get_ticks_msec() - file_started
+			outcome["timings"][job] = Time.get_ticks_msec() - file_started
 	return outcome
 
-## Runs each file in its own worker process, up to `jobs` at once, longest first.
-func _run_parallel(files: Array[String], filter: String, jobs: int) -> Dictionary:
+## Runs the files in worker processes, up to `jobs` at once, longest first.
+func _run_parallel(files: Array[String], filter: String, jobs: int, quick: bool) -> Dictionary:
 	var outcome := {"passed": 0, "failed": [], "timings": {}, "lines": []}
-	var known := _load_timings()
 	# A job is a file, or one test of a file that runs its tests in parallel ("path::test").
-	var queue: Array[String] = []
+	var all_jobs: Array[String] = []
 	for path in files:
-		queue.append_array(_jobs_for(path))
-	queue.sort_custom(func(a: String, b: String) -> bool:
-		return int(known.get(a, UNKNOWN_FILE_MS)) > int(known.get(b, UNKNOWN_FILE_MS)))
+		all_jobs.append_array(_jobs_for(path, quick))
+	# A queue entry is one worker's jobs, joined with commas.
+	var queue := _batched(all_jobs, _read_json(QUICK_TIMINGS_PATH if quick else TIMINGS_PATH))
 	DirAccess.make_dir_recursive_absolute(RESULTS_DIR)
 	var project := ProjectSettings.globalize_path("res://")
 	var running := {}
-	var results_by_file := {}
 	var index := 0
 	while not queue.is_empty() or not running.is_empty():
 		while running.size() < jobs and not queue.is_empty():
-			var job: String = queue.pop_front()
-			var path := job.get_slice("::", 0)
+			var batch: String = queue.pop_front()
 			index += 1
 			var out := "%s/%d_%d.json" % [RESULTS_DIR, OS.get_process_id(), index]
 			DirAccess.remove_absolute(out)
-			var args := PackedStringArray(["--headless", "--path", project, "-s", "res://_newhierarchy/tests/run_all.gd",
-				"--", "--worker-files=" + path, "--worker-out=" + out])
-			if job.contains("::"):
-				args.append("--worker-test=" + job.get_slice("::", 1))
+			# The crash handler can take over a minute to print a backtrace: --serial has it.
+			var args := PackedStringArray(["--headless", "--disable-crash-handler", "--path", project, "-s", "res://_newhierarchy/tests/run_all.gd",
+				"--", "--worker-jobs=" + batch, "--worker-out=" + out])
+			if quick:
+				args.append("--quick")
 			if filter != "":
 				args.append(filter)
 			var pid := OS.create_process(OS.get_executable_path(), args)
 			if pid <= 0:
-				results_by_file[job] = {"passed": 0, "failed": [job], "timings": {},
-					"lines": ["FAIL %s - could not start a worker" % job]}
+				outcome["failed"].append(batch)
+				_emit(outcome, "FAIL %s - could not start a worker" % batch)
 				continue
-			running[pid] = [job, out]
+			running[pid] = [batch, out]
 		OS.delay_msec(20)
 		for pid in running.keys():
 			if OS.is_process_running(pid):
 				continue
-			var job: String = running[pid][0]
+			var batch: String = running[pid][0]
 			var result := _read_json(running[pid][1])
 			DirAccess.remove_absolute(running[pid][1])
+			running.erase(pid)
+			if result.is_empty() and batch.contains(","):
+				# One job took the whole batch down: run each on its own to find it.
+				queue.append_array(Array(batch.split(",")))
+				continue
 			if result.is_empty():
-				result = {"passed": 0, "failed": [job], "timings": {},
+				result = {"passed": 0, "failed": [batch], "timings": {},
 					"lines": ["FAIL %s - the worker stopped without reporting (exit code %d); rerun it with --serial" % [
-						job, OS.get_process_exit_code(pid)]]}
+						batch, OS.get_process_exit_code(pid)]]}
 			for line in result["lines"]:
 				print(line)
-			results_by_file[job] = result
-			running.erase(pid)
-	for path in files:
-		for job in _jobs_for(path):
-			var result: Dictionary = results_by_file.get(job, {})
-			if result.is_empty():
-				continue
 			outcome["passed"] += int(result["passed"])
 			outcome["failed"].append_array(result["failed"])
 			outcome["timings"].merge(result["timings"], true)
+	(outcome["failed"] as Array).sort()
 	return outcome
 
+## Groups short jobs so that each worker's start-up is spread over several of them; longest
+## worker first.
+func _batched(jobs: Array[String], known: Dictionary) -> Array[String]:
+	var cost := func(job: String) -> int: return int(known.get(job, UNKNOWN_FILE_MS))
+	var entries: Array = []
+	var batch: PackedStringArray = []
+	var total := 0
+	for job in jobs:
+		var ms: int = cost.call(job)
+		if ms >= BATCH_JOB_MS:
+			entries.append([ms, job])
+			continue
+		batch.append(job)
+		total += ms
+		if total >= BATCH_MS:
+			entries.append([total, ",".join(batch)])
+			batch = []
+			total = 0
+	if not batch.is_empty():
+		entries.append([total, ",".join(batch)])
+	entries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var queue: Array[String] = []
+	queue.assign(entries.map(func(entry: Array) -> String: return entry[1]))
+	return queue
+
 ## The worker jobs for a file: the file, or each of its tests when it declares
-## PARALLEL_TESTS (read from the source, so the runner needn't load it).
-func _jobs_for(path: String) -> Array[String]:
+## PARALLEL_TESTS (read from the source, so the runner needn't load it). None in a quick run
+## if every test in it is slow.
+func _jobs_for(path: String, quick: bool) -> Array[String]:
 	var source := FileAccess.get_file_as_string(path)
-	if RegEx.create_from_string("(?m)^const PARALLEL_TESTS\\s*:?=\\s*true").search(source) == null:
+	var slow := _slow_tests(source) if quick else ([] as Array[String])
+	var tests: Array[String] = []
+	for found in RegEx.create_from_string("(?m)^func (test_\\w+)\\(").search_all(source):
+		if not slow.has(found.get_string(1)):
+			tests.append(found.get_string(1))
+	if tests.is_empty() and not slow.is_empty():
+		return []
+	if tests.is_empty() or RegEx.create_from_string("(?m)^const PARALLEL_TESTS\\s*:?=\\s*true").search(source) == null:
 		return [path]
 	var jobs: Array[String] = []
-	for found in RegEx.create_from_string("(?m)^func (test_\\w+)\\(").search_all(source):
-		jobs.append("%s::%s" % [path, found.get_string(1)])
-	return jobs if not jobs.is_empty() else [path]
+	for test in tests:
+		jobs.append("%s::%s" % [path, test])
+	return jobs
+
+## The names in a file's SLOW_TESTS constant, read from its source.
+func _slow_tests(source: String) -> Array[String]:
+	var names: Array[String] = []
+	var list := RegEx.create_from_string("(?m)^const SLOW_TESTS\\s*:=\\s*\\[([^\\]]*)\\]").search(source)
+	if list != null:
+		for found in RegEx.create_from_string("\"(\\w+)\"").search_all(list.get_string(1)):
+			names.append(found.get_string(1))
+	return names
 
 ## Files that may hold a test matching `filter`: its path, or a test name in its source.
 func _candidates(files: Array[String], filter: String) -> Array[String]:
@@ -219,33 +282,30 @@ func _emit(outcome: Dictionary, line: String) -> void:
 	outcome["lines"].append(line)
 
 func _options() -> Dictionary:
-	var options := {"filter": "", "jobs": OS.get_processor_count(), "serial": false, "worker_files": "", "worker_out": "",
-		"worker_test": ""}
+	var options := {"filter": "", "jobs": OS.get_processor_count(), "serial": false, "quick": false, "worker_jobs": "",
+		"worker_out": ""}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--jobs="):
 			options["jobs"] = maxi(int(arg.trim_prefix("--jobs=")), 1)
 		elif arg == "--serial":
 			options["serial"] = true
-		elif arg.begins_with("--worker-files="):
-			options["worker_files"] = arg.trim_prefix("--worker-files=")
-		elif arg.begins_with("--worker-test="):
-			options["worker_test"] = arg.trim_prefix("--worker-test=")
+		elif arg == "--quick":
+			options["quick"] = true
+		elif arg.begins_with("--worker-jobs="):
+			options["worker_jobs"] = arg.trim_prefix("--worker-jobs=")
 		elif arg.begins_with("--worker-out="):
 			options["worker_out"] = arg.trim_prefix("--worker-out=")
 		elif not arg.begins_with("--"):
 			options["filter"] = arg
 	return options
 
-func _load_timings() -> Dictionary:
-	return _read_json(TIMINGS_PATH)
-
 ## Keeps the times of a full (unfiltered) run, merged into those already known.
-func _save_timings(timings: Dictionary) -> void:
+func _save_timings(path: String, timings: Dictionary) -> void:
 	if timings.is_empty():
 		return
-	var known := _load_timings()
+	var known := _read_json(path)
 	known.merge(timings, true)
-	_write_json(TIMINGS_PATH, known)
+	_write_json(path, known)
 
 func _read_json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

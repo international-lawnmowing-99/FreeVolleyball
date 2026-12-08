@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## N0: every human command is plain data with a logical position, so a match rebuilt
 ## from its seed and command journal is the same match, rally for rally.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seed_and_journal_rebuild_the_match"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 const RALLIES := 110
 

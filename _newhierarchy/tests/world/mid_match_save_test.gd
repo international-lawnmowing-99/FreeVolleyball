@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## P1: a career saved in the middle of a live match day keeps the match where it was, as
 ## its seed and the manager's commands (N0), and a loaded save plays on to the same result.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_a_half_played_match_is_saved_and_resumed", "test_the_hub_saves_and_resumes_the_live_match"]
+
 const SAVE_PATH := "user://mid_match_save_test.res"
 
 func test_a_half_played_match_is_saved_and_resumed() -> void:

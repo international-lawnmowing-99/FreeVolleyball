@@ -4,6 +4,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## matches their staff watch (their own club's and the scouted clubs'), not their ratings,
 ## unless the all-visible option is on.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_the_career_shows_what_the_staff_have_watched"]
+
 const MatchFixtures = preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
 
 func test_a_match_gives_exact_counts() -> void:

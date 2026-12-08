@@ -109,15 +109,18 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
 ## Running things
 
 In a fresh cloud session, `bash tools/cloud_setup.sh` installs the project's Godot version (from the
-godot-builds GitHub releases) if it's missing, imports the project and runs the tests
+godot-builds GitHub releases) if it's missing, imports the project and runs the quick tests
 (`--no-tests` to skip them).
 
 ```bash
-# all tests (exit code 0 = pass, 1 = fail); files run in parallel worker processes, one
-# per core, longest first (~27 s on 12 threads); --jobs=N sets how many at once
+# the quick tests, the usual check (~27 s on a 6-core, 12-thread machine; exit code 0 = pass,
+# 1 = fail). Runs in parallel worker processes; --jobs=N sets how many at once
+godot --headless -s res://_newhierarchy/tests/run_all.gd -- --quick
+
+# every test, with the long seeded matches and seasons too (~75 s; optional, see "Which tests to run")
 godot --headless -s res://_newhierarchy/tests/run_all.gd
 
-# only tests whose file or name contains "match"
+# only tests whose file or name contains "match", slow ones included (add --quick to leave them out)
 godot --headless -s res://_newhierarchy/tests/run_all.gd -- match
 
 # one process, in file order (to see the output of a worker that crashed)
@@ -230,6 +233,10 @@ godot --headless --editor --quit
   `check_eq` and friends instead of `assert()`: a failed `assert` silently aborts the method in
   debug builds. Script errors and `push_error` during a test are reported as failures.
 - **Keep tests quick.** A full detailed match takes about 4 s headless (about 23 ms a rally;
+- **Which tests to run:** the quick run is enough before a commit. Add the slow tests of what you
+  changed by name (`-- career_loop`, `-- calibration_bands` after a balance change); you don't need
+  the whole suite. It is there for a wide or risky change, or when the user asks. Docs-only changes
+  need no tests.
   10 ms in background mode), so:
   - set `sim.record_detail = false` unless the test reads per-touch player snapshots, replay
     payloads or step output (the timeline still records every touch, result and command);
@@ -237,17 +244,20 @@ godot --headless --editor --quit
     only needs a complete match, not 25-point sets;
   - share a seeded match between a file's tests by caching it in a member variable;
   - a file whose tests share nothing and each take seconds can declare
-    `const PARALLEL_TESTS := true`, so each test runs in its own worker.
+    `const PARALLEL_TESTS := true`, so its tests can run in different workers.
 - The main scene is the game: `_newhierarchy/presentation/game/GameMain.tscn` (title screen, new
   career, load, then the career hub; G1, 2026-12-04). The sim's debug harness is still
   `_newhierarchy/presentation/debug/SimulationScene.tscn`: open it in the editor and run it with F6
+  - list a test that takes more than about 5 s in a full run in the file's
+    `const SLOW_TESTS := ["test_…"]`, so quick runs leave it out. If tests share one long cached
+    match, list all of them, or the next one just pays for it;
   (its court is the 2D timeline player).
 
 ## Working in this repo
 
 - Work in roadmap chunks. Prefix commit subjects with the chunk ID (`F3: …`). When a chunk (or a
   piece of a partial one) lands, follow "Landing a chunk" below.
-- Run the full test suite before committing.
+- Run the quick tests before committing code ("Which tests to run" above), not the whole suite.
 - Saves go to `user://`, never `res://`. Zip snapshots and saves are gitignored; git history is
   the backup.
 - **Don't delete legacy files: archive them.** Move a retired file to the same path under

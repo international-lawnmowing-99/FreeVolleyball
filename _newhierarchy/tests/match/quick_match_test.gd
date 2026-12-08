@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## M11: the quick match model, and the play policy that keeps full detail for human
 ## managers' leagues only.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_the_policy_details_only_the_human_league"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 func test_scores_follow_the_rules() -> void:

@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## M3b: perception and the threat model. Setters, blockers and hitters read each other
 ## imperfectly; blockers reach the ball by moving in time, not by out-reaching the hitter.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seeded_rallies_block_far_more_often_and_track_the_setter"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 
 # --- the setter's view ---

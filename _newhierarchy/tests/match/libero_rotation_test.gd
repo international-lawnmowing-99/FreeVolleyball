@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## M6: libero designation and replacement, the libero's front-zone set, back-row attacks
 ## and positional faults (overlap at the serve).
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_libero_replaces_the_back_row_middle_and_leaves_before_the_front_row"]
+
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran"]
 
 ## Puts every receiver of the team at the same spot as position 6's anchor, so position

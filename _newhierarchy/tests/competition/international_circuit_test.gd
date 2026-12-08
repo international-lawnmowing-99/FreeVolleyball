@@ -5,6 +5,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## and promotion, and a few seasons played with the quick model: every competition has a
 ## champion, the ranking stays zero-sum, and the same seed gives the same history.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seasons_play_out_and_the_vnl_moves", "test_same_seed_same_history"]
+
 const NATIONS: Array[String] = [
 	"ITA", "POL", "FRA", "SVN", "SRB", "GER", "NED", "TUR", "BEL", "BUL", "CZE", "UKR",
 	"JPN", "IRI", "CHN", "KOR", "AUS", "QAT", "IND", "PAK", "KAZ", "THA",

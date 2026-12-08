@@ -4,6 +4,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## the encoded message layer. The server owns the match; the clients answer every in-rally
 ## decision and receive the timeline as it grows.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_two_loopback_clients_play_a_full_match"]
+
 const ServerMain = preload("res://_newhierarchy/server/server_main.gd")
 const MatchFixtures = preload("res://_newhierarchy/tests/framework/MatchFixtures.gd")
 

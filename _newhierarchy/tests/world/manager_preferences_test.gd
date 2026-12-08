@@ -4,6 +4,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## more young players and, over year ends, keep and sign younger squads with more growth
 ## room than star-minded ones (tools/world/manager_preferences.gd, on a smaller world).
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_youth_minded_clubs_end_up_younger"]
+
 const Tool := preload("res://_newhierarchy/tools/world/manager_preferences.gd")
 
 func test_youth_minded_clubs_end_up_younger() -> void:

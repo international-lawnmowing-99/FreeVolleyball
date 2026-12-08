@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## E1–E3, first version: wages, contracts, signings, transfers, releases and the season's
 ## accounts.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_the_season_end_pays_wages_and_ends_contracts"]
+
 var _world: SimulationWorldState
 var _loop: CareerLoop
 var _club: ClubData

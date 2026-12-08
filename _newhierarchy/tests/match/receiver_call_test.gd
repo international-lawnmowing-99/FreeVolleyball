@@ -3,6 +3,9 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## M3c: receivers decide between them who takes a serve. A serve in the seam can be
 ## called, sorted out by talking, collided on or left by both.
 
+## Left out of a quick run (run_all.gd --quick).
+const SLOW_TESTS := ["test_seeded_rallies_record_each_call"]
+
 const F = preload("res://_newhierarchy/tests/strategy/strategy_fixtures.gd")
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const TRIALS := 2000
