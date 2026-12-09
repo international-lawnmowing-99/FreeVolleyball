@@ -103,9 +103,10 @@ func resolve() -> AttackOutcome:
 	var misread: float = ThreatModel.misread_for(float(actor.game_read) if actor != null else 0.5) * READ_ERROR_METRES
 	var blockers: Array = _seen_blockers(defending_side, misread)
 	var defenders: Array = _seen_defenders(defending_side, misread)
-	var aim: Dictionary = _best_spot(contact_local, contact.y, blockers, defenders)
+	var rows: Variant = ctx.trace_rows()
+	var aim: Dictionary = _best_spot(contact_local, contact.y, blockers, defenders, rows)
 	var attack_type: String = forced_type if not forced_type.is_empty() \
-		else _choose_attack_type(contact_local, contact.y, set_difficulty, blockers, bool(aim["shadowed"]))
+		else _choose_attack_type(contact_local, contact.y, set_difficulty, blockers, bool(aim["shadowed"]), rows)
 	if forced_type.is_empty() and ctx.decide.is_valid():
 		# M7b: the attacking team's provider may call the attack type (the AI's draw first).
 		var called: Variant = ctx.decide.call(ctx, "attack_type", ctx.team_with_ball, TYPES.duplicate(), attack_type, actor)
@@ -135,10 +136,15 @@ func resolve() -> AttackOutcome:
 		var spot: Variant = ctx.decide.call(ctx, "attack", ctx.team_with_ball, [], ai_spot, actor)
 		if spot is Vector3 and spot != ai_spot:
 			target = CourtGeometry.to_world(spot, defending_side)
+	if rows != null:
+		_trace_plan(attack_type, target, aim, blockers, defenders, misread, defending_side, rows)
 	# Forward momentum from the approach adds a little (docs/spike-contact.md, step 7).
 	var share: float = float(chosen_option.get("horizontal_share", SpikeJump.FRONT_HORIZONTAL_SHARE))
-	var speed: float = (BASE_SPEED + SPEED_PER_SKILL * clampf(spike_skill / 100.0, 0.0, 1.2)) * rng.randf_range(0.9, 1.0) \
+	var swing: float = rng.randf_range(0.9, 1.0)
+	var speed: float = (BASE_SPEED + SPEED_PER_SKILL * clampf(spike_skill / 100.0, 0.0, 1.2)) * swing \
 		+ SpikeJump.momentum_speed_bonus(actor, share)
+	if ctx.tracing:
+		RallyTrace.roll(ctx, "swings at %.1f %% of full power with a rating of %.1f: up to %.1f m/s" % [swing * 100.0, spike_skill, speed])
 	var intended: Vector3
 	match attack_type:
 		TYPE_TIP:
@@ -148,12 +154,13 @@ func resolve() -> AttackOutcome:
 		_:
 			intended = intended_velocity(contact, target, speed * speed_scale, gravity_scale, ctx.rules.net_height)
 	var error_factor: float = error_factor_for(spike_skill, set_difficulty) * error_scale
-	var actual: Vector3 = BallFlight.perturbed(
-		intended,
-		rng.randfn(0.0, ELEVATION_ERROR * error_factor),
-		rng.randfn(0.0, AZIMUTH_ERROR * error_factor),
-		1.0 + rng.randfn(0.0, SPEED_ERROR * error_factor)
-	)
+	var elevation_error: float = rng.randfn(0.0, ELEVATION_ERROR * error_factor)
+	var azimuth_error: float = rng.randfn(0.0, AZIMUTH_ERROR * error_factor)
+	var speed_error: float = rng.randfn(0.0, SPEED_ERROR * error_factor)
+	var actual: Vector3 = BallFlight.perturbed(intended, elevation_error, azimuth_error, 1.0 + speed_error)
+	if ctx.tracing:
+		RallyTrace.roll(ctx, "error factor %.2f: rolled %+.2f° up or down, %+.2f° across, %+.1f %% speed" % [error_factor,
+			rad_to_deg(elevation_error), rad_to_deg(azimuth_error), speed_error * 100.0], RallyTrace.error_short(elevation_error, azimuth_error, speed_error))
 	var flight: Dictionary = BallFlight.judge(contact, actual, gravity_scale, ctx.rules.net_height, DIG_CONTACT_HEIGHT)
 
 	outcome.actor = actor
@@ -257,20 +264,25 @@ static func error_factor_for(spike_skill: float, set_difficulty: float) -> float
 ## the 3 m line and the end line, in the defending team's frame so both ends of the court
 ## behave alike. Returns {"spot" (defending frame), "shadowed": whether even the best spot
 ## is behind the block}.
-func _best_spot(contact_local: Vector3, contact_height: float, blockers: Array, defenders: Array) -> Dictionary:
+func _best_spot(contact_local: Vector3, contact_height: float, blockers: Array, defenders: Array, rows: Variant = null) -> Dictionary:
 	var best := Vector3(CourtGeometry.HALF_LENGTH - 2.0, 0.0, -contact_local.z)
 	var best_score: float = -INF
 	var best_shadowed: bool = false
 	for depth in TARGET_DEPTHS:
+		var scores := PackedStringArray()
 		for across in TARGET_ACROSS:
 			var spot := Vector3(depth, 0.0, across)
 			var shadowed: bool = _in_block_shadow(contact_local, spot, blockers, contact_height)
 			var score: float = _open_space(spot, defenders) - (BLOCK_SHADOW_PENALTY if shadowed else 0.0)
 			score += rng.randf_range(0.0, AIM_JITTER)
+			if rows != null:
+				scores.append("z %+.1f scores %.2f%s" % [across, score, " behind the block" if shadowed else ""])
 			if score > best_score:
 				best_score = score
 				best = spot
 				best_shadowed = shadowed
+		if rows != null:
+			rows.append("spots %.1f m deep: %s" % [depth, ", ".join(scores)])
 	return {"spot": best, "shadowed": best_shadowed}
 
 ## Which attack the hitter goes for (M3): a weighted draw. A hard set pushes towards the
@@ -278,7 +290,7 @@ func _best_spot(contact_local: Vector3, contact_height: float, blockers: Array, 
 ## makes tooling and tipping worth more, and more so when even the best hard line is
 ## behind the hands. The spike's weight is 1.
 func _choose_attack_type(contact_local: Vector3, contact_height: float, set_difficulty: float,
-		blockers: Array, shadowed: bool) -> String:
+		blockers: Array, shadowed: bool, rows: Variant = null) -> String:
 	var difficulty: float = clampf(set_difficulty, 0.0, 1.0)
 	var blocked: bool = false
 	for blocker in blockers:
@@ -296,11 +308,28 @@ func _choose_attack_type(contact_local: Vector3, contact_height: float, set_diff
 	for attack_type in TYPES:
 		total += float(weights[attack_type])
 	var roll: float = rng.randf() * total
+	var draw := {"weights": weights, "total": total, "roll": roll}
 	for attack_type in TYPES:
 		roll -= float(weights[attack_type])
 		if roll < 0.0:
+			if rows != null:
+				rows.append(RallyTrace.draw_row("attack type", draw, attack_type))
 			return attack_type
 	return TYPE_SPIKE
+
+## The match log's view of the plan: what the hitter saw, and what they go for.
+func _trace_plan(attack_type: String, target: Vector3, aim: Dictionary, blockers: Array, defenders: Array, misread: float,
+		defending_side: float, rows: Array) -> void:
+	for blocker in blockers:
+		rows.append("sees a blocker at z %+.1f, reach %.2f m" % [
+			CourtGeometry.to_world(Vector3(0.0, 0.0, float(blocker["z"])), defending_side).z, float(blocker["reach"])])
+	for defender in defenders:
+		rows.append("sees a defender at %s" % RallyTrace.at(CourtGeometry.to_world(Vector3(defender.x, 0.0, defender.y), defending_side)))
+	rows.append("reads positions to within about %.2f m (spots and their z are from the defenders' own side)" % misread)
+	RallyTrace.note(ctx, RallyTrace.INTENTION, "attack", ctx.team_with_ball, actor, "%s to %s%s" % [
+		{TYPE_SPIKE: "hit hard", TYPE_CONTROLLED: "a controlled swing", TYPE_TIP: "tip", TYPE_TOOL: "tool the block, out off the hands",
+			TYPE_RECYCLE: "play it softly into the block to cover it"}.get(attack_type, attack_type),
+		RallyTrace.at(target), " (called by the rally, not chosen)" if not forced_type.is_empty() else (", even the best line is behind the block" if bool(aim["shadowed"]) else "")], rows)
 
 ## The blocker the hitter is attacking around: the one nearest the contact, across the net.
 static func _nearest_blocker(contact_local: Vector3, blockers: Array) -> Dictionary:

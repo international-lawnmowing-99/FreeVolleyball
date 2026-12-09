@@ -125,6 +125,9 @@ func resolve() -> AttemptOutcome:
 	if forced_miss:
 		outcome.metadata["rally_cap"] = true
 
+	if ctx.tracing:
+		RallyTrace.roll(ctx, "gets to it from %.2f m away? %s" % [reach_distance, RallyTrace.against(touch_roll, touch_chance)],
+			"" if touch_roll < touch_chance else "rolled %.2f, needing under %.2f to get to it" % [touch_roll, touch_chance])
 	if touch_roll >= touch_chance:
 		# No contact. Not a fault: the ball comes down and the engine records where it lands.
 		outcome.success = false
@@ -147,7 +150,8 @@ func resolve() -> AttemptOutcome:
 	var aim_local: Vector3 = aim_for(CourtGeometry.to_team_relative(setter_target, side), difficulty)
 	var aim: Vector3 = CourtGeometry.to_world(aim_local, side)
 	var tolerance: Dictionary = tolerance_for(difficulty)
-	var miss: float = miss_distance_for(margin) * rng.randf_range(0.5, 1.5)
+	var spread: float = rng.randf_range(0.5, 1.5)
+	var miss: float = miss_distance_for(margin) * spread
 	var angle: float = rng.randf_range(-PI, PI)
 	var offset := Vector2(cos(angle), sin(angle)) * miss
 	if offset.x < 0.0:
@@ -159,6 +163,11 @@ func resolve() -> AttemptOutcome:
 	var fault_roll: float = rng.randf()
 	var fault_chance: float = FAULT_CHANCE_GOOD_MARGIN if margin >= 0.0 else FAULT_CHANCE_BAD_MARGIN
 
+	if ctx.tracing:
+		RallyTrace.roll(ctx, "pass: rolled %.1f of %.1f against a difficulty of %.1f: margin %+.1f" % [pass_roll, skill, rating, margin],
+			"rolled %.0f against a difficulty of %.0f" % [pass_roll, rating])
+		RallyTrace.roll(ctx, "miss: %.2f m x a spread of %.2f at %.0f°, from an aim of %s" % [miss_distance_for(margin), spread, rad_to_deg(angle), RallyTrace.at(aim)])
+		RallyTrace.roll(ctx, "handling fault? " + RallyTrace.against(fault_roll, fault_chance))
 	var result: String = classify(landing_local, miss_from_target, fault_roll < fault_chance, float(tolerance["perfect"]))
 	var reception_target: Vector3
 	var ball_max_height: float

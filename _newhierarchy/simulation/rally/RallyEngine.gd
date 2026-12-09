@@ -90,6 +90,7 @@ func _resolve(ctx: RallyState) -> RallyState:
 		if match_data != null and match_data.decision_provider != null:
 			match_data.decision_provider.begin_rally()
 	ctx.record_paths = record_detail
+	ctx.tracing = record_detail
 	PlayerMovementPlanner.initialise_rally_tracking(ctx)
 	RallyRecorder.log_phase(self, ctx, "pre serve", "Choosing serving strategy for this rally.", ctx.serving_team, ctx.server)
 	_choose_serving_strategy(ctx)
@@ -192,9 +193,17 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 		var fallback: AthleteData = strategy.choose_passer_for_ball(ctx.team_with_ball_match_data, ctx.ball_position, ctx.court_side_for(ctx.team_with_ball))
 		_play_first_contact(ctx, fallback, "receive")
 		return ctx
+	var rows: Variant = ctx.trace_rows()
+	if rows != null:
+		for candidate in candidates:
+			rows.append(RallyTrace.player_row(ctx, ctx.team_with_ball, candidate["athlete"], "%s is %.2f m from it" % [
+				RallyTrace.name_of(candidate["athlete"]), float(candidate["distance"])]))
 	# Communication and familiarity have no data yet (ReceiverCall): neutral for now.
-	var call: Dictionary = ReceiverCall.resolve(candidates, rng, ReceiverCall.NEUTRAL, ReceiverCall.NEUTRAL)
+	var call: Dictionary = ReceiverCall.resolve(candidates, rng, ReceiverCall.NEUTRAL, ReceiverCall.NEUTRAL, rows)
 	call = _decide_receiver(ctx, candidates, call)
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.INTENTION, "receive", ctx.team_with_ball, call["taker"], "both leave it to the other" if call["taker"] == null \
+			else "take the serve (%s)" % RallyTrace.plain(str(call["call"])), rows)
 	var call_note := {"receive_call": str(call["call"])}
 	if not (call["contested"] as Array).is_empty():
 		call_note["contested_by"] = (call["contested"] as Array).map(func(a: AthleteData) -> String: return RallyRecorder.athlete_name(a))
@@ -223,7 +232,11 @@ func _dog_shoots(ctx: RallyState, receiver: AthleteData, extra_difficulty: float
 		var chance: float = strategy.dog_shot_rate * (1.0 - difficulty / window)
 		if specialist:
 			chance *= DOG_SHOT_SPECIALIST_RATE
-		ai_choice = rng.randf() < chance
+		var dog_roll: float = rng.randf()
+		ai_choice = dog_roll < chance
+		if ctx.tracing:
+			RallyTrace.note(ctx, RallyTrace.INTENTION, "receive", ctx.team_with_ball, receiver, "attack the serve on the first contact (a dog shot)" if ai_choice \
+				else "no dog shot: pass it", [RallyTrace.against(dog_roll, chance), "the serve's difficulty is %.2f; under %.2f can be attacked" % [difficulty, window]])
 	if not ai_choice and strategy.dog_shot_rate <= 0.0:
 		return false
 	return bool(_decide(ctx, "dog_shot", ctx.team_with_ball, [true, false], ai_choice, receiver))
@@ -302,7 +315,10 @@ func _after_first_contact(ctx: RallyState, outcome: AttemptOutcome, phase: Strin
 	if playable:
 		ctx.last_pass_target = VectorData.from_dict(outcome.metadata.get("reception_target", {}), ctx.last_pass_target)
 		ctx.time_to_set_contact = float(outcome.metadata.get("projected_flight_time", 0.0))
-		ctx.second_ball = RallySetPlanner.choose_second_ball(self, ctx, outcome.actor)
+		var rows: Variant = ctx.trace_rows()
+		ctx.second_ball = RallySetPlanner.choose_second_ball(self, ctx, outcome.actor, rows)
+		if ctx.tracing:
+			RallyTrace.second_ball(ctx, rows)
 		RallySetPlanner.assess_set_phase(self, ctx, ctx.second_ball.get("player"))
 		ctx.time_to_set_contact = 0.0
 	RallyRecorder.record_ball_touch(self, ctx, outcome, phase, ctx.team_with_ball, ctx.team_without_ball)
@@ -368,6 +384,12 @@ func _leaves_ball(ctx: RallyState, player: AthleteData) -> bool:
 	# Drawn in the reader's own frame so both ends of the court judge alike.
 	var error_local := Vector3(rng.randfn(0.0, misjudgement), 0.0, rng.randfn(0.0, misjudgement))
 	var perceived: Vector3 = landing["position"] + CourtGeometry.direction_to_world(error_local, ctx.court_side_for(ctx.team_with_ball))
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.READ, "receive" if str(flight.get("source", "")) == "serve" else "dig", ctx.team_with_ball, player,
+			"judges it in and plays it" if BallFlight.lands_in(perceived) else "judges it out and leaves it",
+			["reads it landing at %s; it is really going to %s, %s" % [RallyTrace.at(perceived), RallyTrace.at(landing["position"]),
+				"in" if BallFlight.lands_in(landing["position"]) else "out"],
+			"game read %.2f: off by about %.2f m" % [float(player.game_read), misjudgement]])
 	return not BallFlight.lands_in(perceived)
 
 ## M12 change 6: the receivers move on what they read of a serve in play, not on its true
@@ -388,6 +410,12 @@ func _read_serve(ctx: RallyState, outcome: AttemptOutcome) -> Dictionary:
 	var read: float = clampf(float(reader.game_read), 0.2, 1.0)
 	var misjudgement: float = LEAVE_READ_BEST + LEAVE_READ_SPREAD * (1.0 - read)
 	var error: Vector3 = CourtGeometry.direction_to_world(Vector3(rng.randfn(0.0, misjudgement), 0.0, rng.randfn(0.0, misjudgement)), side)
+	if ctx.tracing:
+		RallyTrace.note_after(ctx, RallyTrace.READ, "receive", ctx.receiving_team, reader, "reads the serve %s" % [
+			"in, and moves to it" if BallFlight.lands_in(landing + error) else "going out, and lets it go"],
+			["reads it coming to %s; really %s (landing at %s, %s)" % [RallyTrace.at(meets + error), RallyTrace.at(meets), RallyTrace.at(landing),
+				"in" if BallFlight.lands_in(landing) else "out"],
+			"game read %.2f: off by about %.2f m" % [float(reader.game_read), misjudgement]])
 	return {"reader": reader, "point": meets + error, "in": BallFlight.lands_in(landing + error)}
 
 func _flight_landing(flight: Dictionary) -> Dictionary:
@@ -491,7 +519,14 @@ func _plan_overpass_attack(ctx: RallyState) -> void:
 		if gap <= OVERPASS_REACH and gap < attacker_gap:
 			attacker = athlete
 			attacker_gap = gap
-	if attacker == null or rng.randf() > OVERPASS_ATTACK_BASE + (1.0 - OVERPASS_ATTACK_BASE) * clampf(float(attacker.game_read), 0.0, 1.0):
+	if attacker == null:
+		return
+	var take_roll: float = rng.randf()
+	var take_chance: float = OVERPASS_ATTACK_BASE + (1.0 - OVERPASS_ATTACK_BASE) * clampf(float(attacker.game_read), 0.0, 1.0)
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.INTENTION, "attack", ctx.team_with_ball, attacker, "attack the overpass" if take_roll <= take_chance \
+			else "miss the chance to attack the overpass", [RallyTrace.against(take_roll, take_chance), "%.2f m along the net from it" % attacker_gap])
+	if take_roll > take_chance:
 		return
 	var lane: String = "middle"
 	if contact_local.z > RallySetPlanner.DUMP_LANE_EDGE:
@@ -673,7 +708,12 @@ func _hitter_notices_libero_set(ctx: RallyState, attacker: AthleteData) -> bool:
 	var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
 	if contact == Vector3.ZERO or contact.y <= ctx.rules.net_height:
 		return false
-	return rng.randf() >= libero_set_miss_chance(ctx, attacker)
+	var miss_roll: float = rng.randf()
+	var miss_chance: float = libero_set_miss_chance(ctx, attacker)
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.READ, "attack", ctx.team_with_ball, attacker, "misses that the libero set it with the fingers" if miss_roll < miss_chance \
+			else "notices the libero's finger set and plays it from below the tape", ["misses it? " + RallyTrace.against(miss_roll, miss_chance)])
+	return miss_roll >= miss_chance
 
 ## The chance a hitter misses that the set came from a libero's front-zone finger set.
 static func libero_set_miss_chance(ctx: RallyState, attacker: AthleteData) -> float:
@@ -803,13 +843,19 @@ func choose_digger(ctx: RallyState) -> AthleteData:
 		return null
 	var best: AthleteData = null
 	var best_distance: float = INF
+	var rows: Variant = ctx.trace_rows()
 	for athlete in match_data.court_players:
 		if athlete == null:
 			continue
 		var distance: float = _distance_to_ball(ctx, match_data, athlete)
+		if rows != null:
+			rows.append(RallyTrace.player_row(ctx, ctx.team_with_ball, athlete, "%s is %.2f m from it" % [RallyTrace.name_of(athlete), distance]))
 		if distance < best_distance:
 			best_distance = distance
 			best = athlete
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.INTENTION, "dig", ctx.team_with_ball, best, "%s: the nearest to the ball" % [
+			"cover our own ball off the block" if ctx.dig_is_cover else "dig it"], rows)
 	return best
 
 ## How far the player must move to the ball. For a serve reception it is measured from
@@ -848,6 +894,10 @@ func _decide(ctx: RallyState, kind: String, team: TeamData, options: Variant, ai
 	if bool(answer.get("pending", false)):
 		ctx.awaiting_decision = request
 		return ai_choice
+	if ctx.tracing and not bool(answer.get("ai", false)):
+		RallyTrace.note(ctx, RallyTrace.CALL, str({"serve_plan": "serve", "receiver": "receive", "dog_shot": "receive", "set_option": "set",
+			"dump": "set", "block": "block"}.get(kind, "attack")), team, actor, "the manager called the %s" % RallyTrace.plain(kind),
+			["the AI would have chosen %s; the call was %s" % [str(ai_choice), str(answer.get("choice", ai_choice))]])
 	if not bool(answer.get("ai", false)):
 		ctx.decisions.append({"kind": kind, "team": match_data.team_slot, "index": request["index"],
 			"answer": answer.duplicate(true)})
@@ -984,3 +1034,5 @@ func _choose_serving_strategy(ctx: RallyState) -> void:
 	if ctx.serve_target_receiver_name != "":
 		target_summary += " receiver=%s" % ctx.serve_target_receiver_name
 	RallyRecorder.emit_step(self, ctx, "[Sim][serve] Serve plan locked in | %s" % target_summary)
+	if ctx.tracing:
+		RallyTrace.serve_plan(ctx, plan)

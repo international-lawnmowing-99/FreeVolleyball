@@ -24,16 +24,16 @@ const DUMP_LANE_EDGE: float = 1.5
 static func setter_dumps(engine: RallyEngine, ctx: RallyState, setter: AthleteData, origin: Vector3) -> bool:
 	var match_data: TeamMatchData = ctx.team_with_ball_match_data
 	if setter == null or match_data == null or match_data.is_libero(setter):
-		return false
+		return _no_dump(ctx, setter, "a libero can't attack it")
 	if not CourtCoordinateSystem.is_front_court(int(setter.rotation_position)):
-		return false
+		return _no_dump(ctx, setter, "in the back row")
 	if not bool(RoleResolver.behaviours_for(match_data, setter).get("can_dump", false)):
-		return false
+		return _no_dump(ctx, setter, "their role doesn't dump")
 	var side: float = ctx.court_side_for(ctx.team_with_ball)
 	var origin_local: Vector3 = CourtGeometry.to_team_relative(origin, side)
 	var tightness: float = clampf(1.0 - origin_local.x / DUMP_MAX_NET_DISTANCE, 0.0, 1.0)
 	if tightness <= 0.0 or origin_local.x <= 0.0 or origin.y < ctx.rules.net_height + DUMP_OVER_TAPE:
-		return false
+		return _no_dump(ctx, setter, "the pass is %.2f m off the net at %.2f m" % [origin_local.x, origin.y])
 	# Where the dump would land, in the defenders' frame, and how open it looks.
 	var defending_side: float = ctx.court_side_for(ctx.team_without_ball)
 	var spot_local := Vector3(DUMP_SPOT_DEPTH, 0.0, -origin_local.z)
@@ -46,10 +46,21 @@ static func setter_dumps(engine: RallyEngine, ctx: RallyState, setter: AthleteDa
 			var seen := Vector2(local.x + engine.rng.randfn(0.0, misread), local.z + engine.rng.randfn(0.0, misread))
 			nearest = minf(nearest, seen.distance_to(Vector2(spot_local.x, spot_local.z)))
 	var value: float = clampf(float(setter.dump) / 100.0, 0.0, 1.2) * tightness * clampf(nearest / DUMP_OPEN_SPACE, 0.0, 1.0)
-	var dumps: bool = engine.rng.randf() < DUMP_RATE * value
+	var dump_roll: float = engine.rng.randf()
+	var dumps: bool = dump_roll < DUMP_RATE * value
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.INTENTION, "set", ctx.team_with_ball, setter, "dump it over" if dumps else "no dump: set it",
+			[RallyTrace.against(dump_roll, DUMP_RATE * value),
+			"dump rating %.1f, pass tightness %.2f, nearest defender seen %.2f m from the spot" % [float(setter.dump), tightness, nearest]])
 	# M7b: the team's provider may call the dump (or call it off); the AI's roll comes first.
 	var called: Variant = engine._decide(ctx, "dump", ctx.team_with_ball, [true, false], dumps, setter)
 	return bool(called) if called is bool else dumps
+
+## The match log's note that a dump was never on.
+static func _no_dump(ctx: RallyState, setter: AthleteData, why: String) -> bool:
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.CHECK, "set", ctx.team_with_ball, setter, "no dump: %s" % why)
+	return false
 
 static func assess_set_phase(engine: RallyEngine, ctx: RallyState, provided_setter: AthleteData = null) -> void:
 	if ctx == null or ctx.team_with_ball == null or ctx.team_with_ball_match_data == null:
@@ -74,7 +85,8 @@ static func assess_set_phase(engine: RallyEngine, ctx: RallyState, provided_sett
 		ctx.strategy_for(ctx.team_with_ball)
 	)
 	ctx.set_options = _refine_set_options_for_pass(ctx.set_options)
-	ctx.set_options = _hitters_in_time(ctx, ctx.set_options)
+	var rows: Variant = ctx.trace_rows()
+	ctx.set_options = _hitters_in_time(ctx, ctx.set_options, rows)
 	var blocking_side: float = ctx.court_side_for(ctx.team_without_ball)
 	var blocking_strategy: TeamStrategy = ctx.strategy_for(ctx.team_without_ball)
 	ctx.defensive_positioning_plan = SetPlayAnalysis.build_defensive_positioning_plan(
@@ -88,16 +100,21 @@ static func assess_set_phase(engine: RallyEngine, ctx: RallyState, provided_sett
 	var lane_blockers: Dictionary = ThreatModel.blockers_by_lane(ctx.defensive_positioning_plan)
 	ctx.set_options = ThreatModel.setter_view(ctx.set_options, setter, ctx.last_toucher, lane_blockers, engine.rng)
 	ctx.set_options = SetPlayAnalysis.weigh_attacking_options(ctx.set_options, ctx.strategy_for(ctx.team_with_ball))
-	ctx.chosen_set_option = SetPlayAnalysis.pick_weighted_option(ctx.set_options, engine.rng)
+	ctx.chosen_set_option = SetPlayAnalysis.pick_weighted_option(ctx.set_options, engine.rng, rows)
 	ctx.chosen_set_option = engine._decide_set_option(ctx, setter)
+	if ctx.tracing:
+		RallyTrace.set_choice(ctx, setter, rows)
+	var option_threats: Array[float] = []
 	if not ctx.defensive_positioning_plan.is_empty() and not ctx.set_options.is_empty():
-		var option_threats: Array[float] = ThreatModel.threats(
+		option_threats = ThreatModel.threats(
 			ctx.set_options, lane_blockers, _blocking_read(ctx.defensive_positioning_plan),
 			ctx.team_with_ball_match_data.set_lane_history, engine.rng)
 		ThreatModel.apply_to_plan(ctx.defensive_positioning_plan, ctx.set_options, option_threats,
 			blocking_strategy.block_commit_tendency if blocking_strategy != null else 1.0, blocking_side)
 	ctx.chosen_blocker = SetPlayAnalysis.choose_reacting_blocker(ctx.defensive_positioning_plan, ctx.chosen_set_option)
 	ctx.chosen_blocker = engine._decide_blocker(ctx)
+	if ctx.tracing:
+		RallyTrace.block_plan(ctx, option_threats, _blocking_read(ctx.defensive_positioning_plan))
 
 	if engine.record_detail or engine.echo_to_console:
 		RallyRecorder.emit_step(engine, ctx, RallyRecorder.set_assessment_summary(ctx))
@@ -129,7 +146,8 @@ static func reset_sideout_assessment(ctx: RallyState) -> void:
 ## as a free ball. Reach is judged from where each player stood when the pass was played,
 ## over its flight (MovementModel). With nobody in reach, the nearest player dives for it
 ## and plays it over.
-static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_contact: AthleteData) -> Dictionary:
+## `rows` (RallyState.trace_rows) gets each player's reach as text.
+static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_contact: AthleteData, rows: Variant = null) -> Dictionary:
 	var match_data: TeamMatchData = ctx.team_with_ball_match_data
 	var strategy: TeamStrategy = ctx.strategy_for(ctx.team_with_ball)
 	if match_data == null or strategy == null:
@@ -143,10 +161,16 @@ static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_conta
 			else match_data.get_phase_position_for_player(athlete, "receive", side)
 		var distance := Vector2(position.x - origin.x, position.z - origin.z).length()
 		var on_feet: float = MovementModel.distance_in(athlete, time - MovementModel.reaction_time(athlete))
+		if rows != null:
+			rows.append(RallyTrace.player_row(ctx, ctx.team_with_ball, athlete, "%s: %.2f m away, covers %.2f m on their feet in %.2f s%s" % [
+				RallyTrace.name_of(athlete), distance, on_feet, time,
+				"" if distance <= on_feet else (", a lunge of %.2f" % ((distance - on_feet) / MovementModel.LUNGE_REACH))]))
 		return (distance - on_feet) / MovementModel.LUNGE_REACH
 	var setter: AthleteData = strategy.choose_setter(match_data, engine.rng, first_contact)
 	if setter != null and setter != first_contact:
 		var lunge: float = lunge_of.call(setter)
+		if rows != null:
+			rows.append("the setter chases up to a lunge of %.2f: %s" % [strategy.setter_chase, "they take it" if lunge <= strategy.setter_chase else "someone else does"])
 		if lunge <= strategy.setter_chase:
 			return {"player": setter, "lunge": clampf(lunge, 0.0, 1.0), "free_ball": false}
 	var others: Array = []
@@ -178,7 +202,7 @@ static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_conta
 ## is planned (their job in transition), so there is no ball to react to. A late option is
 ## dropped; if every option is late, the least late stays (the hitter scrambles, and
 ## adjusts to the set as best they can).
-static func _hitters_in_time(ctx: RallyState, options: Array[Dictionary]) -> Array[Dictionary]:
+static func _hitters_in_time(ctx: RallyState, options: Array[Dictionary], rows: Variant = null) -> Array[Dictionary]:
 	if options.is_empty() or ctx.team_with_ball_match_data == null:
 		return options
 	var match_data: TeamMatchData = ctx.team_with_ball_match_data
@@ -204,6 +228,9 @@ static func _hitters_in_time(ctx: RallyState, options: Array[Dictionary]) -> Arr
 		var needed: float = MovementModel.cover_time(attacker, to_runup + runup) + SpikeJump.time_to_apex(float(attacker.vertical_jump))
 		var available: float = ctx.time_to_set_contact + float(option.get("set_time", 0.0))
 		var lateness: float = needed - available
+		if rows != null:
+			rows.append(RallyTrace.player_row(ctx, ctx.team_with_ball, attacker, "%s needs %.2f s to get up for it and has %.2f s: %s" % [
+				RallyTrace.name_of(attacker), needed, available, "in time" if lateness <= 0.0 else "%.2f s late" % lateness]))
 		if lateness <= 0.0:
 			in_time.append(option)
 		elif lateness < least_lateness:

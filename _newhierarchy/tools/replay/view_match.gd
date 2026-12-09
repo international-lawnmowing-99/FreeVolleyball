@@ -7,11 +7,14 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/replay/view_match.gd -- --seed=7
 ##   godot -s res://_newhierarchy/tools/replay/view_match.gd -- --seed=7 --rallies=10 --speed=2
 ##   godot -s res://_newhierarchy/tools/replay/view_match.gd -- --seed=7 --rallies=3 --at=12.5 --screenshot=/tmp/court.png
+##
+## --open-steps opens every step of the match log (R2c) beside the court.
 
 const FIRST_NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani", "Eva", "Fran", "Gia", "Hana"]
 const LAST_NAMES: Array[String] = ["Silva", "Costa", "Moreau", "Ruiz", "Novak", "Berg", "Rossi", "Sato", "Okafor", "Lund"]
 
 var _screenshot := ""
+var _open_steps := false
 var _at := -1.0
 var _frames := 0
 var _player: TimelinePlayer2D
@@ -27,6 +30,8 @@ func _initialize() -> void:
 			rallies = int(arg.trim_prefix("--rallies="))
 		elif arg.begins_with("--speed="):
 			speed_index = maxi(TimelinePlayer2D.SPEEDS.find(float(arg.trim_prefix("--speed="))), 0)
+		elif arg == "--open-steps":
+			_open_steps = true
 		elif arg.begins_with("--at="):
 			_at = float(arg.trim_prefix("--at="))
 		elif arg.begins_with("--screenshot="):
@@ -42,7 +47,7 @@ func _initialize() -> void:
 	var sim := MatchSimulation.new(team_a, team_b, seed_value + 1)
 	while not sim.match_over and (rallies <= 0 or sim.rally_number < rallies):
 		sim.play_point()
-	root.size = Vector2i(1280, 820)
+	root.size = Vector2i(1600, 900)
 	root.title = "FreeVolleyball replay: Alpha v Bravo, seed %d" % seed_value
 	var background := ColorRect.new()
 	background.color = Color(0.07, 0.08, 0.1)
@@ -57,6 +62,8 @@ func _initialize() -> void:
 	margin.add_child(_player)
 	_player.set_timeline(sim.timeline)
 	_player.set_speed_index(speed_index)
+	if _open_steps:
+		_player.match_log.set_steps_open(true)
 	if _at >= 0.0:
 		_player.controller.seek(_at)
 		_player.refresh()

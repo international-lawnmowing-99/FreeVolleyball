@@ -53,6 +53,9 @@ static func ball_out_of_net(engine: RallyEngine, ctx: RallyState, attacker: Athl
 	var drop: float = sqrt(2.0 * (at_net.y - NET_SAVE_HEIGHT) / BallFlight.GRAVITY)
 	var available: float = float(outcome.metadata.get("projected_flight_time", 0.0)) + drop
 	var saver: AthleteData = _first_to(ctx, rebound, available, [attacker])
+	if ctx.tracing:
+		RallyTrace.note_after(ctx, RallyTrace.INTENTION, "dig", ctx.team_with_ball, saver, "play the ball out of the net" if saver != null \
+			else "nobody can get to the ball dropping off the net", ["it drops to %s, %.2f s after the hit" % [RallyTrace.at(rebound), available]])
 	if saver == null:
 		return false
 	outcome.terminal = false
@@ -158,6 +161,9 @@ static func chase_through_external_space(engine: RallyEngine, ctx: RallyState, o
 		if gap <= 0.0 and gap < best_gap:
 			chaser = athlete
 			best_gap = gap
+	if ctx.tracing:
+		RallyTrace.note_after(ctx, RallyTrace.INTENTION, "dig", ctx.team_with_ball, chaser, "chase it round the post (10.1.2)" if chaser != null \
+			else "outside the antennae, and nobody can chase it down", ["it comes down at %s after %.2f s" % [RallyTrace.at(point), played_at]])
 	if chaser == null:
 		return false
 	# The ball's record ends where the chaser plays it.
@@ -181,6 +187,9 @@ static func play_free_ball(engine: RallyEngine, ctx: RallyState, player: Athlete
 	RallyRecorder.log_phase(engine, ctx, "set", "Free ball over.", ctx.team_with_ball, player)
 	if RallyFaults.touch_fault(engine, ctx, player, "set"):
 		return ctx
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.INTENTION, "set", ctx.team_with_ball, player, "play a free ball high into the middle of the other court",
+			[] if rescue.is_empty() else ["because: %s" % RallyTrace.plain(rescue)])
 	var origin: Vector3 = from if from != Vector3.ZERO else (ctx.last_pass_target if ctx.last_pass_target != Vector3.ZERO else ctx.ball_position)
 	var target: Vector3 = CourtGeometry.to_world(Vector3(FREE_BALL_DEPTH, 0.0, 0.0), ctx.court_side_for(ctx.team_without_ball))
 	var over := Vector3(0.0, ctx.rules.net_height + FREE_BALL_CLEARANCE, lerpf(origin.z, target.z, 0.5))
@@ -237,6 +246,7 @@ static func rescue_bad_set(engine: RallyEngine, ctx: RallyState, planned: Athlet
 	for athlete in match_data.court_players:
 		if athlete != null and athlete != ctx.last_toucher:
 			players.append(athlete)
+	var rows: Variant = ctx.trace_rows()
 	# Another hitter.
 	var best: Dictionary = {}
 	for athlete in players:
@@ -244,6 +254,9 @@ static func rescue_bad_set(engine: RallyEngine, ctx: RallyState, planned: Athlet
 			continue
 		var back_row := not CourtCoordinateSystem.is_front_court(athlete.rotation_position)
 		var contact: Dictionary = SetAttempt.choose_contact(flight["origin"], flight["velocity"], athlete, side, back_row, _tracked_position(ctx, athlete))
+		if rows != null:
+			rows.append(RallyTrace.player_row(ctx, ctx.team_with_ball, athlete, "%s as another hitter: %s, %.2f m late" % [
+				RallyTrace.name_of(athlete), str(contact["adjustment"]).replace("_", " "), float(contact.get("late_by", 0.0))]))
 		if str(contact["adjustment"]) != "adjusted" or float(contact.get("late_by", 0.0)) > BAD_SET_LATE_TOLERANCE:
 			continue
 		if best.is_empty() or float(contact["late_by"]) < float(best["contact"]["late_by"]):
@@ -257,6 +270,8 @@ static func rescue_bad_set(engine: RallyEngine, ctx: RallyState, planned: Athlet
 		ctx.chosen_set_option["horizontal_share"] = float(contact["share"])
 		ctx.chosen_set_option["court_bucket"] = "back" if bool(best["back_row"]) else "front"
 		ctx.chosen_set_option["bad_set_rescue"] = "other_hitter"
+		if ctx.tracing:
+			RallyTrace.note(ctx, RallyTrace.INTENTION, "attack", ctx.team_with_ball, best["athlete"], "take the bad set that %s can't reach" % RallyTrace.name_of(planned), rows)
 		RallyRecorder.log_phase(engine, ctx, "attack", "Another hitter takes the bad set.", ctx.team_with_ball, best["athlete"])
 		return engine._play_attack(ctx, best["athlete"])
 	# A down ball: rolled or pushed over from as high as they can get to it.
@@ -277,6 +292,8 @@ static func rescue_bad_set(engine: RallyEngine, ctx: RallyState, planned: Athlet
 		ctx.chosen_set_option["contact_position"] = position
 		ctx.chosen_set_option["horizontal_share"] = 0.0
 		ctx.chosen_set_option["bad_set_rescue"] = "down_ball"
+		if ctx.tracing:
+			RallyTrace.note(ctx, RallyTrace.INTENTION, "attack", ctx.team_with_ball, down["athlete"], "roll the bad set over from %.2f m: %s can't reach it" % [position.y, RallyTrace.name_of(planned)], rows)
 		RallyRecorder.log_phase(engine, ctx, "attack", "Down ball off a bad set.", ctx.team_with_ball, down["athlete"])
 		return engine._play_attack(ctx, down["athlete"], AttackAttempt.TYPE_CONTROLLED, DOWN_BALL_SKILL * float(down["athlete"].spike))
 	# A free ball: whoever gets to it, at any playable height; the nearest at full stretch.

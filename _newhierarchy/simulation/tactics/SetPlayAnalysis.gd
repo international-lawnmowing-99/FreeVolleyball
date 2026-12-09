@@ -64,8 +64,9 @@ static func choose_attacking_option(options: Array[Dictionary], team_strategy: T
 	return pick_weighted_option(weigh_attacking_options(options, team_strategy), rng)
 
 ## Draws one option by its "attack_weight" (from weigh_attacking_options).
-static func pick_weighted_option(weighted_options: Array[Dictionary], rng: RandomNumberGenerator) -> Dictionary:
-	return _weighted_option_choice(weighted_options, "attack_weight", rng)
+## `rows` (RallyState.trace_rows) gets the roll as text.
+static func pick_weighted_option(weighted_options: Array[Dictionary], rng: RandomNumberGenerator, rows: Variant = null) -> Dictionary:
+	return _weighted_option_choice(weighted_options, "attack_weight", rng, rows)
 
 ## Each option with "attack_weight": how likely the setter is to choose it, from its
 ## tendency, the team's set distribution preference (spread or feed the best hitter) and
@@ -373,7 +374,7 @@ static func _time_till_ball_at_position(position: Vector3, linear_velocity: Vect
 	var ball_xz_distance := Vector3(position.x - reception_target.x, 0.0, position.z - reception_target.z).length()
 	return ball_xz_distance / ball_xz_speed
 
-static func _weighted_option_choice(options: Array[Dictionary], weight_key: String, rng: RandomNumberGenerator) -> Dictionary:
+static func _weighted_option_choice(options: Array[Dictionary], weight_key: String, rng: RandomNumberGenerator, rows: Variant = null) -> Dictionary:
 	if options.is_empty():
 		return {}
 
@@ -384,6 +385,8 @@ static func _weighted_option_choice(options: Array[Dictionary], weight_key: Stri
 		return options[0]
 
 	var roll: float = rng.randf_range(0.0, total)
+	if rows != null:
+		rows.append("rolled %.3f of %.3f, counting down the options' weights in order" % [roll, total])
 	var cumulative: float = 0.0
 	for option in options:
 		cumulative += max(0.0, float(option.get(weight_key, 0.0)))

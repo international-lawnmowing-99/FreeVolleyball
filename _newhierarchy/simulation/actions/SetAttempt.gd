@@ -36,9 +36,14 @@ func resolve() -> SetOutcome:
 	var difficulty: float = float(chosen_option.get("set_difficulty", 0.45))
 	var technique := technique_for(ctx, actor, set_origin)
 	var libero_finger_set := false
-	if technique == "forearm" and rng.randf() < LIBERO_FINGER_SET_BASE + LIBERO_FINGER_SET_PER_SKILL * clampf(float(actor.set) / 100.0, 0.0, 1.0):
-		technique = "overhand"
-		libero_finger_set = true
+	if technique == "forearm":
+		var finger_roll: float = rng.randf()
+		var finger_chance: float = LIBERO_FINGER_SET_BASE + LIBERO_FINGER_SET_PER_SKILL * clampf(float(actor.set) / 100.0, 0.0, 1.0)
+		if ctx.tracing:
+			RallyTrace.roll(ctx, "libero in the front zone; sets with the fingers anyway? " + RallyTrace.against(finger_roll, finger_chance))
+		if finger_roll < finger_chance:
+			technique = "overhand"
+			libero_finger_set = true
 	var set_skill: float = float(actor.set) * (FOREARM_SET_SKILL_FACTOR if technique == "forearm" else 1.0)
 	# A set played at the end of a lunge or a dive is a worse one (decision 40(a)).
 	set_skill *= 1.0 - LUNGE_PENALTY * float(ctx.second_ball.get("lunge", 0.0)) if ctx.second_ball.get("player") == actor else 1.0
@@ -46,6 +51,9 @@ func resolve() -> SetOutcome:
 	var perfect_threshold: float = 100.0 - 100.0 / (1.0 + pow(2.71828, -((set_skill / 100.0) - 0.5) / 0.1))
 	ctx.chosen_set_option["libero_front_zone_overhand_set"] = libero_finger_set
 	var set_execution: float = rng.randf_range(0.0, 100.0)
+	if ctx.tracing:
+		RallyTrace.roll(ctx, "set: rolled %.1f of 100 with a skill of %.1f: over %.1f is perfect, under %.4f is a fault" % [
+			set_execution, set_skill, perfect_threshold, error_threshold], "rolled %.0f, needing over %.0f to be perfect" % [set_execution, perfect_threshold])
 	var projected_velocity: Vector3 = desired_velocity
 	var actual_target: Vector3 = desired_target
 	var set_quality: String = "perfect"
@@ -247,6 +255,10 @@ func _bad_set_velocity(
 	var y_angle: float = theoretical_y_angle * (1.0 + y_error)
 	var speed: float = min(MAX_SET_SPEED, ideal_velocity.length() * (1.0 + _random_sign() * speed_error))
 
+	if ctx.tracing:
+		RallyTrace.roll(ctx, "off target: direction %+.1f %%, loft %+.1f %%, speed %+.1f %%" % [
+			100.0 * (xz_angle / theoretical_xz_angle - 1.0) if theoretical_xz_angle != 0.0 else 0.0,
+			100.0 * y_error, 100.0 * (speed / ideal_velocity.length() - 1.0)])
 	var y_velocity: float = speed * sin(y_angle)
 	var xz_velocity: float = speed * cos(y_angle)
 	var x_velocity: float = xz_velocity * cos(xz_angle)

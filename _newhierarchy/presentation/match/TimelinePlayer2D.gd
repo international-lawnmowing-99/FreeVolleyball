@@ -6,14 +6,21 @@ extends VBoxContainer
 ## TimelineCourt2D, and offers play and pause, stepping event by event, jumping rally by
 ## rally, a speed choice and a scrubber. It reads only the timeline (AGENTS.md rule 4).
 ##
+## The match log (R2c, MatchLogPanel) is beside the court and follows the same clock; "Log"
+## hides it.
+##
 ## Keys: space plays or pauses; left and right step an event; shift with left or right
 ## jumps a rally.
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 const DEFAULT_SPEED_INDEX := 2
+## Narrower than this, the log goes under the court instead of beside it.
+const SIDE_BY_SIDE_WIDTH := 1100.0
 
 var controller: MatchPlaybackController
 var court: TimelineCourt2D
+var match_log: MatchLogPanel
+var log_button: CheckButton
 var header_label: Label
 var event_label: Label
 var time_label: Label
@@ -35,6 +42,7 @@ func set_timeline(timeline: MatchTimeline) -> void:
 	controller.speed = SPEEDS[speed_option.selected]
 	controller.time_changed.connect(_on_time_changed)
 	court.team_names = timeline.team_names.duplicate()
+	match_log.set_timeline(timeline)
 	_learn_timeline()
 	refresh()
 
@@ -42,6 +50,7 @@ func set_timeline(timeline: MatchTimeline) -> void:
 ## the clock carries on into them when played.
 func timeline_grew() -> void:
 	_learn_timeline()
+	match_log.timeline_grew()
 	refresh()
 
 func _process(delta: float) -> void:
@@ -125,6 +134,7 @@ func refresh() -> void:
 		str(names.get("b", "b")), int(state["set"])]
 	var event: TimelineEvent = state["event"]
 	event_label.text = _printer.describe(event).strip_edges() if event != null else "Start of the match"
+	match_log.show_up_to(controller.current_index())
 	time_label.text = "%s / %s" % [_clock(controller.time), _clock(controller.end_time())]
 	play_button.text = "Pause" if controller.playing else "Play"
 	_updating_scrubber = true
@@ -167,7 +177,7 @@ func _learn_timeline() -> void:
 			court.libero_keys[str(key)] = true
 		if event.type == "libero_change" and event.details.has("libero"):
 			court.libero_keys[str(event.details["libero"])] = true
-	_printer.print_lines(controller.timeline)
+	_printer.learn(controller.timeline)
 
 func _build() -> void:
 	add_theme_constant_override("separation", 6)
@@ -175,10 +185,18 @@ func _build() -> void:
 	header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header_label.add_theme_font_size_override("font_size", 20)
 	add_child(header_label)
+	var split := SplitContainer.new()
+	resized.connect(func() -> void: split.vertical = size.x < SIDE_BY_SIDE_WIDTH)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(split)
 	court = TimelineCourt2D.new()
 	court.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	court.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_child(court)
+	split.add_child(court)
+	match_log = MatchLogPanel.new()
+	match_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	match_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_child(match_log)
 	event_label = Label.new()
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_label.custom_minimum_size = Vector2(0, 44)
@@ -207,6 +225,13 @@ func _build() -> void:
 	controls.add_child(scrubber)
 	time_label = Label.new()
 	controls.add_child(time_label)
+	log_button = CheckButton.new()
+	log_button.text = "Log"
+	log_button.tooltip_text = "Show or hide the match log"
+	log_button.focus_mode = Control.FOCUS_NONE
+	log_button.button_pressed = true
+	log_button.toggled.connect(func(on: bool) -> void: match_log.visible = on)
+	controls.add_child(log_button)
 
 static func _button(text: String, action: Callable, tooltip: String) -> Button:
 	var button := Button.new()

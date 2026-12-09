@@ -67,6 +67,8 @@ var _stuffs_counted: Dictionary = {}
 var last_decision_events: Array[Dictionary] = []
 ## Technical timeouts taken, "set|score" -> true (F8.1).
 var _technical_timeouts_taken: Dictionary = {}
+## "a"/"b" -> the match log's lines on who might have lost their temper at this decision point.
+var _temper_rows: Dictionary = {}
 
 ## Misconduct and delays (P6, rules 16 and 21). Their rolls use their own generator,
 ## seeded from the match's, so the rallies of a seeded match are the same whether or not
@@ -393,12 +395,56 @@ func _prepare_pending_rally() -> bool:
 		awaiting_decision = rally_result.awaiting_decision.duplicate(true)
 		return false
 	awaiting_decision = {}
+	if rally_result.tracing:
+		_trace_before_rally(rally_result)
 	pending_rally_result = {
 		"rally_number": rally_number,
 		"previous_serving_team": serving_team,
 		"rally_result": rally_result
 	}
 	return true
+
+## R2c, for the match log: what went into the rally. Each team's chance to make a call and
+## why, its tempers, and its players' condition. Read after the rally, before it is scored,
+## when all of it is still as the rally found it.
+func _trace_before_rally(rally: RallyState) -> void:
+	for slot in _decision_order():
+		var data := match_data_for_slot(slot)
+		var ledger := command_queue.ledger(slot)
+		var made := PackedStringArray()
+		for event in last_decision_events:
+			if str(event.get("team", "")) == slot:
+				made.append(RallyTrace.plain(str(event.get("type", ""))) + ("" if bool(event.get("applied", true)) else " (rejected)"))
+		var opponent := other_slot(slot)
+		var rows: Array = [
+			"the opponents are on a run of %d; this coach calls a timeout at %d" % [run_length if run_slot == opponent else 0, data.team.team_strategy.timeout_after_run],
+			"timeouts left %d, substitutions left %d" % [ledger.timeouts_left() if ledger != null else 0, ledger.substitutions_left() if ledger != null else 0],
+			"calls made by %s" % ("the AI" if _coached_by_ai(slot) else "the manager"),
+		]
+		if _timeout_effect_by_slot.has(slot):
+			rows.append("the timeout changes this team's chance of the rally by %+.3f" % float(_timeout_effect_by_slot[slot]))
+		RallyTrace.note_before_rally(rally, RallyTrace.CALL, "between rallies", data.team, null,
+			", ".join(made) if not made.is_empty() else "no call", rows)
+	for slot in _temper_rows:
+		RallyTrace.note_before_rally(rally, RallyTrace.CHECK, "between rallies", match_data_for_slot(slot).team, null,
+			"does anyone lose their temper?", _temper_rows[slot])
+	for slot in ["a", "b"]:
+		var data := match_data_for_slot(slot)
+		var mood := MatchConditionTracker.team_mood(self, slot)
+		var rows: Array = []
+		for athlete in data.court_players:
+			rows.append(RallyTrace.player_row(rally, data.team, athlete, "P%d %s: %s" % [int(athlete.rotation_position),
+				RallyTrace.name_of(athlete), condition_tracker.describe(athlete)]))
+		RallyTrace.note_before_rally(rally, RallyTrace.CONDITION, "between rallies", data.team, null,
+			"score pressure %.2f, momentum x%.3f" % [float(mood["pressure"]), float(mood["momentum"])], rows)
+
+func _trace_temper(slot: String, athlete: AthleteData, who: String, roll: float, chance: float) -> void:
+	if not record_detail:
+		return
+	if not _temper_rows.has(slot):
+		_temper_rows[slot] = []
+	_temper_rows[slot].append({"text": "%s: %s" % [who, RallyTrace.against(roll, chance)], "team": slot,
+		"actor": MatchStatsRecorder.athlete_key(athlete) if athlete != null else ""})
 
 func _commit_pending_rally() -> Dictionary:
 	if pending_rally_result.is_empty():
@@ -470,6 +516,7 @@ func _commit_pending_rally() -> Dictionary:
 func _run_decision_point() -> void:
 	last_decision_events.clear()
 	_timeout_effect_by_slot.clear()
+	_temper_rows = {}
 	if _set_break_pending:
 		_run_set_break()
 		# Subs and timeouts queued during the set break apply at 0-0.
@@ -604,7 +651,9 @@ func _check_misconduct() -> void:
 				continue
 			var chance := Sanctions.outburst_chance(float(athlete.temperament), pressure, run_against,
 				_recent_stuffs(MatchStatsRecorder.athlete_key(athlete))) * sanction_scale
-			if sanction_rng.randf() < chance:
+			var temper_roll := sanction_rng.randf()
+			_trace_temper(slot, athlete, RallyTrace.name_of(athlete), temper_roll, chance)
+			if temper_roll < chance:
 				impose_sanction(slot, MatchStatsRecorder.athlete_key(athlete),
 					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "temper")
 			if match_over:
@@ -617,7 +666,11 @@ func _check_misconduct() -> void:
 			var bench_chance := Sanctions.outburst_chance(float(athlete.temperament), pressure, run_against) \
 				* Sanctions.BENCH_SHARE * sanction_scale
 			# No draw for a member who can't blow up, so calm benches leave the others' draws as they were.
-			if bench_chance > 0.0 and sanction_rng.randf() < bench_chance:
+			if bench_chance <= 0.0:
+				continue
+			var bench_roll := sanction_rng.randf()
+			_trace_temper(slot, athlete, "%s (bench)" % RallyTrace.name_of(athlete), bench_roll, bench_chance)
+			if bench_roll < bench_chance:
 				impose_sanction(slot, MatchStatsRecorder.athlete_key(athlete),
 					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "bench temper")
 			if match_over:
@@ -625,7 +678,10 @@ func _check_misconduct() -> void:
 		# The coach on the bench (E4's manager): one more temper, sanctioned like a player's
 		# but with nobody to take off (an expelled coach leaves the bench, a record only).
 		var coach_temper := float(data.team.team_strategy.coach_temperament)
-		if sanction_rng.randf() < Sanctions.outburst_chance(coach_temper, pressure, run_against) * sanction_scale:
+		var coach_chance := Sanctions.outburst_chance(coach_temper, pressure, run_against) * sanction_scale
+		var coach_roll := sanction_rng.randf()
+		_trace_temper(slot, null, "the coach", coach_roll, coach_chance)
+		if coach_roll < coach_chance:
 			impose_sanction(slot, COACH_MEMBER, Sanctions.draw_conduct(sanction_rng, coach_temper), "coach temper")
 			if match_over:
 				return
@@ -726,7 +782,11 @@ func _resolve_rally(rally_ctx: RallyState) -> RallyState:
 	var favoured := "a" if net > 0.0 else "b"
 	var chance := _estimated_win_chance(favoured)
 	var force := clampf(absf(net) / maxf(1.0 - chance, 0.05), 0.0, 1.0)
-	if rng.randf() >= force:
+	var force_roll := rng.randf()
+	if result.tracing:
+		RallyTrace.note_before_rally(result, RallyTrace.CHECK, "between rallies", match_data_for_slot(favoured).team, null,
+			"the timeout's hidden effect swings this rally? %s" % ("yes" if force_roll < force else "no"), [RallyTrace.against(force_roll, force)])
+	if force_roll >= force:
 		return result
 	var tries := 0
 	while slot_for_team(result.point_winner) != favoured and tries < MAX_TIMEOUT_RESIMULATIONS:
@@ -734,6 +794,9 @@ func _resolve_rally(rally_ctx: RallyState) -> RallyState:
 		if not result.awaiting_decision.is_empty():
 			return result
 		tries += 1
+	if tries > 0 and result.tracing:
+		RallyTrace.note_before_rally(result, RallyTrace.CHECK, "between rallies", match_data_for_slot(favoured).team, null,
+			"the timeout's hidden effect: the rally was played again %d time%s until they won it" % [tries, "" if tries == 1 else "s"])
 	return result
 
 ## The team's rate of winning rallies in its phase (side-out when receiving,

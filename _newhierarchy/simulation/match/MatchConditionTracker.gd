@@ -85,18 +85,35 @@ func _rest(athlete: AthleteData, seconds: float) -> void:
 ## players get fatigue only, so an AI weighing a substitution sees how fresh
 ## they are; court players also feel score pressure and their team's momentum.
 func apply_before_rally(sim: MatchSimulation) -> void:
-	var deciding := sim.is_fifth_set()
-	var target := 15 if deciding else 25
 	for slot in ["a", "b"]:
 		var data := sim.match_data_for_slot(slot)
-		var own := sim.points_for_slot(slot)
-		var opponent := sim.points_for_slot(MatchSimulation.other_slot(slot))
-		var pressure := PressureModel.pressure(own, opponent, target, deciding)
-		var momentum := PressureModel.momentum_factor(sim.run_length if sim.run_slot == slot else 0)
+		var mood := team_mood(sim, slot)
 		for athlete in data.court_players:
-			_apply(athlete, pressure, momentum)
+			_apply(athlete, mood["pressure"], mood["momentum"])
 		for athlete in data.bench_players:
 			_apply(athlete, 0.0, 1.0)
+
+## What a team's court players feel before a rally: {"pressure", "momentum"}.
+static func team_mood(sim: MatchSimulation, slot: String) -> Dictionary:
+	var deciding := sim.is_fifth_set()
+	var target := 15 if deciding else 25
+	return {
+		"pressure": PressureModel.pressure(sim.points_for_slot(slot), sim.points_for_slot(MatchSimulation.other_slot(slot)), target, deciding),
+		"momentum": PressureModel.momentum_factor(sim.run_length if sim.run_slot == slot else 0),
+	}
+
+## The match log's line for a player (R2c): their load and the ratings the rally plays with,
+## each with the fresh rating it came from.
+func describe(athlete: AthleteData) -> String:
+	var entry: Dictionary = _athletes.get(MatchStatsRecorder.athlete_key(athlete), {})
+	if entry.is_empty():
+		return ""
+	var ratings := PackedStringArray()
+	for field in SKILL_FIELDS:
+		ratings.append("%s %.0f/%.0f" % [field, float(athlete[field]), float(entry["base"][field])])
+	return "load %.1f, jump capacity %d%%, %d jumps; rating/fresh: %s; speed %.1f m/s, spike reach %.2f m, block reach %.2f m, game read %.2f" % [
+		float(entry["load"]), roundi(100.0 * jump_capacity(athlete)), int(entry["jumps"]), ", ".join(ratings),
+		float(athlete.speed), float(athlete.spike_height), float(athlete.block_height), float(athlete.game_read)]
 
 ## Fatigue-only ratings for everyone, for decisions made between rallies.
 func apply_fatigue_only() -> void:

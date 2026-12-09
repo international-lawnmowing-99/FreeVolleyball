@@ -72,6 +72,10 @@ var serve_read: Dictionary = {}
 ## the rally records detail.
 var record_paths: bool = false
 var serve_target_reception: float = 0.0
+## R2c: what the match log shows (RallyTrace): every choice, read, check and roll. Only
+## filled in while `tracing`, which follows the engine's `record_detail`.
+var tracing: bool = false
+var trace: Array[Dictionary] = []
 var ball_position: Vector3 = Vector3.ZERO
 var ball_velocity: Vector3 = Vector3.ZERO
 var ball_topspin: float = 0.0
@@ -110,6 +114,10 @@ var team_without_ball: TeamData
 var team_with_ball_match_data: TeamMatchData
 var team_without_ball_match_data: TeamMatchData
 var rally_over: bool = false
+
+## An Array for a function to append its trace lines to, or null when nothing is traced.
+func trace_rows() -> Variant:
+	return [] if tracing else null
 
 func court_side_for(team: TeamData) -> float:
 	var team_a_side: float = team_a_initial_side

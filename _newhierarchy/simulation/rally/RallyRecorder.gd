@@ -92,7 +92,14 @@ static func record_ball_touch(engine: RallyEngine, ctx: RallyState, outcome: Att
 	ctx.ball_position = snapshot["position"]
 	ctx.ball_velocity = snapshot["velocity"]
 	ctx.ball_topspin = snapshot["topspin"]
+	var before := {}
+	var window_start: float = ctx.movement_time
+	if ctx.tracing:
+		for athlete in ctx.tracking_by_athlete:
+			before[athlete] = ctx.tracking_by_athlete[athlete]["position"]
 	PlayerMovementPlanner.advance_phase(ctx, phase, source_team, target_team, outcome, ctx.ball_time)
+	if ctx.tracing:
+		RallyTrace.movement(ctx, phase, [source_team, target_team], before, window_start)
 	outcome.metadata["ball_snapshot"] = _serialise_ball_snapshot(snapshot)
 	ctx.event_log.add_ball_touch(outcome.metadata["ball_snapshot"])
 	if not engine.record_detail:

@@ -88,12 +88,13 @@ func resolve() -> ServeOutcome:
 		float(AIMED_CLEARANCE[aggression_name]), gravity_scale, ctx.rules.net_height)
 
 	var error_factor: float = _error_factor(type_name, aggression_name)
-	var actual: Vector3 = BallFlight.perturbed(
-		intended,
-		rng.randfn(0.0, ELEVATION_ERROR * error_factor),
-		rng.randfn(0.0, AZIMUTH_ERROR * error_factor),
-		1.0 + rng.randfn(0.0, SPEED_ERROR * error_factor)
-	)
+	var elevation_error: float = rng.randfn(0.0, ELEVATION_ERROR * error_factor)
+	var azimuth_error: float = rng.randfn(0.0, AZIMUTH_ERROR * error_factor)
+	var speed_error: float = rng.randfn(0.0, SPEED_ERROR * error_factor)
+	var actual: Vector3 = BallFlight.perturbed(intended, elevation_error, azimuth_error, 1.0 + speed_error)
+	if ctx.tracing:
+		RallyTrace.roll(ctx, "error factor %.2f: rolled %+.2f° up or down, %+.2f° across, %+.1f %% speed" % [error_factor,
+			rad_to_deg(elevation_error), rad_to_deg(azimuth_error), speed_error * 100.0], RallyTrace.error_short(elevation_error, azimuth_error, speed_error))
 	var flight: Dictionary = BallFlight.judge(origin, actual, gravity_scale, ctx.rules.net_height, RECEIVE_CONTACT_HEIGHT)
 
 	outcome.metadata["flight_origin"] = VectorData.to_dict(origin)
@@ -122,6 +123,8 @@ func resolve() -> ServeOutcome:
 		var over_chance: float = (float(flight["net_clearance"]) + NET_CORD_BAND) / NET_CORD_BAND
 		var cord_roll: float = rng.randf()
 		outcome.metadata["net_cord_roll"] = cord_roll
+		if ctx.tracing:
+			RallyTrace.roll(ctx, "clips the tape; rolls over? " + RallyTrace.against(cord_roll, over_chance))
 		if cord_roll < over_chance:
 			net_cord = _net_cord_flight(flight["end"], BallFlight.velocity_at(actual, float(flight["end_time"]), gravity_scale))
 			fault = ""

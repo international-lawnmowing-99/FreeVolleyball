@@ -35,6 +35,11 @@ var ball: Dictionary = {}
 var players: Array = []
 ## Type-specific facts (lineups, players in and out, rule numbers…).
 var details: Dictionary = {}
+## R2c, for the match log: the sim's notes on this moment (RallyTrace), in order, and for a
+## touch everything its attempt worked out. Kept in memory only, for matches recorded in
+## detail: not in to_dict(), so saves, streams and hashes stay as small as they were.
+var trace: Array = []
+var facts: Dictionary = {}
 
 func to_dict() -> Dictionary:
 	return {

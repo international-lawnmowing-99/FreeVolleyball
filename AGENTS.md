@@ -150,6 +150,8 @@ godot --headless -s res://_newhierarchy/tools/calibration/run_calibration.gd -- 
 # print a seeded match as a text timeline (R1b): every touch, point, set and decision
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --rallies=20
 godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --no-players
+# the match log (R2c): every intention, roll, rule check and movement, as beside the 2D court
+godot --headless -s res://_newhierarchy/tools/replay/print_match.gd -- --seed=7 --rallies=2 --log
 
 # how far each toucher is from the ball at contact, per touch type (M12's measure)
 godot --headless -s res://_newhierarchy/tools/replay/touch_gaps.gd -- --matches=2 --seed=7

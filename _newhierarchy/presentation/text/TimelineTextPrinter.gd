@@ -15,10 +15,7 @@ var _team_names: Dictionary = {}
 ## The whole timeline as lines of text.
 func print_lines(timeline: MatchTimeline) -> PackedStringArray:
 	var lines := PackedStringArray()
-	_team_names = timeline.team_names
-	_names.clear()
-	for event in timeline.events:
-		_learn_names(event)
+	learn(timeline)
 	lines.append("Match timeline (schema v%d): %s v %s, %d events" % [timeline.schema_version,
 		_team_names.get("a", "a"), _team_names.get("b", "b"), timeline.size()])
 	for event in timeline.events:
@@ -33,9 +30,23 @@ func print_lines(timeline: MatchTimeline) -> PackedStringArray:
 func print_text(timeline: MatchTimeline) -> String:
 	return "\n".join(print_lines(timeline))
 
+## Reads the timeline's names, which describe() needs.
+func learn(timeline: MatchTimeline) -> void:
+	_team_names = timeline.team_names
+	_names.clear()
+	for event in timeline.events:
+		_learn_names(event)
+
+## One event without its clock and score, for a log that shows those elsewhere.
+func describe_body(event: TimelineEvent) -> String:
+	return describe(event).trim_prefix(_head(event)).strip_edges()
+
+static func _head(event: TimelineEvent) -> String:
+	return "[%s] S%d %2d-%-2d " % [_clock(event.time), event.set_number, int(event.score[0]), int(event.score[1])]
+
 ## One event as a line.
 func describe(event: TimelineEvent) -> String:
-	var head := "[%s] S%d %2d-%-2d " % [_clock(event.time), event.set_number, int(event.score[0]), int(event.score[1])]
+	var head := _head(event)
 	match event.type:
 		"coin_toss":
 			return head + "COIN TOSS (%s): %s serves first, %s on the %s end" % [event.cause,
@@ -122,6 +133,10 @@ func _players(event: TimelineEvent) -> PackedStringArray:
 		if not parts.is_empty():
 			lines.append("      %s: %s" % [slot, "; ".join(parts)])
 	return lines
+
+## An athlete's name from their key, once the timeline has been read.
+func name_of(key: String) -> String:
+	return _name(key)
 
 func _learn_names(event: TimelineEvent) -> void:
 	for player in event.players:

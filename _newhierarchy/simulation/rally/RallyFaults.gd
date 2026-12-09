@@ -19,6 +19,9 @@ static func touch_fault(engine: RallyEngine, ctx: RallyState, actor: AthleteData
 	var fault: String = touch_fault_for(ctx, actor)
 	ctx.team_touches += 1
 	ctx.last_toucher = actor
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.CHECK, phase, ctx.team_with_ball, actor, "contact %d of %d: %s" % [ctx.team_touches,
+			RallyEngine.MAX_TEAM_TOUCHES, "legal" if fault.is_empty() else RallyTrace.plain(fault)])
 	if fault.is_empty():
 		return false
 	var outcome := AttemptOutcome.new()
@@ -50,6 +53,9 @@ static func check_screening(ctx: RallyState, outcome: AttemptOutcome) -> void:
 	var velocity: Vector3 = VectorData.from_variant(outcome.metadata.get("projected_velocity", {}))
 	var screen := Screening.check(ctx.ball_position, velocity, float(outcome.metadata.get("gravity_scale", 1.0)),
 		players["screeners"], players["receivers"])
+	if ctx.tracing:
+		RallyTrace.note_after(ctx, RallyTrace.CHECK, "serve", ctx.serving_team, ctx.server, "screening (12.5): %s" % [
+			"the receivers couldn't see the serve" if bool(screen["screened"]) else "none"])
 	if not bool(screen["screened"]):
 		return
 	outcome.success = false
@@ -74,6 +80,9 @@ static func positional_fault(engine: RallyEngine, ctx: RallyState) -> bool:
 		if match_data == null:
 			continue
 		var faults := RotationOverlap.team_faults(match_data, ctx.court_side_for(team), serving)
+		if ctx.tracing:
+			RallyTrace.note(ctx, RallyTrace.CHECK, "serve", team, null, "rotation order at the serve (7.5): %s" % [
+				"legal" if faults.is_empty() else "out of position"])
 		if faults.is_empty():
 			continue
 		var fault: Dictionary = faults[0]
@@ -104,6 +113,9 @@ static func attack_rule_fault(engine: RallyEngine, ctx: RallyState, attacker: At
 	var contact_distance: float = CourtGeometry.to_team_relative(contact, side).x
 	var share: float = float(ctx.chosen_set_option.get("horizontal_share", SpikeJump.BACK_HORIZONTAL_SHARE))
 	var takeoff: float = SpikeJump.takeoff_distance(attacker, contact_distance, share)
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.CHECK, "attack", ctx.team_with_ball, attacker, "back-row take-off (13.3.3): %.2f m from the net, %s" % [
+			takeoff, "legal" if takeoff >= CourtGeometry.ATTACK_LINE - BACK_ROW_TAKEOFF_TOLERANCE else "in front of the attack line"])
 	if takeoff >= CourtGeometry.ATTACK_LINE - BACK_ROW_TAKEOFF_TOLERANCE:
 		return false
 	RallyRecorder.record_rule_fault(engine, ctx, attacker, AttemptResults.FAULT_BACK_ROW_ATTACK, "13.3.3",
@@ -121,7 +133,7 @@ static func hitter_net_fault(engine: RallyEngine, ctx: RallyState, attacker: Ath
 	var distance := absf(CourtGeometry.to_team_relative(contact, ctx.court_side_for(ctx.team_with_ball)).x)
 	var chances := NetFaults.hitter_chances(attacker, distance, str(ctx.chosen_set_option.get("set_quality", "")) == "imperfect" \
 		or float(ctx.chosen_set_option.get("set_difficulty", 0.0)) > 0.6)
-	var fault := _net_fault_roll(engine, chances)
+	var fault := _net_fault_roll(engine, ctx, chances, "attack", ctx.team_with_ball, attacker)
 	if fault.is_empty():
 		return false
 	RallyRecorder.record_rule_fault(engine, ctx, attacker, fault, _net_rule(fault), ctx.team_with_ball, ctx.team_without_ball, "attack",
@@ -150,7 +162,7 @@ static func block_rule_fault(engine: RallyEngine, ctx: RallyState, blocker: Athl
 			var start: Vector3 = blocker_plan.get("start_position", contact)
 			moved = absf(start.z - contact.z)
 	var chances := NetFaults.blocker_chances(moved)
-	var fault := _net_fault_roll(engine, chances)
+	var fault := _net_fault_roll(engine, ctx, chances, "block", ctx.team_without_ball, blocker)
 	if fault.is_empty():
 		return false
 	RallyRecorder.record_rule_fault(engine, ctx, blocker, fault, _net_rule(fault), ctx.team_without_ball, ctx.team_with_ball, "block",
@@ -171,7 +183,13 @@ static func reaches_beyond_net(engine: RallyEngine, ctx: RallyState, attacker: A
 	var distance: float = _closest_set_approach(ctx, contact)
 	var blocking: TeamStrategy = ctx.strategy_for(ctx.team_without_ball)
 	var chance: float = NetFaults.early_block_chance(distance, blocking.block_commit_tendency if blocking != null else 1.0) * engine.net_fault_scale
-	if chance <= 0.0 or engine.rng.randf() >= chance:
+	if chance <= 0.0:
+		return false
+	var early_roll: float = engine.rng.randf()
+	if ctx.tracing:
+		RallyTrace.note(ctx, RallyTrace.CHECK, "block", ctx.team_without_ball, ctx.chosen_blocker, "reaches over the net too early (14.6.1)? %s" % [
+			"yes" if early_roll < chance else "no"], [RallyTrace.against(early_roll, chance), "the set came within %.2f m of the net" % distance])
+	if early_roll >= chance:
 		return false
 	var blocker: AthleteData = ctx.chosen_blocker
 	if blocker == null:
@@ -208,9 +226,14 @@ static func crossed_outside_antennae(ctx: RallyState, flight: Dictionary) -> boo
 	return not crossing.is_empty() and not BallFlight.inside_antennae(crossing["position"])
 
 ## One roll for both net faults: "" for none.
-static func _net_fault_roll(engine: RallyEngine, chances: Dictionary) -> String:
+static func _net_fault_roll(engine: RallyEngine, ctx: RallyState, chances: Dictionary, phase: String, team: TeamData, athlete: AthleteData) -> String:
 	var roll := engine.rng.randf()
 	var net := float(chances["net"]) * engine.net_fault_scale
+	if ctx.tracing:
+		var centre := float(chances["centre_line"]) * engine.net_fault_scale
+		RallyTrace.note(ctx, RallyTrace.CHECK, phase, team, athlete, "net and centre line (11.4): %s" % [
+			"touches the net" if roll < net else ("crosses the centre line" if roll < net + centre else "clear")],
+			["rolled %.4f: under %.4f touches the net, under %.4f crosses the line" % [roll, net, net + centre]])
 	if roll < net:
 		return AttemptResults.FAULT_NET_TOUCH
 	if roll < net + float(chances["centre_line"]) * engine.net_fault_scale:

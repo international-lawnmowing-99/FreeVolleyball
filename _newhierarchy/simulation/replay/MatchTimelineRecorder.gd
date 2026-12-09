@@ -101,6 +101,14 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 	timeline.append(start)
 
 	var outcomes: Array = rally.event_log.events
+	# R2c: each note goes with its touch; one from before the rally with the line-up.
+	var notes := {}
+	for note in rally.trace:
+		var touch_index := int(note["touch"])
+		if not notes.has(touch_index):
+			notes[touch_index] = []
+		notes[touch_index].append(note)
+	start.trace = notes.get(-1, [])
 	var touches: Array = rally.event_log.ball_touches
 	var contexts: Array = rally.event_log.context_snapshots
 	var origin: Vector3 = Vector3.ZERO
@@ -141,6 +149,9 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 				if str(player["athlete"]) == str(actor_contact["athlete"]):
 					player["position"] = VectorData.from_variant(actor_contact["position"])
 		event.details = _touch_details(outcome)
+		if rally.tracing:
+			event.trace = notes.get(i, [])
+			event.facts = outcome.metadata
 		timeline.append(event)
 		origin = end
 

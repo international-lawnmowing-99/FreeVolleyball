@@ -55,7 +55,8 @@ func _init(_team_strategy: TeamStrategy = null) -> void:
 	team_strategy = _team_strategy
 
 ## Returns `{target, serve_type, aggression, strategy, target_player_name,
-## target_player_reception}`. `target` is in the receiving team's team-relative space
+## target_player_reception, draws}`. `draws` is how each choice was drawn (weights, total, roll
+## and choice), for the match log. `target` is in the receiving team's team-relative space
 ## (distance from the net into their half). The RNG is drawn in a fixed order: target
 ## strategy, target details, serve type, aggression.
 func choose_serve_plan(server: AthleteData, _team_match_data: TeamMatchData = null, opponent_match_data: TeamMatchData = null, rng: RandomNumberGenerator = null) -> Dictionary:
@@ -74,10 +75,11 @@ func choose_serve_plan(server: AthleteData, _team_match_data: TeamMatchData = nu
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
 
-	var target_strategy: String = weighted_choice(serve_target_weights(), rng)
+	var draws := {"target": {}, "serve_type": {}, "aggression": {}}
+	var target_strategy: String = weighted_choice(serve_target_weights(), rng, draws["target"])
 	var target_data: Dictionary = _resolve_serve_target(target_strategy, opponent_match_data, rng)
-	var serve_type: String = weighted_choice(serve_type_weights_for_server(server), rng)
-	var aggression: String = weighted_choice(serve_aggression_weights_for_server(server, serve_type), rng)
+	var serve_type: String = weighted_choice(serve_type_weights_for_server(server), rng, draws["serve_type"])
+	var aggression: String = weighted_choice(serve_aggression_weights_for_server(server, serve_type), rng, draws["aggression"])
 
 	return {
 		"target": clamp_serve_target(target_data.get("target", DEFAULT_TARGET)),
@@ -85,7 +87,8 @@ func choose_serve_plan(server: AthleteData, _team_match_data: TeamMatchData = nu
 		"aggression": aggression,
 		"strategy": target_strategy,
 		"target_player_name": str(target_data.get("target_player_name", "")),
-		"target_player_reception": float(target_data.get("target_player_reception", 0.0))
+		"target_player_reception": float(target_data.get("target_player_reception", 0.0)),
+		"draws": draws
 	}
 
 ## Where a player on the serving team waits while the serve is in the air.
@@ -191,10 +194,13 @@ static func clamp_serve_target(target: Vector3) -> Vector3:
 
 ## Picks a key with probability proportional to its (non-negative) weight, drawing one
 ## number from `rng`. If every weight is zero it draws nothing and returns the first key.
-static func weighted_choice(weights: Dictionary, rng: RandomNumberGenerator) -> String:
+## `draw` is filled in with the weights, their total, the roll and the choice.
+static func weighted_choice(weights: Dictionary, rng: RandomNumberGenerator, draw: Dictionary = {}) -> String:
 	var total: float = 0.0
 	for value in weights.values():
 		total += max(0.0, float(value))
+	draw["weights"] = weights
+	draw["total"] = total
 
 	if total <= 0.0:
 		for key in weights.keys():
@@ -202,10 +208,12 @@ static func weighted_choice(weights: Dictionary, rng: RandomNumberGenerator) -> 
 		return ""
 
 	var roll: float = rng.randf_range(0.0, total)
+	draw["roll"] = roll
 	var cumulative: float = 0.0
 	for key in weights.keys():
 		cumulative += max(0.0, float(weights[key]))
 		if roll <= cumulative:
+			draw["choice"] = str(key)
 			return str(key)
 
 	for key in weights.keys():

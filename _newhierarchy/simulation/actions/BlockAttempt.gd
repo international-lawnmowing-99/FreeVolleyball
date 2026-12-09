@@ -60,6 +60,8 @@ func resolve() -> BlockOutcome:
 		best_squareness = maxf(best_squareness, float(blocker_plan.get("squareness", 0.0)))
 	var block_alignment: float = lerpf(0.72, 1.2, best_squareness) if not available_blocker_plans.is_empty() else 1.0
 
+	if ctx.tracing:
+		_trace_reach(available_blocker_plans)
 	outcome.actor = actor
 	outcome.metadata["action"] = "block"
 	outcome.metadata["block_alignment"] = block_alignment
@@ -114,6 +116,10 @@ func resolve() -> BlockOutcome:
 	outcome.metadata["lane_delta"] = lane_delta
 	outcome.metadata["primary_blocker_name"] = "%s %s" % [actor.first_name, actor.last_name]
 
+	if ctx.tracing:
+		RallyTrace.roll(ctx, "block rolled %.1f (up to %.1f) against the attack's %.1f (up to %.1f)" % [block_roll,
+			max(actor.block * block_alignment * support_factor * BLOCK_ROLL_SCALE, 1.0), attack_roll, max(attack_skill, 1.0)],
+			"rolled %.0f against the attack's %.0f" % [block_roll, attack_roll])
 	var net_touch_band: float = NET_TOUCH_BAND * (1.5 - squareness)
 	outcome.metadata["net_touch_band"] = net_touch_band
 	var attack_type: String = str(ctx.attack_flight.get("attack_type", ""))
@@ -138,7 +144,10 @@ func resolve() -> BlockOutcome:
 		outcome.success = false
 		outcome.terminal = false
 		var tooled: bool = str(ctx.attack_flight.get("attack_type", "")) == AttackAttempt.TYPE_TOOL
-		var snick: bool = rng.randf() < (TOOL_SNICK_CHANCE if tooled else SNICK_CHANCE)
+		var snick_roll: float = rng.randf()
+		var snick: bool = snick_roll < (TOOL_SNICK_CHANCE if tooled else SNICK_CHANCE)
+		if ctx.tracing:
+			RallyTrace.roll(ctx, "brushes the fingers on the way past? " + RallyTrace.against(snick_roll, TOOL_SNICK_CHANCE if tooled else SNICK_CHANCE))
 		outcome.metadata["result"] = AttemptResults.BLOCK_SNICK if snick else AttemptResults.BLOCK_NO_TOUCH
 	elif block_roll > attack_roll * (1.0 + KILL_BLOCK_GRADIENT):
 		# Straight back down into the attackers' court. The point is scored when it lands
@@ -159,6 +168,16 @@ func resolve() -> BlockOutcome:
 
 	_write_flight(outcome)
 	return outcome
+
+## The match log's view of who got their hands to the ball's line.
+func _trace_reach(plans: Array[Dictionary]) -> void:
+	var rows: Array = []
+	for plan in plans:
+		rows.append(RallyTrace.player_row(ctx, ctx.team_without_ball, plan.get("athlete"), "%s: ball %.2f m along the net, reach %.2f m, squareness %.2f, hands at %.2f m" % [
+			str(plan.get("athlete_name", "")), float(plan.get("lane_delta", 0.0)), float(plan.get("lateral_reach", 0.0)),
+			float(plan.get("squareness", 0.0)), float(plan["athlete"].block_height)]))
+	RallyTrace.note(ctx, RallyTrace.READ, "block", ctx.team_without_ball, actor, "%d blocker%s can reach the ball's line" % [
+		plans.size(), "" if plans.size() == 1 else "s"], rows)
 
 ## The ball's flight from the block plane, by result. A ball the block didn't touch
 ## carries on along the attack's flight to the dig; one it did leaves the hands with a
