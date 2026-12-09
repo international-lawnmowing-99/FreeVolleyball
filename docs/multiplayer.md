@@ -110,7 +110,7 @@ Seams are folded into the chunks they name and need no chunk of their own. N0–
 
 - **N16. Spectators (later).** Delayed, read-only match viewing.
 
-Suggested order: the server-side logic of N0–N4, N7, N8 and N14 landed early (2026-12-03). Next, after Phase 7 and P1–P2: the rest of N4 (client playback and result screen, with R6) → N5 → N6 → N7.1 → N8.1, which completes head-to-head for strangers; then N9 → N10 → N11 → N12; N1.1, N2.1, N13, N14.1 and N15 alongside wherever they're needed; N16 last.
+Suggested order: the server-side logic of N0–N4, N7, N8 and N14 landed early (2026-12-03). Next, after Phase 7 and P1–P2: the rest of N4 (client playback and result screen, with R6) → N5 → N6 → N7.1 → N8.1, which completes head-to-head for strangers; then N9 → N10 → N11 → N12; N1.2, N2.1, N13, N14.1 and N15 alongside wherever they're needed; N16 last.
 
 ## 8. Still open
 

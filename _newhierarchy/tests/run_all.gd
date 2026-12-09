@@ -260,7 +260,7 @@ func _jobs_for(path: String, quick: bool) -> Array[String]:
 ## The names in a file's SLOW_TESTS constant, read from its source.
 func _slow_tests(source: String) -> Array[String]:
 	var names: Array[String] = []
-	var list := RegEx.create_from_string("(?m)^const SLOW_TESTS\\s*:=\\s*\\[([^\\]]*)\\]").search(source)
+	var list := RegEx.create_from_string("(?m)^const SLOW_TESTS\\s*(?::[^=\\n]*)?=\\s*\\[([^\\]]*)\\]").search(source)
 	if list != null:
 		for found in RegEx.create_from_string("\"(\\w+)\"").search_all(list.get_string(1)):
 			names.append(found.get_string(1))

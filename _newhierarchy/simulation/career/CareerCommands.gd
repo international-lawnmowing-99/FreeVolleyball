@@ -289,14 +289,19 @@ static func _sell(loop: CareerLoop, bid: Dictionary, club: ClubData, athlete: At
 	if Economy._bid_problem(loop.world, buyer, athlete, float(bid["wage"]), loop.season_year) != "":
 		loop.pending_bids.erase(bid)
 		return "the bid fell through: %s can't sign them now" % buyer.name
+	# Checked before anyone is released for the new player.
+	var fee := float(bid["fee"])
+	if fee < Economy.asking_price(club, athlete, loop.season_year) or fee + Economy.room_cost(loop.world, buyer, loop.season_year) > buyer.balance:
+		loop.pending_bids.erase(bid)
+		return "the bid fell through: %s can't pay for them now" % buyer.name
 	Economy.make_room(loop.world, buyer, loop.season_year)
-	var problem := Economy.buy(loop.world, buyer, athlete, float(bid["fee"]), float(bid["wage"]), 2, loop.season_year)
+	var problem := Economy.buy(loop.world, buyer, athlete, fee, float(bid["wage"]), 2, loop.season_year)
 	if problem != "":
 		loop.pending_bids.erase(bid)
 		return "the bid fell through: %s" % problem
 	loop.pending_bids = loop.pending_bids.filter(func(b: Dictionary) -> bool: return b["athlete"] != bid["athlete"])
 	loop._news("squad", "%s sold %s %s to %s for %s." % [club.name, athlete.first_name, athlete.last_name, buyer.name,
-		Economy.money(float(bid["fee"]))], {"club": club.id, "athlete": athlete.athlete_id})
+		Economy.money(fee)], {"club": club.id, "athlete": athlete.athlete_id})
 	return ""
 
 ## E2 (decision 61): accepting an AI club's request to borrow one of the manager's players.

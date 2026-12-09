@@ -61,6 +61,10 @@ static func value(athlete: AthleteData, year: int) -> float:
 	var seasons_left := athlete.contract_until - year + 1
 	return snappedf(maxf(athlete.wage, wage_demand(athlete, year)) * seasons_left * FEE_PER_WAGE_YEAR, 1000.0)
 
+## What `seller` wants for `athlete`: double for one of its best six.
+static func asking_price(seller: ClubData, athlete: AthleteData, year: int) -> float:
+	return value(athlete, year) * (2.0 if is_core(seller, athlete) else 1.0)
+
 static func wage_bill(club: ClubData) -> float:
 	var total := 0.0
 	for athlete in club.team.match_players:
@@ -140,7 +144,7 @@ static func buy(world: SimulationWorldState, club: ClubData, athlete: AthleteDat
 	var loan := Loans.loan_of(world, athlete.athlete_id)
 	if not loan.is_empty():
 		return "%s is on loan: ask the parent club once the loan ends" % athlete.last_name
-	var asking := value(athlete, year) * (2.0 if is_core(seller, athlete) else 1.0)
+	var asking := asking_price(seller, athlete, year)
 	if fee < asking:
 		return "%s want %s for %s" % [seller.name, money(asking), athlete.last_name]
 	if fee > club.balance:
@@ -563,6 +567,14 @@ static func _bid_problem(world: SimulationWorldState, buyer: ClubData, athlete: 
 	buyer.team.match_players.append(worst)
 	return problem
 
+## What make_room() would cost `club`: 0 for a squad with room.
+static func room_cost(world: SimulationWorldState, club: ClubData, year: int) -> float:
+	var squad_size := world.generation_settings.squad_size if world.generation_settings != null else 14
+	if Loans.squad_places(world, club) < squad_size:
+		return 0.0
+	var worst := _weakest(club, world)
+	return worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
+
 ## A full squad releases its weakest player to free agency (paying RELEASE_SHARE of the
 ## wages left, as AI transfers do), so it can sign another. Nothing for a squad with room.
 static func make_room(world: SimulationWorldState, club: ClubData, year: int) -> void:
@@ -570,7 +582,7 @@ static func make_room(world: SimulationWorldState, club: ClubData, year: int) ->
 	if Loans.squad_places(world, club) < squad_size:
 		return
 	var worst := _weakest(club, world)
-	club.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
+	club.balance -= room_cost(world, club, year)
 	club.team.match_players.erase(worst)
 	worst.wage = 0.0
 	worst.contract_until = 0

@@ -287,7 +287,7 @@ numbers stay as they are until then)
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| N1.2 | A smaller server build: it carries the game's models and textures (about 580 MB). | todo | — |
+| N1.2 | A smaller server build: it carries the game's models and textures. | todo | — |
 | N2.1 | TLS in practice: `listen()` takes `TLSOptions` but nothing sets up a certificate or tests `wss://` (or document the reverse-proxy route). Session expiry and docs/protocol.md are done. | partial | — |
 | N4 | Head-to-head match: the client side (spec below). | partial | R6 |
 | N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby. | todo | N4 |

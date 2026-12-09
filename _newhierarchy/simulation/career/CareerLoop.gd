@@ -170,14 +170,28 @@ static func load_from(path: String) -> CareerLoop:
 	return from_dict(WorldSave.restore(save), save.world["career"])
 
 func _listen() -> void:
-	# One forwarder for every season's matches: each year's LiveSeason is new.
-	calendar.on(LiveSeason.EVENT_KIND, func(event: Dictionary, _calendar_arg: Calendar) -> void: season.play_event(event))
+	# Methods, not lambdas: a lambda that uses self holds a reference to the loop, which holds the
+	# calendar, so neither would ever be freed.
+	calendar.on(LiveSeason.EVENT_KIND, _on_season_match)
 	calendar.on("season_end", _on_season_end)
 	calendar.on("international_competition", _on_international)
 	calendar.on("club_competition", _on_club_competition)
-	calendar.on("contract_reminder", func(event: Dictionary, _calendar_arg: Calendar) -> void: CareerTransfers.on_contract_reminder(self, event))
-	calendar.on("transfer_window", func(event: Dictionary, _calendar_arg: Calendar) -> void: CareerTransfers.on_transfer_window(self, event))
-	calendar.on("ai_winter_window", func(event: Dictionary, _calendar_arg: Calendar) -> void: CareerTransfers.on_ai_winter_window(self, event))
+	calendar.on("contract_reminder", _on_contract_reminder)
+	calendar.on("transfer_window", _on_transfer_window)
+	calendar.on("ai_winter_window", _on_ai_winter_window)
+
+## One forwarder for every season's matches: each year's LiveSeason is new.
+func _on_season_match(event: Dictionary, _calendar_arg: Calendar) -> void:
+	season.play_event(event)
+
+func _on_contract_reminder(event: Dictionary, _calendar_arg: Calendar) -> void:
+	CareerTransfers.on_contract_reminder(self, event)
+
+func _on_transfer_window(event: Dictionary, _calendar_arg: Calendar) -> void:
+	CareerTransfers.on_transfer_window(self, event)
+
+func _on_ai_winter_window(event: Dictionary, _calendar_arg: Calendar) -> void:
+	CareerTransfers.on_ai_winter_window(self, event)
 
 ## Every command the career accepted, with the day it was given (seam 4: its logical
 ## position), so a career can be audited or replayed.

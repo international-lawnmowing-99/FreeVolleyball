@@ -159,7 +159,8 @@ was done, why, and how it measured at the time.
 | ID | Chunk | Status | Landed | Summary |
 | - | - | - | - | - |
 | N0 | Command journal replay test (can be done any time) | done | 2026-12-02 | A match rebuilds from seed and command journal to the same hash. |
-| N1 | Dedicated server shell | done | 2026-12-03 | Rooms, loopback clients, a server-owned `MatchSimulation`; runs from the project or as an exported server. Open: N1.2. |
+| N1 | Dedicated server shell | done | 2026-12-03 | Rooms, loopback clients, a server-owned `MatchSimulation`; runs from the project or as an exported server (N1.1). |
+| N1.1 | Server export | done | 2026-12-08 | `ServerMain.tscn` is the main scene of a dedicated-server export, which takes the same arguments as `server_main.gd`. Open: N1.2. |
 | N2 | Protocol & transport | done | 2026-12-03 | WebSocket server on localhost: sessions, reconnect and resume, size and rate limits. Open: N2.1. |
 | N2.1 | Server hardening | partial | 2026-12-05 | Sessions expire after 24 h disconnected; docs/protocol.md documents every message. Open: N2.1 (TLS in practice). |
 | N3 | Accounts | done | 2026-12-03 | Accounts with PBKDF2 passwords, expiring tokens, mute and block lists. |
@@ -1219,13 +1220,20 @@ An expelled or disqualified player leaves through M7d's chain, which can leave t
 ### N1 · Dedicated server shell
 *done · 2026-12-03*
 
-**Summary.** Rooms, loopback clients, a server-owned `MatchSimulation`; runs from the project or as an exported server. Open: N1.2.
+**Summary.** Rooms, loopback clients, a server-owned `MatchSimulation`; runs from the project or as an exported server (N1.1).
 
-**Landed.** Done except the export preset, 2026-12-03. `_newhierarchy/server/`: `ServerMessages` (protocol v1: plain dictionaries through `var_to_bytes`/`bytes_to_var` with objects never allowed, a 256 KB cap, version checks), `RoomManager` (hello with protocol and timeline versions first, then create a room, join a seat, commands, decision answers, advance; it never blocks and returns the replies to send), `MatchRoom` (the server-owned MatchSimulation; a seated client's in-rally decisions come through a `ScriptedDecisionProvider`, so the match stops at them until the client answers; commands only for your own team; the timeline streamed to both seats as it grows) and `LoopbackClient` (an in-process client holding only the timeline it was sent; it answers decisions with the AI's choice unless given its own). `server_main.gd` is the entry script: without `--listen` it plays a loopback match and prints it (seed 7: 1,522 events streamed to each client, about 1,300 messages, 4.5 s). A test plays a full match between two loopback clients: both hold the server's exact timeline, and with AI answers it is the same match as the AI playing alone. **Needs you:** the headless server export preset; `export_presets.cfg` is still Godot 3's, with paths on your machine. *Since:* the user removed that Godot 3 file on 2026-12-05; the preset is N1.1. Tests: `tests/server/loopback_match_test.gd`.
-
-**Landed.** The server export (N1.1), 2026-12-08. An exported build ignores `-s`, so the server's work moved from `server_main.gd` to `ServerNode.gd`, and `project.godot` gives the `dedicated_server` feature its own main scene, `ServerMain.tscn`. `export_presets.cfg` is the user's and gitignored: it now has a "Linux Server" preset (the Linux one with `dedicated_server=true`) beside the user's Windows and Linux ones, and all three include `Data/*.txt`, without which an export has no name lists. Checked with a release export: it plays the seed 7 loopback match as the project does (1–3, 1,792 events). The build is about 580 MB of mostly models and textures (open: N1.2).
+**Landed.** Done except the export preset, 2026-12-03. `_newhierarchy/server/`: `ServerMessages` (protocol v1: plain dictionaries through `var_to_bytes`/`bytes_to_var` with objects never allowed, a 256 KB cap, version checks), `RoomManager` (hello with protocol and timeline versions first, then create a room, join a seat, commands, decision answers, advance; it never blocks and returns the replies to send), `MatchRoom` (the server-owned MatchSimulation; a seated client's in-rally decisions come through a `ScriptedDecisionProvider`, so the match stops at them until the client answers; commands only for your own team; the timeline streamed to both seats as it grows) and `LoopbackClient` (an in-process client holding only the timeline it was sent; it answers decisions with the AI's choice unless given its own). `server_main.gd` is the entry script: without `--listen` it plays a loopback match and prints it (seed 7: 1,522 events streamed to each client, about 1,300 messages, 4.5 s). A test plays a full match between two loopback clients: both hold the server's exact timeline, and with AI answers it is the same match as the AI playing alone. **Needs you:** the headless server export preset; `export_presets.cfg` is still Godot 3's, with paths on your machine. *Since:* the user removed that Godot 3 file on 2026-12-05; the preset landed as N1.1 (2026-12-08). Tests: `tests/server/loopback_match_test.gd`.
 
 **Plan as written.** A headless server export preset and entry script, a room manager, and an in-process loopback "client" that plays a head-to-head match through the message layer with no network. *Done:* a headless test plays a full match between two loopback clients.
+
+### N1.1 · Server export
+*done · 2026-12-08*
+
+**Summary.** `ServerMain.tscn` is the main scene of a dedicated-server export, which takes the same arguments as `server_main.gd`. Open: N1.2.
+
+**Landed.** An exported build ignores `-s`, so the server's work moved from `server_main.gd` to `ServerNode.gd`, and `project.godot` gives the `dedicated_server` feature its own main scene, `ServerMain.tscn`. `export_presets.cfg` is the user's and gitignored: it now has a "Linux Server" preset (the Linux one with `dedicated_server=true`) beside the user's Windows and Linux ones, and all three include `Data/*.txt`, without which an export has no name lists. Checked with a release export: it plays the seed 7 loopback match as the project does (1–3, 1,792 events). The build is about 580 MB of mostly models and textures (open: N1.2).
+
+**Plan as written.** The headless server export preset, which needed the user's export setup.
 
 ### N2 · Protocol & transport
 *done · 2026-12-03*

@@ -366,6 +366,9 @@ func take_job(offer: String) -> String:
 	return problem
 
 func _next_match_text() -> String:
+	# A waiting match has left the calendar and holds up the next round: the match day line has it.
+	if loop.has_match_day():
+		return ""
 	var day := loop.calendar.today
 	var last := day + 400
 	while day < last:
@@ -379,11 +382,11 @@ func _next_match_text() -> String:
 					"home" if data["home"] == club_id else "away", data["competition"]]
 		day += 1
 	# Only each competition's next round is on the calendar, so a club resting in a league with an
-	# odd number of clubs has no match there yet.
+	# odd number of clubs has no match there yet. Nobody rests in the play-offs (later stages).
 	var club := _club_data()
 	var league := Economy.league_of(loop.world, club) if club != null else null
 	for event in loop.calendar.pending_of(LiveSeason.EVENT_KIND):
-		if league != null and str(event["data"]["competition"]) == league.id:
+		if league != null and str(event["data"]["competition"]) == league.id and int(event["data"].get("stage", 0)) == 0:
 			return "Next: your club rests in the next league round"
 	return "No match scheduled"
 

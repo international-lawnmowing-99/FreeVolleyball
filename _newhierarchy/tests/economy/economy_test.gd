@@ -169,6 +169,25 @@ func test_ai_clubs_bid_for_the_human_clubs_players() -> void:
 		check(float(bid["fee"]) <= buyer.balance, "and one the buyer can pay")
 	check(_club.team.match_players.has(_loop.find_athlete(str(bids[0]["athlete"]))), "asking changes nothing")
 
+func test_a_bid_the_buyer_cannot_pay_costs_it_nobody() -> void:
+	var athlete: AthleteData = _club.team.match_players[0]
+	var buyer: ClubData = _world.clubs.filter(func(c: ClubData) -> bool: return c != _club)[0]
+	var before := [buyer.balance, buyer.budget, buyer.reputation]
+	buyer.budget = 100000000.0
+	buyer.reputation = 1.0
+	buyer.balance = 0.0
+	var squad: Array = buyer.team.match_players.duplicate()
+	var bid := {"id": "bid-broke", "club": _club.id, "buyer": buyer.id, "athlete": athlete.athlete_id,
+		"fee": Economy.asking_price(_club, athlete, _loop.season_year), "wage": Economy.wage_demand(athlete, _loop.season_year)}
+	_loop.pending_bids.append(bid)
+	check(CareerCommands._sell(_loop, bid, _club, athlete).contains("can't pay"), "the bid falls through")
+	check(squad.all(func(a: AthleteData) -> bool: return buyer.team.match_players.has(a)), "nobody was released for it")
+	check_eq(buyer.balance, 0.0, "or paid off")
+	check(not _loop.pending_bids.has(bid), "and it is gone")
+	buyer.balance = before[0]
+	buyer.budget = before[1]
+	buyer.reputation = before[2]
+
 func test_a_bid_is_accepted_or_rejected() -> void:
 	var closes := GameDate.from_ymd(2026, 9, 30)
 	for _try in range(40):
