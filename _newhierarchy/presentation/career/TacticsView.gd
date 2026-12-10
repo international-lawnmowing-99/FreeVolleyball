@@ -10,6 +10,10 @@ extends VBoxContainer
 ## (Scenes/ManagementScene/Roles) on a copy of the playbook; each save there comes back as
 ## plain data and goes to the career as a `save_system` command, and Delete sends
 ## `delete_system`. The system for a single match is part of the match plan (Squad tab).
+##
+## G4.3: "Against" keeps a system for one opponent as a standing order on the manager, sent
+## as an `opponent_system` command; the club plays it whenever that opponent's match day
+## comes, unless the match plan picks another.
 
 const EDITOR_SCENE := "res://Scenes/ManagementScene/Roles/SystemEditor.tscn"
 
@@ -30,6 +34,9 @@ var _libero: OptionButton
 var _double_sub: CheckBox
 var _status: Label
 var _delete_system: Button
+var _opponent: OptionButton
+var _opponent_system: OptionButton
+var _orders: Label
 ## The system editor, made the first time it opens.
 var editor: Control
 
@@ -86,6 +93,27 @@ func _init() -> void:
 	add_child(apply)
 	_status = _text("")
 	add_child(_status)
+	add_child(HSeparator.new())
+	var against := HBoxContainer.new()
+	against.add_theme_constant_override("separation", 8)
+	against.add_child(_text("Against"))
+	_opponent = OptionButton.new()
+	_opponent.custom_minimum_size = Vector2(260, 0)
+	_opponent.item_selected.connect(func(_i: int) -> void: _show_opponent_system())
+	against.add_child(_opponent)
+	against.add_child(_text("play"))
+	_opponent_system = OptionButton.new()
+	_opponent_system.custom_minimum_size = Vector2(200, 0)
+	against.add_child(_opponent_system)
+	var keep := Button.new()
+	keep.text = "Keep"
+	keep.tooltip_text = "Play this system whenever you meet them (unless a match plan picks another)"
+	keep.pressed.connect(keep_opponent_system)
+	against.add_child(keep)
+	add_child(against)
+	_orders = _text("")
+	_orders.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_orders)
 
 func show_career(career: CareerLoop, human_club: String) -> void:
 	loop = career
@@ -99,6 +127,7 @@ func show_career(career: CareerLoop, human_club: String) -> void:
 	_show_systems(manager, manager.preferred_system)
 	_select(_libero, manager.libero_style)
 	_double_sub.button_pressed = manager.setter_opposite_double_sub
+	_show_opponents(manager)
 
 ## The command the screen would send now.
 func command() -> Dictionary:
@@ -172,8 +201,79 @@ func save_system(data: Dictionary) -> String:
 			editor.set_playbook(playbook(), saved_id)
 		editor.show_saved(problem)
 	_show_systems(manager, selected_system_id())
+	_show_opponents(manager)
 	_status.text = "Saved to your playbook. Choose it here and Apply to play it." if problem == "" else problem
 	return problem
+
+## G4.3: the clubs to keep a system for: the next match day's opponent, the club's league,
+## then any other club with an order already.
+func opponents() -> Array[String]:
+	var ids: Array[String] = []
+	var data := loop.match_day()
+	if not data.is_empty() and (data["home"] == club_id or data["away"] == club_id):
+		ids.append(str(data["away"] if data["home"] == club_id else data["home"]))
+	for league in loop.world.leagues_by_nation.get(loop._nation_of(club_id), []):
+		if league.clubs.any(func(club: ClubData) -> bool: return club.id == club_id):
+			for club in league.clubs:
+				if club.id != club_id and not ids.has(club.id):
+					ids.append(club.id)
+	var manager := loop._manager_for(club_id)
+	for opponent in manager.standing_orders.get(ManagerData.OPPONENT_SYSTEMS, {}):
+		if not ids.has(str(opponent)):
+			ids.append(str(opponent))
+	return ids
+
+func _show_opponents(manager: ManagerData) -> void:
+	var before := selected_opponent()
+	_opponent.clear()
+	for opponent in opponents():
+		_opponent.add_item(loop._name(opponent))
+		_opponent.set_item_metadata(_opponent.item_count - 1, opponent)
+		if opponent == before:
+			_opponent.select(_opponent.item_count - 1)
+	_opponent_system.clear()
+	_opponent_system.add_item("Usual system")
+	_opponent_system.set_item_metadata(0, "")
+	for choice in manager.system_choices():
+		_opponent_system.add_item(str(choice[1]))
+		_opponent_system.set_item_metadata(_opponent_system.item_count - 1, choice[0])
+	_show_opponent_system()
+	var lines: Array[String] = []
+	var orders: Dictionary = manager.standing_orders.get(ManagerData.OPPONENT_SYSTEMS, {})
+	for opponent in orders:
+		var system_name := str(orders[opponent])
+		for choice in manager.system_choices():
+			if choice[0] == system_name:
+				system_name = str(choice[1])
+		lines.append("%s: %s" % [loop._name(str(opponent)), system_name])
+	_orders.text = "Kept for opponents: " + ("none" if lines.is_empty() else "; ".join(lines))
+
+## The opponent chosen, by club id ("" when there is none).
+func selected_opponent() -> String:
+	return str(_opponent.get_item_metadata(_opponent.selected)) if _opponent.selected >= 0 else ""
+
+func _show_opponent_system() -> void:
+	var manager := loop._manager_for(club_id) if loop != null else null
+	if manager == null:
+		return
+	var kept := manager.system_against(selected_opponent())
+	for i in range(_opponent_system.item_count):
+		if str(_opponent_system.get_item_metadata(i)) == kept:
+			_opponent_system.select(i)
+
+## The standing order the screen would send now.
+func opponent_command() -> Dictionary:
+	var system_id := str(_opponent_system.get_item_metadata(_opponent_system.selected)) if _opponent_system.selected >= 0 else ""
+	return CareerCommands.opponent_system(club_id, selected_opponent(), system_id)
+
+func keep_opponent_system() -> void:
+	var manager := loop._manager_for(club_id) if loop != null else null
+	if manager == null:
+		return
+	var problem := loop.submit(opponent_command())
+	_show_opponents(manager)
+	if problem != "":
+		_orders.text = "%s\n%s" % [problem, _orders.text]
 
 func delete_selected_system() -> void:
 	var manager := loop._manager_for(club_id) if loop != null else null
@@ -181,6 +281,7 @@ func delete_selected_system() -> void:
 		return
 	var problem := loop.submit({"type": "delete_system", "club": club_id, "system_id": selected_system_id()})
 	_show_systems(manager, manager.preferred_system)
+	_show_opponents(manager)
 	_status.text = "Deleted." if problem == "" else problem
 
 static func _options(items: Array) -> OptionButton:

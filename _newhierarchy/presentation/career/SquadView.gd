@@ -245,16 +245,24 @@ func release_selected() -> void:
 	_profile.text = ("%s released." % name) if problem == "" else problem
 
 ## The usual system first, then every system the manager can play, the next match's marked.
+## G4.3: against an opponent with a standing order, "usual" is the system kept for them.
 func _show_system_choices() -> void:
 	_system_choice.clear()
 	var manager: ManagerData = loop._manager_for(club_id) if loop != null else null
 	if manager == null:
 		return
 	var usual := manager.preferred_system
+	var label := "Usual (%s)"
+	var data := loop.match_day()
+	if not data.is_empty() and (data["home"] == club_id or data["away"] == club_id):
+		var kept := manager.system_against(str(data["away"] if data["home"] == club_id else data["home"]))
+		if manager.has_system(kept):
+			usual = kept
+			label = "Kept for this opponent (%s)"
 	for choice in manager.system_choices():
 		if choice[0] == usual:
 			usual = choice[1]
-	_system_choice.add_item("Usual (%s)" % usual)
+	_system_choice.add_item(label % usual)
 	_system_choice.set_item_metadata(0, "")
 	var planned := str(loop.match_systems.get(club_id, ""))
 	for choice in manager.system_choices():

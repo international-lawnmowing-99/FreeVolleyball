@@ -41,7 +41,7 @@ international tournaments; matches are simulated first and *replayed* by the gra
 
 - **Playable:** a single-player club career. The title screen leads to a new career (men's or
   women's, a world size and seed, a nation and a club) and the career hub: inbox, squad with
-  contracts and scouting, tactics with a system editor, transfers within transfer windows,
+  contracts and scouting, tactics with a system editor and a system per opponent, transfers within transfer windows,
   competitions (tables, brackets, rankings, champions), a live match day on the 2D court with
   between-rally calls, board targets and sackings, saves and autosave.
 - **Underneath:** the detailed match engine (the full rally loop and FIVB rules, fatigue, pressure,
@@ -151,11 +151,10 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **C5.2** Qualification tournaments, the first national-team events in the club season, which
    C5.4.1's call-ups then apply to; and **C5.3.1**, the VNL played week by week.
-2. **G4.3** A system per opponent, kept as standing orders.
-3. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
+2. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
    in the movement planner.
-4. **E5** Season goals (decisions 65 and 76).
-5. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
+3. **E5** Season goals (decisions 65 and 76).
+4. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
    and Great Britain at the Olympics only.
 
 Balance and calibration wait until just before polish (decision 64).
@@ -257,7 +256,7 @@ part of A3 is designed (docs/injuries.md).
 | - | - | - | - |
 | G1 | Career start (spec below). | partial | E6 for national-team modes |
 | G4.2 | Editing tactical positions and serving formations in systems; M6c's screening warning needs a serving formation before anything can trigger it. | todo | — |
-| G4.3 | A system per opponent, kept as standing orders. | todo | — |
+| G4.4 | AI managers choose a system per opponent and keep it in the same standing order (`ManagerData.OPPONENT_SYSTEMS`); today they choose once a season by squad fit (E5). | todo | — |
 | G7 | Player editor (spec below). | todo | — |
 
 **Phase 8: Persistence, performance, polish**

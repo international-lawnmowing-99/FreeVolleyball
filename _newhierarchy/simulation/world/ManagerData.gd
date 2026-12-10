@@ -202,6 +202,30 @@ func play_system(team: TeamData, system_id: String) -> void:
 	team.active_system.initialise_default_roles()
 	strategy.configure_system(team.active_system)
 
+## G4.3: the standing order holding a system per opponent, under this key in
+## `standing_orders`: {opponent club id: system id}. Plain data on the manager (seam 7), so it
+## saves with the world and an old save without it simply has none.
+const OPPONENT_SYSTEMS := "opponent_systems"
+
+## The system this manager has chosen to play against `opponent_id` (a club id), or "" for
+## their usual one.
+func system_against(opponent_id: String) -> String:
+	var orders: Dictionary = standing_orders.get(OPPONENT_SYSTEMS, {})
+	return str(orders.get(opponent_id, ""))
+
+## Keeps `system_id` as the system against `opponent_id`; "" removes the order. The career
+## checks the ids first (CareerCommands).
+func set_system_against(opponent_id: String, system_id: String) -> void:
+	var orders: Dictionary = standing_orders.get(OPPONENT_SYSTEMS, {})
+	if system_id == "":
+		orders.erase(opponent_id)
+	else:
+		orders[opponent_id] = system_id
+	if orders.is_empty():
+		standing_orders.erase(OPPONENT_SYSTEMS)
+	else:
+		standing_orders[OPPONENT_SYSTEMS] = orders
+
 ## Starts a job on `day`; `team_key` is a club id or "national:<nation>".
 func take_job(team_key: String, role: String, day: int) -> void:
 	for job in history:

@@ -222,15 +222,40 @@ func submit(command: Dictionary) -> String:
 	return CareerCommands.submit(self, command)
 
 ## Sets a human club up the way its manager wants, with the match plan's system for the
-## next match on top (G4).
+## next match on top (G4), or else, when its match day is waiting, the system its manager
+## keeps for that opponent (G4.3's standing order).
 func _apply_manager(club_id: String) -> void:
 	var manager := _manager_for(club_id)
 	var team := _club_team(club_id)
 	if manager == null or team == null:
 		return
 	manager.apply_to(team)
+	var system_id := match_system_for(club_id)
+	if system_id != "":
+		manager.play_system(team, system_id)
+
+## The system `club_id` plays in its waiting match day other than its usual one, or "": the
+## match plan's (G4) first, as the more particular choice, then the manager's standing
+## order for that opponent (G4.3). Only a match day's opponent is certain before it is
+## played, so a standing order applies to the matches held for their day (G5).
+func match_system_for(club_id: String) -> String:
 	if match_systems.has(club_id):
-		manager.play_system(team, str(match_systems[club_id]))
+		return str(match_systems[club_id])
+	var data := match_day()
+	if data.is_empty() or not (data["home"] == club_id or data["away"] == club_id):
+		return ""
+	var manager := _manager_for(club_id)
+	if manager == null:
+		return ""
+	var system_id := manager.system_against(str(data["away"] if data["home"] == club_id else data["home"]))
+	return system_id if manager.has_system(system_id) else ""
+
+## G4.3: sets the human clubs of a match day that has just come up for its opponent.
+func _prepare_match_day() -> void:
+	var data := match_day()
+	for club_id in human_clubs:
+		if not data.is_empty() and (data["home"] == club_id or data["away"] == club_id) and match_system_for(club_id) != "":
+			_apply_manager(club_id)
 
 func _manager_for(club_id: String) -> ManagerData:
 	var id := str(world.manager_of.get(club_id, ""))
@@ -261,6 +286,7 @@ func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
 	while has_match_day():
 		play_match_day(false)
 	calendar.advance_until_stop(max_days)
+	_prepare_match_day()
 	return inbox.slice(before)
 
 ## Advances through any other stops (E2's transfer windows, news) to the next match day.
@@ -680,9 +706,15 @@ func _on_result(data: Dictionary) -> void:
 	if not (human_clubs.has(data["home"]) or human_clubs.has(data["away"])):
 		return
 	for club_id in [data["home"], data["away"]]:
-		if match_systems.has(club_id):
-			# G4: the match plan's system was for this match only.
-			match_systems.erase(club_id)
+		if not human_clubs.has(club_id):
+			continue
+		var opponent := str(data["away"] if data["home"] == club_id else data["home"])
+		var manager := _manager_for(club_id)
+		var played_other := match_systems.has(club_id) or (manager != null and manager.system_against(opponent) != "")
+		# G4: the match plan's system was for this match only; G4.3: so was the system kept
+		# for this opponent. A next match day already waiting gets its own.
+		match_systems.erase(club_id)
+		if played_other or match_system_for(club_id) != "":
 			_apply_manager(club_id)
 	var sets: Array = data["sets"]
 	var home_sets := 0

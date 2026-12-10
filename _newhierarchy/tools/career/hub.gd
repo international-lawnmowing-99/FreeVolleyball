@@ -11,6 +11,7 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --watch --screenshot=/tmp/match.png  # match day, watched
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --screenshot=/tmp/systems.png  # the system editor (G4)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --opponents --screenshot=/tmp/opponents.png  # a system kept for an opponent (G4.3)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --loan --screenshot=/tmp/loans.png  # a player loaned out (E2)
 
 var _screenshot := ""
@@ -25,6 +26,8 @@ var _watch := false
 var _live := -1
 ## --systems: open the Tactics tab's system editor (G4).
 var _systems := false
+## --opponents: keep the 6-2 for the first opponent in the Tactics tab's list and show the tab (G4.3).
+var _opponents := false
 ## --loan: loan the club's most promising spare player out, with an option to buy, and show
 ## the Transfers tab's own squad (E2 loans).
 var _loan := false
@@ -50,6 +53,8 @@ func _initialize() -> void:
 			_live = int(arg.trim_prefix("--live="))
 		elif arg == "--systems":
 			_systems = true
+		elif arg == "--opponents":
+			_opponents = true
 		elif arg.begins_with("--page="):
 			_page = int(arg.trim_prefix("--page="))
 		elif arg == "--loan":
@@ -107,6 +112,10 @@ func _initialize() -> void:
 		hub._tabs.current_tab = hub._transfers.get_index()
 		hub._transfers._scope.select(2)
 		hub._transfers.refresh()
+	elif _opponents:
+		hub._tabs.current_tab = 2
+		hub._tactics._opponent_system.select(2)
+		hub._tactics.keep_opponent_system()
 	elif _systems:
 		hub._tabs.current_tab = 2
 		hub._tactics.open_editor.call_deferred()
