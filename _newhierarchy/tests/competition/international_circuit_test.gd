@@ -290,8 +290,8 @@ func test_vnl_members_send_second_teams_to_the_pan_american_games() -> void:
 	_world.international_circuit = null
 
 ## C5.1: who may play the other multi-sport games. Memberships that aren't a confederation
-## (the Commonwealth, the Arab League, the Pacific Games) and Great Britain at the European
-## Games but the home nations at the Commonwealth Games (decision 68).
+## (the Commonwealth, the Arab League, the Pacific Games), and the home nations, never Great
+## Britain, at the European and Commonwealth Games (decision 68, W1.3).
 func test_the_other_multi_sport_games_take_their_members() -> void:
 	var catalogue := NationCatalogue.load_default()
 	for id in InternationalCircuit.MULTI_SPORT:
@@ -304,7 +304,7 @@ func test_the_other_multi_sport_games_take_their_members() -> void:
 					"%s: %s's confederation is among the games'" % [id, nation_id])
 	var expect := {
 		"commonwealth_games": {"ENG": true, "SCO": true, "GBR": false, "AUS": true, "IND": true, "CAN": true, "FRA": false},
-		"european_games": {"GBR": true, "ENG": false, "WAL": false, "ITA": true, "ISR": true, "KAZ": false},
+		"european_games": {"GBR": false, "ENG": true, "WAL": true, "ITA": true, "ISR": true, "KAZ": false},
 		"arab_games": {"TUN": true, "EGY": true, "QAT": true, "IRI": false, "ISR": false, "NGA": false},
 		"pacific_games": {"FIJ": true, "TAH": true, "AUS": false, "NZL": false, "JPN": false},
 		"african_games": {"EGY": true, "KEN": true, "QAT": false},

@@ -6,6 +6,18 @@ extends RefCounted
 
 const PATH := "res://Data/nations.json"
 const CONFEDERATIONS: Array[String] = ["CAVB", "AVC", "CEV", "NORCECA", "CSV"]
+## W1.3 (decision 68): Great Britain plays the Olympics only, for England, Scotland, Wales and
+## Northern Ireland, who play everything else as themselves. It stays in the catalogue (its
+## name, flag and data) but a new world gives it no athletes, clubs, league or national team
+## of its own, and it has no ranking; its Olympic squad is picked from the home nations'
+## players (InternationalCircuit.great_britain_team).
+const GREAT_BRITAIN := "GBR"
+const HOME_NATIONS: Array[String] = ["ENG", "SCO", "WAL", "NIR"]
+
+## Whether `nation_id` is a team that only plays the Olympics (Great Britain), not a nation
+## with its own players.
+static func is_olympics_only(nation_id: String) -> bool:
+	return nation_id == GREAT_BRITAIN
 
 var nations: Array[NationData] = []
 var _by_id: Dictionary = {}

@@ -199,6 +199,14 @@ static func squad_clubs(world: SimulationWorldState) -> Dictionary:
 			if club_of.has(athlete):
 				clubs[club_of[athlete]] = int(clubs.get(club_of[athlete], 0)) + 1
 		result[nation] = clubs
+	# W1.3: Great Britain's Olympic squad comes from the home nations' players.
+	var great_britain := InternationalCircuit.great_britain_team(world)
+	if great_britain != null:
+		var clubs := {}
+		for athlete in great_britain.match_players:
+			if club_of.has(athlete):
+				clubs[club_of[athlete]] = int(clubs.get(club_of[athlete], 0)) + 1
+		result[InternationalCircuit.GREAT_BRITAIN] = clubs
 	return result
 
 ## Every domestic match of SeasonRunner `outcomes` for the season starting in `year`, dated

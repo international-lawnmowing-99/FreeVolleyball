@@ -153,7 +153,6 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
    C5.4.1's call-ups then apply to; and **C5.3.1**, the VNL played week by week.
 2. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
    planner's per-phase target lookups.
-3. **W1.3**, unblocked on 2026-12-08: Great Britain at the Olympics only.
 
 Balance and calibration wait until just before polish (decision 64).
 
@@ -214,7 +213,6 @@ part of A3 is designed (docs/injuries.md).
 | ID | What | Status | Needs |
 | - | - | - | - |
 | W1.2 | Regional name lists: `name_region` is the continent and names are one global list. | todo | name data |
-| W1.3 | Great Britain at the Olympics only (spec below). | todo | — |
 | W3.1 | Club names and cities (no data yet); promotion places beyond the default of 2. | todo | data |
 | W4b.1 | The backers: shelved (decision 69). | idea | — |
 | W4b.2 | The elephant stadium upgrade easter egg. | todo | E3's stadiums |
@@ -331,16 +329,6 @@ before starting.
 - **Scope:** once R5 and R6 match the old features, archive the `Scripts/State/*` state machines and
   the `TeamNode`/`MatchManager` logic (decision 23).
 - **Done when:** to agree.
-
-#### W1.3 · Great Britain at the Olympics only
-`todo` · decision 68
-- **Scope:** Great Britain plays the Olympics and the home nations everything else. A home nation that
-  qualifies qualifies Great Britain, which takes one place however many of them do; the squad is
-  picked from all four nations' players. Great Britain has no clubs, league or players of its own
-  (now it has, counting the UK's people twice) and no ranking. Saves made before this must still load.
-- **Done when:** in a seeded Olympic year no home nation plays the Olympics, Great Britain plays there
-  only if one of them qualified, and no other competition has Great Britain in it.
-- **Read first:** docs/nation-data.md; `InternationalCircuit.gd`.
 
 #### A2 · Training
 `ask-first` (decision 52)

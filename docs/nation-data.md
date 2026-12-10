@@ -79,7 +79,11 @@ are ranked separately. Great Britain is not an FIVB member.
 
 An exception in the past: from 2006 to 2012 the FIVB let Great Britain play ordinary competitions
 (the European League, World and European Championship qualifiers) to prepare for London 2012, where
-it played as host. The game still has all five as ordinary nations; W1.3 changes that.
+it played as host.
+
+In the game (W1.3, decision 68) Great Britain plays the Olympics only, for any home nation that
+qualifies, with a squad from all four nations' players; it has no clubs, players or ranking of its
+own. The home nations play everything else, the European Games included (the inference above aside).
 
 ## Sources
 

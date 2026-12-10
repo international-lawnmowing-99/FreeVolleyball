@@ -61,3 +61,21 @@ static func call_up(world: SimulationWorldState, nation_id: String, competition:
 	team.bench_players.clear()
 	team.select_starting_lineup()
 	return declined
+
+## W1.3: the call-up of a team picked from several nations' players (Great Britain, from the
+## home nations in `nation_ids` and its own in a world made before W1.3): the best ASKED of
+## them are asked, as call_up asks a nation's. It has no standing team to fill: the squad is
+## picked when it plays (InternationalCircuit.great_britain_team), without those who declined.
+## Returns the athletes who declined.
+static func call_up_combined(world: SimulationWorldState, team_id: String, nation_ids: Array, competition: Dictionary,
+		year: int, rng: RandomNumberGenerator) -> Array[AthleteData]:
+	var declined: Array[AthleteData] = []
+	var pool: Array = world.players.filter(func(a: AthleteData) -> bool:
+		return nation_ids.has(a.nationality_id) or a.nationality_id == team_id)
+	pool.sort_custom(func(x: AthleteData, y: AthleteData) -> bool:
+		return x.overall() > y.overall() or (x.overall() == y.overall() and x.athlete_id < y.athlete_id))
+	var kind := str(competition.get("kind", ""))
+	for index in range(mini(pool.size(), ASKED)):
+		if rng.randf() < decline_chance(pool[index], kind, year):
+			declined.append(pool[index])
+	return declined

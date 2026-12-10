@@ -33,10 +33,15 @@ extends RefCounted
 ##   C5.1 adds the other multi-sport games, each every four years with men's and women's
 ##   tournaments: the Commonwealth Games two years before an Olympics (2026: from 23 July;
 ##   the home nations, not Great Britain, decision 68), and the year before an Olympics the
-##   Arab Games (from 5 July), Pacific Games (from 7 July), European Games (from 20 June; Great
-##   Britain, not the home nations) and African Games (from 20 August). A games with a
+##   Arab Games (from 5 July), Pacific Games (from 7 July), European Games (from 20 June; the
+##   home nations too since W1.3) and African Games (from 20 August). A games with a
 ##   "nations" list takes only those nations (a membership, not a confederation); "exclude"
 ##   leaves nations out of its confederations.
+## - **Great Britain** (W1.3, decision 68) plays the Olympics only: a home nation (England,
+##   Scotland, Wales, Northern Ireland) that qualifies qualifies Great Britain instead, which
+##   takes one place however many of them do, and its squad is picked from all four nations'
+##   players (great_britain_team). It has no ranking and enters nothing else; its Olympic
+##   matches give nobody ranking points.
 ## Not yet: the continental Olympic qualifiers (C5.2). Every random roll (hosts) uses the
 ## RNG passed in.
 
@@ -92,7 +97,7 @@ const MULTI_SPORT := {
 	"pacific_games": {"name": "Pacific Games", "before": 1, "confederations": ["AVC"], "nations": PACIFIC_GAMES,
 		"start": Vector2i(7, 7), "size": 8, "pools": 2, "advance": 2},
 	"european_games": {"name": "European Games", "before": 1, "confederations": ["CEV"],
-		"exclude": HOME_NATIONS, "start": Vector2i(6, 20), "size": 12, "pools": 2, "advance": 4},
+		"start": Vector2i(6, 20), "size": 12, "pools": 2, "advance": 4},
 	"african_games": {"name": "African Games", "before": 1, "confederations": ["CAVB"],
 		"start": Vector2i(8, 20), "size": 10, "pools": 2, "advance": 2},
 }
@@ -120,9 +125,10 @@ const PACIFIC_GAMES: Array[String] = [
 	"ASA", "COK", "FIJ", "GUM", "KIR", "MHL", "FSM", "NRU", "NCL", "PLW", "PNG", "SAM", "SOL", "TAH",
 	"TGA", "TUV", "VAN",
 ]
-## England, Scotland, Wales and Northern Ireland: Great Britain plays the European Games for
-## them (docs/nation-data.md).
-const HOME_NATIONS: Array[String] = ["ENG", "SCO", "WAL", "NIR"]
+## England, Scotland, Wales and Northern Ireland, whom Great Britain plays the Olympics for
+## (W1.3, decision 68); they play everything else as themselves.
+const HOME_NATIONS: Array[String] = NationCatalogue.HOME_NATIONS
+const GREAT_BRITAIN := NationCatalogue.GREAT_BRITAIN
 ## Ranking points a national team starts with: BASE + PER_RATING × (its starting six's
 ## mean overall − the world's mean), at least 0. Only used when the ranking is empty.
 const STARTING_POINTS_BASE := 200.0
@@ -226,17 +232,22 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	seed_ranking(world)
 	if vnl_members.is_empty():
 		vnl_members.assign(_ranked_nations(world).slice(0, VNL_SIZE))
+	_drop_olympics_only(world)
 	var id := str(competition["id"])
 	# The VNL tours several countries; its host is the Final Eight's, drawn from the members.
 	var host := _pick_vnl_host(world, rng) if id == "vnl" else _pick_host(world, competition, rng)
 	var teams := entrants(world, competition, year, "" if id == "vnl" else host)
 	if teams.size() < 2:
 		return {}
+	# W1.3: a home nation drawn to host the Olympics hosts them as Great Britain.
+	if id == "olympics" and HOME_NATIONS.has(host):
+		host = GREAT_BRITAIN
 	# C5.4 (decision 66): each entrant calls up its squad for this competition.
 	declined_now.clear()
 	var declined := {}
 	for nation_id in teams:
-		var refusals := NationalCallUps.call_up(world, nation_id, competition, year, rng)
+		var refusals := NationalCallUps.call_up_combined(world, nation_id, HOME_NATIONS, competition, year, rng) \
+			if nation_id == GREAT_BRITAIN else NationalCallUps.call_up(world, nation_id, competition, year, rng)
 		if not refusals.is_empty():
 			declined[nation_id] = refusals.map(func(a: AthleteData) -> String: return a.athlete_id)
 		for athlete in refusals:
@@ -250,7 +261,9 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	var keyed := func(home: String, away: String, game_key: String) -> Array:
 		return play.call(home, away, prefix + game_key)
 	var outcome := CompetitionRunner.run(format, teams, keyed)
-	ranking.apply_all(outcome["results"], str(competition["kind"]))
+	# W1.3: Great Britain isn't ranked, and nobody gains or loses points against it.
+	ranking.apply_all((outcome["results"] as Array).filter(func(result: Dictionary) -> bool:
+		return str(result["home"]) != GREAT_BRITAIN and str(result["away"]) != GREAT_BRITAIN), str(competition["kind"]))
 	var entry := {"year": year, "id": id, "entrants": teams, "host": host, "ranking": outcome["ranking"],
 		"champion": outcome["champion"], "start_day": competition["start_day"],
 		"stages": CompetitionSummary.compact(outcome), "declined": declined}
@@ -258,6 +271,17 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 		_add_vnl_weeks(entry, world, year, rng)
 	history["%d|%s" % [year, id]] = entry
 	return entry
+
+## W1.3: a save from before may have Great Britain in the VNL; the best-ranked nation outside
+## it takes its place.
+func _drop_olympics_only(world: SimulationWorldState) -> void:
+	if not vnl_members.has(GREAT_BRITAIN):
+		return
+	vnl_members.erase(GREAT_BRITAIN)
+	for team in _ranked_nations(world):
+		if not vnl_members.has(team):
+			vnl_members.append(team)
+			return
 
 ## After the year's last competition: the VNL's last place makes way.
 func finish_year(world: SimulationWorldState, year: int) -> void:
@@ -284,6 +308,7 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, h
 					chosen.append(team)
 					from_ranking += 1
 			_fill(chosen, ranked, OLYMPICS_SIZE)
+			chosen = _with_great_britain(chosen, ranked)
 		"world_championship":
 			_add(chosen, host, ranked)
 			_add(chosen, champion_of(year - 2, "world_championship"), ranked)
@@ -296,9 +321,56 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, h
 			_add(chosen, host, members)
 			_fill(chosen, members, _shape(competition).get("size", members.size()))
 	chosen = chosen.slice(0, _size_cap(str(competition["id"]), chosen.size()))
-	# Seeding follows the ranking.
-	chosen.sort_custom(func(a: String, b: String) -> bool: return ranked.find(a) < ranked.find(b))
+	# Seeding follows the ranking; Great Britain is seeded as its best home nation.
+	chosen.sort_custom(func(a: String, b: String) -> bool: return _seed_of(a, ranked) < _seed_of(b, ranked))
 	return chosen
+
+## W1.3: the Olympic entrants `chosen` with its home nations, if any, replaced by one Great
+## Britain place (where the first of them was), and the places they leave filled from the
+## ranking by nations that aren't home nations.
+static func _with_great_britain(chosen: Array[String], ranked: Array) -> Array[String]:
+	var out: Array[String] = []
+	for team in chosen:
+		if HOME_NATIONS.has(team):
+			if not out.has(GREAT_BRITAIN):
+				out.append(GREAT_BRITAIN)
+		elif not out.has(team):
+			out.append(team)
+	if out.size() == chosen.size():
+		return out
+	_fill(out, ranked.filter(func(id: String) -> bool: return not HOME_NATIONS.has(id)), OLYMPICS_SIZE)
+	return out
+
+## Where `team` is in `ranked` for seeding: Great Britain at its best home nation's place.
+static func _seed_of(team: String, ranked: Array) -> int:
+	if team != GREAT_BRITAIN:
+		return ranked.find(team)
+	var best := ranked.size()
+	for nation_id in HOME_NATIONS:
+		var index := ranked.find(nation_id)
+		if index >= 0:
+			best = mini(best, index)
+	return best
+
+## W1.3: Great Britain's Olympic squad, picked like a national team (WorldGenerator) from the
+## home nations' players, and Great Britain's own in a world made before W1.3, best first,
+## less any who declined the call-up (declined_now). Null if there aren't six.
+static func great_britain_team(world: SimulationWorldState) -> TeamData:
+	var nation: NationData = world.nations.get_nation(GREAT_BRITAIN) if world.nations != null else null
+	if nation == null:
+		nation = NationData.new()
+		nation.id = GREAT_BRITAIN
+		nation.name = "Great Britain"
+	var taken: Dictionary = world.international_circuit.declined_now if world.international_circuit != null else {}
+	var pool: Array = world.players.filter(func(a: AthleteData) -> bool:
+		return (HOME_NATIONS.has(a.nationality_id) or a.nationality_id == GREAT_BRITAIN) and not taken.has(a))
+	if pool.size() < 6:
+		return null
+	pool.sort_custom(func(x: AthleteData, y: AthleteData) -> bool:
+		return x.overall() > y.overall() or (x.overall() == y.overall() and x.athlete_id < y.athlete_id))
+	var squad_size := world.generation_settings.national_squad_size if world.generation_settings != null else 14
+	var team := WorldGenerator.select_national_team(nation, pool, squad_size)
+	return team if team.court_players.size() >= 6 else null
 
 func champion_of(year: int, id: String) -> String:
 	return str(history.get("%d|%s" % [year, id], {}).get("champion", ""))
@@ -314,6 +386,8 @@ func seed_ranking(world: SimulationWorldState) -> void:
 	var strengths := {}
 	var total := 0.0
 	for nation_id in world.national_team_by_nation:
+		if NationCatalogue.is_olympics_only(nation_id):
+			continue
 		var strength := _strength(world.national_team_by_nation[nation_id])
 		strengths[nation_id] = strength
 		total += strength
@@ -354,11 +428,12 @@ static func quick_play(world: SimulationWorldState, circuit_seed: int, watched: 
 	var seconds := {}
 	var lock := Mutex.new()
 	var team_for := func(id: String) -> TeamData:
-		if teams.has(id):
+		if teams.has(id) and id != GREAT_BRITAIN:
 			return teams[id]
 		lock.lock()
 		if not seconds.has(id):
-			seconds[id] = second_team(world, id.trim_suffix(SECOND_TEAM_SUFFIX))
+			# W1.3: Great Britain's Olympic squad comes from the home nations' players.
+			seconds[id] = great_britain_team(world) if id == GREAT_BRITAIN else second_team(world, id.trim_suffix(SECOND_TEAM_SUFFIX))
 		var team: TeamData = seconds[id]
 		lock.unlock()
 		return team
@@ -378,6 +453,8 @@ func to_dict() -> Dictionary:
 static func from_dict(data: Dictionary) -> InternationalCircuit:
 	var circuit := InternationalCircuit.new()
 	circuit.ranking = WorldRanking.from_dict(data.get("ranking", {}))
+	# W1.3: a save from before had Great Britain ranked; it no longer is.
+	circuit.ranking.points.erase(GREAT_BRITAIN)
 	circuit.vnl_members.assign(data.get("vnl_members", []))
 	circuit.history = (data.get("history", {}) as Dictionary).duplicate(true)
 	return circuit
@@ -435,7 +512,9 @@ func _ranked_nations(world: SimulationWorldState) -> Array[String]:
 	var nations: Array[String] = []
 	for nation_id in world.national_team_by_nation:
 		var team: TeamData = world.national_team_by_nation[nation_id]
-		if team.court_players.size() >= 6:
+		# W1.3: Great Britain (a world made before it still has a team) enters only through
+		# its home nations, at the Olympics.
+		if team.court_players.size() >= 6 and not NationCatalogue.is_olympics_only(nation_id):
 			nations.append(nation_id)
 	nations.sort_custom(func(a: String, b: String) -> bool:
 		var x := ranking.points_of(a)
@@ -543,6 +622,8 @@ static func _confederations(competition: Dictionary) -> Array:
 ## member of its confederations otherwise, narrowed by a multi-sport games' "nations" and
 ## "exclude" (C5.1).
 static func _eligible(world: SimulationWorldState, competition: Dictionary, nation_id: String) -> bool:
+	if NationCatalogue.is_olympics_only(nation_id):
+		return false
 	var confederations := _confederations(competition)
 	if not confederations.is_empty() and not confederations.has(_confederation_of(world, nation_id)):
 		return false

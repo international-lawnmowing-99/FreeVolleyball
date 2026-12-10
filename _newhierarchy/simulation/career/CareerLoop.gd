@@ -930,6 +930,7 @@ func _join_presimulation(keep: bool) -> void:
 func _call_up_news(entry: Dictionary, circuit: InternationalCircuit) -> void:
 	var title := str(entry["id"]).capitalize()
 	var declined: Dictionary = entry.get("declined", {})
+	var great_britain: TeamData = null
 	for club_id in human_clubs:
 		var club := _club(club_id)
 		if club == null:
@@ -938,8 +939,17 @@ func _call_up_news(entry: Dictionary, circuit: InternationalCircuit) -> void:
 		var refused: Array[String] = []
 		for athlete in club.team.match_players:
 			var nation := athlete.nationality_id
-			if (declined.get(nation, []) as Array).has(athlete.athlete_id):
+			# W1.3: the home nations' players are called up by Great Britain at the Olympics.
+			var british := InternationalCircuit.HOME_NATIONS.has(nation) or nation == InternationalCircuit.GREAT_BRITAIN
+			if (declined.get(nation, []) as Array).has(athlete.athlete_id) \
+					or (british and (declined.get(InternationalCircuit.GREAT_BRITAIN, []) as Array).has(athlete.athlete_id)):
 				refused.append(athlete.last_name)
+				continue
+			if british and (entry["entrants"] as Array).has(InternationalCircuit.GREAT_BRITAIN):
+				if great_britain == null:
+					great_britain = InternationalCircuit.great_britain_team(world)
+				if great_britain != null and great_britain.match_players.has(athlete):
+					called.append("%s (%s)" % [athlete.last_name, _nation_name(InternationalCircuit.GREAT_BRITAIN)])
 				continue
 			for team_id in [nation, nation + InternationalCircuit.SECOND_TEAM_SUFFIX]:
 				if not (entry["entrants"] as Array).has(team_id):
