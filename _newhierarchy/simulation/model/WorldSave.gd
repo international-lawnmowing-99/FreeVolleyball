@@ -73,6 +73,7 @@ static func create(world: SimulationWorldState) -> WorldSaveData:
 		"manager_of": world.manager_of.duplicate(),
 		"loans": world.loans.duplicate(true),
 		"late_registrations": world.late_registrations.duplicate(true),
+		"suspensions": world.suspensions.duplicate(true),
 		"window_signings": world.window_signings.duplicate(),
 	}
 	return save
@@ -147,7 +148,9 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 	world.loans.assign((data.get("loans", []) as Array).duplicate(true))
 	world.late_registrations.assign((data.get("late_registrations", []) as Array).duplicate(true))
 	world.window_signings = (data.get("window_signings", {}) as Dictionary).duplicate()
+	world.suspensions.assign((data.get("suspensions", []) as Array).duplicate(true))
 	Registrations.restore(world)
+	Suspensions.restore(world)
 	return world
 
 static func save_to(world: SimulationWorldState, path: String) -> Error:

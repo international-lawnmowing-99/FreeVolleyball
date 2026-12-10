@@ -69,6 +69,10 @@ var _watched_clubs: Dictionary = {}
 ## result, in calendar order.
 var _watched_lines: Dictionary = {}
 var _watched_lock := Mutex.new()
+## P6.1: game key -> the athletes a detailed match disqualified (Suspensions.disqualified),
+## noted when it is played (maybe on a worker thread, under _watched_lock) and applied with
+## its result. A match played ahead and thrown away notes again when it is played for real.
+var _disqualified: Dictionary = {}
 ## P1: the match day being played rally by rally (begin_match_day's), kept for a save until
 ## finish_match_day; and a loaded save's half-played match (match_snapshot's), until
 ## resume_match_day rebuilds it.
@@ -452,6 +456,7 @@ func finish_match_day(sim: MatchSimulation) -> void:
 	var data := match_day()
 	if not data.is_empty():
 		_keep_replay(str(data["key"]), sim)
+		_note_disqualified(str(data["key"]), Suspensions.disqualified(sim, str(data["home"]), str(data["away"])))
 	if live_match == sim:
 		live_match = null
 	saved_match = {}
@@ -498,6 +503,7 @@ func _play_for(year: int) -> Callable:
 ## G3: a detailed match has ended (maybe on a worker thread): if the manager's staff
 ## watched it (their club's or a scouted club's), its counts wait for its result.
 func _on_played(home: String, away: String, game_key: String, sim: MatchSimulation) -> void:
+	_note_disqualified(game_key, Suspensions.disqualified(sim, home, away))
 	if human_clubs.has(home) or human_clubs.has(away):
 		_keep_replay(game_key, sim)
 	if not (_watches(home) or _watches(away)):
@@ -524,6 +530,40 @@ func _keep_replay(game_key: String, sim: MatchSimulation) -> void:
 	_watched_lock.lock()
 	replays[game_key] = data
 	_watched_lock.unlock()
+
+## Matches can finish on worker threads (P2), so this takes the lock. A match without a
+## disqualification clears its key, in case a version of it played ahead had one.
+func _note_disqualified(game_key: String, found: Array[Dictionary]) -> void:
+	_watched_lock.lock()
+	if found.is_empty():
+		_disqualified.erase(game_key)
+	else:
+		_disqualified[game_key] = found
+	_watched_lock.unlock()
+
+## P6.1: a result is in: the two clubs' suspended players have served this match, and the
+## match's disqualifications suspend theirs. Squads changed, so what was played ahead goes.
+func _apply_suspensions(data: Dictionary) -> void:
+	_watched_lock.lock()
+	var found: Array = _disqualified.get(data["key"], [])
+	_disqualified.erase(data["key"])
+	_watched_lock.unlock()
+	if found.is_empty() and world.suspensions.is_empty():
+		return
+	var changed := {}
+	var added := Suspensions.after_match(world, str(data["competition"]), [data["home"], data["away"]], found, changed)
+	if changed.has("changed"):
+		season.presimulated.clear()
+		_presim_own = {}
+	for entry in added:
+		if not human_clubs.has(entry["club"]):
+			continue
+		var athlete := find_athlete(str(entry["athlete"]))
+		var matches := int(entry["matches"])
+		var kind := str((season.info.get(data["competition"], {}) as Dictionary).get("kind", "competition"))
+		_news("squad", "%s %s was disqualified and is suspended for the %s's next %s." % [athlete.first_name, athlete.last_name,
+			kind, "match" if matches == 1 else "%d matches" % matches],
+			{"club": entry["club"], "athlete": entry["athlete"], "competition": data["competition"]})
 
 func _keep_watched(game_key: String, lines: Dictionary) -> void:
 	_watched_lock.lock()
@@ -630,6 +670,7 @@ func _managers_review_squads() -> void:
 		(pair[0] as ManagerData).apply_to(pair[1] as TeamData, (pair[0] as ManagerData).choose_system(pair[1] as TeamData, candidates))
 
 func _on_result(data: Dictionary) -> void:
+	_apply_suspensions(data)
 	_watched_lock.lock()
 	var lines: Dictionary = _watched_lines.get(data["key"], {})
 	_watched_lines.erase(data["key"])
@@ -653,6 +694,8 @@ func _on_result(data: Dictionary) -> void:
 
 func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	var outcomes := season.finish()
+	# P6.1: suspensions not served by now lapse.
+	Suspensions.end_season(world)
 	var summary := _summary(outcomes)
 	for club_id in human_clubs:
 		var nation := _nation_of(club_id)

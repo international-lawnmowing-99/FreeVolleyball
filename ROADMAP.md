@@ -142,23 +142,21 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, performance, then balance and calibration (last before polish, decision 64), retiring legacy, polish | P1, P4.1, P4.2, P6 done; P2 partial | all |
+| **8. Persistence, performance, polish** | Save/load, performance, then balance and calibration (last before polish, decision 64), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2 partial | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
 
 ## 5. Next up
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **P6.1** Suspensions for later matches after a disqualification (TeamData.unavailable, from E2's
-   late registrations, can carry them).
-2. **C5.3** The real VNL's weekly pools; with C5.2's qualifiers, the first national-team events in the
+1. **C5.3** The real VNL's weekly pools; with C5.2's qualifiers, the first national-team events in the
    club season, which C5.4.1's call-ups then apply to.
-3. **C5.1** The other multi-sport games.
-4. **G4.3** A system per opponent, kept as standing orders.
-5. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
+2. **C5.1** The other multi-sport games.
+3. **G4.3** A system per opponent, kept as standing orders.
+4. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
    in the movement planner.
-6. **E5** Season goals (decisions 65 and 76).
-7. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
+5. **E5** Season goals (decisions 65 and 76).
+6. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
    and Great Britain at the Olympics only.
 
 Balance and calibration wait until just before polish (decision 64).
@@ -269,7 +267,7 @@ part of A3 is designed (docs/injuries.md).
 | P2b | Native sim core (spec below). | idea | P2 |
 | P4 | Remove legacy (spec below). | late | R7 |
 | P5 | Calendar display in local calendars (spec below). | late | — |
-| P6.1 | Suspensions for later matches after a disqualification (C2's competition rules). | todo | — |
+| P6.2 | Suspensions, more: show them on the squad and lineup screens; whether an unserved one carries into next season (today it lapses); longer bans for aggression; coaches' disqualifications. | todo | — |
 | P7 | Revisit simultaneous contacts (spec below). | late | — |
 | P8 | Watchable warm-up (spec below). | late | R5 |
 
