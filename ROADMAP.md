@@ -139,7 +139,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **2. Replay & presentation** | Timeline, text printer, 2D player, then 3D replay and the replay viewer | 2D and the playback controller done; 3D, V and R8+ not started | 1 |
 | **3. World model** | Nations, talent pools, athletes, clubs, leagues, national teams | Done; data follow-ups | 0 |
 | **4. Calendar & competitions** | Daily calendar, formats, domestic, club and international competitions, rankings | Done; follow-ups | 3, 1 |
-| **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A4 done; A2, A3 ask first | 3, 4 |
+| **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
 | **8. Persistence, performance, polish** | Save/load, performance, then balance and calibration (last before polish, decision 64), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2 partial | all |
@@ -226,7 +226,7 @@ part of A3 is designed (docs/injuries.md).
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| A1.1 | Height growth in teenagers; late bloomers (potential that moves). | todo | — |
+| A1.2 | Teenage growth by gender (girls finish growing earlier); early burn-out (potential that falls). | idea | — |
 | A2 | Training (spec below). | ask-first | — |
 | A2b | Play designer and familiarity (spec below). | todo | A2 |
 | A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 |

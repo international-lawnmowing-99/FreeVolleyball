@@ -386,20 +386,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 ## Phase 5: athlete lifecycle
 
-### A1.1 · Teenage growth and late bloomers
-
-**Done when:** players under about 19 get taller, and a few players' potential rises after it looked settled.
-
-|  | Piece | Test |
-| - | - | - |
-| a | Height grows to an adult height fixed at birth, taking the reaches with it | `world/ageing_test::teenagers_grow_and_adults_do_not`, `::reach_follows_height` |
-| b | Adults' heights overall stay as generated now | `ageing_test::adult_heights_keep_their_spread` |
-| c | A small share bloom late, their potential rising by seed | `ageing_test::late_bloomers_are_rare_and_seeded` |
-| d | The population stays stable | `lifecycle_test::test_twenty_seasons_keep_population_and_pyramid_stable` *(exists)* |
-
-
-**Out:** early burn-out, growth injuries, showing potential to the manager.
-
 ### A2 · Training *(ask first)*
 
 You asked me to put many questions to you before any design, so this is a shape to argue with, not a criterion:

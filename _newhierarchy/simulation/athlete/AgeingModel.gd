@@ -20,6 +20,12 @@ extends RefCounted
 ## the athlete closes a share of the gap between `overall()` and `potential`, with
 ## noise, and never passes it. Decline is a fraction of the attribute lost per year.
 ## Every random roll uses the injected RNG.
+##
+## A1.1 adds two things. **Height:** teenagers grow towards an adult height fixed at birth
+## (`adult_height`), along `ADULT_HEIGHT_SHARE`, and every reach height moves with them;
+## from 19 the height is the adult one. Height growth uses no roll. **Late bloomers:**
+## each year from 18 to 23 a small share of athletes find more in themselves than their
+## potential said, and it rises by a seeded amount (the growth years left let them use it).
 
 ## Ages (whole years, at the start of the step) where each group stops growing and
 ## starts to decline.
@@ -50,10 +56,31 @@ const READ_LEARNING_YEARS := 30.0
 const NOISE_LOW := 0.6
 const NOISE_HIGH := 1.4
 
+## Share of the adult height reached at the start of each age (a boy's typical curve,
+## first guesses). Ages below the table use its first entry; from 19 the share is 1.
+const ADULT_HEIGHT_SHARE := {14: 0.93, 15: 0.96, 16: 0.98, 17: 0.99, 18: 0.996}
+const FULLY_GROWN_AGE := 19
+## Reach heights per metre of standing height (the generator's arm-length factors).
+const SPIKE_REACH_PER_HEIGHT := 1.25
+const BLOCK_REACH_PER_HEIGHT := 1.2
+const DIG_HEIGHT_PER_HEIGHT := 1.0 / 1.6
+const SET_REACH_PER_HEIGHT := 1.15
+
+## Late bloomers: the yearly chance, at ages LATE_BLOOM_FIRST_AGE..LATE_BLOOM_LAST_AGE, that
+## an athlete's potential rises, and by how many overall points (first guesses: about 6 %
+## of a cohort bloom once, a few twice).
+const LATE_BLOOM_FIRST_AGE := 18
+const LATE_BLOOM_LAST_AGE := 23
+const LATE_BLOOM_CHANCE := 0.01
+const LATE_BLOOM_RISE_MIN := 4.0
+const LATE_BLOOM_RISE_MAX := 10.0
+
 const TECHNICAL_FIELDS: Array[StringName] = [&"serve", &"reception", &"set", &"dump", &"spike", &"block"]
 
 ## Ages `athlete` by one year, from `age` (whole years at the start of the year).
 static func age_one_year(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
+	_grow_taller(athlete, age)
+	_bloom_late(athlete, age, rng)
 	_grow(athlete, age, rng)
 	_decline(athlete, age, rng)
 
@@ -74,9 +101,46 @@ static func physical_decline(age: int) -> float:
 static func technical_decline(age: int) -> float:
 	return decline_rate(TECHNICAL_DECLINE_FIRST, TECHNICAL_DECLINE_STEP, TECHNICAL_DECLINE_START, age)
 
+## Share of the adult height an athlete has at the start of `age` (A1.1).
+static func adult_height_share(age: int) -> float:
+	if age >= FULLY_GROWN_AGE:
+		return 1.0
+	var first: int = ADULT_HEIGHT_SHARE.keys().min()
+	return float(ADULT_HEIGHT_SHARE[maxi(age, first)])
+
+## Sets the athlete's standing height, moving every reach height with it.
+static func set_height(athlete: AthleteData, metres: float) -> void:
+	var change := metres - athlete.height
+	athlete.height = metres
+	athlete.spike_height += change * SPIKE_REACH_PER_HEIGHT
+	athlete.block_height += change * BLOCK_REACH_PER_HEIGHT
+	athlete.dig_height += change * DIG_HEIGHT_PER_HEIGHT
+	athlete.standing_set_height += change * SET_REACH_PER_HEIGHT
+	athlete.jump_set_height += change * SET_REACH_PER_HEIGHT
+
 ## The share of the gap to perfect game read (1) that `years` of training close, before noise.
 static func read_from_training(years: float) -> float:
 	return 1.0 - exp(-maxf(years, 0.0) / READ_LEARNING_YEARS)
+
+## A year of growth in height, to the share of the adult height for `age + 1`. An athlete
+## without an adult height (a save from before A1.1) is taken as already grown.
+static func _grow_taller(athlete: AthleteData, age: int) -> void:
+	if athlete.adult_height <= 0.0:
+		athlete.adult_height = athlete.height
+		return
+	var target := athlete.adult_height * adult_height_share(age + 1)
+	if target <= athlete.height:
+		return
+	set_height(athlete, target)
+	# Height is physical fact: if it lifts the overall past potential, the potential follows.
+	athlete.potential = maxf(athlete.potential, athlete.overall())
+
+## A late bloomer's potential rises (one roll a year in the window, two when it blooms).
+static func _bloom_late(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
+	if age < LATE_BLOOM_FIRST_AGE or age > LATE_BLOOM_LAST_AGE:
+		return
+	if rng.randf() < LATE_BLOOM_CHANCE:
+		athlete.potential += rng.randf_range(LATE_BLOOM_RISE_MIN, LATE_BLOOM_RISE_MAX)
 
 static func _grow(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
 	# A year's experience always adds something, however long the athlete has trained.

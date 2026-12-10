@@ -56,6 +56,11 @@ class_name AthleteData
 ## The `overall()` rating this athlete could reach at their best; AgeingModel's growth
 ## closes the gap until 27 and never passes it.
 @export var potential: float = 0.0
+## The height (metres) this athlete reaches when fully grown, fixed at birth (A1.1).
+## Teenagers grow towards it year by year (AgeingModel); from about 19 `height` equals it.
+## 0 means unknown, as in saves from before A1.1: the athlete is then taken as already
+## grown, so his current height becomes his adult height at his next year end.
+@export var adult_height: float = 0.0
 ## Training age: whole years of serious training and play so far, as distinct from the
 ## athlete's chronological age. Game read grows with it (AgeingModel).
 @export var training_age: int = 0
