@@ -25,6 +25,9 @@ const DECLINE_CHANCE := {
 const DECLINE_CAP := 0.6
 ## Only the best few of a nation's players are asked (the ones who could make the squad).
 const ASKED := 30
+## C5.3.1: how many players a nation registers for the VNL, its squad each week picked from
+## them (a first guess from the real VNL's longer list; the squad is 14).
+const REGISTERED := 30
 
 ## The chance `athlete` declines a call-up for a competition of `kind` in `year`.
 static func decline_chance(athlete: AthleteData, kind: String, year: int) -> float:
@@ -63,6 +66,54 @@ static func call_up(world: SimulationWorldState, nation_id: String, competition:
 	team.bench_players.clear()
 	team.select_starting_lineup()
 	return declined
+
+## C5.3.1: the list `nation_id` registers for the VNL, as athlete ids: the squad just called
+## up, then its best other players who didn't decline (`declined`), up to REGISTERED. The
+## real VNL takes a longer list before the tournament and a squad from it each week.
+static func register(world: SimulationWorldState, nation_id: String, declined: Array) -> Array:
+	var team: TeamData = world.national_team_by_nation.get(nation_id)
+	var listed: Array = []
+	if team == null:
+		return listed
+	for athlete in team.match_players:
+		listed.append(athlete.athlete_id)
+	var refused := {}
+	for athlete in declined:
+		refused[athlete] = true
+	for athlete in _best_of(world, nation_id):
+		if listed.size() >= REGISTERED:
+			break
+		if not refused.has(athlete) and not listed.has(athlete.athlete_id):
+			listed.append(athlete.athlete_id)
+	return listed
+
+## C5.3.1: `nation_id`'s squad for a VNL week, picked as call_up picks (by role) from its
+## registered list (athlete ids), less anyone no longer playing. Until A3's fatigue and
+## injuries the week's squad changes only when the list does (a retirement at the year end).
+## A list that can't field six leaves the squad as it is.
+static func call_up_registered(world: SimulationWorldState, nation_id: String, registered: Array) -> void:
+	var team: TeamData = world.national_team_by_nation.get(nation_id)
+	var nation := world.nations.get_nation(nation_id) if world.nations != null else null
+	if team == null or nation == null or registered.is_empty():
+		return
+	var listed := {}
+	for athlete_id in registered:
+		listed[str(athlete_id)] = true
+	var pool: Array = _best_of(world, nation_id).filter(func(a: AthleteData) -> bool: return listed.has(a.athlete_id))
+	var squad_size := world.generation_settings.national_squad_size if world.generation_settings != null else 14
+	var chosen := WorldGenerator.select_national_team(nation, pool, squad_size)
+	if chosen.match_players.size() < 6:
+		return
+	team.match_players.assign(chosen.match_players)
+	team.bench_players.clear()
+	team.select_starting_lineup()
+
+## `nation_id`'s players, best first (ties by id).
+static func _best_of(world: SimulationWorldState, nation_id: String) -> Array:
+	var pool: Array = world.players.filter(func(a: AthleteData) -> bool: return a.nationality_id == nation_id)
+	pool.sort_custom(func(x: AthleteData, y: AthleteData) -> bool:
+		return x.overall() > y.overall() or (x.overall() == y.overall() and x.athlete_id < y.athlete_id))
+	return pool
 
 ## W1.3: the call-up of a team picked from several nations' players (Great Britain, from the
 ## home nations in `nation_ids` and its own in a world made before W1.3): the best ASKED of

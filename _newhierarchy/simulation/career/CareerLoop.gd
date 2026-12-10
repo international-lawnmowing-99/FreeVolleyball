@@ -10,7 +10,8 @@ extends RefCounted
 ##
 ## The international year (C5) runs on the same calendar from May to September (and, in an
 ## Olympic year, the continental Olympic qualifiers in January, C5.2), each competition
-## played on its first day, and the continental club competitions and the Club
+## played on its first day (the VNL a week at a time, then its Final Eight, C5.3.1), and the
+## continental club competitions and the Club
 ## World Championship (C4) in November and December, qualified from the season before.
 ##
 ## Every match is played on its day with the teams as they are then, so tactics set in the
@@ -635,7 +636,8 @@ func athlete_view(athlete: AthleteData, club_id: String) -> Dictionary:
 
 ## A national-team competition on its first day: played whole (with the quick model, as
 ## national teams are until the play policy covers them, decision 39), with its podium as
-## news. After the year's last one, the VNL's movements.
+## news; the VNL a week at a time and its Final Eight on their own days (C5.3.1), each week's
+## table as news. After the year's last one, the VNL's movements.
 func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 	var competition: Dictionary = event["data"]
 	var year := int(GameDate.to_ymd(int(competition["start_day"]))["year"])
@@ -649,19 +651,28 @@ func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 		watched_lock.lock()
 		watched.append([key, lines])
 		watched_lock.unlock()
-	var entry := circuit.play_competition(world, year, competition,
+	# C5.3.1: the VNL is played a week at a time, then its Final Eight, each on its own day.
+	var entry := circuit.play_on_day(world, year, competition,
 		InternationalCircuit.quick_play(world, hash([career_seed, "international", year]), _watched_clubs, keep), _rng)
 	# Matches may finish on worker threads in any order; recorded in game-key order, the
 	# reports come out the same every time.
 	watched.sort_custom(func(a: Array, b: Array) -> bool: return str(a[0]) < str(b[0]))
 	for pair in watched:
 		scouting.record(pair[1], current_day())
-	if not entry.is_empty():
-		_call_up_news(entry, circuit)
+	if str(entry.get("part", "")) == "week":
+		if int(entry["week"]) == 0:
+			_call_up_news(entry, circuit)
+		var table: Array = entry["table"]
+		_news("international", "%s %d, week %d: %s top the table, ahead of %s." % [InternationalCircuit.title_of("vnl"), year,
+			int(entry["week"]) + 1, table[0], ", ".join(table.slice(1, 3))], {"competition": "vnl", "year": year, "week": int(entry["week"])})
+	elif not entry.is_empty():
+		# A VNL played in weeks told of its call-ups in its first week.
+		if str(competition.get("part", "")) != "finals":
+			_call_up_news(entry, circuit)
 		_news("international", "%s %d: %s win, ahead of %s." % [InternationalCircuit.title_of(str(entry["id"])), year, entry["champion"],
 			", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
 	var list := InternationalCircuit.competitions_in(year)
-	if str(list.back()["id"]) == str(competition["id"]):
+	if str(list.back()["id"]) == str(competition["id"]) and str(competition.get("part", "")) != "week":
 		circuit.finish_year(world, year)
 
 ## A club competition on its first day, qualified from the domestic season before the one
@@ -929,7 +940,7 @@ func _join_presimulation(keep: bool) -> void:
 ## C5.4 (decision 66): which of the manager's players were called up for a national-team
 ## competition (first or second team), and who declined.
 func _call_up_news(entry: Dictionary, circuit: InternationalCircuit) -> void:
-	var title := str(entry["id"]).capitalize()
+	var title := InternationalCircuit.title_of(str(entry["id"]))
 	var declined: Dictionary = entry.get("declined", {})
 	var great_britain: TeamData = null
 	for club_id in human_clubs:

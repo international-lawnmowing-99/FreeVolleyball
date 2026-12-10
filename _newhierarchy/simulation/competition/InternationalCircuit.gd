@@ -173,6 +173,13 @@ var declined_now: Dictionary = {}
 ## (so the qualifiers can leave it out) or else when the Olympics are. Saves from before have
 ## none and draw it at the Olympics, as before.
 var olympic_hosts: Dictionary = {}
+## C5.3.1: the VNL being played week by week in the career, from its first week to its Final
+## Eight ({} otherwise): {"year", "start_day", "kind", "teams" (seeding order), "host" (the
+## Final Eight's), "declined" (nation -> athlete ids), "registered" (nation -> the athlete
+## ids of its list), "results" (runner game key -> [[home, away] points per set], the
+## preliminary matches played so far), "weeks_played"}. Saved, so a career saved between
+## weeks plays on the same.
+var vnl_live: Dictionary = {}
 const SECOND_TEAM_SUFFIX := "/B"
 
 static func is_olympic_year(year: int) -> bool:
@@ -261,10 +268,23 @@ static func vnl_schedule(year: int) -> Dictionary:
 	var finals_days := VNL_FINALS_DAYS_OLYMPIC if olympic else VNL_FINALS_DAYS
 	return {"weeks": weeks, "finals": Vector2i(finals_start, finals_start + finals_days - 1)}
 
-## Puts `year`'s competitions on the calendar as "international_competition" events.
+## Puts `year`'s competitions on the calendar as "international_competition" events. C5.3.1:
+## the VNL as one event per preliminary week ("part": "week", "week": 0–2) and one for the
+## Final Eight ("part": "finals"), each on its first day (play_on_day plays them).
 static func schedule(calendar: Calendar, year: int) -> void:
 	for competition in competitions_in(year):
-		calendar.schedule(int(competition["start_day"]), "international_competition", competition.duplicate(), [Calendar.FLAG_MATCHES])
+		if str(competition["id"]) != "vnl":
+			calendar.schedule(int(competition["start_day"]), "international_competition", competition.duplicate(), [Calendar.FLAG_MATCHES])
+			continue
+		var dates := vnl_schedule(year)
+		for week in range((dates["weeks"] as Array).size()):
+			var part := competition.duplicate()
+			part["part"] = "week"
+			part["week"] = week
+			calendar.schedule((dates["weeks"][week] as Vector2i).x, "international_competition", part, [Calendar.FLAG_MATCHES])
+		var finals := competition.duplicate()
+		finals["part"] = "finals"
+		calendar.schedule((dates["finals"] as Vector2i).x, "international_competition", finals, [Calendar.FLAG_MATCHES])
 
 ## Plays every competition of `year` in order with `play` (a CompetitionRunner play
 ## Callable over nation ids), updating the ranking after each, then moves teams in and out
@@ -278,16 +298,71 @@ func run_year(world: SimulationWorldState, year: int, play: Callable, rng: Rando
 	finish_year(world, year)
 	return played
 
-## Plays one of `year`'s competitions (from competitions_in) on its day: the career loop
-## (G2) calls this from the calendar, run_year for a whole year at once. Returns its history
+## C5.3.1: plays what a calendar event of `year` holds (schedule's): a whole competition, or
+## one part of the VNL. Its first week starts it (host, entrants, call-ups and registered
+## lists) and plays that week; each later week calls the squads up again from the registered
+## lists and plays its matches; the Final Eight finishes it. A VNL without its weekly pools
+## (other than eighteen teams) is played whole on its first week. Returns the history entry
+## when a competition finishes; for a VNL week, {"id": "vnl", "part": "week", "week",
+## "entrants", "declined" (the first week's), "table" (team ids, the table so far)}; {} if
+## nothing was played.
+func play_on_day(world: SimulationWorldState, year: int, competition: Dictionary, play: Callable,
+		rng: RandomNumberGenerator) -> Dictionary:
+	var part := str(competition.get("part", ""))
+	if part == "":
+		return play_competition(world, year, competition, play, rng)
+	if part == "week" and int(competition.get("week", 0)) == 0:
+		_prepare(world)
+		var state := _vnl_begin(world, year, competition, rng)
+		vnl_live = {}
+		if state.is_empty():
+			return {}
+		if _vnl_weeks(state) == 0:
+			return _vnl_finish(world, state, play, rng)
+		vnl_live = state
+	if vnl_live.is_empty() or int(vnl_live["year"]) != year:
+		return {}
+	if part == "finals":
+		var entry := _vnl_finish(world, vnl_live, play, rng)
+		vnl_live = {}
+		return entry
+	var week := int(competition.get("week", 0))
+	if week != int(vnl_live["weeks_played"]) or week >= _vnl_weeks(vnl_live):
+		return {}
+	_vnl_week(world, vnl_live, week, play)
+	return {"id": "vnl", "year": year, "part": "week", "week": week, "entrants": (vnl_live["teams"] as Array).duplicate(),
+		"declined": vnl_live["declined"] if week == 0 else {}, "table": vnl_table()}
+
+## C5.3.1: the table of the VNL being played (vnl_live), team ids best first; [] if none is.
+func vnl_table() -> Array:
+	if vnl_live.is_empty():
+		return []
+	var results: Array = []
+	var kept: Dictionary = vnl_live["results"]
+	var keys := kept.keys()
+	keys.sort()
+	for key in keys:
+		var parts := str(key).split("|")
+		results.append({"home": parts[parts.size() - 2], "away": parts[parts.size() - 1], "sets": _sets_from(kept[key])})
+	var format := CompetitionFormat.nations_league()
+	return Standings.compute(vnl_live["teams"], results, format.points_rule, format.tiebreakers).map(
+		func(row: Dictionary) -> String: return str(row["team"]))
+
+## Plays one of `year`'s competitions (from competitions_in) whole: run_year calls this for
+## each, and the career (play_on_day) for all but the VNL's parts. Returns its history
 ## entry, or {} if fewer than two teams entered.
 func play_competition(world: SimulationWorldState, year: int, competition: Dictionary, play: Callable,
 		rng: RandomNumberGenerator) -> Dictionary:
-	seed_ranking(world)
-	if vnl_members.is_empty():
-		vnl_members.assign(_ranked_nations(world).slice(0, VNL_SIZE))
-	_drop_olympics_only(world)
+	_prepare(world)
 	var id := str(competition["id"])
+	if id == "vnl":
+		# C5.3.1: the same steps as the career's, one after another.
+		var state := _vnl_begin(world, year, competition, rng)
+		if state.is_empty():
+			return {}
+		for week in range(_vnl_weeks(state)):
+			_vnl_week(world, state, week, play)
+		return _vnl_finish(world, state, play, rng)
 	var host := ""
 	var teams: Array[String] = []
 	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
@@ -299,14 +374,8 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 			return {}
 		host = _pick_from_best(teams, rng)
 	else:
-		# The VNL tours several countries; its host is the Final Eight's, drawn from the members.
-		if id == "vnl":
-			host = _pick_vnl_host(world, rng)
-		elif id == "olympics":
-			host = olympic_host(world, year, rng)
-		else:
-			host = _pick_host(world, competition, rng)
-		teams = entrants(world, competition, year, "" if id == "vnl" else host)
+		host = olympic_host(world, year, rng) if id == "olympics" else _pick_host(world, competition, rng)
+		teams = entrants(world, competition, year, host)
 		if teams.size() < 2:
 			return {}
 	# W1.3: a home nation drawn to host the Olympics hosts them as Great Britain.
@@ -324,23 +393,129 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 			declined_now[athlete] = true
 	teams = _with_second_teams(world, competition, year, teams)
 	var format := _format_for(competition, teams.size(), _gender(world))
-	if id == "vnl" and teams.has(host):
-		# The Final Eight's host plays it whatever its place (CompetitionRunner's "host").
-		format.stages[0]["host"] = host
 	var prefix := "%d|%s|" % [year, id]
 	var keyed := func(home: String, away: String, game_key: String) -> Array:
 		return play.call(home, away, prefix + game_key)
 	var outcome := CompetitionRunner.run(format, teams, keyed)
-	# W1.3: Great Britain isn't ranked, and nobody gains or loses points against it.
-	ranking.apply_all((outcome["results"] as Array).filter(func(result: Dictionary) -> bool:
-		return str(result["home"]) != GREAT_BRITAIN and str(result["away"]) != GREAT_BRITAIN), str(competition["kind"]))
+	_rank(outcome["results"], str(competition["kind"]))
 	var entry := {"year": year, "id": id, "entrants": teams, "host": host, "ranking": outcome["ranking"],
 		"champion": outcome["champion"], "start_day": competition["start_day"],
 		"stages": CompetitionSummary.compact(outcome), "declined": declined}
-	if id == "vnl":
-		_add_vnl_weeks(entry, world, year, rng)
 	history["%d|%s" % [year, id]] = entry
 	return entry
+
+## The ranking seeded and the VNL's members set, before any competition is played.
+func _prepare(world: SimulationWorldState) -> void:
+	seed_ranking(world)
+	if vnl_members.is_empty():
+		vnl_members.assign(_ranked_nations(world).slice(0, VNL_SIZE))
+	_drop_olympics_only(world)
+
+## C5.3.1: the VNL's start. The Final Eight's host is drawn from the members (the VNL tours
+## several countries); each entrant calls up its squad (C5.4) and registers its list for the
+## tournament from those who accepted (NationalCallUps.register). Returns the state that
+## _vnl_week and _vnl_finish play on (vnl_live's shape), or {} if fewer than two entered.
+func _vnl_begin(world: SimulationWorldState, year: int, competition: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var host := _pick_vnl_host(world, rng)
+	var teams := entrants(world, competition, year)
+	if teams.size() < 2:
+		return {}
+	declined_now.clear()
+	var declined := {}
+	var registered := {}
+	for nation_id in teams:
+		var refusals := NationalCallUps.call_up(world, nation_id, competition, year, rng)
+		if not refusals.is_empty():
+			declined[nation_id] = refusals.map(func(a: AthleteData) -> String: return a.athlete_id)
+		for athlete in refusals:
+			declined_now[athlete] = true
+		registered[nation_id] = NationalCallUps.register(world, nation_id, refusals)
+	return {"year": year, "start_day": int(competition["start_day"]), "kind": str(competition["kind"]), "teams": teams,
+		"host": host, "declined": declined, "registered": registered, "results": {}, "weeks_played": 0}
+
+## How many preliminary weeks the VNL of `state` has: three with eighteen teams, else 0 (one
+## stage played whole).
+static func _vnl_weeks(state: Dictionary) -> int:
+	return Fixtures.weekly_pools(state["teams"]).size()
+
+## C5.3.1: one preliminary week: every entrant calls its squad for the week up from its
+## registered list, the week's matches are played and kept, and the ranking takes them.
+func _vnl_week(world: SimulationWorldState, state: Dictionary, week: int, play: Callable) -> void:
+	_call_up_registered(world, state)
+	var outcome := _vnl_run(world, state, play, week)
+	_rank((outcome["results"] as Array).filter(func(result: Dictionary) -> bool:
+		return _week_of(str(result["round"])) == week), str(state["kind"]))
+	state["weeks_played"] = week + 1
+
+## C5.3.1: the Final Eight (and any week not yet played, or the whole VNL when it has no
+## weeks): the squads are called up from the registered lists again, the rest is played, the
+## ranking takes what it hasn't, and the history entry is written.
+func _vnl_finish(world: SimulationWorldState, state: Dictionary, play: Callable, rng: RandomNumberGenerator) -> Dictionary:
+	_call_up_registered(world, state)
+	var outcome := _vnl_run(world, state, play, VNL_SIZE)
+	var played := int(state["weeks_played"])
+	_rank((outcome["results"] as Array).filter(func(result: Dictionary) -> bool:
+		return _week_of(str(result["round"])) < 0 or _week_of(str(result["round"])) >= played), str(state["kind"]))
+	var year := int(state["year"])
+	var entry := {"year": year, "id": "vnl", "entrants": state["teams"], "host": state["host"], "ranking": outcome["ranking"],
+		"champion": outcome["champion"], "start_day": state["start_day"],
+		"stages": CompetitionSummary.compact(outcome), "declined": state["declined"]}
+	_add_vnl_weeks(entry, world, year, rng)
+	history["%d|vnl" % year] = entry
+	return entry
+
+## Runs the VNL of `state` through CompetitionRunner: matches already played come from
+## state["results"]; a preliminary week up to `last_week` (and every other match: the Final
+## Eight, or the whole of a VNL without weeks) is played with `play`, its preliminary matches
+## kept; a later week's matches get a stand-in result, never kept, so the run can finish.
+## Fixtures don't depend on results, so a week's matches are the same in every run.
+func _vnl_run(world: SimulationWorldState, state: Dictionary, play: Callable, last_week: int) -> Dictionary:
+	var teams: Array = state["teams"]
+	var format := _format_for({"id": "vnl", "kind": "nations_league"}, teams.size(), _gender(world))
+	var host := str(state["host"])
+	if teams.has(host):
+		# The Final Eight's host plays it whatever its place (CompetitionRunner's "host").
+		format.stages[0]["host"] = host
+	var prefix := "%d|vnl|" % int(state["year"])
+	var kept: Dictionary = state["results"]
+	# Round robins may play on worker threads (P2), so the kept results are locked.
+	var lock := Mutex.new()
+	var keyed := func(home: String, away: String, game_key: String) -> Array:
+		lock.lock()
+		var found: Variant = kept.get(game_key)
+		lock.unlock()
+		if found != null:
+			return _sets_from(found)
+		var week := _week_of(game_key.get_slice("|", 1)) if game_key.begins_with("s0|") else -1
+		if week > last_week:
+			return [Vector2i(25, 0), Vector2i(25, 0), Vector2i(25, 0)]
+		var sets: Array = play.call(home, away, prefix + game_key)
+		if week >= 0:
+			lock.lock()
+			kept[game_key] = sets.map(func(v: Vector2i) -> Array: return [v.x, v.y])
+			lock.unlock()
+		return sets
+	return CompetitionRunner.run(format, teams, keyed)
+
+## The preliminary week (0–2) of a round label ("week 2 pool B round 6"), or -1.
+static func _week_of(round_label: String) -> int:
+	if not round_label.begins_with("week "):
+		return -1
+	return int(round_label.get_slice(" ", 1)) - 1
+
+static func _sets_from(kept: Array) -> Array:
+	return kept.map(func(pair: Array) -> Vector2i: return Vector2i(int(pair[0]), int(pair[1])))
+
+## Each VNL entrant's squad for the coming matches, from its registered list (C5.3.1).
+func _call_up_registered(world: SimulationWorldState, state: Dictionary) -> void:
+	var registered: Dictionary = state["registered"]
+	for nation_id in state["teams"]:
+		NationalCallUps.call_up_registered(world, str(nation_id), registered.get(nation_id, []))
+
+## W1.3: Great Britain isn't ranked, and nobody gains or loses points against it.
+func _rank(results: Array, kind: String) -> void:
+	ranking.apply_all(results.filter(func(result: Dictionary) -> bool:
+		return str(result["home"]) != GREAT_BRITAIN and str(result["away"]) != GREAT_BRITAIN), kind)
 
 ## W1.3: a save from before may have Great Britain in the VNL; the best-ranked nation outside
 ## it takes its place.
@@ -554,7 +729,7 @@ static func quick_play(world: SimulationWorldState, circuit_seed: int, watched: 
 
 func to_dict() -> Dictionary:
 	return {"ranking": ranking.to_dict(), "vnl_members": vnl_members.duplicate(), "history": history.duplicate(true),
-		"olympic_hosts": olympic_hosts.duplicate()}
+		"olympic_hosts": olympic_hosts.duplicate(), "vnl_live": vnl_live.duplicate(true)}
 
 static func from_dict(data: Dictionary) -> InternationalCircuit:
 	var circuit := InternationalCircuit.new()
@@ -564,6 +739,7 @@ static func from_dict(data: Dictionary) -> InternationalCircuit:
 	circuit.vnl_members.assign(data.get("vnl_members", []))
 	circuit.history = (data.get("history", {}) as Dictionary).duplicate(true)
 	circuit.olympic_hosts = (data.get("olympic_hosts", {}) as Dictionary).duplicate()
+	circuit.vnl_live = (data.get("vnl_live", {}) as Dictionary).duplicate(true)
 	return circuit
 
 # --- internals ---------------------------------------------------------------
