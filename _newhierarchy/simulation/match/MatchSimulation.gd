@@ -652,7 +652,8 @@ func _check_misconduct() -> void:
 			var chance := Sanctions.outburst_chance(float(athlete.temperament), pressure, run_against,
 				_recent_stuffs(MatchStatsRecorder.athlete_key(athlete))) * sanction_scale
 			var temper_roll := sanction_rng.randf()
-			_trace_temper(slot, athlete, RallyTrace.name_of(athlete), temper_roll, chance)
+			if record_detail:
+				_trace_temper(slot, athlete, RallyTrace.name_of(athlete), temper_roll, chance)
 			if temper_roll < chance:
 				impose_sanction(slot, MatchStatsRecorder.athlete_key(athlete),
 					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "temper")
@@ -669,7 +670,8 @@ func _check_misconduct() -> void:
 			if bench_chance <= 0.0:
 				continue
 			var bench_roll := sanction_rng.randf()
-			_trace_temper(slot, athlete, "%s (bench)" % RallyTrace.name_of(athlete), bench_roll, bench_chance)
+			if record_detail:
+				_trace_temper(slot, athlete, "%s (bench)" % RallyTrace.name_of(athlete), bench_roll, bench_chance)
 			if bench_roll < bench_chance:
 				impose_sanction(slot, MatchStatsRecorder.athlete_key(athlete),
 					Sanctions.draw_conduct(sanction_rng, float(athlete.temperament)), "bench temper")

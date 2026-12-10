@@ -39,6 +39,10 @@ const RoleException = preload("res://_newhierarchy/simulation/team/roles/PlayerR
 ## behaviour the player's role or the manager asked for.
 const RULE_LIBERO_NO_ATTACK := "libero_no_attack"
 const RULE_LIBERO_NO_BLOCK := "libero_no_block"
+## setter_for's mark for a key it hasn't answered yet this rally (an answer may be null).
+const NOT_CACHED := "not cached"
+## The default situation: one shared empty dictionary rather than a new one at every call.
+const NO_SITUATION := {}
 
 static var _blank: PlayerRoleDefinition
 static var _default_system: TeamSystem
@@ -53,7 +57,7 @@ static var _default_system: TeamSystem
 ##   front of the 3 m line can't be attacked above the net);
 ## - `holds_position` (a patch turned switching off), `switches_skipped` (fields the
 ##   reach fallback reset), `rules_applied` (the rules that removed something).
-static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteData, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}) -> Dictionary:
+static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteData, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = NO_SITUATION) -> Dictionary:
 	# P2: during a rally nothing these depend on changes (slots, rotation, exceptions,
 	# liberos), so the engine turns on a per-rally cache. Cached answers are shared and
 	# read-only (copying each was about 5 % of a background rally). The usual call, with no
@@ -63,7 +67,7 @@ static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteData,
 		var cache: Dictionary = team_match_data.behaviour_cache
 		var by_phase: Variant
 		var key: Variant = phase
-		if situation.is_empty():
+		if situation.is_empty() or _situation_is_plain(situation):
 			by_phase = team_match_data.resolved_behaviours.get(athlete)
 			if by_phase == null:
 				by_phase = {}
@@ -78,6 +82,12 @@ static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteData,
 			by_phase[key] = cached
 		return cached
 	return _resolve_behaviours(team_match_data, athlete, phase, situation)
+
+## Whether a situation resolves as no situation at all: only `in_system` (when false) and
+## `can_reach` change the answer, so setter_for's {"first_contact": …} shares the kept
+## answers (P2: resolving those afresh each rally was about 9 % of a background rally).
+static func _situation_is_plain(situation: Dictionary) -> bool:
+	return not situation.has("can_reach") and bool(situation.get("in_system", true))
 
 static func _resolve_behaviours(team_match_data: TeamMatchData, athlete: AthleteData, phase: int, situation: Dictionary) -> Dictionary:
 	if athlete == null:
@@ -164,14 +174,15 @@ static func setter_for(team_match_data: TeamMatchData, phase: int = RoleExceptio
 	# within a rally the answer can't change (see behaviours_for), so it shares that cache.
 	# A reach check is a Callable that may differ between calls, so those aren't cached.
 	var cache: Variant = team_match_data.behaviour_cache if team_match_data != null else null
-	var cache_key := ""
+	# An array key rather than a formatted string (P2): cheaper to build.
+	var cache_key: Variant = null
 	if cache != null and not can_reach_ball.is_valid():
-		cache_key = "setter|%d|%d|%d|%d" % [phase, first_contact.get_instance_id() if first_contact != null else 0,
-			hash(players), hash(situation.get("in_system", true))]
-		if (cache as Dictionary).has(cache_key):
-			return cache[cache_key]
+		cache_key = [phase, first_contact, hash(players), hash(situation.get("in_system", true))]
+		var known: Variant = (cache as Dictionary).get(cache_key, NOT_CACHED)
+		if not (known is String):
+			return known
 	var setter := _choose_setter(team_match_data, phase, situation, players, first_contact, can_reach_ball)
-	if cache_key != "":
+	if cache_key != null:
 		cache[cache_key] = setter
 	return setter
 

@@ -27,6 +27,9 @@ const BENCH_SECONDS_PER_RALLY := 35.0
 ## Athlete key -> {"athlete": AthleteData copy, "slot": "a"/"b", "base": {field: value},
 ## "load": float, "jumps": int}.
 var _athletes: Dictionary = {}
+## P2: athlete copy -> its entry above (or {} if none), found once rather than by key
+## before every rally.
+var _entries_by_athlete: Dictionary = {}
 
 func _init(team_a_data: TeamMatchData = null, team_b_data: TeamMatchData = null) -> void:
 	for pair in [["a", team_a_data], ["b", team_b_data]]:
@@ -118,32 +121,50 @@ func describe(athlete: AthleteData) -> String:
 ## Fatigue-only ratings for everyone, for decisions made between rallies.
 func apply_fatigue_only() -> void:
 	for entry in _athletes.values():
-		_apply(entry["athlete"], 0.0, 1.0)
+		_apply_entry(entry["athlete"], entry, 0.0, 1.0)
 
 func _apply(athlete: AthleteData, pressure: float, momentum: float) -> void:
-	var entry: Dictionary = _athletes.get(MatchStatsRecorder.athlete_key(athlete), {})
-	if entry.is_empty():
+	var entry: Variant = _entries_by_athlete.get(athlete)
+	if entry == null:
+		entry = _athletes.get(MatchStatsRecorder.athlete_key(athlete), {})
+		_entries_by_athlete[athlete] = entry
+	if (entry as Dictionary).is_empty():
 		return
+	_apply_entry(athlete, entry, pressure, momentum)
+
+## P2: written out field by field (the same sums in the same order as looping over
+## JUMP_FIELDS, TOUCH_FIELDS and SKILL_FIELDS), since setting a property by name was most of
+## the cost. With no pressure and no momentum every skill factor is exactly 1, so that
+## step is skipped.
+func _apply_entry(athlete: AthleteData, entry: Dictionary, pressure: float, momentum: float) -> void:
 	var base: Dictionary = entry["base"]
 	var capacity := JumpDecayModel.jump_capacity(float(entry["load"]), athlete.stamina)
 	var jump_factor := JumpDecayModel.skill_factor(capacity, JumpDecayModel.JUMP_SKILL_SHARE)
 	var touch_factor := JumpDecayModel.skill_factor(capacity, JumpDecayModel.TOUCH_SKILL_SHARE)
-	var calm := PressureModel.composure(athlete)
-	for field in JUMP_FIELDS:
-		if field == &"spike_height" or field == &"block_height":
-			continue
-		# Jump heights scale with the jump itself; jumping skills with a share of it.
-		var factor := capacity if field == &"vertical_jump" or field == &"jump_set_height" else jump_factor
-		athlete[field] = float(base[field]) * factor
-	for field in TOUCH_FIELDS:
-		athlete[field] = float(base[field]) * touch_factor
+	# Jump heights scale with the jump itself; jumping skills with a share of it.
+	athlete.spike = float(base[&"spike"]) * jump_factor
+	athlete.block = float(base[&"block"]) * jump_factor
+	athlete.serve = float(base[&"serve"]) * jump_factor
+	athlete.vertical_jump = float(base[&"vertical_jump"]) * capacity
+	athlete.jump_set_height = float(base[&"jump_set_height"]) * capacity
+	athlete.reception = float(base[&"reception"]) * touch_factor
+	athlete.set = float(base[&"set"]) * touch_factor
+	athlete.dump = float(base[&"dump"]) * touch_factor
+	athlete.speed = float(base[&"speed"]) * touch_factor
 	# Reach heights include the standing reach, so only the jump part shrinks.
 	var lost_jump := float(base[&"vertical_jump"]) * (1.0 - capacity)
 	athlete.spike_height = float(base[&"spike_height"]) - lost_jump
 	athlete.block_height = float(base[&"block_height"]) - lost_jump
-	for field in SKILL_FIELDS:
-		var extra := PressureModel.SERVE_PRESSURE_FACTOR if field == &"serve" else 1.0
-		athlete[field] = float(athlete[field]) * PressureModel.pressure_factor(pressure, calm, extra) * momentum
+	if pressure == 0.0 and momentum == 1.0:
+		return
+	var calm := PressureModel.composure(athlete)
+	var factor := PressureModel.pressure_factor(pressure, calm)
+	athlete.serve = athlete.serve * PressureModel.pressure_factor(pressure, calm, PressureModel.SERVE_PRESSURE_FACTOR) * momentum
+	athlete.reception = athlete.reception * factor * momentum
+	athlete.set = athlete.set * factor * momentum
+	athlete.dump = athlete.dump * factor * momentum
+	athlete.spike = athlete.spike * factor * momentum
+	athlete.block = athlete.block * factor * momentum
 
 ## Writes jumps and end-of-match load into the box score lines.
 func write_to(result: MatchResult) -> void:

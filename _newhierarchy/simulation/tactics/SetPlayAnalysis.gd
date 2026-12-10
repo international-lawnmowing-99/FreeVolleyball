@@ -303,13 +303,16 @@ static func _binary_search_trajectory(start_pos: Vector3, target: Vector3, aimin
 ## parabola exists (the same test _find_parabola_for_given_speed makes, so the same answer as
 ## searching with whole velocities), and the velocity is worked out once, at the end.
 static func _slowest_speed(start_pos: Vector3, target: Vector3) -> float:
-	if not _parabola_exists(start_pos, target, MAX_SET_VELOCITY):
+	# The distances once, not at every step.
+	var xz_dist := Vector3(start_pos.x, 0.0, start_pos.z).distance_to(Vector3(target.x, 0.0, target.z))
+	var y_dist := target.y - start_pos.y
+	if not _parabola_exists_over(xz_dist, y_dist, MAX_SET_VELOCITY):
 		return -1.0
 	var low := MIN_BINARY_SEARCH_SPEED
 	var high := MAX_SET_VELOCITY
 	for _i in range(BINARY_SEARCH_STEPS):
 		var mid: float = (low + high) * 0.5
-		if not _parabola_exists(start_pos, target, mid):
+		if not _parabola_exists_over(xz_dist, y_dist, mid):
 			low = mid
 			continue
 		high = mid
@@ -329,11 +332,10 @@ static func _trajectory_at(start_pos: Vector3, target: Vector3, speed: float, ai
 		"aiming_up": aiming_up
 	}
 
-## Whether _find_parabola_for_given_speed would find a parabola (not null) at `speed`.
-static func _parabola_exists(start_pos: Vector3, target: Vector3, speed: float) -> bool:
+## Whether _find_parabola_for_given_speed would find a parabola (not null) at `speed`, for a
+## target `xz_dist` away along the ground and `y_dist` above.
+static func _parabola_exists_over(xz_dist: float, y_dist: float, speed: float) -> bool:
 	var g: float = GRAVITY
-	var xz_dist := Vector3(start_pos.x, 0.0, start_pos.z).distance_to(Vector3(target.x, 0.0, target.z))
-	var y_dist := target.y - start_pos.y
 	if xz_dist <= 0.001:
 		return abs(y_dist) <= 0.001
 	var discriminant := pow(speed, 4) - g * (g * xz_dist * xz_dist + 2.0 * y_dist * speed * speed)

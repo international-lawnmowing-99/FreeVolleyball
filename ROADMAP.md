@@ -150,7 +150,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
-   planner's per-phase target lookups.
+   movement planner and the set assessment, or P2b.
 
 Balance and calibration wait until just before polish (decision 64).
 
@@ -478,13 +478,14 @@ something opponents erode:
 - **Read first:** docs/athlete-models.md.
 
 #### P2 · Performance
-`partial` · landed: three passes; playing ahead while the manager reads; typed planner state and role behaviours kept across rallies (CHANGELOG P2)
+`partial` · landed: three passes; playing ahead while the manager reads; typed planner state and role behaviours kept across rallies; cheaper role, setter, condition and planner lookups (CHANGELOG P2)
 - **Left:** the budget holds only once the manager has spent a while on the hub (on 2 cores), since a
   week's work is several seconds of one core's time, mostly the human league's detailed matches. Make
-  that work cheaper: the planner's per-player target lookups through the strategy in each phase
-  (defensive, block, receive-transition and cover targets, worked out again at every contact); the
-  per-rally setter cache's string keys (`RoleResolver.setter_for`); the condition tracker writing
-  ratings before each rally. Then decide on P2b.
+  that work cheaper: the movement planner is still about a third of a background rally, spread
+  thinly (the ground-move plans, the per-player strategy lookups that depend on the pass and the
+  chosen set, the spreading of team-mates, setting up each rally's tracks); the set assessment
+  (`RallySetPlanner.assess_set_phase`, about an eighth); the decision point between rallies (about
+  7 %). Then decide on P2b.
 - **Done when** (decision 63): "continue" through a match day takes at most 1 s on a default-size
   world, with the other matches simulated in the background while the human plays.
 - **Read first:** `tools/perf/bench_match.gd`.

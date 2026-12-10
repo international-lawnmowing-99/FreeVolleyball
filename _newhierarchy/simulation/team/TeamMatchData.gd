@@ -53,8 +53,8 @@ var behaviour_cache: Variant = null
 ## match's exceptions and receive priorities, and the strategy, so
 ## `refresh_resolved_behaviours()` picks the set kept for exactly that state at a rally's
 ## start (the court cycles through its rotations and libero swaps, so they come back), and
-## every applied command forgets them all (MatchCommandQueue), since a tactic change writes
-## the strategy in place.
+## every applied command but a timeout forgets them all (MatchCommandQueue), since a tactic
+## change writes the strategy in place.
 var resolved_behaviours: Dictionary = {}
 var resolved_positions: Dictionary = {}
 ## What they depend on (a copy, compared by value) -> [behaviours, positions].
@@ -244,11 +244,26 @@ func get_phase_position_for_player(athlete: AthleteData, phase: String, team_sid
 	# behaviours kept across rallies are forgotten, so it is kept with them.
 	if behaviour_cache == null:
 		return _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
-	var key := [athlete, phase, team_side, highlighted_player, has_ball_control]
-	var cached: Variant = resolved_positions.get(key)
+	# Kept by athlete, then phase, then the rest as a small number in the usual cases (no
+	# player highlighted, or this one, on either end): building and hashing an array key
+	# for every question was most of the cost.
+	var by_phase: Variant = resolved_positions.get(athlete)
+	if by_phase == null:
+		by_phase = {}
+		resolved_positions[athlete] = by_phase
+	var by_rest: Variant = (by_phase as Dictionary).get(phase)
+	if by_rest == null:
+		by_rest = {}
+		by_phase[phase] = by_rest
+	var rest: Variant
+	if (highlighted_player == null or highlighted_player == athlete) and (team_side == 1.0 or team_side == -1.0):
+		rest = (1 if team_side > 0.0 else 0) + (2 if has_ball_control else 0) + (4 if highlighted_player != null else 0)
+	else:
+		rest = [team_side, highlighted_player, has_ball_control]
+	var cached: Variant = (by_rest as Dictionary).get(rest)
 	if cached == null:
 		cached = _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
-		resolved_positions[key] = cached
+		by_rest[rest] = cached
 	return cached
 
 ## The libero on court, for serves aimed at them: a designated libero, or (until M6
