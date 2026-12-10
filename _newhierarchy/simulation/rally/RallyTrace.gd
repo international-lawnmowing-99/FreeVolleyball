@@ -172,29 +172,29 @@ static func movement(ctx: RallyState, phase: String, teams: Array, before: Dicti
 			continue
 		var rows: Array = []
 		for athlete in match_data.court_players:
-			var state: Dictionary = ctx.tracking_by_athlete.get(athlete, {})
-			if state.is_empty():
+			var state: PlayerTrack = ctx.tracking_by_athlete.get(athlete)
+			if state == null:
 				continue
-			rows.append(player_row(ctx, team, athlete, _movement_text(athlete, state, before.get(athlete, state["position"]), start_time, ctx.movement_time)))
+			rows.append(player_row(ctx, team, athlete, _movement_text(athlete, state, before.get(athlete, state.position), start_time, ctx.movement_time)))
 		_append(ctx, MOVEMENT, phase, team, null, "%s move" % team.team_name, rows, ctx.touch_count - 1, true)
 
-static func _movement_text(athlete: AthleteData, state: Dictionary, from: Vector3, start_time: float, end_time: float) -> String:
-	var goal: Vector3 = state.get("goal_position", from)
-	var reached: Vector3 = state.get("position", from)
+static func _movement_text(athlete: AthleteData, state: PlayerTrack, from: Vector3, start_time: float, end_time: float) -> String:
+	var goal: Vector3 = state.goal_position
+	var reached: Vector3 = state.position
 	var distance := Vector2(goal.x - from.x, goal.z - from.z).length()
 	var line := "P%d %s  %s" % [int(athlete.rotation_position), name_of(athlete), at(from)]
 	if distance < 0.05:
 		line += " holds"
 	else:
 		line += " -> %s  %.1f m" % [at(goal), distance]
-		if str(state.get("plan_type", "")) == "ground":
-			line += " %s" % str(state.get("footwork", ""))
-	line += "  [%s: %s]" % [plain(str(state.get("movement_state", ""))), plain(str(state.get("movement_intent", "")))]
-	if bool(state.get("is_airborne", false)):
+		if state.plan_type == "ground":
+			line += " %s" % state.footwork
+	line += "  [%s: %s]" % [plain(state.movement_state), plain(state.movement_intent)]
+	if state.is_airborne:
 		line += "  in the air"
 	if distance >= 0.05:
-		if bool(state.get("movement_complete", true)):
-			line += "  there in %.2f s" % maxf(float(state.get("expected_arrival_time", start_time)) - start_time, 0.0)
+		if state.movement_complete:
+			line += "  there in %.2f s" % maxf(state.expected_arrival_time - start_time, 0.0)
 		else:
-			line += "  reaches %s in %.2f s, %.2f s short" % [at(reached), end_time - start_time, float(state.get("time_remaining", 0.0))]
+			line += "  reaches %s in %.2f s, %.2f s short" % [at(reached), end_time - start_time, state.time_remaining]
 	return line

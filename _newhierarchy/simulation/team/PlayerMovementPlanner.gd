@@ -38,9 +38,9 @@ const PATH_STEP: float = 0.15
 ## [time, x, y, z] every PATH_STEP and at the end, for the replay to follow (M12 change 3).
 ## Only when the rally records detail (the state's "record_path"). A path is never changed
 ## once made (a new plan makes a new one), so snapshots share it rather than copy it.
-static func _record_path(state: Dictionary, at: Callable, from_time: float, to_time: float) -> void:
-	if not bool(state.get("record_path", false)) or to_time <= from_time:
-		state.erase("path")
+static func _record_path(state: PlayerTrack, at: Callable, from_time: float, to_time: float) -> void:
+	if not state.record_path or to_time <= from_time:
+		state.path = []
 		return
 	var path: Array = []
 	var time: float = from_time
@@ -50,15 +50,15 @@ static func _record_path(state: Dictionary, at: Callable, from_time: float, to_t
 		time += PATH_STEP
 	var last: Vector3 = at.call(to_time)
 	path.append([to_time, last.x, last.y, last.z])
-	state["path"] = path
+	state.path = path
 
 ## M12 change 1: puts `athlete` at the contact they just made (on the ground below it), so
 ## their plan for the window that led to it ends there. Returns whether they are tracked.
 static func place_at_contact(ctx: RallyState, athlete: AthleteData, contact: Vector3) -> bool:
-	var state: Dictionary = ctx.tracking_by_athlete.get(athlete, {})
-	if state.is_empty():
+	var state: PlayerTrack = ctx.tracking_by_athlete.get(athlete)
+	if state == null:
 		return false
-	state["position"] = Vector3(contact.x, 0.0, contact.z)
+	state.position = Vector3(contact.x, 0.0, contact.z)
 	return true
 
 static func advance_phase(
@@ -91,29 +91,9 @@ static func _initialise_team_tracking(ctx: RallyState, team_match_data: TeamMatc
 			is_serving_team and athlete == team_match_data.get_server()
 		)
 
-		var state := {
-			"team_name": team_match_data.team.team_name,
-			"team_side": team_side,
-			"player_key": team_match_data.player_key_for_athlete(athlete),
-			"athlete_key": MatchStatsRecorder.athlete_key(athlete),
-			"team_slot": team_match_data.team_slot,
-			"player_name": "%s %s" % [athlete.first_name, athlete.last_name],
-			"position": start_position,
-			"goal_position": start_position,
-			"start_position": start_position,
-			"phase": "serve_setup" if is_serving_team else "receive_setup",
-			"movement_state": "hold_shape",
-			"movement_intent": "pre_serve_shape" if is_serving_team else "serve_receive_shape",
-			"plan_type": "ground",
-			"plan_start_time": 0.0,
-			"expected_arrival_time": 0.0,
-			"movement_complete": true,
-			"time_remaining": 0.0,
-			"distance_to_goal": 0.0,
-			"is_airborne": false,
-			"substeps": [],
-			"record_path": ctx.record_paths
-		}
+		var state := _new_track(ctx, team_match_data, athlete, team_side, start_position)
+		state.phase = "serve_setup" if is_serving_team else "receive_setup"
+		state.movement_intent = "pre_serve_shape" if is_serving_team else "serve_receive_shape"
 
 		if is_serving_team and athlete == team_match_data.get_server():
 			_apply_serve_setup_state(state, athlete, team_side, ctx)
@@ -135,7 +115,7 @@ static func _plan_team_phase(
 		return
 
 	for athlete in team_match_data.court_players:
-		var state: Dictionary = _ensure_tracking_state(ctx, team_match_data, athlete, team_side)
+		var state: PlayerTrack = _ensure_tracking_state(ctx, team_match_data, athlete, team_side)
 		match phase:
 			"serve":
 				_plan_serve_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
@@ -166,13 +146,13 @@ static func _spread_team_goals(ctx: RallyState, team_match_data: TeamMatchData, 
 	var claimed: Array = []
 	var movable: Array = []
 	for index in range(states.size()):
-		var state: Dictionary = states[index]
+		var state: PlayerTrack = states[index]
 		if _spreadable(state):
 			movable.append(index)
 		else:
 			claimed.append(_goal_of(state))
 	for index in movable:
-		var state: Dictionary = states[index]
+		var state: PlayerTrack = states[index]
 		var goal := _goal_of(state)
 		if _clear_of(goal, claimed):
 			claimed.append(goal)
@@ -194,19 +174,17 @@ static func _spread_team_goals(ctx: RallyState, team_match_data: TeamMatchData, 
 			continue
 		var new_goal := CourtGeometry.to_world(best, team_side)
 		var athlete: AthleteData = team_match_data.court_players[index]
-		state["position"] = state["start_position"]
-		_apply_ground_plan(state, athlete, new_goal, str(state["phase"]), str(state["movement_state"]),
-			str(state["movement_intent"]), start_time, end_time)
+		state.position = state.start_position
+		_apply_ground_plan(state, athlete, new_goal, str(state.phase), str(state.movement_state),
+			str(state.movement_intent), start_time, end_time)
 		claimed.append(new_goal)
 
-static func _spreadable(state: Dictionary) -> bool:
-	return str(state.get("plan_type", "")) == "ground" and SPREADABLE_STATES.has(str(state.get("movement_state", ""))) \
-		and state.has("goal_position") and state.has("start_position")
+static func _spreadable(state: PlayerTrack) -> bool:
+	return state.plan_type == "ground" and SPREADABLE_STATES.has(state.movement_state)
 
 ## Where a state's player is heading (the goal of a ground move, else where they are).
-static func _goal_of(state: Dictionary) -> Vector3:
-	var goal: Vector3 = state.get("goal_position", state.get("position", Vector3.ZERO)) if str(state.get("plan_type", "")) == "ground" \
-		else state.get("position", Vector3.ZERO)
+static func _goal_of(state: PlayerTrack) -> Vector3:
+	var goal: Vector3 = state.goal_position if state.plan_type == "ground" else state.position
 	return Vector3(goal.x, 0.0, goal.z)
 
 static func _clear_of(point: Vector3, others: Array) -> bool:
@@ -219,7 +197,7 @@ static func _plan_serve_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
 	athlete: AthleteData,
-	state: Dictionary,
+	state: PlayerTrack,
 	team_side: float,
 	_outcome: AttemptOutcome,
 	start_time: float,
@@ -252,9 +230,9 @@ static func _plan_serve_phase(
 		# The rally's opening snapshot shows the server at the contact.
 		var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
 		if ctx.initial_player_tracking_states.has(key):
-			var opening: Dictionary = (ctx.initial_player_tracking_states[key] as Dictionary).duplicate(true)
-			opening["position"] = serve_plan["contact_position"]
-			opening["movement_state"] = "serve_contact"
+			var opening: PlayerTrack = (ctx.initial_player_tracking_states[key] as PlayerTrack).copy()
+			opening.position = serve_plan["contact_position"]
+			opening.movement_state = "serve_contact"
 			ctx.initial_player_tracking_states[key] = opening
 		return
 
@@ -279,7 +257,7 @@ static func _plan_serve_phase(
 		movement_state = "track_serve_read"
 		movement_intent = "receive_first_ball"
 	elif is_target_receiver:
-		receive_target = state.get("position", Vector3.ZERO)
+		receive_target = state.position
 		movement_state = "judge_out"
 		movement_intent = "let_it_go"
 	else:
@@ -301,7 +279,7 @@ static func _plan_receive_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
 	athlete: AthleteData,
-	state: Dictionary,
+	state: PlayerTrack,
 	team_side: float,
 	outcome: AttemptOutcome,
 	start_time: float,
@@ -312,8 +290,8 @@ static func _plan_receive_phase(
 		# M12 change 4: the passer plays the ball where it met them and recovers into
 		# transition from there, rather than running after the pass.
 		var incoming: Dictionary = outcome.metadata.get("incoming_ball", {})
-		var contact: Vector3 = VectorData.from_dict(incoming.get("position", {}), state.get("position", Vector3.ZERO))
-		state["position"] = Vector3(contact.x, 0.0, contact.z)
+		var contact: Vector3 = VectorData.from_dict(incoming.get("position", {}), state.position)
+		state.position = Vector3(contact.x, 0.0, contact.z)
 		var recovery: Vector3 = _receive_transition_target(team_match_data, athlete, team_side, ctx.last_pass_target,
 			ctx.chosen_set_option)
 		_apply_ground_plan(state, athlete, recovery, "receive", "recover_from_pass", "transition_after_pass", start_time, end_time)
@@ -357,9 +335,9 @@ static func _plan_receive_phase(
 ## (M12 changes 1 and 2): take-off a jump's rise before it, the run-up (MovementModel)
 ## before that. Until the run-up must begin, the hitter makes for the run-up start and
 ## waits there; after, they are on the run-up or in the air.
-static func _approach_plan(state: Dictionary, athlete: AthleteData, team_match_data: TeamMatchData, team_side: float,
+static func _approach_plan(state: PlayerTrack, athlete: AthleteData, team_match_data: TeamMatchData, team_side: float,
 		contact_position: Vector3, contact_time: float, phase: String, start_time: float, end_time: float) -> void:
-	var geometry: Dictionary = _build_attack_geometry(state["position"], contact_position, team_side, athlete, team_match_data)
+	var geometry: Dictionary = _build_attack_geometry(state.position, contact_position, team_side, athlete, team_match_data)
 	var runup_start: Vector3 = geometry["runup_start"]
 	var runup_time: float = MovementModel.cover_time(athlete, runup_start.distance_to(geometry["takeoff_position"]))
 	var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(geometry["jump_height"]), 0.01), 0.0)) / GRAVITY
@@ -375,7 +353,7 @@ static func _plan_set_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
 	athlete: AthleteData,
-	state: Dictionary,
+	state: PlayerTrack,
 	team_side: float,
 	_outcome: AttemptOutcome,
 	start_time: float,
@@ -410,7 +388,7 @@ static func _plan_attack_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
 	athlete: AthleteData,
-	state: Dictionary,
+	state: PlayerTrack,
 	team_side: float,
 	_outcome: AttemptOutcome,
 	start_time: float,
@@ -421,7 +399,7 @@ static func _plan_attack_phase(
 		# The hit was at the window's start (M12 change 1): the hitter comes down from it and
 		# recovers.
 		var contact_position: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
-		var geometry: Dictionary = _build_attack_geometry(state["position"], contact_position, team_side, athlete, team_match_data)
+		var geometry: Dictionary = _build_attack_geometry(state.position, contact_position, team_side, athlete, team_match_data)
 		var recovery_position: Vector3 = team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
 		var runup_time: float = MovementModel.cover_time(athlete, (geometry["runup_start"] as Vector3).distance_to(geometry["takeoff_position"]))
 		var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(geometry["jump_height"]), 0.01), 0.0)) / GRAVITY
@@ -456,7 +434,7 @@ static func _plan_block_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
 	athlete: AthleteData,
-	state: Dictionary,
+	state: PlayerTrack,
 	team_side: float,
 	_outcome: AttemptOutcome,
 	start_time: float,
@@ -474,7 +452,7 @@ static func _plan_block_phase(
 		_apply_jump_recovery_plan(
 			state,
 			athlete,
-			state["position"],
+			state.position,
 			jump_anchor,
 			Vector3(contact_position.x, athlete.vertical_jump, contact_position.z),
 			landing_position,
@@ -496,16 +474,16 @@ static func _plan_block_phase(
 	var emergency_target: Vector3 = team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
 	_apply_ground_plan(state, athlete, emergency_target, "block", "defence_after_block", "prepare_for_recycle", start_time, end_time)
 
-static func _apply_serve_setup_state(state: Dictionary, athlete: AthleteData, team_side: float, ctx: RallyState) -> void:
+static func _apply_serve_setup_state(state: PlayerTrack, athlete: AthleteData, team_side: float, ctx: RallyState) -> void:
 	var serve_plan: Dictionary = _build_serve_motion_plan(ctx, athlete, team_side)
-	state["position"] = serve_plan["start_position"]
-	state["goal_position"] = serve_plan["takeoff_position"]
-	state["start_position"] = serve_plan["start_position"]
-	state["movement_state"] = "pre_serve_walkup"
-	state["movement_intent"] = "avoid_foot_fault"
+	state.position = serve_plan["start_position"]
+	state.goal_position = serve_plan["takeoff_position"]
+	state.start_position = serve_plan["start_position"]
+	state.movement_state = "pre_serve_walkup"
+	state.movement_intent = "avoid_foot_fault"
 	# P2: only the replay reads the substeps, so a background rally skips them.
-	if bool(state.get("record_path", false)):
-		state["substeps"] = [
+	if state.record_path:
+		state.substeps = [
 			{
 				"label": "serve_start",
 				"timestamp": 0.0,
@@ -518,10 +496,10 @@ static func _apply_serve_setup_state(state: Dictionary, athlete: AthleteData, te
 			}
 		]
 	else:
-		state["substeps"] = []
+		state.substeps = []
 
 static func _apply_ground_plan(
-	state: Dictionary,
+	state: PlayerTrack,
 	athlete: AthleteData,
 	target_position: Vector3,
 	phase: String,
@@ -535,7 +513,7 @@ static func _apply_ground_plan(
 	# planned, like a hitter's way to the approach), then shuffles (a short move, facing the
 	# ball) or turns and runs, accelerating to their top speed; they get there early if they
 	# can, and wait.
-	var start_position: Vector3 = state.get("position", target_position)
+	var start_position: Vector3 = state.position
 	var distance: float = start_position.distance_to(target_position)
 	var reaction: float = MovementModel.reaction_time(athlete) if distance > 0.001 and react else 0.0
 	var travel_time: float = reaction + MovementModel.cover_time(athlete, distance) if distance > 0.001 else 0.0
@@ -543,30 +521,30 @@ static func _apply_ground_plan(
 	var travelled: float = MovementModel.covered_after(athlete, distance, elapsed - reaction)
 	var end_position: Vector3 = start_position.move_toward(target_position, travelled)
 	var expected_arrival_time: float = start_time + travel_time
-	state["footwork"] = MovementModel.footwork(athlete, distance) if distance > 0.001 else "set"
-	if bool(state.get("record_path", false)):
+	state.footwork = MovementModel.footwork(athlete, distance) if distance > 0.001 else "set"
+	if state.record_path:
 		_record_path(state, func(time: float) -> Vector3:
 			return start_position.move_toward(target_position, MovementModel.covered_after(athlete, distance, time - start_time - reaction)),
 			start_time, end_time)
 	else:
-		state.erase("path")
+		state.path = []
 
-	state["start_position"] = start_position
-	state["position"] = end_position
-	state["goal_position"] = target_position
-	state["phase"] = phase
-	state["movement_state"] = movement_state
-	state["movement_intent"] = movement_intent
-	state["plan_type"] = "ground"
-	state["plan_start_time"] = start_time
-	state["expected_arrival_time"] = expected_arrival_time
-	state["movement_complete"] = distance <= 0.001 or end_time >= expected_arrival_time
-	state["time_remaining"] = max(expected_arrival_time - end_time, 0.0)
-	state["distance_to_goal"] = end_position.distance_to(target_position)
-	state["is_airborne"] = false
+	state.start_position = start_position
+	state.position = end_position
+	state.goal_position = target_position
+	state.phase = phase
+	state.movement_state = movement_state
+	state.movement_intent = movement_intent
+	state.plan_type = "ground"
+	state.plan_start_time = start_time
+	state.expected_arrival_time = expected_arrival_time
+	state.movement_complete = distance <= 0.001 or end_time >= expected_arrival_time
+	state.time_remaining = max(expected_arrival_time - end_time, 0.0)
+	state.distance_to_goal = end_position.distance_to(target_position)
+	state.is_airborne = false
 	# P2: only the replay reads the substeps, so a background rally skips them.
-	if bool(state.get("record_path", false)):
-		state["substeps"] = [
+	if state.record_path:
+		state.substeps = [
 			{
 				"label": movement_state,
 				"timestamp": start_time,
@@ -579,10 +557,10 @@ static func _apply_ground_plan(
 			}
 		]
 	else:
-		state["substeps"] = []
+		state.substeps = []
 
 static func _apply_jump_recovery_plan(
-	state: Dictionary,
+	state: PlayerTrack,
 	athlete: AthleteData,
 	start_position: Vector3,
 	takeoff_position: Vector3,
@@ -633,26 +611,26 @@ static func _apply_jump_recovery_plan(
 	var is_airborne: bool = current_time > takeoff_time and current_time <= landing_time
 	_record_path(state, at, start_time if window_start == NO_WINDOW else window_start, end_time)
 
-	state["start_position"] = start_position
-	state["position"] = current_position
-	state["goal_position"] = recovery_position
-	state["phase"] = phase
-	state["movement_state"] = active_state
-	state["movement_intent"] = movement_intent
-	state["plan_type"] = "runup_jump_recover"
-	state["plan_start_time"] = start_time
-	state["expected_arrival_time"] = recovery_arrival_time
-	state["movement_complete"] = current_time >= recovery_arrival_time
-	state["time_remaining"] = max(recovery_arrival_time - current_time, 0.0)
-	state["distance_to_goal"] = current_position.distance_to(recovery_position)
-	state["is_airborne"] = is_airborne
-	state["takeoff_time"] = takeoff_time
-	state["contact_time"] = contact_time
-	state["landing_time"] = landing_time
-	state["jump_height"] = jump_height
+	state.start_position = start_position
+	state.position = current_position
+	state.goal_position = recovery_position
+	state.phase = phase
+	state.movement_state = active_state
+	state.movement_intent = movement_intent
+	state.plan_type = "runup_jump_recover"
+	state.plan_start_time = start_time
+	state.expected_arrival_time = recovery_arrival_time
+	state.movement_complete = current_time >= recovery_arrival_time
+	state.time_remaining = max(recovery_arrival_time - current_time, 0.0)
+	state.distance_to_goal = current_position.distance_to(recovery_position)
+	state.is_airborne = is_airborne
+	state.takeoff_time = takeoff_time
+	state.contact_time = contact_time
+	state.landing_time = landing_time
+	state.jump_height = jump_height
 	# P2: only the replay reads the substeps, so a background rally skips them.
-	if bool(state.get("record_path", false)):
-		state["substeps"] = [
+	if state.record_path:
+		state.substeps = [
 			{
 				"label": "runup_start",
 				"timestamp": start_time,
@@ -680,7 +658,7 @@ static func _apply_jump_recovery_plan(
 			}
 		]
 	else:
-		state["substeps"] = []
+		state.substeps = []
 
 ## The server's sequence. With the serve's outcome, the contact is where the ball left the
 ## hand (its flight origin, on the ground below it); before the serve, a planned spot.
@@ -835,42 +813,43 @@ static func _block_plan_target(ctx: RallyState, athlete: AthleteData, team_match
 static func _local_to_world(local_position: Vector3, team_side: float) -> Vector3:
 	return CourtGeometry.to_world(local_position, team_side)
 
-static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchData, athlete: AthleteData, team_side: float) -> Dictionary:
-	var known: Dictionary = ctx.tracking_by_athlete.get(athlete, {})
-	if not known.is_empty():
+static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchData, athlete: AthleteData, team_side: float) -> PlayerTrack:
+	var known: PlayerTrack = ctx.tracking_by_athlete.get(athlete)
+	if known != null:
 		return known
 	var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
 	if not ctx.player_tracking_states.has(key):
-		ctx.player_tracking_states[key] = {
-			"team_name": team_match_data.team.team_name,
-			"team_side": team_side,
-			"player_key": team_match_data.player_key_for_athlete(athlete),
-			"athlete_key": MatchStatsRecorder.athlete_key(athlete),
-			"team_slot": team_match_data.team_slot,
-			"player_name": "%s %s" % [athlete.first_name, athlete.last_name],
-			"position": team_match_data.get_phase_position_for_player(athlete, "receive", team_side),
-			"goal_position": team_match_data.get_phase_position_for_player(athlete, "receive", team_side),
-			"start_position": team_match_data.get_phase_position_for_player(athlete, "receive", team_side),
-			"phase": "bootstrap",
-			"movement_state": "hold_shape",
-			"movement_intent": "bootstrap",
-			"plan_type": "ground",
-			"plan_start_time": ctx.movement_time,
-			"expected_arrival_time": ctx.movement_time,
-			"movement_complete": true,
-			"time_remaining": 0.0,
-			"distance_to_goal": 0.0,
-			"is_airborne": false,
-			"substeps": [],
-			"record_path": ctx.record_paths
-		}
+		var state := _new_track(ctx, team_match_data, athlete, team_side,
+			team_match_data.get_phase_position_for_player(athlete, "receive", team_side))
+		state.phase = "bootstrap"
+		state.movement_intent = "bootstrap"
+		state.plan_start_time = ctx.movement_time
+		state.expected_arrival_time = ctx.movement_time
+		ctx.player_tracking_states[key] = state
 	ctx.tracking_by_athlete[athlete] = ctx.player_tracking_states[key]
 	return ctx.player_tracking_states[key]
+
+## A player standing at `at`, holding their shape, with no plan yet.
+static func _new_track(ctx: RallyState, team_match_data: TeamMatchData, athlete: AthleteData, team_side: float,
+		at: Vector3) -> PlayerTrack:
+	var state := PlayerTrack.new()
+	state.team_name = team_match_data.team.team_name
+	state.team_side = team_side
+	state.player_key = team_match_data.player_key_for_athlete(athlete)
+	state.athlete_key = MatchStatsRecorder.athlete_key(athlete)
+	state.team_slot = team_match_data.team_slot
+	state.player_name = "%s %s" % [athlete.first_name, athlete.last_name]
+	state.position = at
+	state.goal_position = at
+	state.start_position = at
+	state.movement_state = "hold_shape"
+	state.record_path = ctx.record_paths
+	return state
 
 static func _duplicate_tracking_snapshot(states: Dictionary) -> Dictionary:
 	var duplicate: Dictionary = {}
 	for key in states.keys():
-		duplicate[key] = states[key].duplicate(true)
+		duplicate[key] = (states[key] as PlayerTrack).copy()
 	return duplicate
 
 static func _tracking_key(team: TeamData, player_key: String) -> String:

@@ -157,7 +157,7 @@ static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_conta
 	var time: float = ctx.time_to_set_contact
 	var lunge_of := func(athlete: AthleteData) -> float:
 		var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
-		var position: Vector3 = ctx.player_tracking_states[key]["position"] if ctx.player_tracking_states.has(key) \
+		var position: Vector3 = (ctx.player_tracking_states[key] as PlayerTrack).position if ctx.player_tracking_states.has(key) \
 			else match_data.get_phase_position_for_player(athlete, "receive", side)
 		var distance := Vector2(position.x - origin.x, position.z - origin.z).length()
 		var on_feet: float = MovementModel.distance_in(athlete, time - MovementModel.reaction_time(athlete))
@@ -218,7 +218,7 @@ static func _hitters_in_time(ctx: RallyState, options: Array[Dictionary], rows: 
 			in_time.append(option)
 			continue
 		var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(attacker)]
-		var position: Vector3 = ctx.player_tracking_states[key]["position"] if ctx.player_tracking_states.has(key) \
+		var position: Vector3 = (ctx.player_tracking_states[key] as PlayerTrack).position if ctx.player_tracking_states.has(key) \
 			else match_data.get_phase_position_for_player(attacker, "receive", side)
 		var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, side)
 		var runup_start: Vector3 = strategy.attack_strategy.attack_runup_start_local(contact_local, attacker, match_data)

@@ -78,6 +78,7 @@ func resolve(ctx: RallyState) -> RallyState:
 	for match_data in [ctx.serving_team_match_data, ctx.receiving_team_match_data]:
 		if match_data != null:
 			match_data.behaviour_cache = {}
+			match_data.refresh_resolved_behaviours()
 	var result := _resolve(ctx)
 	for match_data in [ctx.serving_team_match_data, ctx.receiving_team_match_data]:
 		if match_data != null:
@@ -869,7 +870,7 @@ func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: Athl
 	var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
 	var position: Vector3
 	if not from_formation and ctx.player_tracking_states.has(key):
-		position = ctx.player_tracking_states[key]["position"]
+		position = (ctx.player_tracking_states[key] as PlayerTrack).position
 	else:
 		position = match_data.get_phase_position_for_player(athlete, "receive", side)
 	var player_local: Vector3 = CourtGeometry.to_team_relative(position, side)

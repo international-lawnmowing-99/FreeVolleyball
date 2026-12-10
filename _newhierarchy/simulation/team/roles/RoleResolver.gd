@@ -55,14 +55,28 @@ static var _default_system: TeamSystem
 ##   reach fallback reset), `rules_applied` (the rules that removed something).
 static func behaviours_for(team_match_data: TeamMatchData, athlete: AthleteData, phase: int = RoleException.Phase.RECEIVE, situation: Dictionary = {}) -> Dictionary:
 	# P2: during a rally nothing these depend on changes (slots, rotation, exceptions,
-	# liberos), so the engine turns on a per-rally cache. Callers get their own copy.
+	# liberos), so the engine turns on a per-rally cache. Cached answers are shared and
+	# read-only (copying each was about 5 % of a background rally). The usual call, with no
+	# situation, is kept across rallies too (TeamMatchData.resolved_behaviours), by athlete
+	# and phase; one with a situation (which may hold a reach check) only for the rally.
 	if team_match_data != null and team_match_data.behaviour_cache != null and athlete != null:
-		var key := "%d|%d|%d" % [athlete.get_instance_id(), phase, hash(situation)]
-		var cached: Variant = team_match_data.behaviour_cache.get(key)
+		var cache: Dictionary = team_match_data.behaviour_cache
+		var by_phase: Variant
+		var key: Variant = phase
+		if situation.is_empty():
+			by_phase = team_match_data.resolved_behaviours.get(athlete)
+			if by_phase == null:
+				by_phase = {}
+				team_match_data.resolved_behaviours[athlete] = by_phase
+		else:
+			by_phase = cache
+			key = "%d|%d|%d" % [athlete.get_instance_id(), phase, hash(situation)]
+		var cached: Variant = (by_phase as Dictionary).get(key)
 		if cached == null:
 			cached = _resolve_behaviours(team_match_data, athlete, phase, situation)
-			team_match_data.behaviour_cache[key] = cached
-		return (cached as Dictionary).duplicate()
+			(cached as Dictionary).make_read_only()
+			by_phase[key] = cached
+		return cached
 	return _resolve_behaviours(team_match_data, athlete, phase, situation)
 
 static func _resolve_behaviours(team_match_data: TeamMatchData, athlete: AthleteData, phase: int, situation: Dictionary) -> Dictionary:

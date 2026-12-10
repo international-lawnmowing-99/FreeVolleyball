@@ -159,6 +159,8 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 			for key in command.lineup:
 				six.append(match_data.find_athlete(key))
 			match_data.set_lineup(six)
+	# P2: whatever the command changed, the role behaviours kept across rallies go.
+	match_data.forget_resolved_behaviours()
 	events.append(event)
 	return event
 

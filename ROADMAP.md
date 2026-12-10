@@ -151,8 +151,8 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **C5.2** Qualification tournaments, the first national-team events in the club season, which
    C5.4.1's call-ups then apply to; and **C5.3.1**, the VNL played week by week.
-2. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
-   in the movement planner.
+2. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
+   planner's per-phase target lookups.
 3. **E5** Season goals (decisions 65 and 76).
 4. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
    and Great Britain at the Olympics only.
@@ -494,13 +494,13 @@ something opponents erode:
 - **Read first:** docs/athlete-models.md.
 
 #### P2 · Performance
-`partial` · landed: three passes; playing ahead while the manager reads (CHANGELOG P2)
-- **Left:** the budget holds only once the manager has spent about 2 s on the hub (on 2 cores), since a
-  week's work is about 7 s of one core's time, mostly the human league's detailed matches. Make that work
-  cheaper: the movement planner (about a third of a background rally) holds each player's state in a
-  dictionary of string keys, which typed per-player state would cut; caching role
-  resolution across rallies (needs invalidation on rotation, substitution and tactic changes); the
-  condition tracker writing ratings before each rally. Then decide on P2b.
+`partial` · landed: three passes; playing ahead while the manager reads; typed planner state and role behaviours kept across rallies (CHANGELOG P2)
+- **Left:** the budget holds only once the manager has spent a while on the hub (on 2 cores), since a
+  week's work is several seconds of one core's time, mostly the human league's detailed matches. Make
+  that work cheaper: the planner's per-player target lookups through the strategy in each phase
+  (defensive, block, receive-transition and cover targets, worked out again at every contact); the
+  per-rally setter cache's string keys (`RoleResolver.setter_for`); the condition tracker writing
+  ratings before each rally. Then decide on P2b.
 - **Done when** (decision 63): "continue" through a match day takes at most 1 s on a default-size
   world, with the other matches simulated in the background while the human plays.
 - **Read first:** `tools/perf/bench_match.gd`.

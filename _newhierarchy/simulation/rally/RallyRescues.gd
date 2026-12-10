@@ -366,5 +366,5 @@ static func _tracked_position(ctx: RallyState, athlete: AthleteData) -> Vector3:
 	var match_data: TeamMatchData = ctx.team_with_ball_match_data
 	var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
 	if ctx.player_tracking_states.has(key):
-		return ctx.player_tracking_states[key]["position"]
+		return (ctx.player_tracking_states[key] as PlayerTrack).position
 	return match_data.get_phase_position_for_player(athlete, "receive", ctx.court_side_for(ctx.team_with_ball))

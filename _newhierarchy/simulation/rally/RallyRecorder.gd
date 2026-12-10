@@ -96,7 +96,7 @@ static func record_ball_touch(engine: RallyEngine, ctx: RallyState, outcome: Att
 	var window_start: float = ctx.movement_time
 	if ctx.tracing:
 		for athlete in ctx.tracking_by_athlete:
-			before[athlete] = ctx.tracking_by_athlete[athlete]["position"]
+			before[athlete] = (ctx.tracking_by_athlete[athlete] as PlayerTrack).position
 	PlayerMovementPlanner.advance_phase(ctx, phase, source_team, target_team, outcome, ctx.ball_time)
 	if ctx.tracing:
 		RallyTrace.movement(ctx, phase, [source_team, target_team], before, window_start)

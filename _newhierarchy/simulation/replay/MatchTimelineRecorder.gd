@@ -244,15 +244,15 @@ static func _players_from_tracking(states: Dictionary) -> Array:
 	var keys := states.keys()
 	keys.sort()
 	for key in keys:
-		var state: Dictionary = states[key]
+		var state: PlayerTrack = states[key]
 		players.append({
-			"team": str(state.get("team_slot", "")),
-			"athlete": str(state.get("athlete_key", "")),
-			"name": str(state.get("player_name", "")),
-			"position": state.get("position", Vector3.ZERO),
+			"team": state.team_slot,
+			"athlete": state.athlete_key,
+			"name": state.player_name,
+			"position": state.position,
 			"facing": 0.0,
-			"action": str(state.get("movement_state", state.get("phase", ""))),
-			"intent": str(state.get("movement_intent", "")),
+			"action": state.movement_state,
+			"intent": state.movement_intent,
 		})
 	return players
 
