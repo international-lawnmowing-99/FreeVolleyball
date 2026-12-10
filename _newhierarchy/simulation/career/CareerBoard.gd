@@ -14,38 +14,34 @@ const OFFERS_UNASKED := 2
 ## How far an out-of-work manager's reputation may be from what a club looks for (E6).
 const REHIRE_BAND := 0.1
 
-## Every club's target for the season, from its squad's strength in its league.
+## Every club's goal for the season (E5, SeasonGoals): from its squad's strength in its
+## league, last season's finish, its reputation and its manager's ambition.
 static func set_expectations(loop: CareerLoop, year: int) -> void:
 	loop.expectations.clear()
+	var last_finishes := loop._finishes(loop._previous_outcomes)
+	var ambitions := {}
+	for club in loop.world.clubs:
+		var manager := loop._manager_for(club.id)
+		if manager != null and not manager.is_human:
+			ambitions[club.id] = manager.ambition
 	for nation_id in loop.world.leagues_by_nation:
 		var leagues: Array = loop.world.leagues_by_nation[nation_id]
 		for league in leagues:
+			# As many go down to the tier below as come up from it.
 			var below := 0
 			for other in leagues:
 				if other.tier == league.tier + 1:
 					below = other.promotion_places
-			loop.expectations.merge(Board.expectations_for(league, below))
+			loop.expectations.merge(SeasonGoals.goals_for(league, below, last_finishes, ambitions, loop.career_seed, below))
 	for club in loop.world.clubs:
 		if not loop.board_confidence.has(club.id):
 			loop.board_confidence[club.id] = Board.START_CONFIDENCE
 	for club_id in loop.human_clubs:
 		var expectation: Dictionary = loop.expectations.get(club_id, {})
 		if not expectation.is_empty():
-			loop._news("board", "The board's target for %d/%02d: %s (they rank your squad %s of %d). Their confidence in you is %d %%." % [
-				year, (year + 1) % 100, expectation["text"], Board.ordinal(_strength_rank(loop, club_id)), int(expectation["size"]),
+			loop._news("board", "The board's goal for %d/%02d: %s (they rank your squad %s of %d). Their confidence in you is %d %%." % [
+				year, (year + 1) % 100, expectation["text"], Board.ordinal(int(expectation["criteria"]["squad"])), int(expectation["size"]),
 				roundi(float(loop.board_confidence.get(club_id, Board.START_CONFIDENCE)) * 100.0)], {"club": club_id})
-
-## Where the board ranks the club's squad in its league (1 = strongest).
-static func _strength_rank(loop: CareerLoop, club_id: String) -> int:
-	var club := loop._club(club_id)
-	var expectation: Dictionary = loop.expectations.get(club_id, {})
-	var rank := 1
-	for league in loop.world.leagues:
-		if league.id == str(expectation.get("league", "")):
-			for other in league.clubs:
-				if Board.strength(other.team) > Board.strength(club.team):
-					rank += 1
-	return rank
 
 ## The season's verdicts: every board judges its manager, AI managers who run out of
 ## confidence are replaced, the human may be sacked, and clubs with a new vacancy may make
@@ -198,4 +194,4 @@ static func move_human_to(loop: CareerLoop, club_id: String) -> void:
 		loop.season.play = loop._play_for(loop.season_year)
 	var expectation: Dictionary = loop.expectations.get(club_id, {})
 	loop._news("new_job", "You are the new manager of %s.%s" % [club.name, "" if expectation.is_empty() else
-		" The board's target: %s." % expectation["text"]], {"club": club_id})
+		" The board's goal: %s." % expectation["text"]], {"club": club_id})

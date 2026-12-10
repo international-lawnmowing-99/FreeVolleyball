@@ -37,13 +37,13 @@ international tournaments; matches are simulated first and *replayed* by the gra
 - **Sources:** the user's GDD and process flow (`.odt` files outside the repo); section 8 maps their
   items onto chunks.
 
-## 2. Where things stand (2026-12-05)
+## 2. Where things stand (2026-12-10)
 
 - **Playable:** a single-player club career. The title screen leads to a new career (men's or
   women's, a world size and seed, a nation and a club) and the career hub: inbox, squad with
   contracts and scouting, tactics with a system editor and a system per opponent, transfers within transfer windows,
   competitions (tables, brackets, rankings, champions), a live match day on the 2D court with
-  between-rally calls, board targets and sackings, saves and autosave.
+  between-rally calls, season goals and sackings, saves and autosave.
 - **Underneath:** the detailed match engine (the full rally loop and FIVB rules, fatigue, pressure,
   perception, calibrated to elite men's bands), a quick model for leagues without a human manager
   (decision 39), a generated world of 222 nations, domestic seasons, club and international
@@ -153,8 +153,7 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
    C5.4.1's call-ups then apply to; and **C5.3.1**, the VNL played week by week.
 2. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
    planner's per-phase target lookups.
-3. **E5** Season goals (decisions 65 and 76).
-4. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
+3. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
    and Great Britain at the Olympics only.
 
 Balance and calibration wait until just before polish (decision 64).
@@ -171,6 +170,11 @@ part of A3 is designed (docs/injuries.md).
 - **A2** Training: how much does the manager set (a weekly plan, individual focus, or intensity only)?
   Does an assistant do it by default? Do sessions happen daily, each with its injury roll?
 - **E6** Are managers sacked mid-season, or only at its end as now?
+- **E5** Season goals: a human manager's ambition counts as neutral when the board sets the goal.
+  Should the human state one (a promise at the season's start), or keep it neutral? Decision 75 allows
+  one to three stated goals; only the league goal exists. Which others come first (the cup, a
+  continental place, finances, as in E6's left list), and does missing any one of them cost
+  confidence, or only missing all?
 - **C5.1** Indoor volleyball has never been on the Commonwealth Games' programme (only beach, and not
   at Glasgow 2026), and the European Games had it only in 2015. Both are in, as the GDD lists them:
   keep them, or drop either?
@@ -454,9 +458,8 @@ something opponents erode:
 - **Done when:** to agree.
 
 #### E5 · AI manager decisions
-`partial` · landed: system choice by squad fit; signings, renewals and lineups by youth_vs_stars and contract style (CHANGELOG E5)
-- **Left:** rest rotation (waits for A3) and season goals,
-  driven by the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
+`partial` · landed: system choice by squad fit; signings, renewals and lineups by youth_vs_stars and contract style; season goals from decision 65's criteria, judging the manager (CHANGELOG E5)
+- **Left:** rest rotation (waits for A3), driven by the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
   (the squad from fatigue, injuries and fit; libero use; the starting rotation; serve targets such
   as a weak passer or the libero; receive plans and play calls); *season planning* (a goal such as
   a top-half finish or a semi-final, sponsor and fan expectations, depth and contingency lineups,
@@ -464,8 +467,8 @@ something opponents erode:
   the result against the goal, morale, and the next training focus (with A2).
 - **Done when** (decision 59): AI managers sign, keep and start players by their preferences (youth
   or stars, contract style), and a seeded run over several seasons shows it (youth-minded clubs end
-  up younger; star-minded ones needn't end up stronger, decision 73); season goals
-  are set by decision 65's criteria and judge the manager, and nothing else for now (decision 76).
+  up younger; star-minded ones needn't end up stronger, decision 73); rest rotation follows the
+  manager's rest policy once A3 lands.
 
 #### E6 · Manager job market
 `partial` · landed: boards, targets, sackings, offers, rehiring (CHANGELOG E6)

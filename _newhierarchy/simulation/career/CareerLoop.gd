@@ -39,8 +39,9 @@ var _start_day: int = 0
 var _previous_outcomes: Dictionary = {}
 ## E6: the human manager (kept when they are between jobs, with no club).
 var human_manager_id: String = ""
-## E6: club id -> the board's target for the season (Board.expectations_for), and club id
-## -> the board's confidence in its manager (0..1).
+## E5/E6: club id -> the season's goal (SeasonGoals.goals_for; saves from before E5's goals
+## have only "target", "size" and "text"), and club id -> the board's confidence in its
+## manager (0..1).
 var expectations: Dictionary = {}
 var board_confidence: Dictionary = {}
 ## E6: clubs offering the human manager a job (club ids). After a sacking the manager must
