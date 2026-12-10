@@ -7,8 +7,10 @@ extends RefCounted
 ##
 ## The cycle follows FIVB's 2025–2028 calendar and the 2025/26 editions (real-world data,
 ## user 2026-12-03):
-## - **Nations League (VNL)** every year: VNL_SIZE members, twelve matches each, then a Final
-##   Eight (from 10 June; from 20 May in an Olympic year, as in 2024). The Final Eight's
+## - **Nations League (VNL)** every year: VNL_SIZE members, twelve matches each in three
+##   weeks of three pools of six, each pool in one of its members' cities (C5.3,
+##   vnl_schedule()), then a Final Eight (from 10 June; from 20 May in an Olympic year, as in
+##   2024). The Final Eight's
 ##   host, drawn from the members, plays it even when it finishes outside the top eight
 ##   (it takes the eighth place). The last is replaced by the highest-ranked nation not
 ##   in it.
@@ -39,6 +41,19 @@ const OLYMPICS_SIZE := 12
 const VNL_START := Vector2i(6, 10)
 const VNL_START_OLYMPIC := Vector2i(5, 20)
 const OLYMPICS_START := Vector2i(7, 15)
+## C5.3: the VNL's preliminary weeks and Final Eight, as days after its start, and how many
+## days each lasts. From the 2025 men's edition (weeks 11–15 June, 25–29 June and 16–20 July,
+## the Final Eight 30 July to 3 August) and the Olympic year 2024 (21–26 May, 4–9 June and
+## 18–23 June, the Final Eight 27–30 June). The women's weeks run a week earlier in the real
+## calendar; one calendar serves both here.
+const VNL_WEEK_OFFSETS := [0, 14, 35]
+const VNL_WEEK_OFFSETS_OLYMPIC := [0, 14, 28]
+const VNL_WEEK_DAYS := 5
+const VNL_WEEK_DAYS_OLYMPIC := 6
+const VNL_FINALS_OFFSET := 49
+const VNL_FINALS_OFFSET_OLYMPIC := 37
+const VNL_FINALS_DAYS := 5
+const VNL_FINALS_DAYS_OLYMPIC := 4
 const WORLD_CHAMPIONSHIP_START := Vector2i(9, 10)
 ## Each confederation's championship: start, size, pools and how many go through per pool.
 const CONTINENTAL := {
@@ -66,6 +81,8 @@ var ranking := WorldRanking.new()
 var vnl_members: Array[String] = []
 ## "year|competition id" -> {"entrants" (seeding order), "host", "ranking" (final order),
 ## "champion", "start_day", "stages" (its tables and bracket, CompetitionSummary; G6.1)}.
+## The VNL's entry also has (C5.3) "weeks": [{"start_day", "end_day", "pools": [{"host",
+## "teams"}]}] and "finals": {"start_day", "end_day"}; entries saved before C5.3 have neither.
 var history: Dictionary = {}
 ## The second teams of the competition being played, "<nation>/B" -> TeamData (decision 54).
 ## Built when a competition needs them and not saved: a regenerated team is the same.
@@ -117,6 +134,20 @@ static func competitions_in(year: int) -> Array[Dictionary]:
 	for pair in indexed:
 		sorted.append(pair[0])
 	return sorted
+
+## C5.3: the days of `year`'s VNL: {"weeks": [Vector2i(first day, last day)] for the three
+## preliminary weeks, "finals": Vector2i for the Final Eight}.
+static func vnl_schedule(year: int) -> Dictionary:
+	var olympic := is_olympic_year(year)
+	var start := GameDate.from_ymd(year, (VNL_START_OLYMPIC if olympic else VNL_START).x,
+		(VNL_START_OLYMPIC if olympic else VNL_START).y)
+	var week_days := VNL_WEEK_DAYS_OLYMPIC if olympic else VNL_WEEK_DAYS
+	var weeks: Array[Vector2i] = []
+	for offset in (VNL_WEEK_OFFSETS_OLYMPIC if olympic else VNL_WEEK_OFFSETS):
+		weeks.append(Vector2i(start + int(offset), start + int(offset) + week_days - 1))
+	var finals_start := start + (VNL_FINALS_OFFSET_OLYMPIC if olympic else VNL_FINALS_OFFSET)
+	var finals_days := VNL_FINALS_DAYS_OLYMPIC if olympic else VNL_FINALS_DAYS
+	return {"weeks": weeks, "finals": Vector2i(finals_start, finals_start + finals_days - 1)}
 
 ## Puts `year`'s competitions on the calendar as "international_competition" events.
 static func schedule(calendar: Calendar, year: int) -> void:
@@ -171,6 +202,8 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	var entry := {"year": year, "id": id, "entrants": teams, "host": host, "ranking": outcome["ranking"],
 		"champion": outcome["champion"], "start_day": competition["start_day"],
 		"stages": CompetitionSummary.compact(outcome), "declined": declined}
+	if id == "vnl":
+		_add_vnl_weeks(entry, world, year, rng)
 	history["%d|%s" % [year, id]] = entry
 	return entry
 
@@ -334,6 +367,45 @@ func _ranked_nations(world: SimulationWorldState) -> Array[String]:
 			return x > y
 		return a < b)
 	return nations
+
+## C5.3: the VNL entry's "weeks" (dates, pools and each pool's host) and "finals" (dates),
+## when its preliminary round was played in weekly pools.
+func _add_vnl_weeks(entry: Dictionary, world: SimulationWorldState, year: int, rng: RandomNumberGenerator) -> void:
+	var teams: Array = entry["entrants"]
+	var pools_by_week := Fixtures.weekly_pools(teams)
+	if pools_by_week.is_empty():
+		return
+	var dates := vnl_schedule(year)
+	var hosted := {}
+	var weeks: Array = []
+	for week_index in range(pools_by_week.size()):
+		var span: Vector2i = dates["weeks"][week_index]
+		var pools: Array = []
+		for pool in pools_by_week[week_index]:
+			var host := _pick_pool_host(world, pool, hosted, rng)
+			hosted[host] = true
+			pools.append({"host": host, "teams": (pool as Array).duplicate()})
+		weeks.append({"start_day": span.x, "end_day": span.y, "pools": pools})
+	entry["weeks"] = weeks
+	var finals: Vector2i = dates["finals"]
+	entry["finals"] = {"start_day": finals.x, "end_day": finals.y}
+
+## A VNL pool's host (C5.3): one of its members, as in the real tournament, drawn from the
+## best-ranked HOST_POOL_SHARE of those that haven't hosted a pool this year (any member,
+## if all have).
+func _pick_pool_host(world: SimulationWorldState, pool: Array, hosted: Dictionary, rng: RandomNumberGenerator) -> String:
+	var ranked := _ranked_nations(world)
+	var candidates: Array = pool.filter(func(id: String) -> bool: return not hosted.has(id))
+	if candidates.is_empty():
+		candidates = pool.duplicate()
+	candidates.sort_custom(func(a: String, b: String) -> bool:
+		var x := ranked.find(a)
+		var y := ranked.find(b)
+		x = ranked.size() if x < 0 else x
+		y = ranked.size() if y < 0 else y
+		return x < y or (x == y and a < b))
+	var best := candidates.slice(0, maxi(ceili(candidates.size() * HOST_POOL_SHARE), 1))
+	return best[rng.randi_range(0, best.size() - 1)]
 
 ## The VNL Final Eight's host: one of the best-ranked members (HOST_POOL_SHARE of them).
 func _pick_vnl_host(world: SimulationWorldState, rng: RandomNumberGenerator) -> String:

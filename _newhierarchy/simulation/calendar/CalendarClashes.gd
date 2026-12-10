@@ -31,7 +31,9 @@ extends RefCounted
 ## - CEV Champions League: the Final Four weekend, 2 days (its pool and knockout matches,
 ##   midweek from November to March, aren't modelled as dates yet).
 ## - VNL: 2025 ran from 11 June to 3 August (54 days); 2024, an Olympic year, from 21 May to
-##   30 June (41 days).
+##   30 June (41 days). Since C5.3 span_of() takes its days from InternationalCircuit's
+##   vnl_schedule(), which matches these, and a played VNL's clash entries are its three
+##   weeks and its Final Eight (international_entries()), not the gaps between them.
 ## - Olympics: 15–30 July (16 days). World Championship: 12–28 September 2025 (19 days from
 ##   InternationalCircuit's 10 September).
 ## - Continental championships: Europe about 18 days, Asia and Africa about 10, NORCECA 7,
@@ -63,8 +65,8 @@ static func span_of(competition: Dictionary) -> Vector2i:
 	var day := int(competition.get("start_day", 0))
 	var key := id
 	if id == "vnl":
-		var year := int(GameDate.to_ymd(day)["year"])
-		key = "vnl_olympic" if InternationalCircuit.is_olympic_year(year) else "vnl"
+		var schedule := InternationalCircuit.vnl_schedule(int(GameDate.to_ymd(day)["year"]))
+		return Vector2i((schedule["weeks"][0] as Vector2i).x, (schedule["finals"] as Vector2i).y)
 	var length := int(SPANS.get(key, 1))
 	if ENDS_ON_DAY.has(id):
 		return Vector2i(day - length + 1, day)
@@ -158,6 +160,16 @@ static func international_entries(circuit: InternationalCircuit, year: int) -> A
 	for competition in InternationalCircuit.competitions_in(year):
 		var played: Dictionary = circuit.history.get("%d|%s" % [year, competition["id"]], {})
 		if played.is_empty():
+			continue
+		if played.has("weeks"):
+			# C5.3: the VNL's teams are busy in its weeks and, for the top eight, the Final Eight.
+			for week in played["weeks"]:
+				entries.append({"id": competition["id"], "span": Vector2i(int(week["start_day"]), int(week["end_day"])),
+					"teams": played["entrants"]})
+			var finals: Dictionary = played.get("finals", {})
+			if not finals.is_empty():
+				entries.append({"id": competition["id"], "span": Vector2i(int(finals["start_day"]), int(finals["end_day"])),
+					"teams": (played["ranking"] as Array).slice(0, 8)})
 			continue
 		entries.append({"id": competition["id"], "span": span_of(competition), "teams": played["entrants"]})
 	return entries

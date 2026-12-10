@@ -131,6 +131,32 @@ func test_the_vnl_plays_twelve_each() -> void:
 	check_eq(preliminary, 108, "108 preliminary matches, as in the real VNL")
 	check(played.values().all(func(n: int) -> bool: return n == 12), "twelve each")
 
+## C5.3: the VNL's weeks on their dates, each pool hosted by one of its members.
+func test_the_vnl_has_weeks_with_hosts() -> void:
+	var circuit := InternationalCircuit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var entry := circuit.play_competition(_world, 2027, InternationalCircuit.competitions_in(2027)[0],
+		InternationalCircuit.quick_play(_world, 4), rng)
+	var weeks: Array = entry.get("weeks", [])
+	check_eq(weeks.size(), 3, "three weeks")
+	check_eq(int(weeks[0]["start_day"]), GameDate.from_ymd(2027, 6, 10), "the first from the VNL's start")
+	check_eq(int(weeks[2]["end_day"]) - int(weeks[2]["start_day"]) + 1, InternationalCircuit.VNL_WEEK_DAYS, "five days a week")
+	check(int(entry["finals"]["start_day"]) > int(weeks[2]["end_day"]), "the Final Eight after the last week")
+	var hosts := {}
+	for week in weeks:
+		for pool in week["pools"]:
+			check((pool["teams"] as Array).has(pool["host"]), "a pool's host plays in it")
+			check(not hosts.has(pool["host"]), "nobody hosts twice")
+			hosts[pool["host"]] = true
+	var lines := CompetitionsView.vnl_week_lines(entry, func(team: String) -> String: return team)
+	check_eq(lines.size(), 13, "the Competitions page lists three weeks of three pools and the Final Eight")
+	var olympic := InternationalCircuit.vnl_schedule(2028)
+	check_eq((olympic["weeks"][2] as Vector2i).x - (olympic["weeks"][0] as Vector2i).x, 28,
+		"an Olympic year's weeks follow one another more closely")
+	check(CalendarClashes.span_of(InternationalCircuit.competitions_in(2028)[0]).y == (olympic["finals"] as Vector2i).y,
+		"the VNL's span ends with its Final Eight")
+
 func test_seasons_play_out_and_the_vnl_moves() -> void:
 	var circuit := _played(4)
 	for year in range(2025, 2029):

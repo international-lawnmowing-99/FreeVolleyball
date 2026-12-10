@@ -35,6 +35,29 @@ func test_spans_follow_the_real_editions() -> void:
 	check(span_2028.y < CalendarClashes.span_of(InternationalCircuit.competitions_in(2028)[1]).x,
 		"the Olympic-year VNL is over before the Olympics")
 
+## C5.3: a played VNL is busy in its weeks and, for its top eight, the Final Eight; not between.
+func test_a_vnl_clashes_only_in_its_weeks() -> void:
+	var circuit := InternationalCircuit.new()
+	var schedule := InternationalCircuit.vnl_schedule(2027)
+	var weeks: Array = []
+	for span in schedule["weeks"]:
+		weeks.append({"start_day": span.x, "end_day": span.y, "pools": []})
+	var entrants: Array = []
+	for i in range(18):
+		entrants.append("N%02d" % i)
+	circuit.history["2027|vnl"] = {"id": "vnl", "entrants": entrants, "ranking": entrants, "weeks": weeks,
+		"finals": {"start_day": schedule["finals"].x, "end_day": schedule["finals"].y}}
+	var entries := CalendarClashes.international_entries(circuit, 2027)
+	check_eq(entries.size(), 4, "three weeks and the Final Eight")
+	check_eq((entries[3]["teams"] as Array).size(), 8, "the Final Eight's eight")
+	var between: int = (schedule["weeks"][0] as Vector2i).y + 1
+	var domestic := [{"day": between, "home": "C1", "away": "C2", "competition": "L"},
+		{"day": (schedule["weeks"][1] as Vector2i).x, "home": "C1", "away": "C2", "competition": "L"},
+		{"day": (schedule["finals"] as Vector2i).x, "home": "C3", "away": "C4", "competition": "L"}]
+	var clashes := CalendarClashes.find(domestic, [], entries, {"N00": {"C1": 2}, "N17": {"C3": 1}})
+	check_eq(clashes.size(), 1, "only the match in a week clashes: %s" % [clashes])
+	check_eq(int(clashes[0]["day"]) if not clashes.is_empty() else -1, (schedule["weeks"][1] as Vector2i).x, "in week 2")
+
 func test_every_kind_of_clash_is_found() -> void:
 	var domestic := [
 		{"day": 100, "home": "A", "away": "B", "competition": "L1"},

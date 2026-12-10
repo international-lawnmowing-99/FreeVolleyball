@@ -96,20 +96,43 @@ static var parallel_round_robins: bool = false
 
 static func _round_robin(format: CompetitionFormat, stage: Dictionary, stage_index: int, teams: Array, play: Callable) -> Dictionary:
 	var results: Array = []
-	var rounds := Fixtures.round_robin(teams, bool(stage.get("double", false)))
-	# A partial round robin (the VNL's twelve matches each of seventeen opponents): the
-	# first `rounds` rounds, in which every team still plays once a round.
-	if int(stage.get("rounds", 0)) > 0:
-		rounds = rounds.slice(0, int(stage["rounds"]))
-	if parallel_round_robins:
-		var games: Array = []
+	# Each round's [home, away, round label] games, in the order they are played.
+	var games_by_round: Array = []
+	# C5.3: the VNL's weeks of pools of six, when the stage asks for them and the teams fit.
+	var weeks := Fixtures.weekly_pools(teams) if bool(stage.get("weekly_pools", false)) else []
+	if not weeks.is_empty():
+		for week_index in range(weeks.size()):
+			var pools: Array = weeks[week_index]
+			for round_index in range(Fixtures.POOL_OF_SIX_ROUNDS.size()):
+				# Round numbers run on through the weeks (1–12), so a round is one slot.
+				var number: int = week_index * Fixtures.POOL_OF_SIX_ROUNDS.size() + round_index + 1
+				var games: Array = []
+				for pool_index in range(pools.size()):
+					for pair in Fixtures.pool_of_six_rounds(pools[pool_index])[round_index]:
+						games.append([pair[0], pair[1], "week %d pool %s round %d" % [week_index + 1,
+							char(65 + pool_index), number]])
+				games_by_round.append(games)
+	else:
+		var rounds := Fixtures.round_robin(teams, bool(stage.get("double", false)))
+		# A partial round robin (the VNL's twelve matches each of seventeen opponents, when it
+		# hasn't eighteen teams): the first `rounds` rounds, in which every team still plays
+		# once a round.
+		if int(stage.get("rounds", 0)) > 0:
+			rounds = rounds.slice(0, int(stage["rounds"]))
 		for round_index in range(rounds.size()):
+			var games: Array = []
 			for pair in rounds[round_index]:
-				games.append([pair[0], pair[1], _key(stage_index, "round %d" % (round_index + 1), pair[0], pair[1])])
-		play = prefetched(play, games)
-	for round_index in range(rounds.size()):
-		for pair in rounds[round_index]:
-			results.append(_play(play, pair[0], pair[1], stage_index, "round %d" % (round_index + 1)))
+				games.append([pair[0], pair[1], "round %d" % (round_index + 1)])
+			games_by_round.append(games)
+	if parallel_round_robins:
+		var keyed: Array = []
+		for games in games_by_round:
+			for game in games:
+				keyed.append([game[0], game[1], _key(stage_index, game[2], game[0], game[1])])
+		play = prefetched(play, keyed)
+	for games in games_by_round:
+		for game in games:
+			results.append(_play(play, game[0], game[1], stage_index, game[2]))
 	var table := Standings.compute(teams, results, format.points_rule, format.tiebreakers)
 	var order: Array = []
 	for row in table:
@@ -126,8 +149,11 @@ static func _round_robin(format: CompetitionFormat, stage: Dictionary, stage_ind
 		eliminated.erase(host)
 		eliminated.push_front(through.pop_back())
 		through.append(host)
-	return {"type": "round_robin", "results": results, "tables": [table], "ranking": order,
+	var output := {"type": "round_robin", "results": results, "tables": [table], "ranking": order,
 		"through": through, "eliminated": eliminated}
+	if not weeks.is_empty():
+		output["weeks"] = weeks
+	return output
 
 static func _pools(format: CompetitionFormat, stage: Dictionary, stage_index: int, teams: Array, play: Callable) -> Dictionary:
 	var pools := Fixtures.serpentine(teams, int(stage.get("pools", 2)))

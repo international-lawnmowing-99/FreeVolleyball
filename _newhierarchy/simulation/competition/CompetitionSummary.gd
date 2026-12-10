@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## compact(outcome) gives [stage], each {"type": "pools" | "round_robin" | "knockout", …}:
 ## - pools and round robins: "tables", one per pool, of rows
-##   {"team", "played", "wins", "losses", "points", "sets_won", "sets_lost"} in finishing order;
+##   {"team", "played", "wins", "losses", "points", "sets_won", "sets_lost"} in finishing order,
+##   and for the VNL's weekly pools (C5.3) "weeks", [week][pool] -> team ids;
 ## - knockouts: "rounds", each a list of ties {"home", "away", "winner", "games"} in bracket
 ##   order, where "games" is each game's score from the first-named team's side ("3-1");
 ##   then a "third place" tie, if one was played, under "third_place".
@@ -25,7 +26,11 @@ static func compact(outcome: Dictionary) -> Array:
 						"losses": int(row["losses"]), "points": int(row["match_points"]), "sets_won": int(row["sets_won"]),
 						"sets_lost": int(row["sets_lost"])})
 				tables.append(rows)
-			stages.append({"type": kind, "tables": tables})
+			var compact_stage := {"type": kind, "tables": tables}
+			if stage.has("weeks"):
+				# C5.3: the VNL's weekly pools, [week][pool] -> team ids.
+				compact_stage["weeks"] = (stage["weeks"] as Array).duplicate(true)
+			stages.append(compact_stage)
 		elif kind == "knockout":
 			stages.append(_knockout(stage.get("results", [])))
 	return stages

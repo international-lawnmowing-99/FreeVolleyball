@@ -7,7 +7,9 @@ extends Resource
 ## Stages run in order, each taking the teams the last one sent through:
 ##   {"type": "round_robin", "double": bool, "advance": n (0: everyone),
 ##    "rounds": r (optional: only the first r rounds, a partial round robin),
-##    "host": id (optional: through whatever its place, taking the last place through)}
+##    "host": id (optional: through whatever its place, taking the last place through),
+##    "weekly_pools": bool (optional: eighteen teams play the VNL's three weeks of pools of
+##    six instead, Fixtures.weekly_pools; one table all the same)}
 ##   {"type": "pools", "pools": n, "double": bool, "advance_per_pool": k,
 ##    "best_of_rank": r, "best_count": m}   (the best m teams placed r-th also go through)
 ##   {"type": "knockout", "best_of": [games per round, first round first],
@@ -79,9 +81,11 @@ static func world_championship(gender: RulesProfile.Gender = RulesProfile.Gender
 	return format
 
 ## The Volleyball Nations League (C5), as since 2025: eighteen teams play twelve matches
-## each in the preliminary round (the real one in three weeks of pools of six; here twelve
-## rounds of a round robin, so everyone meets twelve different opponents), then the top
-## eight play single-match quarter-finals (1 v 8, …), semi-finals and medal matches.
+## each in the preliminary round, in three weeks of three pools of six, four matches each a
+## week (C5.3, Fixtures.weekly_pools), all in one table; then the top eight play
+## single-match quarter-finals (1 v 8, …), semi-finals and medal matches. With other than
+## eighteen teams (a small world, a custom tournament) the preliminary round is the first
+## twelve rounds of a round robin instead.
 static func nations_league(gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
 	var format := CompetitionFormat.new()
 	format.id = "nations_league"
@@ -89,7 +93,7 @@ static func nations_league(gender: RulesProfile.Gender = RulesProfile.Gender.MEN
 	format.rules_profile = RulesProfile.fivb_senior_event(gender)
 	format.rules_profile.profile_id = "nations_league"
 	format.stages = [
-		{"type": "round_robin", "double": false, "advance": 8, "rounds": VNL_MATCHES},
+		{"type": "round_robin", "double": false, "advance": 8, "rounds": VNL_MATCHES, "weekly_pools": true},
 		{"type": "knockout", "best_of": 1, "third_place": true},
 	]
 	return format

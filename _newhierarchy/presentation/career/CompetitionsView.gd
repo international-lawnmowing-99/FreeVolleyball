@@ -272,6 +272,7 @@ static func circuits_text(loop: CareerLoop, nation_id: String, names: Dictionary
 	var lines: PackedStringArray = []
 	for entry in entries:
 		lines.append(_circuit_title(entry, team_name))
+		lines.append_array(vnl_week_lines(entry, team_name))
 		var stages: Array = entry.get("stages", [])
 		if stages.is_empty():
 			lines.append("  (no tables kept for this edition)")
@@ -279,6 +280,26 @@ static func circuits_text(loop: CareerLoop, nation_id: String, names: Dictionary
 			lines.append_array(_stage_lines(stage, team_name))
 		lines.append("")
 	return "\n".join(lines)
+
+## C5.3: a VNL entry's weeks, each pool with its host city's nation and teams, and the
+## Final Eight's dates; nothing for other entries (or a VNL saved before C5.3).
+static func vnl_week_lines(entry: Dictionary, team_name: Callable) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var weeks: Array = entry.get("weeks", [])
+	for index in range(weeks.size()):
+		var week: Dictionary = weeks[index]
+		lines.append("  Week %d, %s to %s" % [index + 1, GameDate.describe(int(week["start_day"])), GameDate.describe(int(week["end_day"]))])
+		var pools: Array = week.get("pools", [])
+		for pool_index in range(pools.size()):
+			var pool: Dictionary = pools[pool_index]
+			var teams: PackedStringArray = []
+			for team in pool.get("teams", []):
+				teams.append(team_name.call(str(team)))
+			lines.append("    Pool %s in %s: %s" % [char(65 + pool_index), team_name.call(str(pool.get("host", ""))), ", ".join(teams)])
+	var finals: Dictionary = entry.get("finals", {})
+	if not finals.is_empty():
+		lines.append("  Final Eight, %s to %s" % [GameDate.describe(int(finals["start_day"])), GameDate.describe(int(finals["end_day"]))])
+	return lines
 
 static func _stage_lines(stage: Dictionary, team_name: Callable) -> PackedStringArray:
 	var lines: PackedStringArray = []
@@ -383,6 +404,7 @@ func _fill_circuits(names: Dictionary) -> void:
 		return "[b]%s[/b]" % shown if own.has(nation) else shown
 	for entry in entries:
 		var lines: PackedStringArray = [_circuit_title(entry, bold)]
+		lines.append_array(vnl_week_lines(entry, bold))
 		var stages: Array = entry.get("stages", [])
 		if stages.is_empty():
 			lines.append("  (no tables kept for this edition)")
