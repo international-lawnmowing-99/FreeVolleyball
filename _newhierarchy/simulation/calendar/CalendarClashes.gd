@@ -38,6 +38,9 @@ extends RefCounted
 ##   InternationalCircuit's 10 September).
 ## - Continental championships: Europe about 18 days, Asia and Africa about 10, NORCECA 7,
 ##   South America 5. Asian Games about 15 days, Pan American Games about 10.
+## - C5.1: Commonwealth Games 11 days (Glasgow 2026, 23 July – 2 August), Arab Games 11
+##   (Algeria 2023, 5–15 July), Pacific Games 12 (Apia 2019's volleyball), European Games 15
+##   (Baku 2015's volleyball, 13–27 June), African Games 11 (Rabat 2019's volleyball).
 const SPANS := {
 	"club_world_championship": 6,
 	"club_CSV": 5,
@@ -55,6 +58,11 @@ const SPANS := {
 	"continental_CSV": 5,
 	"asian_games": 15,
 	"pan_american_games": 10,
+	"commonwealth_games": 11,
+	"arab_games": 11,
+	"pacific_games": 12,
+	"european_games": 15,
+	"african_games": 11,
 }
 ## Competitions whose day (ClubCircuit's "start_day") is their last day, not their first.
 const ENDS_ON_DAY := ["club_CSV", "club_CAVB", "club_AVC", "club_CEV"]

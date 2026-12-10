@@ -151,12 +151,11 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
 
 1. **C5.2** Qualification tournaments, the first national-team events in the club season, which
    C5.4.1's call-ups then apply to; and **C5.3.1**, the VNL played week by week.
-2. **C5.1** The other multi-sport games.
-3. **G4.3** A system per opponent, kept as standing orders.
-4. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
+2. **G4.3** A system per opponent, kept as standing orders.
+3. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: typed state
    in the movement planner.
-5. **E5** Season goals (decisions 65 and 76).
-6. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
+4. **E5** Season goals (decisions 65 and 76).
+5. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
    and Great Britain at the Olympics only.
 
 Balance and calibration wait until just before polish (decision 64).
@@ -173,6 +172,9 @@ part of A3 is designed (docs/injuries.md).
 - **A2** Training: how much does the manager set (a weekly plan, individual focus, or intensity only)?
   Does an assistant do it by default? Do sessions happen daily, each with its injury roll?
 - **E6** Are managers sacked mid-season, or only at its end as now?
+- **C5.1** Indoor volleyball has never been on the Commonwealth Games' programme (only beach, and not
+  at Glasgow 2026), and the European Games had it only in 2015. Both are in, as the GDD lists them:
+  keep them, or drop either?
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
   variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
@@ -221,7 +223,6 @@ part of A3 is designed (docs/injuries.md).
 | ID | What | Status | Needs |
 | - | - | - | - |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
-| C5.1 | The other multi-sport games: African, European, Pacific, Arab and Commonwealth Games. | todo | — |
 | C5.2 | Qualification tournaments, such as the continental Olympic qualifiers. | todo | — |
 | C5.3.1 | The VNL played week by week in the career: each preliminary week and the Final Eight on its own dates (it is played whole on its first day now, like every national-team competition), with a squad called up for each week from a registered list, as the real VNL allows. | todo | — |
 | C5.4.1 | A called-up player misses his club's matches during the event (decision 66), once a calendar puts a national-team event in the club season (none does now; `CalendarClashes`' `national_team` kind finds them). | todo | an overlapping event (C5.2) |

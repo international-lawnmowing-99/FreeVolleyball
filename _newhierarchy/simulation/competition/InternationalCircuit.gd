@@ -30,7 +30,14 @@ extends RefCounted
 ##   24 July). They give no ranking points (decision 55). When one overlaps the VNL (the Pan
 ##   American Games do), each VNL member sends its second team (decision 54): its best
 ##   players outside the national squad, entered as "<nation>/B" (SECOND_TEAM_SUFFIX).
-## Not yet: the African Games and the continental Olympic qualifiers (NORCECA's in 2026). Every random roll (hosts) uses the
+##   C5.1 adds the other multi-sport games, each every four years with men's and women's
+##   tournaments: the Commonwealth Games two years before an Olympics (2026: from 23 July;
+##   the home nations, not Great Britain, decision 68), and the year before an Olympics the
+##   Arab Games (from 5 July), Pacific Games (from 7 July), European Games (from 20 June; Great
+##   Britain, not the home nations) and African Games (from 20 August). A games with a
+##   "nations" list takes only those nations (a membership, not a confederation); "exclude"
+##   leaves nations out of its confederations.
+## Not yet: the continental Olympic qualifiers (C5.2). Every random roll (hosts) uses the
 ## RNG passed in.
 
 const OLYMPIC_YEAR_ANCHOR := 2028
@@ -64,13 +71,58 @@ const CONTINENTAL := {
 	"CSV": {"start": Vector2i(9, 15), "size": 6, "pools": 1, "advance": 4},
 }
 ## Multi-sport games: the years before an Olympics they fall in (Olympic year minus
-## "before"), the confederations that enter, start, size and shape.
+## "before"), the confederations that enter (or, narrower, the "nations" that may, and the
+## nations "exclude"d), start, size and shape. C5.1's games are first guesses from their
+## recent editions (CHANGELOG C5.1): the African Games' volleyball (Rabat 2019, from about
+## 20 August; Accra 2024 slipped to March); the European Games as at Baku 2015, the only
+## edition with indoor volleyball (12 teams, two pools of six, quarter-finals); the Pacific
+## Games as at Apia 2019 (July; Honiara 2023 was late November); the Arab Games as at Algeria
+## 2023 (July); the Commonwealth Games on Glasgow 2026's dates, though indoor volleyball has
+## never been on their programme (the GDD lists them, so they are in).
 const MULTI_SPORT := {
 	"asian_games": {"name": "Asian Games", "before": 2, "confederations": ["AVC"], "start": Vector2i(9, 27),
 		"size": 16, "pools": 4, "advance": 2},
 	"pan_american_games": {"name": "Pan American Games", "before": 1, "confederations": ["NORCECA", "CSV"],
 		"start": Vector2i(7, 24), "size": 8, "pools": 2, "advance": 2},
+	"commonwealth_games": {"name": "Commonwealth Games", "before": 2,
+		"confederations": ["CAVB", "AVC", "CEV", "NORCECA", "CSV"], "nations": COMMONWEALTH,
+		"start": Vector2i(7, 23), "size": 12, "pools": 2, "advance": 4},
+	"arab_games": {"name": "Arab Games", "before": 1, "confederations": ["CAVB", "AVC"], "nations": ARAB_LEAGUE,
+		"start": Vector2i(7, 5), "size": 8, "pools": 2, "advance": 2},
+	"pacific_games": {"name": "Pacific Games", "before": 1, "confederations": ["AVC"], "nations": PACIFIC_GAMES,
+		"start": Vector2i(7, 7), "size": 8, "pools": 2, "advance": 2},
+	"european_games": {"name": "European Games", "before": 1, "confederations": ["CEV"],
+		"exclude": HOME_NATIONS, "start": Vector2i(6, 20), "size": 12, "pools": 2, "advance": 4},
+	"african_games": {"name": "African Games", "before": 1, "confederations": ["CAVB"],
+		"start": Vector2i(8, 20), "size": 10, "pools": 2, "advance": 2},
 }
+## C5.1: memberships that aren't a confederation, as nation ids in Data/nations.json (nations
+## the data lacks, such as Jersey, Niue or Wallis and Futuna, are left out).
+## The Commonwealth's members and the home nations and territories that send their own teams
+## to its Games; Great Britain doesn't play them (decision 68).
+const COMMONWEALTH: Array[String] = [
+	"BOT", "CMR", "GAB", "GAM", "GHA", "KEN", "LES", "MWI", "MRI", "MOZ", "NAM", "NGA", "RWA", "SEY",
+	"SLE", "RSA", "SWZ", "TAN", "TOG", "UGA", "ZAM",
+	"BAN", "BRU", "IND", "MAS", "MDV", "PAK", "SIN", "SRI",
+	"AIA", "ATG", "BAH", "BRB", "BLZ", "BER", "VGB", "CAN", "CAY", "DMA", "GRN", "GUY", "JAM", "MSR",
+	"SKN", "LCA", "VIN", "TRI", "TCA",
+	"CYP", "MLT", "GIB", "ENG", "SCO", "WAL", "NIR",
+	"AUS", "COK", "FIJ", "KIR", "NRU", "NZL", "PNG", "SAM", "SOL", "TGA", "TUV", "VAN",
+]
+## The Arab League's members, in Africa (CAVB) and Asia (AVC).
+const ARAB_LEAGUE: Array[String] = [
+	"ALG", "COM", "DJI", "EGY", "LBY", "MTN", "MAR", "SOM", "SDN", "TUN",
+	"BHR", "IRQ", "JOR", "KUW", "LBN", "OMA", "PLE", "QAT", "KSA", "SYR", "UAE", "YEM",
+]
+## The Pacific Community's members that play the Pacific Games; Australia and New Zealand
+## don't enter its volleyball.
+const PACIFIC_GAMES: Array[String] = [
+	"ASA", "COK", "FIJ", "GUM", "KIR", "MHL", "FSM", "NRU", "NCL", "PLW", "PNG", "SAM", "SOL", "TAH",
+	"TGA", "TUV", "VAN",
+]
+## England, Scotland, Wales and Northern Ireland: Great Britain plays the European Games for
+## them (docs/nation-data.md).
+const HOME_NATIONS: Array[String] = ["ENG", "SCO", "WAL", "NIR"]
 ## Ranking points a national team starts with: BASE + PER_RATING × (its starting six's
 ## mean overall − the world's mean), at least 0. Only used when the ranking is empty.
 const STARTING_POINTS_BASE := 200.0
@@ -176,7 +228,7 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 		vnl_members.assign(_ranked_nations(world).slice(0, VNL_SIZE))
 	var id := str(competition["id"])
 	# The VNL tours several countries; its host is the Final Eight's, drawn from the members.
-	var host := _pick_vnl_host(world, rng) if id == "vnl" else _pick_host(world, _confederations(competition), rng)
+	var host := _pick_vnl_host(world, rng) if id == "vnl" else _pick_host(world, competition, rng)
 	var teams := entrants(world, competition, year, "" if id == "vnl" else host)
 	if teams.size() < 2:
 		return {}
@@ -240,9 +292,7 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, h
 					_add(chosen, team, ranked)
 			_fill(chosen, ranked, WORLD_CHAMPIONSHIP_SIZE)
 		_:
-			var confederations := _confederations(competition)
-			var members := ranked.filter(func(id: String) -> bool:
-				return confederations.has(_confederation_of(world, id)))
+			var members := ranked.filter(func(id: String) -> bool: return _eligible(world, competition, id))
 			_add(chosen, host, members)
 			_fill(chosen, members, _shape(competition).get("size", members.size()))
 	chosen = chosen.slice(0, _size_cap(str(competition["id"]), chosen.size()))
@@ -415,9 +465,9 @@ func _pick_vnl_host(world: SimulationWorldState, rng: RandomNumberGenerator) -> 
 	var pool := members.slice(0, maxi(ceili(members.size() * HOST_POOL_SHARE), 1))
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
-func _pick_host(world: SimulationWorldState, confederations: Array, rng: RandomNumberGenerator) -> String:
+func _pick_host(world: SimulationWorldState, competition: Dictionary, rng: RandomNumberGenerator) -> String:
 	var eligible := _ranked_nations(world).filter(func(id: String) -> bool:
-		return confederations.is_empty() or confederations.has(_confederation_of(world, id)))
+		return _eligible(world, competition, id))
 	if eligible.is_empty():
 		return ""
 	var pool := eligible.slice(0, maxi(ceili(eligible.size() * HOST_POOL_SHARE), 1))
@@ -461,6 +511,18 @@ static func _confederations(competition: Dictionary) -> Array:
 		return competition["confederations"]
 	var confederation := str(competition.get("confederation", ""))
 	return [] if confederation == "" else [confederation]
+
+## Whether `nation_id` may enter (and host) `competition`: any nation for a worldwide one; a
+## member of its confederations otherwise, narrowed by a multi-sport games' "nations" and
+## "exclude" (C5.1).
+static func _eligible(world: SimulationWorldState, competition: Dictionary, nation_id: String) -> bool:
+	var confederations := _confederations(competition)
+	if not confederations.is_empty() and not confederations.has(_confederation_of(world, nation_id)):
+		return false
+	var games: Dictionary = MULTI_SPORT.get(str(competition.get("id", "")), {})
+	if games.has("nations") and not (games["nations"] as Array).has(nation_id):
+		return false
+	return not (games.get("exclude", []) as Array).has(nation_id)
 
 func _size_cap(id: String, current: int) -> int:
 	match id:

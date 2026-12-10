@@ -354,10 +354,8 @@ static func competition_name(id: String) -> String:
 			return "Olympic Games"
 		"world_championship":
 			return "World Championship"
-		"asian_games":
-			return "Asian Games"
-		"pan_american_games":
-			return "Pan American Games"
+	if InternationalCircuit.MULTI_SPORT.has(id):
+		return str(InternationalCircuit.MULTI_SPORT[id]["name"])
 	if id.begins_with("continental_"):
 		return "%s Championship" % id.trim_prefix("continental_")
 	return id.capitalize()
