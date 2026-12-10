@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## Detailed matches count their touches; quick-model matches (decision 39) count the box
 ## score QuickMatchStats draws for them (M11b), so a scouted club's matches no longer need
-## detail and the club competitions count too. National-team matches add nothing yet.
+## detail and the club competitions count too. National-team matches count when a watched
+## club's player is in either squad (M11b.1, decision 71).
 ## Plain data, saved with the career.
 
 ## How many clubs the scouts can follow at once (a placeholder until scouts are staff, E3).

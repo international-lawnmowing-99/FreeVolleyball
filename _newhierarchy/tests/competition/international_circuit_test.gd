@@ -353,3 +353,53 @@ func _games(id: String) -> Dictionary:
 			if competition["id"] == id:
 				return competition
 	return {}
+
+## M11b.1 (decision 71): a national-team match gets a box score when a watched club has a
+## player in either squad, none otherwise, and none at all when nobody watches; the scores
+## are the same either way.
+func test_box_scores_for_matches_a_watched_club_follows() -> void:
+	var italy: TeamData = _world.national_team_by_nation["ITA"]
+	var club: ClubData = null
+	var player: AthleteData = null
+	for athlete in italy.match_players:
+		club = Economy.club_of(_world, athlete)
+		if club != null:
+			player = athlete
+			break
+	check(club != null, "an Italian international plays for a club")
+	if club == null:
+		return
+	# Nations with no player of that club in their squads.
+	var others: Array[String] = []
+	for nation_id in ["POL", "FRA", "BRA", "USA", "JPN", "EGY"]:
+		var team: TeamData = _world.national_team_by_nation[nation_id]
+		if not team.match_players.any(func(a: AthleteData) -> bool: return club.team.match_players.has(a)):
+			others.append(nation_id)
+	check(others.size() >= 2, "some national teams have none of the club's players")
+	var seen: Array = []
+	var keep := func(home: String, away: String, key: String, result: MatchResult) -> void:
+		seen.append([home, away, key, result])
+	var watched := InternationalCircuit.quick_play(_world, 21, {club.id: true}, keep)
+	var plain := InternationalCircuit.quick_play(_world, 21)
+	var nobody := InternationalCircuit.quick_play(_world, 21, {}, keep)
+	for nation_id in others:
+		check_eq(watched.call("ITA", nation_id, "g|ITA|" + nation_id), plain.call("ITA", nation_id, "g|ITA|" + nation_id),
+			"the same score with a box score")
+	check_eq(seen.size(), others.size(), "a box score for each match Italy plays")
+	var counted := false
+	for entry in seen:
+		counted = counted or Scouting.lines_from(entry[3]).has(player.athlete_id)
+	check(counted, "the club's player is counted")
+	seen.clear()
+	watched.call(others[0], others[1], "g|other")
+	check(seen.is_empty(), "no box score for a match no watched club has a player in")
+	nobody.call("ITA", others[0], "g|nobody")
+	check(seen.is_empty(), "none when nobody watches")
+	# Second teams too: the same score whether or not the match is watched.
+	var everyone := {}
+	for each in _world.clubs:
+		everyone[each.id] = true
+	var all_watched := InternationalCircuit.quick_play(_world, 21, everyone, keep)
+	check_eq(all_watched.call("ITA/B", "POL/B", "g|seconds"), plain.call("ITA/B", "POL/B", "g|seconds"),
+		"a second teams' match keeps its score")
+	check_eq(seen.size(), 1, "and, watched, has a box score")

@@ -639,8 +639,22 @@ func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 	var competition: Dictionary = event["data"]
 	var year := int(GameDate.to_ymd(int(competition["start_day"]))["year"])
 	var circuit := world.international_circuit
+	# M11b.1 (decision 71): the staff count the national-team matches their clubs' players
+	# play in; matches nobody watched get no box score.
+	var watched: Array = []
+	var watched_lock := Mutex.new()
+	var keep := func(_home: String, _away: String, key: String, result: MatchResult) -> void:
+		var lines := Scouting.lines_from(result)
+		watched_lock.lock()
+		watched.append([key, lines])
+		watched_lock.unlock()
 	var entry := circuit.play_competition(world, year, competition,
-		InternationalCircuit.quick_play(world, hash([career_seed, "international", year])), _rng)
+		InternationalCircuit.quick_play(world, hash([career_seed, "international", year]), _watched_clubs, keep), _rng)
+	# Matches may finish on worker threads in any order; recorded in game-key order, the
+	# reports come out the same every time.
+	watched.sort_custom(func(a: Array, b: Array) -> bool: return str(a[0]) < str(b[0]))
+	for pair in watched:
+		scouting.record(pair[1], current_day())
 	if not entry.is_empty():
 		_call_up_news(entry, circuit)
 		_news("international", "%s %d: %s win, ahead of %s." % [str(entry["id"]).capitalize(), year, entry["champion"],

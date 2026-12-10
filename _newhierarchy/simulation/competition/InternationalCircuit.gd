@@ -325,9 +325,29 @@ func seed_ranking(world: SimulationWorldState) -> void:
 
 ## A play Callable for national teams by nation id with the quick model (M11), seeded per
 ## game. Used for every international match until the play policy covers national teams.
-static func quick_play(world: SimulationWorldState, circuit_seed: int) -> Callable:
+## M11b.1 (decision 71): a match that a club in `watched` (club id -> true: the clubs an
+## observer's staff follow) has an interest in, because one of its players is in either
+## squad, is played with a box score for `on_result` (home, away, game key, MatchResult;
+## maybe on a worker thread). Other matches, and every match when nobody watches, get none.
+## The set scores are the same either way.
+static func quick_play(world: SimulationWorldState, circuit_seed: int, watched: Dictionary = {},
+		on_result: Callable = Callable()) -> Callable:
 	var teams: Dictionary = world.national_team_by_nation
 	var rules := RulesProfile.fivb_senior_event(_gender(world))
+	# The watched clubs' players (athlete -> true). Club squads don't change while a
+	# competition is played, so this is built once; the national squads are read per match,
+	# as they are called up when the competition starts (C5.4).
+	var followed := {}
+	if on_result.is_valid():
+		for club in world.clubs:
+			if watched.has(club.id):
+				for athlete in club.team.match_players:
+					followed[athlete] = true
+	var interested := func(team: TeamData) -> bool:
+		for athlete in team.match_players:
+			if followed.has(athlete):
+				return true
+		return false
 	# Second teams ("<nation>/B", decision 54) are built on first use and kept for this
 	# Callable; the same world gives the same second team as the circuit's.
 	# Round robins may play on worker threads (P2), so the cache is locked.
@@ -343,7 +363,14 @@ static func quick_play(world: SimulationWorldState, circuit_seed: int) -> Callab
 		lock.unlock()
 		return team
 	return func(home: String, away: String, game_key: String) -> Array:
-		return QuickMatchModel.play(team_for.call(home), team_for.call(away), rules, absi(hash("%d|%s" % [circuit_seed, game_key])))
+		var home_team: TeamData = team_for.call(home)
+		var away_team: TeamData = team_for.call(away)
+		var match_seed := absi(hash("%d|%s" % [circuit_seed, game_key]))
+		if not followed.is_empty() and (interested.call(home_team) or interested.call(away_team)):
+			var result := QuickMatchModel.play_result(home_team, away_team, rules, match_seed)
+			on_result.call(home, away, game_key, result)
+			return Array(result.set_scores)
+		return QuickMatchModel.play(home_team, away_team, rules, match_seed)
 
 func to_dict() -> Dictionary:
 	return {"ranking": ranking.to_dict(), "vnl_members": vnl_members.duplicate(), "history": history.duplicate(true)}

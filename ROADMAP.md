@@ -153,8 +153,7 @@ A suggestion, in order; reorder freely. Each needs nothing from the user.
    C5.4.1's call-ups then apply to; and **C5.3.1**, the VNL played week by week.
 2. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
    planner's per-phase target lookups.
-3. **M11b.1** and **W1.3**, both unblocked on 2026-12-08: box scores for scouted national-team matches,
-   and Great Britain at the Olympics only.
+3. **W1.3**, unblocked on 2026-12-08: Great Britain at the Olympics only.
 
 Balance and calibration wait until just before polish (decision 64).
 
@@ -198,7 +197,6 @@ part of A3 is designed (docs/injuries.md).
 | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — |
 | M9.1 | Per-set box-score lines, for a by-set filter like the legacy stats screen (decision 22). | todo | a screen that needs it |
-| M11b.1 | Box scores for national-team quick matches that at least one observing club has an interest in (decision 71); none when nobody is scouting. Clubs' matches have this already (`CareerLoop._watched_clubs`). | todo | — |
 
 **Phase 2: Replay and presentation**
 
