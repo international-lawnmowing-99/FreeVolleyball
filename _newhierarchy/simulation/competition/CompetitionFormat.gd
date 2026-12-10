@@ -119,6 +119,24 @@ static func pools_then_knockout(id: String, name: String, teams: int, pools: int
 	]
 	return format
 
+## A continental Olympic qualifier (C5.2): with two or more pools, pools of four and the top
+## two of each to semi-finals and a final (Tokyo 2020's European and Asian qualifiers); with
+## one, a single round robin whose top team wins (the African, NORCECA and South American
+## ones). 14 on the score sheet.
+static func olympic_qualifier(id: String, name: String, teams: int, pools: int,
+		gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
+	if pools >= 2 and teams >= 6:
+		var format := pools_then_knockout(id, name, teams, pools, 2, gender)
+		format.stages[1]["third_place"] = false
+		return format
+	var single := CompetitionFormat.new()
+	single.id = id
+	single.display_name = name
+	single.rules_profile = RulesProfile.fivb_senior_event(gender)
+	single.rules_profile.profile_id = id
+	single.stages = [{"type": "round_robin", "double": false, "advance": 0}]
+	return single
+
 ## A continental championship for `teams` teams (C5): pools of four, the top two of each
 ## to a single-match knockout (byes for the best seeds when the number isn't a power of
 ## two), and a bronze-medal match. One pool of four goes straight to semi-finals.

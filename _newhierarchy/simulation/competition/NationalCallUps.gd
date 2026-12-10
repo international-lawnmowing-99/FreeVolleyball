@@ -5,8 +5,8 @@ extends RefCounted
 ## entrant calls up its squad afresh from all of its players, so a squad reflects the form of
 ## the day rather than last year end's. A player may decline: older players sometimes skip the
 ## lesser events (a VNL summer, a multi-sport games), rarely a World Championship or an Olympics.
-## A player called up misses his club's matches during the event (decision 66); no event
-## overlaps the club season yet (tools/calendar/clash_report.gd), so that waits for one (C5.4.1).
+## A player called up misses his club's matches during the event (decision 66): the continental
+## Olympic qualifiers (C5.2) are in January, in the club season (C5.4.1 applies it).
 ## The numbers are first guesses (the balance pass, decision 64).
 
 ## Players this old or older may decline…
@@ -19,6 +19,8 @@ const DECLINE_CHANCE := {
 	"continental_championship": [0.05, 0.03],
 	"world_championship": [0.02, 0.01],
 	"olympics": [0.0, 0.005],
+	# C5.2: an Olympic place is at stake, but in mid-season: a first guess between the two.
+	"olympic_qualification": [0.03, 0.02],
 }
 const DECLINE_CAP := 0.6
 ## Only the best few of a nation's players are asked (the ones who could make the squad).

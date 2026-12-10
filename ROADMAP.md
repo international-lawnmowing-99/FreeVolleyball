@@ -149,8 +149,8 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **C5.2** Qualification tournaments, the first national-team events in the club season, which
-   C5.4.1's call-ups then apply to; and **C5.3.1**, the VNL played week by week.
+1. **C5.3.1** The VNL played week by week; then **C5.4.1**, call-ups keeping players from their clubs
+   during the January Olympic qualifiers (C5.2).
 2. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
    planner's per-phase target lookups.
 
@@ -222,9 +222,8 @@ part of A3 is designed (docs/injuries.md).
 | ID | What | Status | Needs |
 | - | - | - | - |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
-| C5.2 | Qualification tournaments, such as the continental Olympic qualifiers. | todo | — |
 | C5.3.1 | The VNL played week by week in the career: each preliminary week and the Final Eight on its own dates (it is played whole on its first day now, like every national-team competition), with a squad called up for each week from a registered list, as the real VNL allows. | todo | — |
-| C5.4.1 | A called-up player misses his club's matches during the event (decision 66), once a calendar puts a national-team event in the club season (none does now; `CalendarClashes`' `national_team` kind finds them). | todo | an overlapping event (C5.2) |
+| C5.4.1 | A called-up player misses his club's matches during the event (decision 66): the continental Olympic qualifiers (C5.2) are in January, in the club season (`CalendarClashes`' `national_team` kind finds the clashes). | todo | — |
 | C5.4.2 | Rest after a summer of national duty. | todo | A3 |
 
 **Phase 5: Athlete lifecycle**

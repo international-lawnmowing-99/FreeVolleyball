@@ -104,7 +104,11 @@ func test_only_the_olympics_has_great_britain() -> void:
 				check(home.is_empty(), "no home nation at the Olympics")
 				var qualified := false
 				for confederation in NationCatalogue.CONFEDERATIONS:
-					qualified = qualified or NationCatalogue.HOME_NATIONS.has(circuit.champion_of(year - 2, "continental_%s" % confederation))
+					# C5.2: the qualifier's winner, or the continental champion if none was played.
+					var qualifier := "olympic_qualifier_%s" % confederation
+					var winner := circuit.champion_of(year, qualifier) if circuit.history.has("%d|%s" % [year, qualifier]) \
+						else circuit.champion_of(year - 2, "continental_%s" % confederation)
+					qualified = qualified or NationCatalogue.HOME_NATIONS.has(winner)
 				for team in circuit.top_of(year - 1, "world_championship", 3):
 					qualified = qualified or NationCatalogue.HOME_NATIONS.has(team)
 				if qualified:

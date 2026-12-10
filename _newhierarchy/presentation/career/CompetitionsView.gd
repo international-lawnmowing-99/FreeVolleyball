@@ -347,18 +347,7 @@ static func score_text(sets: Array) -> String:
 
 ## A national-team competition's name from its id (C5).
 static func competition_name(id: String) -> String:
-	match id:
-		"vnl":
-			return "Volleyball Nations League"
-		"olympics":
-			return "Olympic Games"
-		"world_championship":
-			return "World Championship"
-	if InternationalCircuit.MULTI_SPORT.has(id):
-		return str(InternationalCircuit.MULTI_SPORT[id]["name"])
-	if id.begins_with("continental_"):
-		return "%s Championship" % id.trim_prefix("continental_")
-	return id.capitalize()
+	return InternationalCircuit.title_of(id)
 
 ## G6.1: the chosen nation's cup and top league play-offs, drawn.
 func _fill_brackets(names: Dictionary) -> void:

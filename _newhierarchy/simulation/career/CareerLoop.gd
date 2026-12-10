@@ -8,8 +8,9 @@ extends RefCounted
 ## relegation are settled, the athletes' year is played (A4) and the next season begins.
 ## The hub's screens read `inbox`, `calendar` and `season`.
 ##
-## The international year (C5) runs on the same calendar from May to September, each
-## competition played on its first day, and the continental club competitions and the Club
+## The international year (C5) runs on the same calendar from May to September (and, in an
+## Olympic year, the continental Olympic qualifiers in January, C5.2), each competition
+## played on its first day, and the continental club competitions and the Club
 ## World Championship (C4) in November and December, qualified from the season before.
 ##
 ## Every match is played on its day with the teams as they are then, so tactics set in the
@@ -657,7 +658,7 @@ func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 		scouting.record(pair[1], current_day())
 	if not entry.is_empty():
 		_call_up_news(entry, circuit)
-		_news("international", "%s %d: %s win, ahead of %s." % [str(entry["id"]).capitalize(), year, entry["champion"],
+		_news("international", "%s %d: %s win, ahead of %s." % [InternationalCircuit.title_of(str(entry["id"])), year, entry["champion"],
 			", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
 	var list := InternationalCircuit.competitions_in(year)
 	if str(list.back()["id"]) == str(competition["id"]):

@@ -371,19 +371,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 **Out:** other competitions' reserves. Until A3 nobody is injured, so only a forced injury in a test can show it; I'd do it after A3.
 
-### C5.2 · Qualification tournaments
-
-**Done when:** places left open for a qualifier are filled by its result and not by ranking (Q5).
-
-|  | Piece | Test |
-| - | - | - |
-| a | Which events have qualifiers, their dates, sizes and places, with sources | `competition/qualifiers_test::the_calendar_has_them` |
-| b | The winners take the places; the already-qualified don't enter | `qualifiers_test::winners_go_through`, `::the_qualified_stay_home` |
-| c | Any overlap with the club season is found | `calendar_clashes_test::qualifiers_show_as_national_team_clashes` |
-
-
-**Out:** club absences (C5.4.1), zonal pre-qualifiers.
-
 ### C5.4.1 · Called-up players miss club matches
 
 **Done when:** a player on national duty is missing from his club's matches on those dates, quick and detailed, and back on the next. Needs an event in the season (C5.2, not C5.3).

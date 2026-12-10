@@ -38,7 +38,7 @@ func _initialize() -> void:
 		for entry in played:
 			var podium: Array = (entry["ranking"] as Array).slice(0, 3)
 			var host := " host %s," % entry["host"] if str(entry["host"]) != "" else ""
-			print("  %-22s %2d teams,%s %s" % [entry["id"], (entry["entrants"] as Array).size(), host, ", ".join(podium)])
+			print("  %-26s %2d teams,%s %s" % [entry["id"], (entry["entrants"] as Array).size(), host, ", ".join(podium)])
 			for week in entry.get("weeks", []):
 				var hosts: Array = (week["pools"] as Array).map(func(pool: Dictionary) -> String: return str(pool["host"]))
 				print("    week from %s: pools in %s" % [GameDate.iso(int(week["start_day"])), ", ".join(hosts)])

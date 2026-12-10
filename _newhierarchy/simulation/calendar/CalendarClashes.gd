@@ -41,6 +41,9 @@ extends RefCounted
 ## - C5.1: Commonwealth Games 11 days (Glasgow 2026, 23 July – 2 August), Arab Games 11
 ##   (Algeria 2023, 5–15 July), Pacific Games 12 (Apia 2019's volleyball), European Games 15
 ##   (Baku 2015's volleyball, 13–27 June), African Games 11 (Rabat 2019's volleyball).
+## - C5.2: the continental Olympic qualifiers, in January of an Olympic year, take their days
+##   from InternationalCircuit.OLYMPIC_QUALIFIERS (3 to 6, Tokyo 2020's); they are the first
+##   national-team competitions in the club season.
 const SPANS := {
 	"club_world_championship": 6,
 	"club_CSV": 5,
@@ -75,6 +78,10 @@ static func span_of(competition: Dictionary) -> Vector2i:
 	if id == "vnl":
 		var schedule := InternationalCircuit.vnl_schedule(int(GameDate.to_ymd(day)["year"]))
 		return Vector2i((schedule["weeks"][0] as Vector2i).x, (schedule["finals"] as Vector2i).y)
+	# C5.2: an Olympic qualifier's length is in InternationalCircuit.OLYMPIC_QUALIFIERS.
+	if id.begins_with(InternationalCircuit.OLYMPIC_QUALIFIER_PREFIX):
+		var qualifier: Dictionary = InternationalCircuit.OLYMPIC_QUALIFIERS.get(id.trim_prefix(InternationalCircuit.OLYMPIC_QUALIFIER_PREFIX), {})
+		return Vector2i(day, day + int(qualifier.get("days", 1)) - 1)
 	var length := int(SPANS.get(key, 1))
 	if ENDS_ON_DAY.has(id):
 		return Vector2i(day - length + 1, day)

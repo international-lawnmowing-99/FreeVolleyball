@@ -15,9 +15,15 @@ extends RefCounted
 ##   (it takes the eighth place). The last is replaced by the highest-ranked nation not
 ##   in it.
 ## - **Olympic Games** every four years (OLYMPIC_YEAR_ANCHOR, +4, …), from mid-July (LA28:
-##   15–30 July): the host, the continental champions from two years before, the top three
+##   15–30 July): the host, the winner of each continental Olympic qualifier (C5.2; the
+##   continental champion from two years before when no qualifier was played), the top three
 ##   of the previous year's World Championship not already in, then the top three of the
 ##   ranking, twelve in all.
+## - **Continental Olympic qualifiers** (C5.2, OLYMPIC_QUALIFIERS) in January of an Olympic
+##   year, in the club season, as for Tokyo 2020: one per confederation, its best-ranked
+##   nations not already qualified (the Olympic host, drawn when the first qualifier is
+##   played, and the World Championship's top three), the winner taking the confederation's
+##   Olympic place.
 ## - **Continental championships** in even years, in late August and September, each with
 ##   its own size and shape (CONTINENTAL, from the 2026 men's editions): Europe 24 in four
 ##   pools of six with a round of 16; Asia 12; Africa 16, seeded in pools and all into a
@@ -42,8 +48,7 @@ extends RefCounted
 ##   takes one place however many of them do, and its squad is picked from all four nations'
 ##   players (great_britain_team). It has no ranking and enters nothing else; its Olympic
 ##   matches give nobody ranking points.
-## Not yet: the continental Olympic qualifiers (C5.2). Every random roll (hosts) uses the
-## RNG passed in.
+## Every random roll (hosts) uses the RNG passed in.
 
 const OLYMPIC_YEAR_ANCHOR := 2028
 const VNL_SIZE := 18
@@ -101,6 +106,22 @@ const MULTI_SPORT := {
 	"african_games": {"name": "African Games", "before": 1, "confederations": ["CAVB"],
 		"start": Vector2i(8, 20), "size": 10, "pools": 2, "advance": 2},
 }
+## C5.2: the continental Olympic qualifiers, one per confederation in January of an Olympic
+## year: start, days, size, and pools with how many go through per pool (one pool: a round
+## robin whose top team wins). The real route for LA28 has no indoor qualifiers (the
+## continental champions of 2026 qualify instead); these follow the last route that had
+## continental ones, Tokyo 2020's men's tournaments (first guesses): Europe in Berlin 5–10
+## January 2020 (8 teams, two pools of four, semi-finals), Asia in Jiangmen 7–12 January (8,
+## the same), Africa in Cairo 5–9 January (5, a round robin), NORCECA in Vancouver 10–12
+## January (4, a round robin) and South America in Bogotá 10–12 January (4, a round robin).
+const OLYMPIC_QUALIFIERS := {
+	"CEV": {"start": Vector2i(1, 5), "days": 6, "size": 8, "pools": 2, "advance": 2},
+	"AVC": {"start": Vector2i(1, 7), "days": 6, "size": 8, "pools": 2, "advance": 2},
+	"CAVB": {"start": Vector2i(1, 5), "days": 5, "size": 5, "pools": 1, "advance": 0},
+	"NORCECA": {"start": Vector2i(1, 10), "days": 3, "size": 4, "pools": 1, "advance": 0},
+	"CSV": {"start": Vector2i(1, 10), "days": 3, "size": 4, "pools": 1, "advance": 0},
+}
+const OLYMPIC_QUALIFIER_PREFIX := "olympic_qualifier_"
 ## C5.1: memberships that aren't a confederation, as nation ids in Data/nations.json (nations
 ## the data lacks, such as Jersey, Niue or Wallis and Futuna, are left out).
 ## The Commonwealth's members and the home nations and territories that send their own teams
@@ -148,6 +169,10 @@ var second_teams: Dictionary = {}
 ## C5.4: the players who declined the competition being played (athlete -> true), kept out of
 ## its second teams too. Not saved: it lasts one competition.
 var declined_now: Dictionary = {}
+## C5.2: "<year>" -> the Olympic host of that year, drawn when its first qualifier is played
+## (so the qualifiers can leave it out) or else when the Olympics are. Saves from before have
+## none and draw it at the Olympics, as before.
+var olympic_hosts: Dictionary = {}
 const SECOND_TEAM_SUFFIX := "/B"
 
 static func is_olympic_year(year: int) -> bool:
@@ -166,6 +191,11 @@ static func competitions_in(year: int) -> Array[Dictionary]:
 		VNL_START_OLYMPIC if is_olympic_year(year) else VNL_START)]
 	if is_olympic_year(year):
 		list.append(_competition("olympics", "olympics", year, OLYMPICS_START))
+		for confederation in NationCatalogue.CONFEDERATIONS:
+			var qualifier := _competition(OLYMPIC_QUALIFIER_PREFIX + confederation, "olympic_qualification", year,
+				OLYMPIC_QUALIFIERS[confederation]["start"])
+			qualifier["confederation"] = confederation
+			list.append(qualifier)
 	if has_continental_championships(year):
 		for confederation in NationCatalogue.CONFEDERATIONS:
 			var entry := _competition("continental_%s" % confederation, "continental_championship", year,
@@ -192,6 +222,30 @@ static func competitions_in(year: int) -> Array[Dictionary]:
 	for pair in indexed:
 		sorted.append(pair[0])
 	return sorted
+
+## `year`'s competition `id` (from competitions_in), or {} if there is none that year.
+static func competition_in(year: int, id: String) -> Dictionary:
+	for competition in competitions_in(year):
+		if str(competition["id"]) == id:
+			return competition
+	return {}
+
+## A competition's name for news and pages, from its id.
+static func title_of(id: String) -> String:
+	match id:
+		"vnl":
+			return "Volleyball Nations League"
+		"olympics":
+			return "Olympic Games"
+		"world_championship":
+			return "World Championship"
+	if MULTI_SPORT.has(id):
+		return str(MULTI_SPORT[id]["name"])
+	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
+		return "%s Olympic Qualifier" % id.trim_prefix(OLYMPIC_QUALIFIER_PREFIX)
+	if id.begins_with("continental_"):
+		return "%s Championship" % id.trim_prefix("continental_")
+	return id.capitalize()
 
 ## C5.3: the days of `year`'s VNL: {"weeks": [Vector2i(first day, last day)] for the three
 ## preliminary weeks, "finals": Vector2i for the Final Eight}.
@@ -234,11 +288,27 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 		vnl_members.assign(_ranked_nations(world).slice(0, VNL_SIZE))
 	_drop_olympics_only(world)
 	var id := str(competition["id"])
-	# The VNL tours several countries; its host is the Final Eight's, drawn from the members.
-	var host := _pick_vnl_host(world, rng) if id == "vnl" else _pick_host(world, competition, rng)
-	var teams := entrants(world, competition, year, "" if id == "vnl" else host)
-	if teams.size() < 2:
-		return {}
+	var host := ""
+	var teams: Array[String] = []
+	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
+		# C5.2: the Olympic host is known before the qualifiers, which leave it out; a
+		# qualifier is hosted by one of its entrants, as in the real tournaments.
+		olympic_host(world, year, rng)
+		teams = entrants(world, competition, year)
+		if teams.size() < 2:
+			return {}
+		host = _pick_from_best(teams, rng)
+	else:
+		# The VNL tours several countries; its host is the Final Eight's, drawn from the members.
+		if id == "vnl":
+			host = _pick_vnl_host(world, rng)
+		elif id == "olympics":
+			host = olympic_host(world, year, rng)
+		else:
+			host = _pick_host(world, competition, rng)
+		teams = entrants(world, competition, year, "" if id == "vnl" else host)
+		if teams.size() < 2:
+			return {}
 	# W1.3: a home nation drawn to host the Olympics hosts them as Great Britain.
 	if id == "olympics" and HOME_NATIONS.has(host):
 		host = GREAT_BRITAIN
@@ -296,8 +366,13 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, h
 			chosen.assign(vnl_members.filter(func(id: String) -> bool: return ranked.has(id)))
 		"olympics":
 			_add(chosen, host, ranked)
+			# C5.2: each confederation's place goes to its qualifier's winner; to its
+			# continental champion from two years before when none was played (a save
+			# from before C5.2, or a confederation with too few teams).
 			for confederation in NationCatalogue.CONFEDERATIONS:
-				_add(chosen, champion_of(year - 2, "continental_%s" % confederation), ranked)
+				var qualifier := "%d|%s%s" % [year, OLYMPIC_QUALIFIER_PREFIX, confederation]
+				_add(chosen, champion_of(year, OLYMPIC_QUALIFIER_PREFIX + confederation) if history.has(qualifier)
+					else champion_of(year - 2, "continental_%s" % confederation), ranked)
 			for team in top_of(year - 1, "world_championship", 3):
 				_add(chosen, team, ranked)
 			var from_ranking := 0
@@ -316,6 +391,12 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, h
 				for team in top_of(year - 1, "continental_%s" % confederation, 3):
 					_add(chosen, team, ranked)
 			_fill(chosen, ranked, WORLD_CHAMPIONSHIP_SIZE)
+		var qualifier when qualifier.begins_with(OLYMPIC_QUALIFIER_PREFIX):
+			# C5.2: the confederation's best-ranked nations not already at the Olympics.
+			var qualified := olympic_qualified_before(year)
+			var members := ranked.filter(func(id: String) -> bool:
+				return _eligible(world, competition, id) and not qualified.has(id))
+			_fill(chosen, members, int(_shape(competition).get("size", members.size())))
 		_:
 			var members := ranked.filter(func(id: String) -> bool: return _eligible(world, competition, id))
 			_add(chosen, host, members)
@@ -371,6 +452,30 @@ static func great_britain_team(world: SimulationWorldState) -> TeamData:
 	var squad_size := world.generation_settings.national_squad_size if world.generation_settings != null else 14
 	var team := WorldGenerator.select_national_team(nation, pool, squad_size)
 	return team if team.court_players.size() >= 6 else null
+
+## C5.2: `year`'s Olympic host, drawn (as any host, from the best-ranked nations) the first
+## time it is asked for and kept.
+func olympic_host(world: SimulationWorldState, year: int, rng: RandomNumberGenerator) -> String:
+	var key := str(year)
+	if not olympic_hosts.has(key):
+		olympic_hosts[key] = _pick_host(world, competition_in(year, "olympics"), rng)
+	return str(olympic_hosts[key])
+
+## C5.2: the nations already at `year`'s Olympics before its qualifiers (nation id -> true):
+## the host, if drawn, and the previous year's World Championship top three. A home nation
+## among them puts Great Britain in, so every home nation stays home (W1.3).
+func olympic_qualified_before(year: int) -> Dictionary:
+	var qualified := {}
+	var host := str(olympic_hosts.get(str(year), ""))
+	if host != "":
+		qualified[host] = true
+	for team in top_of(year - 1, "world_championship", 3):
+		qualified[str(team)] = true
+	for team in qualified.keys():
+		if HOME_NATIONS.has(team) or team == GREAT_BRITAIN:
+			for nation_id in HOME_NATIONS:
+				qualified[nation_id] = true
+	return qualified
 
 func champion_of(year: int, id: String) -> String:
 	return str(history.get("%d|%s" % [year, id], {}).get("champion", ""))
@@ -448,7 +553,8 @@ static func quick_play(world: SimulationWorldState, circuit_seed: int, watched: 
 		return QuickMatchModel.play(home_team, away_team, rules, match_seed)
 
 func to_dict() -> Dictionary:
-	return {"ranking": ranking.to_dict(), "vnl_members": vnl_members.duplicate(), "history": history.duplicate(true)}
+	return {"ranking": ranking.to_dict(), "vnl_members": vnl_members.duplicate(), "history": history.duplicate(true),
+		"olympic_hosts": olympic_hosts.duplicate()}
 
 static func from_dict(data: Dictionary) -> InternationalCircuit:
 	var circuit := InternationalCircuit.new()
@@ -457,6 +563,7 @@ static func from_dict(data: Dictionary) -> InternationalCircuit:
 	circuit.ranking.points.erase(GREAT_BRITAIN)
 	circuit.vnl_members.assign(data.get("vnl_members", []))
 	circuit.history = (data.get("history", {}) as Dictionary).duplicate(true)
+	circuit.olympic_hosts = (data.get("olympic_hosts", {}) as Dictionary).duplicate()
 	return circuit
 
 # --- internals ---------------------------------------------------------------
@@ -469,7 +576,7 @@ func _with_second_teams(world: SimulationWorldState, competition: Dictionary, ye
 	if not MULTI_SPORT.has(str(competition["id"])):
 		return teams
 	var games := CalendarClashes.span_of(competition)
-	var vnl := CalendarClashes.span_of(competitions_in(year)[0])
+	var vnl := CalendarClashes.span_of(competition_in(year, "vnl"))
 	if games.x > vnl.y or vnl.x > games.y:
 		return teams
 	var out: Array[String] = []
@@ -572,11 +679,14 @@ func _pick_vnl_host(world: SimulationWorldState, rng: RandomNumberGenerator) -> 
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 func _pick_host(world: SimulationWorldState, competition: Dictionary, rng: RandomNumberGenerator) -> String:
-	var eligible := _ranked_nations(world).filter(func(id: String) -> bool:
-		return _eligible(world, competition, id))
-	if eligible.is_empty():
+	return _pick_from_best(_ranked_nations(world).filter(func(id: String) -> bool:
+		return _eligible(world, competition, id)), rng)
+
+## One of the best-ranked HOST_POOL_SHARE of `ranked` (best first), or "" if it is empty.
+static func _pick_from_best(ranked: Array, rng: RandomNumberGenerator) -> String:
+	if ranked.is_empty():
 		return ""
-	var pool := eligible.slice(0, maxi(ceili(eligible.size() * HOST_POOL_SHARE), 1))
+	var pool := ranked.slice(0, maxi(ceili(ranked.size() * HOST_POOL_SHARE), 1))
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 func _relegate_and_promote(world: SimulationWorldState, year: int) -> void:
@@ -600,6 +710,8 @@ static func _format_for(competition: Dictionary, teams: int, gender: RulesProfil
 			return CompetitionFormat.world_championship(gender)
 	var shape := _shape(competition)
 	var id := str(competition["id"])
+	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
+		return CompetitionFormat.olympic_qualifier(id, title_of(id), teams, int(shape["pools"]), gender)
 	var name: String = str(MULTI_SPORT[id]["name"]) if MULTI_SPORT.has(id) else "Continental Championship"
 	return CompetitionFormat.pools_then_knockout(id if MULTI_SPORT.has(id) else "continental_championship", name,
 		teams, int(shape.get("pools", 1)), int(shape.get("advance", 2)), gender)
@@ -609,6 +721,8 @@ static func _shape(competition: Dictionary) -> Dictionary:
 	var id := str(competition["id"])
 	if MULTI_SPORT.has(id):
 		return MULTI_SPORT[id]
+	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
+		return OLYMPIC_QUALIFIERS.get(id.trim_prefix(OLYMPIC_QUALIFIER_PREFIX), {})
 	return CONTINENTAL.get(str(competition.get("confederation", "")), {})
 
 ## The confederations whose nations may enter (and host) `competition`; [] for worldwide.
