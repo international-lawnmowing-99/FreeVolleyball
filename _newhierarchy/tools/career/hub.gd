@@ -77,6 +77,9 @@ func _initialize() -> void:
 			if not loop.bids_for(club_id).is_empty():
 				break
 			loop.continue_to_next_stop()
+	if _live >= 0:
+		# Not every stop is a match day (transfer windows, news): go on to the next one that is.
+		loop.advance_to_match_day()
 	if _loan:
 		var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]
 		var spare: Array = club.team.match_players.filter(func(a: AthleteData) -> bool: return not Economy.is_core(club, a))
