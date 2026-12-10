@@ -64,17 +64,20 @@ static func release(world: SimulationWorldState, competition_id: String, stage: 
 		if club == null:
 			continue
 		for athlete in club.team.unavailable.keys():
-			# P6.1: a player also suspended stays out until he has served it.
-			if (athlete as AthleteData).athlete_id == entry["athlete"] and not Suspensions.is_suspended(world, athlete):
+			# P6.1: a player also suspended stays out until he has served it; C5.4.1: one away
+			# on national duty until he is back.
+			if (athlete as AthleteData).athlete_id == entry["athlete"] and not Suspensions.is_suspended(world, athlete) \
+					and not NationalDuty.is_away(world, athlete):
 				club.team.unavailable.erase(athlete)
 		club.team.select_starting_lineup()
 		released = true
 	return released
 
 ## Drops a registration whose player left the club (sold, released or loaned out), and
-## any suspension he had there (P6.1).
+## any suspension (P6.1) or national duty (C5.4.1) he had there.
 static func forget(world: SimulationWorldState, athlete: AthleteData) -> void:
 	Suspensions.forget(world, athlete)
+	NationalDuty.forget(world, athlete)
 	for entry in world.late_registrations.duplicate():
 		if entry["athlete"] == athlete.athlete_id:
 			world.late_registrations.erase(entry)

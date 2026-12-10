@@ -103,6 +103,8 @@ static func _lineup(loop: CareerLoop, command: Dictionary, club_id: String) -> S
 		if team.unavailable.has(athlete):
 			if Suspensions.is_suspended(loop.world, athlete):
 				return "%s is suspended" % athlete.last_name
+			if NationalDuty.is_away(loop.world, athlete):
+				return "%s is away with the national team" % athlete.last_name
 			return "%s can't play yet (registered late)" % athlete.last_name
 		six.append(athlete)
 	team.court_players = six

@@ -149,8 +149,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 A suggestion, in order; reorder freely. Each needs nothing from the user.
 
-1. **C5.4.1** Call-ups keeping players from their clubs during the January Olympic qualifiers (C5.2).
-2. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
+1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
    planner's per-phase target lookups.
 
 Balance and calibration wait until just before polish (decision 64).
@@ -221,7 +220,6 @@ part of A3 is designed (docs/injuries.md).
 | ID | What | Status | Needs |
 | - | - | - | - |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
-| C5.4.1 | A called-up player misses his club's matches during the event (decision 66): the continental Olympic qualifiers (C5.2) are in January, in the club season (`CalendarClashes`' `national_team` kind finds the clashes). | todo | — |
 | C5.4.2 | Rest after a summer of national duty. | todo | A3 |
 
 **Phase 5: Athlete lifecycle**

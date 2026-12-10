@@ -16,8 +16,8 @@ extends RefCounted
 ## - **club_competition:** a club entered in a club competition has a domestic match within
 ##   its span.
 ## - **national_team:** a nation's competition span holds a domestic match of a club with
-##   one of that national team's players. National-team call-ups don't exist yet (C5.4), so
-##   these are what call-ups would have to deal with.
+##   one of that national team's players. In the career the called-up players miss those
+##   matches (C5.4.1, NationalDuty), so these show where that happens.
 ## - **international_overlap:** a nation is entered in two international competitions whose
 ##   spans overlap.
 

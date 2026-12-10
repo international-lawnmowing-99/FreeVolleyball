@@ -371,20 +371,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 **Out:** other competitions' reserves. Until A3 nobody is injured, so only a forced injury in a test can show it; I'd do it after A3.
 
-### C5.4.1 · Called-up players miss club matches
-
-**Done when:** a player on national duty is missing from his club's matches on those dates, quick and detailed, and back on the next. Needs an event in the season (C5.2, not C5.3).
-
-|  | Piece | Test |
-| - | - | - |
-| a | He is unavailable to the club for the event's span (uses P6.1a's reasons) | `world/call_up_absence_test::he_misses_the_club_match_and_returns` |
-| b | A player who declines plays for his club | `call_up_absence_test::a_refusal_keeps_him_at_the_club` |
-| c | A club short of six is handled: the latest call-ups stay | `call_up_absence_test::every_club_can_field_six` |
-| d | The news and Squad tab say who is away and until when | `world/call_up_news_test::the_club_is_told_the_dates` |
-
-
-**Out:** compensation, postponing matches, clubs refusing.
-
 ### C5.4.2 · Rest after national duty
 
 **Done when:** a player with a full summer of national duty starts the season with a higher load than one without, and gets the agreed rest. Needs A3's load.

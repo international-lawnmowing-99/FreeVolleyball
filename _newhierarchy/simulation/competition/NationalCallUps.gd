@@ -6,7 +6,7 @@ extends RefCounted
 ## the day rather than last year end's. A player may decline: older players sometimes skip the
 ## lesser events (a VNL summer, a multi-sport games), rarely a World Championship or an Olympics.
 ## A player called up misses his club's matches during the event (decision 66): the continental
-## Olympic qualifiers (C5.2) are in January, in the club season (C5.4.1 applies it).
+## Olympic qualifiers (C5.2) are in January, in the club season (C5.4.1, NationalDuty).
 ## The numbers are first guesses (the balance pass, decision 64).
 
 ## Players this old or older may decline…

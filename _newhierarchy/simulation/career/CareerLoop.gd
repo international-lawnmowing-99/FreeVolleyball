@@ -182,6 +182,7 @@ func _listen() -> void:
 	calendar.on(LiveSeason.EVENT_KIND, _on_season_match)
 	calendar.on("season_end", _on_season_end)
 	calendar.on("international_competition", _on_international)
+	calendar.on(NATIONAL_DUTY_END, _on_national_duty_end)
 	calendar.on("club_competition", _on_club_competition)
 	calendar.on("contract_reminder", _on_contract_reminder)
 	calendar.on("transfer_window", _on_transfer_window)
@@ -671,9 +672,73 @@ func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 			_call_up_news(entry, circuit)
 		_news("international", "%s %d: %s win, ahead of %s." % [InternationalCircuit.title_of(str(entry["id"])), year, entry["champion"],
 			", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
+	# C5.4.1 (decision 66): in the club season, the squads' players miss their clubs' matches.
+	if not entry.is_empty():
+		_send_on_national_duty(entry, competition)
 	var list := InternationalCircuit.competitions_in(year)
 	if str(list.back()["id"]) == str(competition["id"]) and str(competition.get("part", "")) != "week":
 		circuit.finish_year(world, year)
+
+## C5.4.1 (decision 66): the day after a national-team competition in the club season, the
+## event whose players come back to their clubs.
+const NATIONAL_DUTY_END := "national_duty_end"
+
+## C5.4.1 (decision 66): a national-team competition (or VNL week) during the club season,
+## just played on its first day: its squads' players miss their clubs' matches until it
+## ends (NationalDuty), back the day after. The human clubs hear who is away until when.
+## Squads changed, so whatever was played ahead goes.
+func _send_on_national_duty(entry: Dictionary, competition: Dictionary) -> void:
+	var year := int(entry.get("year", GameDate.to_ymd(int(competition["start_day"]))["year"]))
+	var span := CalendarClashes.span_of(competition)
+	if str(competition.get("part", "")) == "week":
+		span = InternationalCircuit.vnl_schedule(year)["weeks"][int(competition["week"])]
+	elif str(competition.get("part", "")) == "finals":
+		span = InternationalCircuit.vnl_schedule(year)["finals"]
+	if not _in_club_season(span):
+		return
+	var started := NationalDuty.start(world, world.international_circuit, entry, span.y)
+	if started.is_empty():
+		return
+	season.presimulated.clear()
+	_presim_own = {}
+	calendar.schedule(span.y + 1, NATIONAL_DUTY_END, {"until": span.y}, [], false, -1)
+	var title := InternationalCircuit.title_of(str(entry["id"]))
+	for club_id in human_clubs:
+		var away: Array[String] = []
+		for duty in started:
+			if duty["club"] == club_id:
+				var athlete := find_athlete(str(duty["athlete"]))
+				var team := str(duty["team"])
+				var nation := team.trim_suffix(InternationalCircuit.SECOND_TEAM_SUFFIX)
+				away.append("%s (%s%s)" % [athlete.last_name if athlete != null else duty["athlete"], _nation_name(nation),
+					"" if nation == team else " B"])
+		if not away.is_empty():
+			_news("squad", "Away at the %s until %s, missing our matches: %s." % [title, GameDate.describe(span.y), ", ".join(away)],
+				{"club": club_id, "competition": entry["id"], "until": span.y})
+
+## Whether a span of days falls in the club season being played: from its first league
+## round until its last domestic match.
+func _in_club_season(span: Vector2i) -> bool:
+	if season == null or season.is_finished():
+		return false
+	var league_start := GameDate.from_ymd(season_year, SeasonSchedule.LEAGUE_START.x, SeasonSchedule.LEAGUE_START.y)
+	return span.y >= league_start and span.x <= GameDate.from_ymd(season_year + 1, SEASON_END.x, SEASON_END.y)
+
+## C5.4.1: the players away on national duty whose event has ended are back with their clubs.
+func _on_national_duty_end(event: Dictionary, _calendar: Calendar) -> void:
+	var ended := NationalDuty.end_before(world, int(event["day"]))
+	if ended.is_empty():
+		return
+	season.presimulated.clear()
+	_presim_own = {}
+	for club_id in human_clubs:
+		var back: Array[String] = []
+		for duty in ended:
+			if duty["club"] == club_id:
+				var athlete := find_athlete(str(duty["athlete"]))
+				back.append(athlete.last_name if athlete != null else str(duty["athlete"]))
+		if not back.is_empty():
+			_news("squad", "Back from national duty: %s." % ", ".join(back), {"club": club_id})
 
 ## A club competition on its first day, qualified from the domestic season before the one
 ## now being played.
@@ -755,6 +820,8 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	var outcomes := season.finish()
 	# P6.1: suspensions not served by now lapse.
 	Suspensions.end_season(world)
+	# C5.4.1: nobody is still away (duty ends with its event), but a season's end clears it.
+	NationalDuty.end_season(world)
 	var summary := _summary(outcomes)
 	for club_id in human_clubs:
 		var nation := _nation_of(club_id)

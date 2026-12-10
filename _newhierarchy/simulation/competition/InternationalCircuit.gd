@@ -270,21 +270,23 @@ static func vnl_schedule(year: int) -> Dictionary:
 
 ## Puts `year`'s competitions on the calendar as "international_competition" events. C5.3.1:
 ## the VNL as one event per preliminary week ("part": "week", "week": 0–2) and one for the
-## Final Eight ("part": "finals"), each on its first day (play_on_day plays them).
+## Final Eight ("part": "finals"), each on its first day (play_on_day plays them). C5.4.1:
+## each comes before that day's club matches (order -1), so the players it calls up miss them.
 static func schedule(calendar: Calendar, year: int) -> void:
 	for competition in competitions_in(year):
 		if str(competition["id"]) != "vnl":
-			calendar.schedule(int(competition["start_day"]), "international_competition", competition.duplicate(), [Calendar.FLAG_MATCHES])
+			calendar.schedule(int(competition["start_day"]), "international_competition", competition.duplicate(), [Calendar.FLAG_MATCHES],
+				false, -1)
 			continue
 		var dates := vnl_schedule(year)
 		for week in range((dates["weeks"] as Array).size()):
 			var part := competition.duplicate()
 			part["part"] = "week"
 			part["week"] = week
-			calendar.schedule((dates["weeks"][week] as Vector2i).x, "international_competition", part, [Calendar.FLAG_MATCHES])
+			calendar.schedule((dates["weeks"][week] as Vector2i).x, "international_competition", part, [Calendar.FLAG_MATCHES], false, -1)
 		var finals := competition.duplicate()
 		finals["part"] = "finals"
-		calendar.schedule((dates["finals"] as Vector2i).x, "international_competition", finals, [Calendar.FLAG_MATCHES])
+		calendar.schedule((dates["finals"] as Vector2i).x, "international_competition", finals, [Calendar.FLAG_MATCHES], false, -1)
 
 ## Plays every competition of `year` in order with `play` (a CompetitionRunner play
 ## Callable over nation ids), updating the ranking after each, then moves teams in and out

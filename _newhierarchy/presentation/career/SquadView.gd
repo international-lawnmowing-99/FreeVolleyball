@@ -119,7 +119,8 @@ func show_team(team: TeamData, day: int) -> void:
 	players.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
 	for athlete in players:
 		var row := _list.create_item(root)
-		row.set_text(0, "●" if team.court_players.has(athlete) else "")
+		var away := loop != null and NationalDuty.is_away(loop.world, athlete)
+		row.set_text(0, "●" if team.court_players.has(athlete) else ("✈" if away else ""))
 		row.set_text(1, "%s %s" % [athlete.first_name, athlete.last_name])
 		row.set_text(2, str(athlete.age_on(day)))
 		row.set_text(3, best_role(athlete))
@@ -130,6 +131,9 @@ func show_team(team: TeamData, day: int) -> void:
 		row.set_text(11, season_label(athlete.contract_until))
 		row.set_metadata(0, athlete)
 	_profile.text = "%d players; ● marks the starting six. Select a player for their profile." % players.size()
+	var away_line := away_text(loop.world, team) if loop != null else ""
+	if away_line != "":
+		_profile.text += "\n" + away_line
 	var system := team.team_strategy.playing_system()
 	for slot in range(6):
 		_slot_labels[slot].text = system.role_for_slot(slot).display_name
@@ -160,6 +164,16 @@ func show_team(team: TeamData, day: int) -> void:
 		for i in range(_server_choice.item_count):
 			if str(_server_choice.get_item_metadata(i)) == server:
 				_server_choice.select(i)
+
+## C5.4.1: who in `team` is away on national duty and until when (✈ in the list), or "".
+static func away_text(world: SimulationWorldState, team: TeamData) -> String:
+	var lines: Array[String] = []
+	for athlete in team.match_players:
+		var duty := NationalDuty.duty_of(world, athlete)
+		if not duty.is_empty():
+			lines.append("%s %s (%s, until %s)" % [athlete.first_name.left(1) + ".", athlete.last_name,
+				InternationalCircuit.title_of(str(duty["competition"])), GameDate.describe(int(duty["until"]))])
+	return "" if lines.is_empty() else "✈ Away on national duty: " + "; ".join(lines) + "."
 
 ## The lineup chosen in the slot boxes, as the career command.
 func lineup_command() -> Dictionary:

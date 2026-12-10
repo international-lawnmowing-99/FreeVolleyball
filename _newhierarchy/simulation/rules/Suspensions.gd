@@ -105,12 +105,13 @@ static func _sit_out(team: TeamData, athlete: AthleteData) -> void:
 	else:
 		team.bench_players.erase(athlete)
 
-## Back in the squad, unless he also waits for a late registration. An AI club picks its
-## six again; a human manager's six stands, with him on the bench.
+## Back in the squad, unless he also waits for a late registration or is away on national
+## duty (C5.4.1). An AI club picks its six again; a human manager's six stands, with him on
+## the bench.
 static func _release(world: SimulationWorldState, entry: Dictionary) -> void:
 	var club := _club(world, str(entry["club"]))
 	var athlete := _athlete(club, str(entry["athlete"]))
-	if athlete == null or Registrations.waiting(world, athlete):
+	if athlete == null or Registrations.waiting(world, athlete) or NationalDuty.is_away(world, athlete):
 		return
 	club.team.unavailable.erase(athlete)
 	if club.team.is_human:
