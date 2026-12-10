@@ -11,6 +11,10 @@ var team_b: TeamData
 var set_number: int = 1
 ## The match's rules (F8): net height, the deciding set and when ends change in it.
 var rules: RulesProfile = RulesProfile.new()
+
+## The court this rally is played on (F8.1): the match's, from its rules.
+func court() -> CourtGeometry:
+	return rules.court()
 ## Decisions (M7b). The engine's `_decide`, so attempts can ask too; the first request a
 ## provider left pending (the rally stops there); the answered requests, in order; and
 ## whether the server ran out the serve clock.

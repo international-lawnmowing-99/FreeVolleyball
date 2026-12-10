@@ -30,6 +30,9 @@ const LIBERO_COLOUR := Color(0.98, 0.86, 0.2)
 const BALL_COLOUR := Color(1.0, 0.95, 0.55)
 const TRACK_COLOUR := Color(1.0, 1.0, 1.0, 0.55)
 
+## The court the match is played on (F8.1, from the timeline). The view is always sized
+## for the standard court, so a smaller court is drawn smaller at the same scale.
+var court: CourtGeometry = CourtGeometry.standard()
 ## The state being drawn (MatchPlaybackController.state_at()).
 var state: Dictionary = {}
 ## The event whose ball is in flight, if any, to draw its ground track and landing spot.
@@ -90,19 +93,30 @@ func _draw() -> void:
 	_draw_ball(scale)
 
 func _draw_court(scale: float) -> void:
-	var corner := _to_canvas(Vector3(-COURT_LENGTH / 2.0, 0.0, -COURT_WIDTH / 2.0))
-	var court := Rect2(corner, Vector2(COURT_LENGTH, COURT_WIDTH) * scale)
-	draw_rect(court, COURT_COLOUR)
+	var lines := court_lines(court)
+	var court_rect: Rect2 = lines["court"]
+	var corner := _to_canvas(Vector3(court_rect.position.x, 0.0, court_rect.position.y))
+	var court_area := Rect2(corner, court_rect.size * scale)
+	draw_rect(court_area, COURT_COLOUR)
 	var width := maxf(scale * 0.05, 1.0)
-	draw_rect(court, LINE_COLOUR, false, width)
-	for x in [-CourtGeometry.ATTACK_LINE, CourtGeometry.ATTACK_LINE]:
-		draw_line(_to_canvas(Vector3(x, 0.0, -COURT_WIDTH / 2.0)), _to_canvas(Vector3(x, 0.0, COURT_WIDTH / 2.0)),
+	draw_rect(court_area, LINE_COLOUR, false, width)
+	for x in lines["attack_lines"]:
+		draw_line(_to_canvas(Vector3(x, 0.0, -court.half_width)), _to_canvas(Vector3(x, 0.0, court.half_width)),
 			LINE_COLOUR, width)
 	# The net runs past the sidelines to its posts; antennae stand on the sidelines.
-	var post := COURT_WIDTH / 2.0 + 1.0
+	var post := court.half_width + 1.0
 	draw_line(_to_canvas(Vector3(0.0, 0.0, -post)), _to_canvas(Vector3(0.0, 0.0, post)), NET_COLOUR, maxf(scale * 0.12, 2.0))
-	for z in [-COURT_WIDTH / 2.0, COURT_WIDTH / 2.0]:
+	for z in lines["antennae"]:
 		draw_circle(_to_canvas(Vector3(0.0, 0.0, z)), maxf(scale * 0.1, 2.0), Color(0.95, 0.2, 0.2))
+
+## The lines to draw for `court`, in world metres on the floor (x along the court, the
+## Rect2's y across it): {"court": Rect2, "attack_lines": [x, x], "antennae": [z, z]}.
+static func court_lines(for_court: CourtGeometry) -> Dictionary:
+	return {
+		"court": Rect2(-for_court.half_length, -for_court.half_width, for_court.half_length * 2.0, for_court.half_width * 2.0),
+		"attack_lines": [-for_court.attack_line, for_court.attack_line],
+		"antennae": [-for_court.half_width, for_court.half_width],
+	}
 
 func _draw_team_names(players: Dictionary, scale: float) -> void:
 	var font := get_theme_default_font()

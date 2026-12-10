@@ -185,11 +185,16 @@ func serve_aggression_weights_for_server(server: AthleteData, serve_type: String
 
 	return weights
 
-static func clamp_serve_target(target: Vector3) -> Vector3:
+## The bounds are for the standard court; on a smaller `court` (F8.1) they keep the same
+## distances inside the end line and the sidelines.
+static func clamp_serve_target(target: Vector3, court: CourtGeometry = null) -> Vector3:
+	court = CourtGeometry.or_standard(court)
+	var max_z: float = float(SERVE_TARGET_BOUNDS["max_z"]) - court.width_shortfall()
+	var min_z: float = float(SERVE_TARGET_BOUNDS["min_z"]) + court.width_shortfall()
 	return Vector3(
-		clamp(target.x, float(SERVE_TARGET_BOUNDS["min_x"]), float(SERVE_TARGET_BOUNDS["max_x"])),
+		clamp(target.x, float(SERVE_TARGET_BOUNDS["min_x"]), float(SERVE_TARGET_BOUNDS["max_x"]) - court.length_shortfall()),
 		0.0,
-		clamp(target.z, float(SERVE_TARGET_BOUNDS["min_z"]), float(SERVE_TARGET_BOUNDS["max_z"]))
+		clamp(target.z, min_z, max_z)
 	)
 
 ## Picks a key with probability proportional to its (non-negative) weight, drawing one

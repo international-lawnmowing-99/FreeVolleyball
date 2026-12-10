@@ -115,8 +115,8 @@ static func attack_rule_fault(engine: RallyEngine, ctx: RallyState, attacker: At
 	var takeoff: float = SpikeJump.takeoff_distance(attacker, contact_distance, share)
 	if ctx.tracing:
 		RallyTrace.note(ctx, RallyTrace.CHECK, "attack", ctx.team_with_ball, attacker, "back-row take-off (13.3.3): %.2f m from the net, %s" % [
-			takeoff, "legal" if takeoff >= CourtGeometry.ATTACK_LINE - BACK_ROW_TAKEOFF_TOLERANCE else "in front of the attack line"])
-	if takeoff >= CourtGeometry.ATTACK_LINE - BACK_ROW_TAKEOFF_TOLERANCE:
+			takeoff, "legal" if takeoff >= ctx.court().attack_line - BACK_ROW_TAKEOFF_TOLERANCE else "in front of the attack line"])
+	if takeoff >= ctx.court().attack_line - BACK_ROW_TAKEOFF_TOLERANCE:
 		return false
 	RallyRecorder.record_rule_fault(engine, ctx, attacker, AttemptResults.FAULT_BACK_ROW_ATTACK, "13.3.3",
 		ctx.team_with_ball, ctx.team_without_ball, "attack", {"takeoff_distance": takeoff})
@@ -223,7 +223,7 @@ static func crossed_outside_antennae(ctx: RallyState, flight: Dictionary) -> boo
 	if flight.is_empty():
 		return false
 	var crossing: Dictionary = BallFlight.net_crossing(flight["origin"], flight["velocity"], ctx.rules.net_height, float(flight["gravity_scale"]))
-	return not crossing.is_empty() and not BallFlight.inside_antennae(crossing["position"])
+	return not crossing.is_empty() and not BallFlight.inside_antennae(crossing["position"], ctx.court())
 
 ## One roll for both net faults: "" for none.
 static func _net_fault_roll(engine: RallyEngine, ctx: RallyState, chances: Dictionary, phase: String, team: TeamData, athlete: AthleteData) -> String:

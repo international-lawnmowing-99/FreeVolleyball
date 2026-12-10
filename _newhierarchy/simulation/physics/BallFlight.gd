@@ -57,14 +57,15 @@ static func net_crossing(origin: Vector3, velocity: Vector3, net_height: float, 
 		"clearance": position.y - BALL_RADIUS - net_height,
 	}
 
-## True when the ball passes between the antennae (they stand on the sidelines).
-static func inside_antennae(crossing_position: Vector3) -> bool:
-	return absf(crossing_position.z) + BALL_RADIUS <= CourtGeometry.HALF_WIDTH
+## True when the ball passes between the antennae (they stand on the sidelines of
+## `court`; the standard court when null).
+static func inside_antennae(crossing_position: Vector3, court: CourtGeometry = null) -> bool:
+	return absf(crossing_position.z) + BALL_RADIUS <= CourtGeometry.or_standard(court).half_width
 
-## True when a ball landing at this point is in: touching the line counts.
-static func lands_in(landing: Vector3) -> bool:
-	return absf(landing.x) <= CourtGeometry.HALF_LENGTH + BALL_RADIUS \
-		and absf(landing.z) <= CourtGeometry.HALF_WIDTH + BALL_RADIUS
+## True when a ball landing at this point is in on `court` (the standard court when
+## null): touching the line counts.
+static func lands_in(landing: Vector3, court: CourtGeometry = null) -> bool:
+	return CourtGeometry.or_standard(court).contains(landing, BALL_RADIUS)
 
 ## The parabola through three points in the vertical plane of the flight: start, a point
 ## over the net, and the target. Fit y(s) = a·s² + b·s + c along horizontal distance s;
@@ -138,23 +139,24 @@ static func perturbed(velocity: Vector3, elevation: float, azimuth: float, speed
 
 ## A ball already over the net (after a net cord, say): where it can be played (at
 ## contact_height on the way down) and where it lands. Same keys as judge(), no fault.
-static func follow(origin: Vector3, velocity: Vector3, gravity_scale: float, contact_height: float) -> Dictionary:
+static func follow(origin: Vector3, velocity: Vector3, gravity_scale: float, contact_height: float,
+		court: CourtGeometry = null) -> Dictionary:
 	var landing_time: float = time_to_descend_to(origin, velocity, 0.0, gravity_scale)
 	var landing: Vector3 = position_at(origin, velocity, maxf(landing_time, 0.0), gravity_scale)
-	var result: Dictionary = _landing_summary(landing, landing_time)
+	var result: Dictionary = _landing_summary(landing, landing_time, court)
 	var contact_time: float = time_to_descend_to(origin, velocity, contact_height, gravity_scale)
 	if contact_time > 0.0:
 		result["end"] = position_at(origin, velocity, contact_time, gravity_scale)
 		result["end_time"] = contact_time
 	return result
 
-static func _landing_summary(landing: Vector3, landing_time: float) -> Dictionary:
-	var lands_inside: bool = lands_in(landing)
+static func _landing_summary(landing: Vector3, landing_time: float, court: CourtGeometry = null) -> Dictionary:
+	var lands_inside: bool = lands_in(landing, court)
 	return {
 		"landing": landing,
 		"landing_time": maxf(landing_time, 0.0),
 		"lands_in": lands_inside,
-		"out_kind": "" if lands_inside else ("long" if absf(landing.x) > CourtGeometry.HALF_LENGTH else "wide"),
+		"out_kind": "" if lands_inside else ("long" if absf(landing.x) > CourtGeometry.or_standard(court).half_length else "wide"),
 		"fault": "",
 		"end": landing,
 		"end_time": maxf(landing_time, 0.0),
@@ -172,11 +174,12 @@ static func arrival_speed(launch_speed: float, distance: float) -> float:
 ## because until then the other team may play it. "end" is where the record leaves the
 ## ball: where a player would play it (at contact_height on the way down) for a ball over
 ## the net, otherwise where the fault happens.
-static func judge(origin: Vector3, velocity: Vector3, gravity_scale: float, net_height: float, contact_height: float) -> Dictionary:
+static func judge(origin: Vector3, velocity: Vector3, gravity_scale: float, net_height: float, contact_height: float,
+		court: CourtGeometry = null) -> Dictionary:
 	var landing_time: float = time_to_descend_to(origin, velocity, 0.0, gravity_scale)
 	var landing: Vector3 = position_at(origin, velocity, maxf(landing_time, 0.0), gravity_scale)
 	var crossing: Dictionary = net_crossing(origin, velocity, net_height, gravity_scale)
-	var result: Dictionary = _landing_summary(landing, landing_time)
+	var result: Dictionary = _landing_summary(landing, landing_time, court)
 	if crossing.is_empty() or (landing_time >= 0.0 and float(crossing["time"]) > landing_time):
 		result["fault"] = "net"
 		return result
@@ -186,7 +189,7 @@ static func judge(origin: Vector3, velocity: Vector3, gravity_scale: float, net_
 		result["end"] = crossing["position"]
 		result["end_time"] = float(crossing["time"])
 		return result
-	if not inside_antennae(crossing["position"]):
+	if not inside_antennae(crossing["position"], court):
 		result["fault"] = "antenna"
 		result["end"] = crossing["position"]
 		result["end_time"] = float(crossing["time"])

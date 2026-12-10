@@ -70,7 +70,7 @@ static func _build_setup_keyframe(ctx: RallyState) -> Dictionary:
 			0.0
 		)
 
-	var ball_position := Vector3(serving_side * (CourtGeometry.HALF_LENGTH + 0.8), DEFAULT_BALL_CONTACT_HEIGHT, 0.0)
+	var ball_position := Vector3(serving_side * (ctx.court().half_length + 0.8), DEFAULT_BALL_CONTACT_HEIGHT, 0.0)
 	if highlighted_server != null and ctx.serving_team_match_data != null:
 		var tracking_key := "%s::%s" % [
 			ctx.serving_team.team_name if ctx.serving_team != null else "",

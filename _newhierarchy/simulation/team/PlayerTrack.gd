@@ -40,6 +40,8 @@ var substeps: Array = []
 var path: Array = []
 ## Whether the planner records paths and substeps for the replay (detail mode).
 var record_path: bool = false
+## The court the rally is on (F8.1): the planner keeps every goal in its free zone.
+var court: CourtGeometry = null
 
 ## An independent copy (the rally's opening snapshot keeps one per player).
 func copy() -> PlayerTrack:
@@ -71,4 +73,5 @@ func copy() -> PlayerTrack:
 	other.substeps = substeps.duplicate(true)
 	other.path = path.duplicate(true)
 	other.record_path = record_path
+	other.court = court
 	return other

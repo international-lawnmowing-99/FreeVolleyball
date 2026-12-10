@@ -21,6 +21,9 @@ var _last_team_a_side: float = 0.0
 func _init(sim: MatchSimulation = null) -> void:
 	if sim != null:
 		timeline.team_names = {"a": sim.team_a.team_name, "b": sim.team_b.team_name}
+		var court: CourtGeometry = sim.court
+		if not court.is_standard():
+			timeline.court = {"half_length": court.half_length, "half_width": court.half_width, "attack_line": court.attack_line}
 
 ## The start of a set: the coin toss (first set and deciding set), the change of ends
 ## otherwise, and both lineups. Called at the end of the set break.

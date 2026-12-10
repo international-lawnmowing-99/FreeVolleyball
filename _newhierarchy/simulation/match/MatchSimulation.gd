@@ -12,6 +12,12 @@ var score: Score
 ## and squad size. Fixed for the whole match.
 var rules: RulesProfile
 
+## The court the match is played on (F8.1), from `rules`. Its rallies read it through
+## `RallyState.court()`.
+var court: CourtGeometry:
+	get:
+		return rules.court()
+
 var serving_team: TeamData
 var team_a_match_data: TeamMatchData
 var team_b_match_data: TeamMatchData

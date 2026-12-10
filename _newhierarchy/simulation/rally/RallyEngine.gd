@@ -387,11 +387,11 @@ func _leaves_ball(ctx: RallyState, player: AthleteData) -> bool:
 	var perceived: Vector3 = landing["position"] + CourtGeometry.direction_to_world(error_local, ctx.court_side_for(ctx.team_with_ball))
 	if ctx.tracing:
 		RallyTrace.note(ctx, RallyTrace.READ, "receive" if str(flight.get("source", "")) == "serve" else "dig", ctx.team_with_ball, player,
-			"judges it in and plays it" if BallFlight.lands_in(perceived) else "judges it out and leaves it",
+			"judges it in and plays it" if BallFlight.lands_in(perceived, ctx.court()) else "judges it out and leaves it",
 			["reads it landing at %s; it is really going to %s, %s" % [RallyTrace.at(perceived), RallyTrace.at(landing["position"]),
-				"in" if BallFlight.lands_in(landing["position"]) else "out"],
+				"in" if BallFlight.lands_in(landing["position"], ctx.court()) else "out"],
 			"game read %.2f: off by about %.2f m" % [float(player.game_read), misjudgement]])
-	return not BallFlight.lands_in(perceived)
+	return not BallFlight.lands_in(perceived, ctx.court())
 
 ## M12 change 6: the receivers move on what they read of a serve in play, not on its true
 ## flight. The receiver whose zone it looks like reads where it will meet them and where it
@@ -413,11 +413,11 @@ func _read_serve(ctx: RallyState, outcome: AttemptOutcome) -> Dictionary:
 	var error: Vector3 = CourtGeometry.direction_to_world(Vector3(rng.randfn(0.0, misjudgement), 0.0, rng.randfn(0.0, misjudgement)), side)
 	if ctx.tracing:
 		RallyTrace.note_after(ctx, RallyTrace.READ, "receive", ctx.receiving_team, reader, "reads the serve %s" % [
-			"in, and moves to it" if BallFlight.lands_in(landing + error) else "going out, and lets it go"],
+			"in, and moves to it" if BallFlight.lands_in(landing + error, ctx.court()) else "going out, and lets it go"],
 			["reads it coming to %s; really %s (landing at %s, %s)" % [RallyTrace.at(meets + error), RallyTrace.at(meets), RallyTrace.at(landing),
-				"in" if BallFlight.lands_in(landing) else "out"],
+				"in" if BallFlight.lands_in(landing, ctx.court()) else "out"],
 			"game read %.2f: off by about %.2f m" % [float(reader.game_read), misjudgement]])
-	return {"reader": reader, "point": meets + error, "in": BallFlight.lands_in(landing + error)}
+	return {"reader": reader, "point": meets + error, "in": BallFlight.lands_in(landing + error, ctx.court())}
 
 func _flight_landing(flight: Dictionary) -> Dictionary:
 	var origin: Vector3 = flight["origin"]
@@ -448,7 +448,7 @@ func _ball_lands(ctx: RallyState, note: Dictionary = {}) -> void:
 		landing = landed["position"]
 		sender = flight.get("sender")
 		sender_team = flight.get("sender_team", ctx.team_without_ball)
-	var inside: bool = BallFlight.lands_in(landing)
+	var inside: bool = BallFlight.lands_in(landing, ctx.court())
 	var loser: TeamData = sender_team
 	if inside:
 		loser = ctx.team_with_ball if ctx.court_side_for(ctx.team_with_ball) * landing.x >= 0.0 else ctx.team_without_ball
@@ -493,7 +493,7 @@ func _send_over_as_free_ball(ctx: RallyState) -> void:
 func _plan_overpass_attack(ctx: RallyState) -> void:
 	var flight: Dictionary = ctx.incoming_flight
 	var match_data: TeamMatchData = ctx.team_with_ball_match_data
-	if flight.is_empty() or match_data == null or not BallFlight.lands_in(_flight_landing(flight)["position"]):
+	if flight.is_empty() or match_data == null or not BallFlight.lands_in(_flight_landing(flight)["position"], ctx.court()):
 		return
 	var side: float = ctx.court_side_for(ctx.team_with_ball)
 	var origin: Vector3 = flight["origin"]
@@ -980,7 +980,8 @@ func _apply_outcome(ctx: RallyState, outcome: AttemptOutcome) -> void:
 ## it for a jump serve (taken off behind the line), at a height from the athlete.
 func _serve_contact_point(ctx: RallyState, server: AthleteData, serving_team: TeamData, serving_side: float) -> Vector3:
 	var height: float = ServeAttempt.contact_height_for(server, ctx.serve_type)
-	var depth: float = CourtGeometry.HALF_LENGTH + 0.9
+	var court: CourtGeometry = ctx.court()
+	var depth: float = court.half_length + 0.9
 	var lateral: float = 0.0
 	var match_data: TeamMatchData = ctx.match_data_for(serving_team)
 	if match_data != null and server != null:
@@ -988,10 +989,11 @@ func _serve_contact_point(ctx: RallyState, server: AthleteData, serving_team: Te
 			match_data.get_phase_position_for_player(server, "serve", serving_side, server, true),
 			serving_side
 		)
-		depth = maxf(stand.x, CourtGeometry.HALF_LENGTH)
+		# The serving spot is set for the standard court: keep its distance behind the end line.
+		depth = maxf(stand.x - court.length_shortfall(), court.half_length)
 		lateral = stand.z
 	if ctx.serve_type == "jump":
-		depth = CourtGeometry.HALF_LENGTH - 0.6
+		depth = court.half_length - 0.6
 	return CourtGeometry.to_world(Vector3(depth, height, lateral), serving_side)
 
 func _choose_receiving_strategy(ctx: RallyState) -> void:
@@ -1019,6 +1021,8 @@ func _choose_serving_strategy(ctx: RallyState) -> void:
 	# The serve plan's target is relative to the receiving team's half.
 	plan = _decide_serve_plan(ctx, plan)
 	var planned_target: Vector3 = plan.get("target", Vector3.ZERO)
+	if planned_target != Vector3.ZERO:
+		planned_target = TeamServeStrategy.clamp_serve_target(planned_target, ctx.court())
 	ctx.serve_target = CourtGeometry.to_world(planned_target, ctx.court_side_for(ctx.receiving_team)) if planned_target != Vector3.ZERO else Vector3.ZERO
 	ctx.serve_type = str(plan.get("serve_type", "float"))
 	ctx.serve_aggression = str(plan.get("aggression", "moderate"))

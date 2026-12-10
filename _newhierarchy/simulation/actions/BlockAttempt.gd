@@ -216,7 +216,7 @@ func _write_flight(outcome: AttemptOutcome) -> void:
 			_:
 				rebound = DEFLECTION_REBOUND
 				high = true
-				var z: float = clampf(block_z_blocking + rng.randf_range(-1.0, 1.0), -(CourtGeometry.HALF_WIDTH - 0.3), CourtGeometry.HALF_WIDTH - 0.3)
+				var z: float = clampf(block_z_blocking + rng.randf_range(-1.0, 1.0), -(ctx.court().half_width - 0.3), ctx.court().half_width - 0.3)
 				target = CourtGeometry.to_world(Vector3(rng.randf_range(2.0, 4.5), DIG_CONTACT_HEIGHT, z), blocking_side)
 		var speed: float = incoming.length() * lerpf(rebound.x, rebound.y, squareness)
 		velocity = BallFlight.velocity_for_speed(origin, target, speed, high, gravity_scale)

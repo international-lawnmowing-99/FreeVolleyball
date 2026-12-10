@@ -121,13 +121,13 @@ func resolve() -> AttackOutcome:
 			speed_scale = CONTROLLED_SPEED
 			error_scale = CONTROLLED_ERROR
 		TYPE_TOOL:
-			target = CourtGeometry.to_world(_tool_spot(contact_local, blockers), defending_side)
+			target = CourtGeometry.to_world(_tool_spot(contact_local, blockers, ctx.court()), defending_side)
 		TYPE_TIP:
 			target = CourtGeometry.to_world(_tip_spot(contact_local, blockers), defending_side)
 			gravity_scale = 1.0
 			error_scale = TIP_ERROR
 		TYPE_RECYCLE:
-			target = CourtGeometry.to_world(_recycle_spot(contact_local, blockers), defending_side)
+			target = CourtGeometry.to_world(_recycle_spot(contact_local, blockers, ctx.court()), defending_side)
 			gravity_scale = 1.0
 			error_scale = TIP_ERROR
 	if ctx.decide.is_valid():
@@ -152,7 +152,7 @@ func resolve() -> AttackOutcome:
 		TYPE_RECYCLE:
 			intended = _soft_velocity(contact, target, rng.randf_range(RECYCLE_SPEED.x, RECYCLE_SPEED.y), [])
 		_:
-			intended = intended_velocity(contact, target, speed * speed_scale, gravity_scale, ctx.rules.net_height)
+			intended = intended_velocity(contact, target, speed * speed_scale, gravity_scale, ctx.rules.net_height, ctx.court())
 	var error_factor: float = error_factor_for(spike_skill, set_difficulty) * error_scale
 	var elevation_error: float = rng.randfn(0.0, ELEVATION_ERROR * error_factor)
 	var azimuth_error: float = rng.randfn(0.0, AZIMUTH_ERROR * error_factor)
@@ -161,7 +161,7 @@ func resolve() -> AttackOutcome:
 	if ctx.tracing:
 		RallyTrace.roll(ctx, "error factor %.2f: rolled %+.2f° up or down, %+.2f° across, %+.1f %% speed" % [error_factor,
 			rad_to_deg(elevation_error), rad_to_deg(azimuth_error), speed_error * 100.0], RallyTrace.error_short(elevation_error, azimuth_error, speed_error))
-	var flight: Dictionary = BallFlight.judge(contact, actual, gravity_scale, ctx.rules.net_height, DIG_CONTACT_HEIGHT)
+	var flight: Dictionary = BallFlight.judge(contact, actual, gravity_scale, ctx.rules.net_height, DIG_CONTACT_HEIGHT, ctx.court())
 
 	outcome.actor = actor
 	outcome.metadata["action"] = "spike"
@@ -222,8 +222,8 @@ func resolve() -> AttackOutcome:
 ## contact off the net has to go long to get over); else slower, which arcs the ball over;
 ## and as a last resort a roll shot just over the tape.
 static func intended_velocity(contact: Vector3, target: Vector3, speed: float, gravity_scale: float,
-		net_height: float = RulesProfile.DEFAULT_NET_HEIGHT) -> Vector3:
-	var targets: Array[Vector3] = [target, _deeper_target(contact, target)]
+		net_height: float = RulesProfile.DEFAULT_NET_HEIGHT, court: CourtGeometry = null) -> Vector3:
+	var targets: Array[Vector3] = [target, _deeper_target(contact, target, court)]
 	for speed_scale in SPEED_STEPS:
 		for aim in targets:
 			var shot: Vector3 = BallFlight.velocity_for_speed(contact, aim, speed * speed_scale, false, gravity_scale)
@@ -241,16 +241,17 @@ static func intended_velocity(contact: Vector3, target: Vector3, speed: float, g
 	return BallFlight.velocity_for_speed(contact, target, BallFlight.minimum_speed(contact, target, gravity_scale) * 1.01, false, gravity_scale)
 
 ## The same direction from the contact, landing DEEP_MARGIN inside the end line.
-static func _deeper_target(contact: Vector3, target: Vector3) -> Vector3:
+static func _deeper_target(contact: Vector3, target: Vector3, court: CourtGeometry = null) -> Vector3:
+	court = CourtGeometry.or_standard(court)
 	var flat := Vector2(target.x - contact.x, target.z - contact.z)
 	if absf(flat.x) < 1e-4:
 		return target
-	var end_line_x: float = signf(target.x) * (CourtGeometry.HALF_LENGTH - DEEP_MARGIN)
+	var end_line_x: float = signf(target.x) * (court.half_length - DEEP_MARGIN)
 	var scale: float = (end_line_x - contact.x) / flat.x
 	if scale <= 1.0:
 		return target
 	var deeper := Vector3(contact.x + flat.x * scale, 0.0, contact.z + flat.y * scale)
-	deeper.z = clampf(deeper.z, -(CourtGeometry.HALF_WIDTH - 0.5), CourtGeometry.HALF_WIDTH - 0.5)
+	deeper.z = clampf(deeper.z, -(court.half_width - 0.5), court.half_width - 0.5)
 	return deeper
 
 ## How wild the swing is: a harder set and a weaker hitter both widen it.
@@ -265,12 +266,19 @@ static func error_factor_for(spike_skill: float, set_difficulty: float) -> float
 ## behave alike. Returns {"spot" (defending frame), "shadowed": whether even the best spot
 ## is behind the block}.
 func _best_spot(contact_local: Vector3, contact_height: float, blockers: Array, defenders: Array, rows: Variant = null) -> Dictionary:
-	var best := Vector3(CourtGeometry.HALF_LENGTH - 2.0, 0.0, -contact_local.z)
+	var court: CourtGeometry = ctx.court()
+	var best := Vector3(court.half_length - 2.0, 0.0, -contact_local.z)
 	var best_score: float = -INF
 	var best_shadowed: bool = false
-	for depth in TARGET_DEPTHS:
+	# The grid is laid out for the standard court; on another it keeps its proportions
+	# (the ratios are exactly 1 on the standard court).
+	var depth_ratio: float = court.half_length / CourtGeometry.HALF_LENGTH
+	var across_ratio: float = court.half_width / CourtGeometry.HALF_WIDTH
+	for standard_depth in TARGET_DEPTHS:
+		var depth: float = standard_depth * depth_ratio
 		var scores := PackedStringArray()
-		for across in TARGET_ACROSS:
+		for standard_across in TARGET_ACROSS:
+			var across: float = standard_across * across_ratio
 			var spot := Vector3(depth, 0.0, across)
 			var shadowed: bool = _in_block_shadow(contact_local, spot, blockers, contact_height)
 			var score: float = _open_space(spot, defenders) - (BLOCK_SHADOW_PENALTY if shadowed else 0.0)
@@ -342,7 +350,8 @@ static func _nearest_blocker(contact_local: Vector3, blockers: Array) -> Diction
 ## Tooling: the line from the contact through the outside edge of the nearest blocker's
 ## hands (towards the nearer sideline), followed until it is TOOL_OUT beyond the sideline
 ## or the end line. It lands out on purpose: off the hands, out is the attackers' point.
-static func _tool_spot(contact_local: Vector3, blockers: Array) -> Vector3:
+static func _tool_spot(contact_local: Vector3, blockers: Array, court: CourtGeometry = null) -> Vector3:
+	court = CourtGeometry.or_standard(court)
 	var blocker: Dictionary = _nearest_blocker(contact_local, blockers)
 	var outside: float = signf(contact_local.z) if absf(contact_local.z) > 0.01 else 1.0
 	var edge_z: float = contact_local.z
@@ -352,12 +361,12 @@ static func _tool_spot(contact_local: Vector3, blockers: Array) -> Vector3:
 		edge_z = blocker_z + outside * BLOCK_HALF_WIDTH * TOOL_EDGE
 	var direction := Vector2(BLOCK_PLANE_DEPTH - contact_local.x, edge_z - contact_local.z)
 	if direction.x < 0.01:
-		return Vector3(TOOL_DEPTH, 0.0, outside * (CourtGeometry.HALF_WIDTH + TOOL_OUT))
+		return Vector3(TOOL_DEPTH, 0.0, outside * (court.half_width + TOOL_OUT))
 	# How far along the line until it is out over the end line or the sideline.
-	var to_end: float = (CourtGeometry.HALF_LENGTH + TOOL_OUT - contact_local.x) / direction.x
+	var to_end: float = (court.half_length + TOOL_OUT - contact_local.x) / direction.x
 	var to_side: float = INF
 	if absf(direction.y) > 1e-4:
-		to_side = (signf(direction.y) * (CourtGeometry.HALF_WIDTH + TOOL_OUT) - contact_local.z) / direction.y
+		to_side = (signf(direction.y) * (court.half_width + TOOL_OUT) - contact_local.z) / direction.y
 		if to_side <= 0.0:
 			to_side = INF
 	var along: float = minf(to_end, to_side)
@@ -372,14 +381,16 @@ func _tip_spot(contact_local: Vector3, blockers: Array) -> Vector3:
 	if not blocker.is_empty():
 		var away: float = -signf(float(blocker["z"])) if absf(float(blocker["z"])) > 0.01 else 1.0
 		z = float(blocker["z"]) + away * rng.randf_range(0.8, 2.0)
-	return Vector3(depth, 0.0, clampf(z, -(CourtGeometry.HALF_WIDTH - 0.5), CourtGeometry.HALF_WIDTH - 0.5))
+	var half_width: float = ctx.court().half_width
+	return Vector3(depth, 0.0, clampf(z, -(half_width - 0.5), half_width - 0.5))
 
 ## Recycle: at the hands of the nearest blocker, landing just behind them if the block
 ## isn't there.
-static func _recycle_spot(contact_local: Vector3, blockers: Array) -> Vector3:
+static func _recycle_spot(contact_local: Vector3, blockers: Array, court: CourtGeometry = null) -> Vector3:
+	var half_width: float = CourtGeometry.or_standard(court).half_width
 	var blocker: Dictionary = _nearest_blocker(contact_local, blockers)
 	var z: float = float(blocker["z"]) if not blocker.is_empty() else contact_local.z
-	return Vector3(1.5, 0.0, clampf(z, -(CourtGeometry.HALF_WIDTH - 0.5), CourtGeometry.HALF_WIDTH - 0.5))
+	return Vector3(1.5, 0.0, clampf(z, -(half_width - 0.5), half_width - 0.5))
 
 ## A soft ball at about `speed`: the high solution to the target, else one through a point
 ## above the hands (or the tape) at the net, else the slowest ball that gets there.

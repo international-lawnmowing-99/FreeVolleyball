@@ -3,7 +3,6 @@ extends RefCounted
 
 
 const GRAVITY: float = BallFlight.GRAVITY
-const COURT_HALF_LENGTH: float = CourtGeometry.HALF_LENGTH
 const SERVICE_LINE_BUFFER: float = 0.12
 const NET_BUFFER: float = 0.1
 ## How far from the net, on their own side, a blocker's body is at the top of the jump.
@@ -510,6 +509,9 @@ static func _apply_ground_plan(
 	# planned, like a hitter's way to the approach), then shuffles (a short move, facing the
 	# ball) or turns and runs, accelerating to their top speed; they get there early if they
 	# can, and wait.
+	if state.court != null:
+		# F8.1: no goal outside the court's free zone (unchanged when it is inside).
+		target_position = state.court.keep_in_free_zone(target_position)
 	var start_position: Vector3 = state.position
 	var distance: float = start_position.distance_to(target_position)
 	var reaction: float = MovementModel.reaction_time(athlete) if distance > 0.001 and react else 0.0
@@ -578,6 +580,8 @@ static func _apply_jump_recovery_plan(
 	window_start: float = NO_WINDOW
 ) -> void:
 	# Run-up and recovery with the shared movement model (M12 change 2).
+	if state.court != null:
+		recovery_position = state.court.keep_in_free_zone(recovery_position)
 	var runup_distance: float = start_position.distance_to(takeoff_position)
 	var runup_time: float = MovementModel.cover_time(athlete, runup_distance)
 	var jump_peak_time: float = sqrt(max(2.0 * GRAVITY * max(jump_height, 0.01), 0.0)) / GRAVITY
@@ -665,7 +669,8 @@ static func _apply_jump_recovery_plan(
 ## The server's sequence. With the serve's outcome, the contact is where the ball left the
 ## hand (its flight origin, on the ground below it); before the serve, a planned spot.
 static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team_side: float, outcome: AttemptOutcome = null) -> Dictionary:
-	var serve_target: Vector3 = ctx.serve_target if ctx.serve_target != Vector3.ZERO else Vector3(-team_side * (COURT_HALF_LENGTH - 3.2), 0.0, 0.0)
+	var half_length: float = ctx.court().half_length
+	var serve_target: Vector3 = ctx.serve_target if ctx.serve_target != Vector3.ZERO else Vector3(-team_side * (half_length - 3.2), 0.0, 0.0)
 	var serve_type: String = ctx.serve_type
 	var runup_length: float = 0.0
 	var horizontal_jump: float = 0.0
@@ -680,19 +685,19 @@ static func _build_serve_motion_plan(ctx: RallyState, athlete: AthleteData, team
 			runup_length = 1.25
 			horizontal_jump = max(float(athlete.vertical_jump) * 0.35, 0.2)
 
-	var contact_x: float = team_side * (COURT_HALF_LENGTH - SERVICE_LINE_BUFFER)
+	var contact_x: float = team_side * (half_length - SERVICE_LINE_BUFFER)
 	var contact_z: float = clamp(serve_target.z * 0.25, -3.5, 3.5)
 	var contact_position := Vector3(contact_x, 0.0, contact_z)
 	if outcome != null and outcome.metadata.has("flight_origin"):
 		var origin: Vector3 = VectorData.from_dict(outcome.metadata["flight_origin"], contact_position)
 		contact_position = Vector3(origin.x, 0.0, origin.z)
-	var approach_direction := (Vector3(-team_side * COURT_HALF_LENGTH, 0.0, serve_target.z) - contact_position).normalized()
+	var approach_direction := (Vector3(-team_side * half_length, 0.0, serve_target.z) - contact_position).normalized()
 	if approach_direction.length() <= 0.001:
 		approach_direction = Vector3(-team_side, 0.0, 0.0)
 	var takeoff_position: Vector3 = contact_position - approach_direction * horizontal_jump * 0.5
 	var landing_position: Vector3 = contact_position + approach_direction * horizontal_jump * 0.5
 	var start_position: Vector3 = takeoff_position - approach_direction * runup_length
-	var service_line_limit: float = team_side * COURT_HALF_LENGTH
+	var service_line_limit: float = team_side * half_length
 	if team_side < 0.0:
 		start_position.x = min(start_position.x, service_line_limit - 0.15)
 		takeoff_position.x = min(takeoff_position.x, service_line_limit - 0.02)
@@ -848,6 +853,7 @@ static func _new_track(ctx: RallyState, team_match_data: TeamMatchData, athlete:
 	state.start_position = at
 	state.movement_state = "hold_shape"
 	state.record_path = ctx.record_paths
+	state.court = ctx.court()
 	return state
 
 static func _duplicate_tracking_snapshot(states: Dictionary) -> Dictionary:

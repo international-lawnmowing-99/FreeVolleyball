@@ -21,18 +21,26 @@ const DEFAULT_NET_HEIGHT := 2.43
 ## Marks "no limit" for substitutions per set.
 const UNLIMITED := -1
 
+## The smallest court `validate()` accepts. The tactics are laid out for the standard
+## court (they are not retuned for other sizes), so a much smaller one would leave the
+## formations standing outside it.
+const MIN_COURT_HALF_LENGTH := 7.0
+const MIN_COURT_HALF_WIDTH := 3.5
+const MIN_ATTACK_LINE := 2.0
+
 @export var profile_id: String = "fivb_men"
 @export var gender: Gender = Gender.MEN
 
 @export_group("Net and court")
 ## Height of the top of the net at the centre of the court (rule 2.2).
 @export var net_height: float = DEFAULT_NET_HEIGHT
-## Court dimensions in metres (rule 1.1). The sim's geometry still comes from
-## `CourtGeometry`'s constants, which match these; a profile with a different court
-## is rejected by `validate()` until the geometry reads the profile.
-@export var court_half_length: float = 9.0
-@export var court_half_width: float = 4.5
-@export var attack_line: float = 3.0
+## Court dimensions in metres (rule 1.1): from the net to the end line, from the centre
+## line to each sideline, and from the net to the attack line. The match plays on
+## `court()`, built from these (F8.1). `validate()` keeps them to sizes the sim's tactics
+## still make sense on: the standard court or smaller, down to the MIN_ values.
+@export var court_half_length: float = CourtGeometry.HALF_LENGTH
+@export var court_half_width: float = CourtGeometry.HALF_WIDTH
+@export var attack_line: float = CourtGeometry.ATTACK_LINE
 
 @export_group("Squad")
 ## Players on the score sheet (rule 4.1.1): 12, or 14 at FIVB senior events.
@@ -101,6 +109,20 @@ static func fivb_senior_event(gender_value: Gender) -> RulesProfile:
 static func for_gender(gender_value: Gender) -> RulesProfile:
 	return fivb_women() if gender_value == Gender.WOMEN else fivb_men()
 
+## The court this profile's matches are played on (F8.1). The standard court is shared;
+## any other is built when the dimensions change.
+func court() -> CourtGeometry:
+	if is_equal_approx(court_half_length, CourtGeometry.HALF_LENGTH) \
+			and is_equal_approx(court_half_width, CourtGeometry.HALF_WIDTH) \
+			and is_equal_approx(attack_line, CourtGeometry.ATTACK_LINE):
+		return CourtGeometry.standard()
+	if _court == null or _court.half_length != court_half_length or _court.half_width != court_half_width \
+			or _court.attack_line != attack_line:
+		_court = CourtGeometry.new(court_half_length, court_half_width, attack_line)
+	return _court
+
+var _court: CourtGeometry = null
+
 ## The number of the deciding set (5 in a best of 5, 3 in a best of 3).
 func deciding_set_number() -> int:
 	return sets_to_win * 2 - 1
@@ -119,10 +141,14 @@ func has_unlimited_substitutions() -> bool:
 func validate() -> String:
 	if net_height <= 0.0:
 		return "net height must be positive"
-	if not is_equal_approx(court_half_length, CourtGeometry.HALF_LENGTH) \
-			or not is_equal_approx(court_half_width, CourtGeometry.HALF_WIDTH) \
-			or not is_equal_approx(attack_line, CourtGeometry.ATTACK_LINE):
-		return "court dimensions other than the standard court are not supported yet"
+	if court_half_length > CourtGeometry.HALF_LENGTH + 0.001 or court_half_width > CourtGeometry.HALF_WIDTH + 0.001:
+		return "the court can't be larger than the standard 18 m x 9 m"
+	if court_half_length < MIN_COURT_HALF_LENGTH or court_half_width < MIN_COURT_HALF_WIDTH:
+		return "the court can't be smaller than %.0f m x %.0f m" % [MIN_COURT_HALF_LENGTH * 2.0, MIN_COURT_HALF_WIDTH * 2.0]
+	if attack_line < MIN_ATTACK_LINE or attack_line > CourtGeometry.ATTACK_LINE + 0.001:
+		return "the attack line must be %.0f-%.0f m from the net" % [MIN_ATTACK_LINE, CourtGeometry.ATTACK_LINE]
+	if attack_line > court_half_length * 0.5:
+		return "the attack line must be in the front half of the court"
 	if sets_to_win < 1:
 		return "a match needs at least one set to win"
 	if points_per_set < 1 or points_deciding_set < 1 or lead_needed < 1:
