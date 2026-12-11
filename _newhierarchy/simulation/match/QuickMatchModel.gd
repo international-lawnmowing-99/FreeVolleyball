@@ -55,6 +55,8 @@ static func _play(team_a: TeamData, team_b: TeamData, rules: RulesProfile, seed_
 	while sets_won[0] < rules.sets_to_win and sets_won[1] < rules.sets_to_win:
 		var points := [0, 0]
 		var target := rules.points_for_set(set_number)
+		if stats != null:
+			stats.begin_set(set_number)
 		while true:
 			var receiving := 1 - serving
 			var gap := receive_strength(sixes[receiving], rotation[receiving]) - serve_strength(sixes[serving], rotation[serving])

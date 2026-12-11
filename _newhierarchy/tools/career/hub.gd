@@ -12,6 +12,7 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --panel=subs --screenshot=/tmp/subs.png  # R6.1 panels:
 ##       lineup (the default), subs (a player picked to come off) or tactics (--page=N: its Nth page)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=70 --stats-set=2 --screenshot=/tmp/stats.png  # set 2's box score (M9.1)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --screenshot=/tmp/systems.png  # the system editor (G4)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --formation --screenshot=/tmp/formation.png  # positions (G4.2)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --opponents --screenshot=/tmp/opponents.png  # a system kept for an opponent (G4.3)
@@ -31,6 +32,8 @@ var _live := -1
 ## --panel=lineup|subs|tactics (with --live): the side panel to show (R6.1). With subs, the
 ## first player on court who may come off is picked, so the bench shows who may replace them.
 var _panel := ""
+## --stats-set=N (with --live or --watch): show the box score filtered to set N (M9.1; 0 for All).
+var _stats_set := -1
 ## --systems: open the Tactics tab's system editor (G4).
 var _systems := false
 ## --formation (with --systems): edit the 5-1's serving formation into one that screens, try
@@ -66,6 +69,8 @@ func _initialize() -> void:
 			_live = int(arg.trim_prefix("--live="))
 		elif arg.begins_with("--panel="):
 			_panel = arg.trim_prefix("--panel=")
+		elif arg.begins_with("--stats-set="):
+			_stats_set = int(arg.trim_prefix("--stats-set="))
 		elif arg == "--systems":
 			_systems = true
 		elif arg == "--formation":
@@ -144,6 +149,9 @@ func _initialize() -> void:
 		hub.live.player.controller.seek(hub.live.player.controller.end_time() - 1.0)
 		hub.live.player.refresh()
 		_open_panel(hub.live)
+		if _stats_set >= 0:
+			hub.live._stats.button_pressed = true
+			hub.live.box_score.select_set(_stats_set)
 	elif _loan:
 		hub._tabs.current_tab = hub._transfers.get_index()
 		hub._transfers._scope.select(2)
@@ -161,6 +169,8 @@ func _initialize() -> void:
 		hub.play_and_watch()
 		hub._replay.controller.seek(40.0)
 		hub._replay.refresh()
+		if _stats_set >= 0:
+			hub._box_score.select_set(_stats_set)
 
 ## R6.1: the live screen's side panel named by --panel.
 func _open_panel(live: LiveMatchView) -> void:

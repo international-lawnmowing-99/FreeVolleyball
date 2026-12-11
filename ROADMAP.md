@@ -155,28 +155,27 @@ A suggestion, in order; reorder freely. Each needs nothing from the user (the E-
 end (decisions 64, 79), and visuals come after the sim and the manager game (decision 2).
 
 **The match and its screens**
-1. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
-2. **R6.2** The live screen between sets: the next set's six, and double substitutions.
+1. **R6.2** The live screen between sets: the next set's six, and double substitutions.
 
 **The manager game**
-3. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
+2. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
    manager's system (decisions 70, 75).
-4. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
+3. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
    roster rules (decision 62: find the figures, then foreign-player caps per league).
-5. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
+4. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
    salaries and stadium overheads.
-6. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
+5. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
     managers' reputations fading.
-7. **G1** The national-team game modes (needs 6), then difficulty and the start-of-career stadium
+6. **G1** The national-team game modes (needs 6), then difficulty and the start-of-career stadium
     and budget view.
 
 **Multiplayer, server side and client** (docs/multiplayer.md)
-8. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
+7. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
     **N8.1** the rating period as a server setting; **N14.1** lobby chat, word filter, report tools.
-9. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
+8. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
 
 **Visuals** (decision 2)
-10. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
+9. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
 
 **Last, before polish** (decisions 64, 79): P2's remaining speed work and P2b, then P3, M10b.1,
 M10b.2, M10b.3 and C6.1.
@@ -223,7 +222,6 @@ E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
 | ID | What | Status | Needs |
 | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — |
-| M9.1 | Per-set box-score lines, for a by-set filter like the legacy stats screen (decision 22). | todo | a screen that needs it |
 
 **Phase 2: Replay and presentation**
 

@@ -322,18 +322,28 @@ func _count(story: Array, serving: int, winner: int) -> void:
 		else:
 			_line(defending, step["digger"]).digs += 1
 
-## Fills in the set scores and the winner once the match is over.
+## Starts set `set_number`'s line (M9.1): what is counted from here on is that set's.
+func begin_set(set_number: int) -> void:
+	_publish_lines(false)
+	result.mark_set(set_number)
+
+## Puts the player lines kept while counting into the result, sorted by athlete id at the end.
+func _publish_lines(sorted: bool) -> void:
+	for index in range(2):
+		var ordered: Array = _lines[index].values()
+		if sorted:
+			ordered.sort_custom(func(x: PlayerMatchStats, y: PlayerMatchStats) -> bool: return x.athlete_id < y.athlete_id)
+		result.team(_slot(index)).players.assign(ordered)
+
+## Fills in the set scores, the winner and the per-set lines once the match is over.
 func finish(sets: Array, sets_to_win: int) -> MatchResult:
 	result.set_scores.assign(sets)
 	var won := [0, 0]
 	for set_score in sets:
 		won[0 if set_score.x > set_score.y else 1] += 1
 	result.winner_slot = "a" if won[0] >= sets_to_win else ("b" if won[1] >= sets_to_win else "")
-	for index in range(2):
-		var team_stats := result.team(_slot(index))
-		var ordered: Array = _lines[index].values()
-		ordered.sort_custom(func(x: PlayerMatchStats, y: PlayerMatchStats) -> bool: return x.athlete_id < y.athlete_id)
-		team_stats.players.assign(ordered)
+	_publish_lines(true)
+	result.refresh_set_lines()
 	return result
 
 # --- who plays the ball ---

@@ -62,7 +62,8 @@ was done, why, and how it measured at the time.
 | M7c | Timeout effect model | done | 2026-12-01 | Hidden per-save timeout effect drawn at new game, applied to the next rally by rejection sampling. |
 | M7d | Forced removals, incomplete teams and default (rules 6.4, 15.7, 15.8, 17.1, 19.4) | done | 2026-12-02 | Forced-removal chain: legal sub, exceptional sub, recovery, incomplete set or match, default. |
 | M8 | In-match fatigue, momentum and pressure | done | 2026-12-01 | `JumpDecayModel` load and recovery, score pressure, capped momentum, AI fatigue substitutions. |
-| M9 | Box score & stats | done | 2026-11-30 | `MatchResult` per player and team, reconciled with the score. Open: M9.1. |
+| M9 | Box score & stats | done | 2026-11-30 | `MatchResult` per player and team, reconciled with the score, with per-set lines (M9.1). |
+| M9.1 | Per-set box-score lines | done | 2026-12-11 | `MatchResult.set_lines`: each set's counts, from both match models, summing to the totals; the box score has an All / Set N filter. |
 | M10 | Calibration harness (report only) | done | 2026-12-01 | `tools/calibration/run_calibration.gd` reports rates by strength gap. |
 | M10b | Calibration target bands | done | 2026-12-04 | `calibration_bands_test` fails outside elite men's bands; the engine is tuned to them. Open: M10b.1, M10b.2. |
 | M11 | Fast-sim fidelity | done | 2026-12-02 | `QuickMatchModel`: rotation-aware logistic side-out fitted to the detailed engine, about 4 ms a match. |
@@ -647,6 +648,17 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 **Landed.** Lives in `simulation/stats/`. `MatchStatsRecorder` reads each finished rally's event log into a `MatchResult` resource; `MatchSimulation.build_match_result()`. Points are credited from the rally's point winner, so the box score always matches the score. Digs were counted from M2's `DigAttempt` records; since M2d every first contact that isn't a serve reception counts as a dig. The first box scores showed that a failed spike and a stuff block both gave the point to the attacking team (side-out about 95 %); that is fixed. Attack errors then ran near 50 %, so side-out was about 35 %; M10b has since tuned the engine (side-out about 65 % at an even gap).
 
 **Plan as written.** Track per-player kills, errors, attack %, aces, reception grades, blocks and digs, and per-team side-out % and break-point %. Store a `MatchResult` resource. *Gap against the legacy stats screen (decision 22):* legacy kept reception counts per set and let the viewer filter by set; `MatchResult` has match totals only. Add per-set lines when G5 needs the filter.
+
+*Since:* M9.1 (2026-12-11) added per-set lines (`MatchResult.set_lines`) and the box score's set filter.
+
+### M9.1 · Per-set box-score lines
+*done · 2026-12-11*
+
+**Summary.** `MatchResult.set_lines`: each set's counts, from both match models, summing to the totals; the box score has an All / Set N filter.
+
+**Landed.** `simulation/stats/MatchResult.gd` holds `set_lines`, one `MatchResult` per set (`set_number` 1, 2, …; `set_scores` that set's score, empty while it is played; `winner_slot` its winner). A set's line is the totals less a snapshot of the totals at the set's start (`mark_set`, `refresh_set_lines`), so the totals are the sum of the sets by construction and the counting code is untouched; the snapshot covers `PlayerMatchStats.COUNT_FIELDS` and `TeamMatchStats.COUNT_FIELDS` (new lists of every count), rallies, contacts and rally time. The M8 load figures (`jumps`, `end_load`) stay match-only. `MatchStatsRecorder` marks the set from each rally's `set_number`, each command or sanction event's `set` and each penalty point's set (`record_penalty_point(winner, set_number)`, which `MatchSimulation` now passes), so a timeout called before a set's first rally counts in that set. The quick model fills the same lines (`QuickMatchStats.begin_set`, called per set by `QuickMatchModel._play` when it draws statistics; nothing draws from an RNG, so scores are unchanged). Versioning: `MatchResult.schema_version` (`SCHEMA_VERSION` 2); the field defaults to 1 so a saved result from before M9.1 (no such field, no set lines) loads as version 1. No save holds a `MatchResult` today (scouting keeps its own aggregates), so the round trip is tested through `ResourceSaver`. The box score (`presentation/career/BoxScoreView.gd`, now a VBox with `filter` and `table`) has a row of All / Set 1… buttons above the table, as the legacy stats screen's set selection, hidden for a result without set lines; the choice stays while the live screen refreshes it, and it is on both the live screen's Stats and the watched match's Match tab. Screenshot: `tools/career/hub.gd --live=70 --stats-set=2`. Tests: `tests/match/set_lines_test.gd` (every count is listed; detailed and quick totals equal the sum of their sets, team and player; hand-built records, timeouts and penalties go to their set; the open set refreshes; a save round trip and an old-style result; the filter). Fingerprints unchanged.
+
+**Plan as written.** Per-set box-score lines, for a by-set filter like the legacy stats screen (decision 22): recorded alongside the match totals (which must equal the sum of the sets), in both match models where cheap, kept through save/load and versioned, with an All / Set N filter on the match stats screen.
 
 ### M10 · Calibration harness (report only)
 *done · 2026-12-01*

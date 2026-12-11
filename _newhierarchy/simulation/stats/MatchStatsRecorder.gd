@@ -112,6 +112,7 @@ func record_rally(record: Dictionary) -> void:
 	var serving_stats := result.team(serving)
 	var receiving_stats := result.opponent(serving)
 
+	result.mark_set(int(record.get("set_number", maxi(_set_number, 1))))
 	result.total_rallies += 1
 	result.total_contacts += events.size()
 	result.total_rally_time += float(record.get("rally_time", 0.0))
@@ -130,6 +131,7 @@ func record_rally(record: Dictionary) -> void:
 
 ## Counts a sanction (P6) on the sanctioned team's line.
 func record_sanction(event: Dictionary) -> void:
+	_mark_set(event)
 	var stats := result.team(str(event.get("team", "a")))
 	match str(event.get("sanction", "")):
 		Sanctions.VERBAL_WARNING, Sanctions.MISCONDUCT_WARNING, Sanctions.DELAY_WARNING:
@@ -142,7 +144,9 @@ func record_sanction(event: Dictionary) -> void:
 			stats.disqualifications += 1
 
 ## A point from the opponents' penalty (P6): the opponents' error, outside any rally.
-func record_penalty_point(winner: String) -> void:
+## `set_number` is the set it was awarded in (0: the set being counted, or the first).
+func record_penalty_point(winner: String, set_number: int = 0) -> void:
+	result.mark_set(maxi(set_number, 1))
 	var stats := result.team(winner)
 	stats.points_won += 1
 	stats.points_from_penalties += 1
@@ -151,6 +155,7 @@ func record_penalty_point(winner: String) -> void:
 func record_command_event(event: Dictionary) -> void:
 	if not event.get("applied", false):
 		return
+	_mark_set(event)
 	var stats := result.team(str(event.get("team", "a")))
 	match str(event.get("type", "")):
 		"timeout":
@@ -198,7 +203,11 @@ func _record_timeout_context(record: Dictionary, serving: String, winner: String
 		_run_slot = winner
 		_run_length = 1
 
-## Fills in the final score. score_data is Score.serialise().
+## Counts an event towards its "set"'s line (M9.1); without one, the set being counted.
+func _mark_set(event: Dictionary) -> void:
+	result.mark_set(maxi(int(event.get("set", 1)), 1))
+
+## Fills in the final score and the per-set lines. score_data is Score.serialise().
 func finish(score_data: Dictionary) -> MatchResult:
 	result.set_scores.clear()
 	for set_score in score_data.get("previous_set_scores", []):
@@ -210,6 +219,7 @@ func finish(score_data: Dictionary) -> MatchResult:
 		result.winner_slot = "a"
 	elif int(sets_won.get("b", 0)) >= sets_to_win:
 		result.winner_slot = "b"
+	result.refresh_set_lines()
 	return result
 
 func _count_attempt(events: Array, index: int) -> void:

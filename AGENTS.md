@@ -235,6 +235,9 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 # its side panels (R6.1): lineup, subs (a player picked to come off) or tactics (--page=N for its Nth page)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --panel=subs --screenshot=/tmp/subs.png
 
+# the live screen's box score filtered to one set (M9.1; --stats-set=0 for All)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=70 --stats-set=2 --screenshot=/tmp/stats.png
+
 # the game's own screens (G1): the title screen, or the new-career screen after generating
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png

@@ -20,6 +20,29 @@ extends Resource
 ## Ball flight time summed over every rally, in seconds.
 @export var total_rally_time: float = 0.0
 
+## Version of this record's layout. 1: match totals only (M9); 2: also set_lines (M9.1).
+## A saved result with no version field loads as 1, so the default stays 1 and the
+## recorders stamp SCHEMA_VERSION on what they build.
+const SCHEMA_VERSION := 2
+@export var schema_version: int = 1
+
+## Per-set box-score lines (M9.1), one MatchResult per set played so far, in set order,
+## for a by-set filter. Each holds only that set's counts (set_number 1, 2, …; its
+## set_scores is that one set's score, empty while the set is being played). The match
+## totals are the sum of the set lines, except the M8 load figures (jumps, end_load),
+## which only the totals carry. Empty in a version 1 result.
+@export var set_lines: Array[MatchResult] = []
+## 0 for a whole match; the set's number for one of set_lines.
+@export var set_number: int = 0
+
+## Load figures that belong to the whole match, not to a set (M8).
+const MATCH_ONLY_FIELDS := [&"jumps", &"end_load"]
+
+## The set now being counted, and a snapshot of the totals at its start. Not saved:
+## only the recorders use them while the match is played.
+var _open_set: int = 0
+var _set_start: Dictionary = {}
+
 func _init() -> void:
 	team_a = TeamMatchStats.new()
 	team_a.team_slot = "a"
@@ -38,6 +61,94 @@ func sets_won(slot: String) -> int:
 		if (set_score.x > set_score.y) == (slot == "a"):
 			won += 1
 	return won
+
+## The line for set `number` (1 for the first set), or null if that set has none.
+func set_line(number: int) -> MatchResult:
+	for line in set_lines:
+		if line.set_number == number:
+			return line
+	return null
+
+## Recorders call this before counting anything that belongs to set `number`. Starting a
+## new set closes the open one: its line is the totals now less the totals at its start,
+## so the set lines always add up to the totals. Set numbers only go up; anything counted
+## for an earlier set goes into the open one.
+func mark_set(number: int) -> void:
+	schema_version = SCHEMA_VERSION
+	if number <= _open_set:
+		return
+	if _open_set > 0:
+		_store_open_line()
+	_open_set = number
+	_set_start = _snapshot()
+
+## Brings the open set's line up to date and gives each line its set's score and winner.
+## Recorders call it once set_scores is filled in.
+func refresh_set_lines() -> void:
+	if _open_set > 0:
+		_store_open_line()
+	for line in set_lines:
+		var index := line.set_number - 1
+		line.set_scores.clear()
+		line.winner_slot = ""
+		if index >= 0 and index < set_scores.size():
+			line.set_scores.append(set_scores[index])
+			line.winner_slot = "a" if set_scores[index].x > set_scores[index].y else "b"
+
+func _snapshot() -> Dictionary:
+	return {
+		"total_rallies": total_rallies, "total_contacts": total_contacts, "total_rally_time": total_rally_time,
+		"a": _team_counts(team_a), "b": _team_counts(team_b),
+	}
+
+static func _team_counts(stats: TeamMatchStats) -> Dictionary:
+	var fields := {}
+	for field in TeamMatchStats.COUNT_FIELDS:
+		fields[field] = int(stats.get(field))
+	var players := {}
+	for line in stats.players:
+		var counts := {}
+		for field in PlayerMatchStats.COUNT_FIELDS:
+			counts[field] = int(line.get(field))
+		players[line.athlete_id] = counts
+	return {"fields": fields, "players": players}
+
+func _store_open_line() -> void:
+	var line := MatchResult.new()
+	line.schema_version = SCHEMA_VERSION
+	line.set_number = _open_set
+	line.total_rallies = total_rallies - int(_set_start["total_rallies"])
+	line.total_contacts = total_contacts - int(_set_start["total_contacts"])
+	line.total_rally_time = total_rally_time - float(_set_start["total_rally_time"])
+	for slot in ["a", "b"]:
+		_fill_set_team(team(slot), _set_start[slot], line.team(slot))
+	if not set_lines.is_empty() and set_lines[-1].set_number == _open_set:
+		set_lines[-1] = line
+	else:
+		set_lines.append(line)
+
+## `into` gets `total` less `start`; a player keeps a line only if they did something in
+## the set. Player lines stay in the totals' order.
+static func _fill_set_team(total: TeamMatchStats, start: Dictionary, into: TeamMatchStats) -> void:
+	into.team_name = total.team_name
+	var start_fields: Dictionary = start["fields"]
+	for field in TeamMatchStats.COUNT_FIELDS:
+		into.set(field, int(total.get(field)) - int(start_fields.get(field, 0)))
+	var start_players: Dictionary = start["players"]
+	for total_line in total.players:
+		var before: Dictionary = start_players.get(total_line.athlete_id, {})
+		var line := PlayerMatchStats.new()
+		var any := false
+		for field in PlayerMatchStats.COUNT_FIELDS:
+			var count := int(total_line.get(field)) - int(before.get(field, 0))
+			if count != 0:
+				line.set(field, count)
+				any = true
+		if any:
+			line.athlete_id = total_line.athlete_id
+			line.player_name = total_line.player_name
+			line.team_slot = total_line.team_slot
+			into.players.append(line)
 
 ## A fixed-width text box score, for the debug UI and logs.
 func format_box_score() -> String:
