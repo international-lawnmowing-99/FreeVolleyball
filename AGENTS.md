@@ -215,6 +215,8 @@ godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 -
 # keep accounts, the ladder and bans in a folder of your choice (N8.2; default user://server/;
 # a damaged file there stops the server rather than being overwritten, docs/protocol.md §6)
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --data-dir=/srv/freevolleyball
+# a word list for free text (N14.1): one word per line in wordfilter.txt in that folder, read at
+# start; none means no filtering (docs/protocol.md §5)
 
 # export the server and run it (N1.1; export_presets.cfg is local, with Data/*.txt in every preset)
 godot --headless --export-release "Linux Server" ../FreeVolleyballServer.x86_64

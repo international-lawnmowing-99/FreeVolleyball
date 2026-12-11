@@ -5,7 +5,8 @@ extends RefCounted
 ## (N8) with the server clock it runs on, and its moderation data (N14: admins, bans,
 ## reports). One folder holds them, `--data-dir=PATH` (default `user://server/`), as three
 ## JSON files an admin can read: accounts.json, ladder.json (with the clock) and
-## moderation.json.
+## moderation.json. Beside them the admin may put `wordfilter.txt` (N14.1, WordFilter): the
+## words free text masks. The server only reads it (at start), never writes it.
 ##
 ## Loading: a missing folder or file starts that part fresh. A file that is there but can't
 ## be read (not JSON, the wrong format, a newer version, the wrong shape) stops the server
@@ -21,6 +22,7 @@ const VERSION := 1
 const ACCOUNTS_FILE := "accounts.json"
 const LADDER_FILE := "ladder.json"
 const MODERATION_FILE := "moderation.json"
+const WORD_FILTER_FILE := "wordfilter.txt"
 const FORMAT_PREFIX := "freevolleyball-server-"
 
 var dir: String = ""
@@ -68,6 +70,11 @@ static func open(data_dir: String, time_source: Callable = Callable()) -> Dictio
 	if problem != "":
 		return {"store": null, "error": store._bad(MODERATION_FILE, problem)}
 	store.chat = ChatModeration.from_dict(data)
+
+	var filter := WordFilter.load_file(store.path_of(WORD_FILTER_FILE))
+	if filter["filter"] == null:
+		return {"store": null, "error": filter["error"]}
+	store.chat.word_filter = filter["filter"]
 	return {"store": store, "error": ""}
 
 ## Gives a room manager this store's accounts, ladder and moderation.
@@ -198,6 +205,18 @@ static func _moderation_problem(data: Dictionary) -> String:
 	for account in data.get("bans", {}):
 		if not _is_number(data["bans"][account]):
 			return "the ban on %s has no end" % account
+	var ids := {}
+	for report in data.get("reports", []):
+		if not report is Dictionary or not report.get("from") is String or not report.get("about") is String:
+			return "a report is not a report"
+		if report.has("id"):
+			if not _is_number(report["id"]) or ids.has(int(report["id"])):
+				return "report ids must be numbers, each once"
+			ids[int(report["id"])] = true
+		if report.has("status") and not str(report["status"]) in [ChatModeration.OPEN, ChatModeration.RESOLVED, ChatModeration.DISMISSED]:
+			return "report %s has an unknown status" % str(report.get("id", "?"))
+	if data.has("next_report_id") and not _is_number(data["next_report_id"]):
+		return "next_report_id is not a number"
 	return ""
 
 static func _is_number(value: Variant) -> bool:

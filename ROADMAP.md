@@ -170,7 +170,7 @@ end (decisions 64, 79), and visuals come after the sim and the manager game (dec
     and budget view.
 
 **Multiplayer, server side and client** (docs/multiplayer.md)
-7. **N1.2** a smaller server build; **N14.1** lobby chat, word filter, report tools.
+7. **N1.2** a smaller server build.
 8. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
 
 **Visuals** (decision 2)
@@ -310,8 +310,7 @@ first-guess numbers and today's speed stay as they are until then)
 | - | - | - | - |
 | N1.2 | A smaller server build: it carries the game's models and textures. | todo | — |
 | N4 | Head-to-head match: the client side (spec below). | partial | R6 |
-| N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby. | todo | N4 |
-| N14.1 | Chat outside rooms (lobbies), a word filter for free text, admin tools to read reports. | todo | — |
+| N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby (uploaded team and athlete names go through the server's word filter, `WordFilter`). | todo | N4 |
 | N5, N6, N9–N13, N15, N16 | Coach shouts, match speeds, shared career worlds, live career match days, absence, async leagues, server list, official server with its global ladder, and guide, web and mobile clients, spectators. | todo | Phase 7, P1, P2 (specs: docs/multiplayer.md §7) |
 
 **After the first release**

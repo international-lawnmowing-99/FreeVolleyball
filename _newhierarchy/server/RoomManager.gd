@@ -37,6 +37,11 @@ var accounts: AccountStore = null
 var _account_of: Dictionary = {}
 ## Chat and moderation (N14).
 var chat := ChatModeration.new()
+## Sessions in the lobby (N14.1): logged in, and receiving the lobby's chat while connected.
+## Membership belongs to the session, so it survives a dropped connection and resumes with it.
+var lobby: Dictionary = {}
+## What a lobby line's `where` is in reports' context.
+const LOBBY := "lobby"
 ## Connections the transport should close (kicked), taken by `take_kicks()`.
 var _kicks: Array[String] = []
 ## Whether accounts, the ladder or moderation changed since `take_changed()` last asked, so
@@ -93,7 +98,9 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 				return [_reply(client, "error", {"reason": "this server has no accounts"})]
 			var now := Time.get_unix_time_from_system()
 			if type == "register":
-				var problem := accounts.register(str(message.get("name", "")), str(message.get("password", "")))
+				var problem := chat.word_filter.name_problem(str(message.get("name", "")))
+				if problem == "":
+					problem = accounts.register(str(message.get("name", "")), str(message.get("password", "")))
 				if problem != "":
 					return [_reply(client, "error", {"reason": problem})]
 				_changed = true
@@ -118,26 +125,42 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 			var room: MatchRoom = rooms.get(str(message.get("room", "")))
 			if room == null or room.slot_of(client) == "":
 				return [_reply(client, "error", {"reason": "you are not seated in this room"})]
-			var sender := _speaker(client)
-			var line := chat.compose(sender, message)
-			if line.has("error"):
-				return [_reply(client, "error", {"reason": line["error"]})]
-			line["room"] = room.code
-			var replies: Array = []
 			var by_name := {}
 			for seat in room.seats.values():
 				if seat != "" and seat != client:
-					by_name[_speaker(seat)] = seat
-			for listener in chat.recipients(sender, by_name.keys(), accounts):
-				replies.append(_reply(by_name[listener], "chat", line))
-			return replies
+					_add_listener(by_name, seat)
+			return _chat_line(client, "chat", room.code, message, by_name)
+		"lobby_join":
+			var account := account_of(client)
+			if account == "":
+				return [_reply(client, "error", {"reason": "log in to use the lobby"})]
+			if chat.is_banned(account, Time.get_unix_time_from_system()):
+				return [_reply(client, "error", {"reason": "this account is banned"})]
+			lobby[client] = true
+			return [_reply(client, "lobby_joined", {"members": lobby.size()})]
+		"lobby_leave":
+			lobby.erase(client)
+			return [_reply(client, "lobby_left", {})]
+		"lobby_chat":
+			if not lobby.has(client):
+				return [_reply(client, "error", {"reason": "join the lobby first"})]
+			var by_name := {}
+			for member in lobby:
+				if member != client and connection_for(member) != "":
+					_add_listener(by_name, member)
+			return _chat_line(client, "lobby_chat", LOBBY, message, by_name)
 		"report":
-			var problem := chat.report(_speaker(client), str(message.get("about", "")), str(message.get("reason", "")),
-				{"room": str(message.get("room", ""))}, Time.get_unix_time_from_system())
+			var reporter := _speaker(client)
+			var about := str(message.get("about", ""))
+			var context := {"room": str(message.get("room", "")), "lines": chat.lines_between(reporter, about)}
+			var problem := chat.report(reporter, about, str(message.get("reason", "")), context,
+				Time.get_unix_time_from_system())
 			if problem != "":
 				return [_reply(client, "error", {"reason": problem})]
 			_changed = true
 			return [_reply(client, "reported", {})]
+		"reports_list", "report_view", "report_close":
+			return _admin_reports(client, type, message)
 		"kick", "ban":
 			var admin := account_of(client)
 			var target := str(message.get("account", ""))
@@ -150,6 +173,7 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 				_changed = true
 			for session in _account_of.keys():
 				if str(_account_of[session]).to_lower() == target.to_lower():
+					lobby.erase(session)
 					var target_connection := connection_for(session)
 					if target_connection != "":
 						_kicks.append(target_connection)
@@ -247,6 +271,7 @@ func expire_sessions(now: float) -> Array[String]:
 		_closed_at.erase(client)
 		_greeted.erase(client)
 		_account_of.erase(client)
+		lobby.erase(client)
 		for token in _session_by_token.keys():
 			if _session_by_token[token] == client:
 				_session_by_token.erase(token)
@@ -263,6 +288,65 @@ func take_kicks() -> Array[String]:
 	var kicks := _kicks.duplicate()
 	_kicks.clear()
 	return kicks
+
+## Adds `session` to `by_name` (speaker name -> sessions) as a chat listener.
+func _add_listener(by_name: Dictionary, session: String) -> void:
+	var name := _speaker(session)
+	if not by_name.has(name):
+		by_name[name] = []
+	by_name[name].append(session)
+
+## A chat line from `client` (room chat's `chat` or the lobby's `lobby_chat`, `where` naming the
+## room or the lobby) to the listeners in `by_name`, with the same rules everywhere: no banned
+## sender, phrases or (filtered) free text, the flood limit, and nobody who muted or blocked
+## the sender. Returns the replies.
+func _chat_line(client: String, type: String, where: String, message: Dictionary, by_name: Dictionary) -> Array:
+	var sender := _speaker(client)
+	var now_unix := Time.get_unix_time_from_system()
+	if account_of(client) != "" and chat.is_banned(sender, now_unix):
+		return [_reply(client, "error", {"reason": "this account is banned"})]
+	var line := chat.compose(sender, message)
+	if line.has("error"):
+		return [_reply(client, "error", {"reason": line["error"]})]
+	var flood := chat.flood_problem(sender, _now)
+	if flood != "":
+		return [_reply(client, "error", {"reason": flood})]
+	var listeners := chat.recipients(sender, by_name.keys(), accounts)
+	chat.log_line(where, line, listeners, now_unix)
+	line.erase("raw")
+	if type == "chat":
+		line["room"] = where
+	var replies: Array = []
+	for listener in listeners:
+		for session in by_name[listener]:
+			replies.append(_reply(session, type, line))
+	return replies
+
+## The admin's report tools (N14.1): `reports_list` (a page), `report_view` (one, with its
+## context) and `report_close` (resolve or dismiss it). Anyone else is refused.
+func _admin_reports(client: String, type: String, message: Dictionary) -> Array:
+	var admin := account_of(client)
+	if not chat.is_admin(admin):
+		return [_reply(client, "error", {"reason": "only an admin can read reports"})]
+	match type:
+		"reports_list":
+			var listed := chat.list_reports(str(message.get("status", ChatModeration.OPEN)), int(message.get("page", 0)),
+				int(message.get("page_size", ChatModeration.REPORT_PAGE_SIZE)))
+			if listed.has("error"):
+				return [_reply(client, "error", {"reason": listed["error"]})]
+			return [_reply(client, "reports", listed)]
+		"report_view":
+			var viewed := chat.view_report(int(message.get("id", 0)), Time.get_unix_time_from_system())
+			if viewed.is_empty():
+				return [_reply(client, "error", {"reason": "no such report"})]
+			return [_reply(client, "report", viewed)]
+	var id := int(message.get("id", 0))
+	var problem := chat.close_report(admin, id, str(message.get("status", "")), str(message.get("note", "")),
+		Time.get_unix_time_from_system())
+	if problem != "":
+		return [_reply(client, "error", {"reason": problem})]
+	_changed = true
+	return [_reply(client, "report_closed", {"id": id, "status": str(chat.report_by_id(id)["status"])})]
 
 ## Who a session speaks as in chat: its account, else its session id.
 func _speaker(client: String) -> String:

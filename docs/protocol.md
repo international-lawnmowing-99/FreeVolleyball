@@ -1,7 +1,8 @@
 # FreeVolleyball — Server protocol (version 1)
 
 How a client talks to the dedicated server (`_newhierarchy/server/`). Written for N2.1 on
-2026-12-05 from the code: `ServerMessages` (encoding), `RoomManager` (sessions, accounts,
+2026-12-05 from the code (lobby chat, the word filter and the report tools added for N14.1 on
+2026-12-11): `ServerMessages` (encoding), `RoomManager` (sessions, accounts,
 chat, lobby, rooms), `MatchRoom` (one match) and `ChatModeration`. The design behind it is
 docs/multiplayer.md; this file is what is on the wire now. When the code and this file
 disagree, the code wins and this file is out of date.
@@ -109,8 +110,14 @@ job, and the server sees an ordinary local `ws://` connection, which
 | `answer` | `room`, `answer`, `key` (the decision's) | the match plays on: `events`, `decision`, `match_end` |
 | `advance` | `room` | with a decision clock: "ready"; without one, the match plays on |
 | `chat` | `room`, `phrase` or `text` | `chat` to the other seats |
+| `lobby_join` | — (logged in, not banned) | `lobby_joined {members}` |
+| `lobby_leave` | — | `lobby_left {}` |
+| `lobby_chat` | `phrase` or `text` (in the lobby) | `lobby_chat` to the other members |
 | `report` | `about`, `reason`, optional `room` | `reported {}` |
 | `kick`, `ban` | `account`, `seconds` (ban; default for ever) | `done {action, account}`; admins only |
+| `reports_list` | optional `status` (`open`, the default; `resolved`, `dismissed`, `all`), `page` (from 0), `page_size` (default 20, at most 50) | `reports {reports, page, pages, total}`; admins only |
+| `report_view` | `id` | `report {report, other_reports, banned, banned_until}`; admins only |
+| `report_close` | `id`, `status` (`resolved` or `dismissed`), optional `note` | `report_closed {id, status}`; admins only |
 
 Any refusal is `error {reason}`, a sentence meant for the player. Unknown types get
 `error {reason: "unknown message type '…'"}`.
@@ -129,7 +136,12 @@ Any refusal is `error {reason}`, a sentence meant for the player. Unknown types 
 | `command_result` | `room`, `problem` | after `command` |
 | `match_end` | `room`, `sets` ([a, b]) | the match is over |
 | `chat` | `room`, `from`, `text`, `phrase`? | a line from the other seat |
+| `lobby_joined`, `lobby_left` | `members` (sessions in the lobby); — | after `lobby_join`, `lobby_leave` |
+| `lobby_chat` | `from`, `text`, `phrase`? | a line from another lobby member |
 | `reported`, `done` | — ; `action`, `account` | moderation |
+| `reports` | `reports` (summaries, newest first: `id`, `from`, `about`, `reason`, `at`, `status`, and once closed `closed_by`, `closed_at`, `note`), `page`, `pages`, `total` | after `reports_list` |
+| `report` | `report` (a summary plus `context`: `room` and `lines`), `other_reports` ([{`id`, `status`, `reason`}] about the same player), `banned`, `banned_until` (Unix time, −1 for ever, 0 when not banned) | after `report_view` |
+| `report_closed` | `id`, `status` | after `report_close` |
 
 ## 5. Lobby and rooms
 
@@ -158,7 +170,35 @@ Any refusal is `error {reason}`, a sentence meant for the player. Unknown types 
   when both seated players are ready or the clock runs out, and an accepted timeout stops the
   clock for its length.
 - **Chat:** set phrases (`ChatModeration.PHRASES`) always; free text up to 200 characters
-  only when the server turns it on. Muted and blocked players' lines aren't delivered.
+  only when the server turns it on (`free_text_enabled` in `moderation.json`, §6). Muted and
+  blocked players' lines aren't delivered. The same rules hold in a room and in the lobby:
+  - **Lobby** (N14.1): a logged-in, unbanned session sends `lobby_join` and then hears every
+    other member's `lobby_chat` while connected; membership belongs to the session, so it
+    comes back when the session resumes (§2), and ends with `lobby_leave`, a ban or the
+    session expiring. Being in the lobby and seated in a room at once is fine.
+  - **Bans:** a banned account can't chat (in a room or the lobby) even on a session that
+    logged in before the ban; a ban also takes it out of the lobby.
+  - **Flood limit:** at most 5 lines in any 10 seconds from one speaker, rooms and lobby
+    together (`ChatModeration.CHAT_LINES`, `CHAT_WINDOW`; first guesses), on the server's
+    clock; beyond that, `error {reason: "slow down: …"}`. The transport's 200 messages a second
+    per connection still applies to everything.
+  - **Word filter** (`WordFilter`): when the data folder has `wordfilter.txt` (§6), each listed
+    word in free text is replaced by asterisks of its length before the line goes out. Whole
+    words only, ignoring case (a word is a run of letters, digits, `@` and `$`), after a simple
+    leetspeak mapping on both sides (0→o, 1→i, 3→e, 4→a, 5→s, 7→t, @→a, $→s): a listed "darn"
+    masks "D4RN" but not "darning". Phrases are never filtered. Account names, which every
+    chat line carries, are checked at `register`: a name with a listed word as one of its
+    underscore-separated parts, or as the whole name without underscores, is refused ("that
+    name isn't allowed on this server"). No list means no filtering, the default.
+- **Reports** (N14.1): `report` keeps who reported whom and why, the room named, and as
+  context the last 10 chat lines between the two (either way, any room or the lobby, from the
+  server's memory of its last 200 lines), each with `where` (a room code or `lobby`), `from`,
+  `text`, `phrase`?, `at` and, when the filter masked it, `raw` (what was typed). Each report
+  has an `id` and a `status`, `open` until an admin closes it as `resolved` (acted on) or
+  `dismissed`, with an optional note; a closed report can't be closed again. Admins read them
+  with `reports_list` and `report_view` and close them with `report_close`; anyone else gets
+  `error {reason: "only an admin can read reports"}`. Reports, their status and notes are
+  saved in `moderation.json`.
 
 ## 6. Server data and clock
 
@@ -170,7 +210,8 @@ a data folder, `--data-dir=PATH` (default `user://server/`: on Linux,
 | - | - |
 | `accounts.json` | `AccountStore.to_dict()`: names, salted password hashes, hashed login tokens, mute and block lists |
 | `ladder.json` | `{"clock": seconds, "ladder": RankedLadder.to_dict()}` (the matchmaking queue is not kept: nobody in it is still connected after a restart) |
-| `moderation.json` | `ChatModeration.to_dict()`: free text on or off, admins (lower-case names), bans, reports |
+| `moderation.json` | `ChatModeration.to_dict()`: free text on or off, admins (lower-case names), bans, reports (with their ids, status and notes) and the next report id |
+| `wordfilter.txt` | The admin's word list for free text (§5): one word per line, `#` comments and blank lines ignored. Read at start (a changed list needs a restart), never written; no file, no filtering |
 
 Each is a JSON object `{"format": "freevolleyball-server-<name>", "version": 1, "data": …}`.
 
@@ -203,5 +244,6 @@ Each is a JSON object `{"format": "freevolleyball-server-<name>", "version": 1, 
 - The dedicated server has no world yet, so its lobby has no teams to invite with (choosing a
   team from a server's world or an upload is N7.1); ranked play on it waits for that.
 - No official server with a global ladder (N13).
-- No lobby chat outside rooms, no word filter, no admin tools for reports (N14.1).
+- Report tools are messages only: there is no admin screen yet (a client's job). Uploaded
+  squads' team and athlete names will need the word filter when the lobby takes uploads (N7.1).
 - Spectators, live shouts and match speeds are later chunks (docs/multiplayer.md §7).
