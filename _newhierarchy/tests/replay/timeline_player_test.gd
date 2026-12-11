@@ -42,6 +42,23 @@ func test_court_mapping_keeps_proportions_and_mirrors() -> void:
 	var b := TimelineCourt2D.world_to_canvas(mirrored, CANVAS)
 	check((a + b).is_equal_approx(CANVAS), "a team's mirror image is mirrored on screen")
 
+## F8.1: the court drawn is the match's own, from the timeline.
+func test_the_court_follows_the_profile() -> void:
+	var player := TimelinePlayer2D.new()
+	player.set_timeline(_timeline)
+	check(player.court.court.is_standard(), "a standard match draws the standard court")
+	var lines := TimelineCourt2D.court_lines(player.court.court)
+	check_eq(lines["court"], Rect2(-9.0, -4.5, 18.0, 9.0), "18 m x 9 m")
+	check_eq(lines["attack_lines"], [-3.0, 3.0], "3 m lines")
+	var small := MatchTimeline.from_dict(_timeline.to_dict())
+	small.court = {"half_length": 7.5, "half_width": 4.0, "attack_line": 2.5}
+	player.set_timeline(small)
+	lines = TimelineCourt2D.court_lines(player.court.court)
+	check_eq(lines["court"], Rect2(-7.5, -4.0, 15.0, 8.0), "the small court's lines")
+	check_eq(lines["attack_lines"], [-2.5, 2.5], "its attack lines")
+	check_eq(lines["antennae"], [-4.0, 4.0], "antennae on its sidelines")
+	player.free()
+
 func test_short_names() -> void:
 	check_eq(TimelineCourt2D._short("Ana Silva"), "A. Silva")
 	check_eq(TimelineCourt2D._short("Ana Maria Silva"), "A. Silva")

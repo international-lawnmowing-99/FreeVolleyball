@@ -71,6 +71,11 @@ func test_the_hub_saves_and_resumes_the_live_match() -> void:
 	if game.hub.live != null and game.hub.live.sim != null:
 		check_eq(game.hub.live.sim.rally_number, rally, "at the rally it had reached")
 		check(game.hub._live_in_progress(), "and playable")
+	# Out of the tree the hubs never stop playing ahead themselves (_exit_tree), and a thread
+	# still playing would run into the next test's save loading.
+	loop.stop_presimulation()
+	if game.hub != null and game.hub.loop != null:
+		game.hub.loop.stop_presimulation()
 	game.free()
 
 func _career() -> CareerLoop:

@@ -366,33 +366,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 **Out:** other competitions' reserves. Until A3 nobody is injured, so only a forced injury in a test can show it; I'd do it after A3.
 
-### C5.2 · Qualification tournaments
-
-**Done when:** places left open for a qualifier are filled by its result and not by ranking (Q5).
-
-|  | Piece | Test |
-| - | - | - |
-| a | Which events have qualifiers, their dates, sizes and places, with sources | `competition/qualifiers_test::the_calendar_has_them` |
-| b | The winners take the places; the already-qualified don't enter | `qualifiers_test::winners_go_through`, `::the_qualified_stay_home` |
-| c | Any overlap with the club season is found | `calendar_clashes_test::qualifiers_show_as_national_team_clashes` |
-
-
-**Out:** club absences (C5.4.1), zonal pre-qualifiers.
-
-### C5.4.1 · Called-up players miss club matches
-
-**Done when:** a player on national duty is missing from his club's matches on those dates, quick and detailed, and back on the next. Needs an event in the season (C5.2, not C5.3).
-
-|  | Piece | Test |
-| - | - | - |
-| a | He is unavailable to the club for the event's span (uses P6.1a's reasons) | `world/call_up_absence_test::he_misses_the_club_match_and_returns` |
-| b | A player who declines plays for his club | `call_up_absence_test::a_refusal_keeps_him_at_the_club` |
-| c | A club short of six is handled: the latest call-ups stay | `call_up_absence_test::every_club_can_field_six` |
-| d | The news and Squad tab say who is away and until when | `world/call_up_news_test::the_club_is_told_the_dates` |
-
-
-**Out:** compensation, postponing matches, clubs refusing.
-
 ### C5.4.2 · Rest after national duty
 
 **Done when:** a player with a full summer of national duty starts the season with a higher load than one without, and gets the agreed rest. Needs A3's load.
@@ -406,20 +379,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 **Out:** legally required holidays.
 
 ## Phase 5: athlete lifecycle
-
-### A1.1 · Teenage growth and late bloomers
-
-**Done when:** players under about 19 get taller, and a few players' potential rises after it looked settled.
-
-|  | Piece | Test |
-| - | - | - |
-| a | Height grows to an adult height fixed at birth, taking the reaches with it | `world/ageing_test::teenagers_grow_and_adults_do_not`, `::reach_follows_height` |
-| b | Adults' heights overall stay as generated now | `ageing_test::adult_heights_keep_their_spread` |
-| c | A small share bloom late, their potential rising by seed | `ageing_test::late_bloomers_are_rare_and_seeded` |
-| d | The population stays stable | `lifecycle_test::test_twenty_seasons_keep_population_and_pyramid_stable` *(exists)* |
-
-
-**Out:** early burn-out, growth injuries, showing potential to the manager.
 
 ### A2 · Training *(ask first)*
 

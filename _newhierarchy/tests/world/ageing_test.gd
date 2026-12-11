@@ -3,7 +3,8 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## A1: development curves. A cohort of 17-year-olds is aged year by year to 36; physical
 ## attributes must peak before technical ones and decline by the mid-thirties, game read
 ## must rise every year of a career (with training age, more slowly as it grows), and
-## growth reaches but never passes potential.
+## growth reaches but never passes potential. A1.1: teenagers grow to an adult height
+## fixed at birth (reaches with them), adults keep today's spread, and a few bloom late.
 
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const COHORT := 150
@@ -109,6 +110,108 @@ func test_age_world_ages_every_player() -> void:
 	AgeingModel.age_world(world, GameDate.from_ymd(AthleteGenerator.REFERENCE_YEAR, 12, 31), rng)
 	check(world.players[0].overall() > young_before, "the 18-year-old improves")
 	check(world.players[1].vertical_jump < old_jump_before, "the 34-year-old loses jump")
+
+func test_teenagers_grow_and_adults_do_not() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for age in [17, 18, 19, 25]:
+		for _i in range(20):
+			var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, age)
+			check(athlete.adult_height > 0.0, "an adult height is fixed at birth")
+			check(athlete.height <= athlete.adult_height, "never taller than the adult height")
+			check(athlete.height >= athlete.adult_height * 0.98, "a %d-year-old is nearly grown" % age)
+			var before := athlete.height
+			AgeingModel.age_one_year(athlete, age, rng)
+			if age < AgeingModel.FULLY_GROWN_AGE:
+				check(athlete.height > before, "a %d-year-old grows" % age)
+			else:
+				check_eq(athlete.height, before, "a %d-year-old doesn't" % age)
+			for later in range(age + 1, 22):
+				AgeingModel.age_one_year(athlete, later, rng)
+			check_eq(athlete.height, athlete.adult_height, "grown by 22, to the adult height")
+
+func test_reach_follows_height() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, 17)
+	# The young athlete's reaches are those of his current height, as an adult's are.
+	check(is_equal_approx(athlete.spike_height,
+		athlete.height * AthleteGenerator.ARM_FACTOR_SPIKE + athlete.vertical_jump), "spike reach from the height now")
+	var height_before := athlete.height
+	var jump_before := athlete.vertical_jump
+	var reaches_before := [athlete.spike_height, athlete.block_height, athlete.dig_height,
+		athlete.standing_set_height, athlete.jump_set_height]
+	AgeingModel.age_one_year(athlete, 17, rng)
+	var grown := athlete.height - height_before
+	var jumped := athlete.vertical_jump - jump_before
+	check(grown > 0.005, "grew %.3f m" % grown)
+	check(is_equal_approx(athlete.spike_height - reaches_before[0], grown * 1.25 + jumped), "spike reach")
+	check(is_equal_approx(athlete.block_height - reaches_before[1], grown * 1.2 + jumped), "block reach")
+	check(is_equal_approx(athlete.dig_height - reaches_before[2], grown / 1.6), "dig height")
+	check(is_equal_approx(athlete.standing_set_height - reaches_before[3], grown * 1.15), "standing set reach")
+	check(is_equal_approx(athlete.jump_set_height - reaches_before[4], grown * 1.15 + jumped), "jump set reach")
+
+func test_adult_heights_keep_their_spread() -> void:
+	# A cohort generated at 17 and grown to 22 against one generated as adults: the same
+	# distribution (the generator's draw), so the world's adults are as tall as before A1.1.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 30
+	var grown: Array[float] = []
+	var adults: Array[float] = []
+	for _i in range(400):
+		var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, 17)
+		for age in range(17, 22):
+			AgeingModel.age_one_year(athlete, age, rng)
+		grown.append(athlete.height)
+		adults.append(AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, 25).height)
+	var grown_stats := _mean_and_spread(grown)
+	var adult_stats := _mean_and_spread(adults)
+	# The draw is 10 rolls of 0.10–0.25 m: mean 1.75 m, spread about 0.137 m.
+	for stats in [grown_stats, adult_stats]:
+		check(absf(stats[0] - 1.75) < 0.02, "mean adult height %.3f near 1.75" % stats[0])
+		check(absf(stats[1] - 0.137) < 0.015, "spread %.3f near 0.137" % stats[1])
+	check(absf(grown_stats[0] - adult_stats[0]) < 0.025, "grown teenagers as tall as generated adults")
+
+func test_late_bloomers_are_rare_and_seeded() -> void:
+	var first := _bloomers(17)
+	check_eq(_bloomers(17), first, "same seed, same late bloomers")
+	check(first != _bloomers(18), "another seed, others bloom")
+	var share := float(first.size()) / 400.0
+	check(share > 0.02 and share < 0.12, "a small share bloom late (%.1f %%)" % (share * 100.0))
+
+func test_old_save_athlete_counts_as_grown() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, 17)
+	athlete.adult_height = 0.0  # as loaded from a save from before A1.1
+	var before := athlete.height
+	AgeingModel.age_one_year(athlete, 17, rng)
+	check_eq(athlete.height, before, "no growth without a known adult height")
+	check_eq(athlete.adult_height, before, "his height now is his adult height")
+
+## Indices (in generation order) of a seeded 400-strong cohort of 17-year-olds whose potential
+## rose between 17 and 27.
+func _bloomers(seed_value: int) -> Array[int]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var bloomed: Array[int] = []
+	for i in range(400):
+		var athlete := AthleteGenerator.generate_athlete(rng, NAMES, NAMES, -1.0, 17)
+		var first_potential := athlete.potential
+		for age in range(17, AgeingModel.TECHNICAL_GROWTH_END):
+			AgeingModel.age_one_year(athlete, age, rng)
+		if athlete.potential >= first_potential + AgeingModel.LATE_BLOOM_RISE_MIN:
+			bloomed.append(i)
+	return bloomed
+
+func _mean_and_spread(values: Array[float]) -> Array[float]:
+	var mean := 0.0
+	for value in values:
+		mean += value / values.size()
+	var variance := 0.0
+	for value in values:
+		variance += (value - mean) * (value - mean) / values.size()
+	return [mean, sqrt(variance)]
 
 ## Mean jump, technical skill (mean of the six), game read and speed of a cohort at
 ## each age, measured at the start of that year.

@@ -116,6 +116,9 @@ static func select_national_team(nation: NationData, pool: Array, squad_size: in
 func _nations(world: SimulationWorldState, settings: WorldGenerationSettings) -> Array[NationData]:
 	var nations: Array[NationData] = []
 	for nation in world.nations.nations:
+		# W1.3: Great Britain has no players, clubs or league of its own (decision 68).
+		if NationCatalogue.is_olympics_only(nation.id):
+			continue
 		if settings.nation_ids.is_empty() or settings.nation_ids.has(nation.id):
 			nations.append(nation)
 	nations.sort_custom(func(a: NationData, b: NationData) -> bool: return a.id < b.id)

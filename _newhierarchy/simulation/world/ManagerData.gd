@@ -52,6 +52,13 @@ var youth_vs_stars: float = 0.5
 var rest_policy: float = 0.5
 ## "short" or "long" contracts.
 var contract_style: String = "short"
+## Hidden, 0–1 (seam 5): how much the manager promises the board. One of the criteria a
+## club's season goal is set from (SeasonGoals, decision 65); 0.5 is neutral, and a human
+## manager counts as neutral.
+var ambition: float = 0.5
+
+## Fields a per-manager view leaves out of other managers (seam 5): the hidden ones.
+const HIDDEN_FIELDS := ["temperament", "ambition"]
 
 ## Seam 7: what the AI assistant does for them when they aren't there, as plain data.
 var standing_orders: Dictionary = {}
@@ -84,6 +91,8 @@ static func generate(manager_id: String, nation: String, seed_value: int) -> Man
 	manager.standing_orders = {"timeout_after_run": rng.randi_range(2, 4), "rest_tired_below": snappedf(rng.randf_range(0.88, 0.95), 0.01)}
 	# A few managers like the dog shot; most never call it.
 	manager.dog_shot = snappedf(rng.randf_range(0.05, 0.3), 0.05) if rng.randf() < 0.15 else 0.0
+	# Drawn last, so every other preference stays as it was before ambition (E5).
+	manager.ambition = clampf(rng.randfn(0.5, 0.2), 0.0, 1.0)
 	return manager
 
 ## How much a manager's preferred system counts when choosing one for a squad (E5): the
@@ -202,6 +211,30 @@ func play_system(team: TeamData, system_id: String) -> void:
 	team.active_system.initialise_default_roles()
 	strategy.configure_system(team.active_system)
 
+## G4.3: the standing order holding a system per opponent, under this key in
+## `standing_orders`: {opponent club id: system id}. Plain data on the manager (seam 7), so it
+## saves with the world and an old save without it simply has none.
+const OPPONENT_SYSTEMS := "opponent_systems"
+
+## The system this manager has chosen to play against `opponent_id` (a club id), or "" for
+## their usual one.
+func system_against(opponent_id: String) -> String:
+	var orders: Dictionary = standing_orders.get(OPPONENT_SYSTEMS, {})
+	return str(orders.get(opponent_id, ""))
+
+## Keeps `system_id` as the system against `opponent_id`; "" removes the order. The career
+## checks the ids first (CareerCommands).
+func set_system_against(opponent_id: String, system_id: String) -> void:
+	var orders: Dictionary = standing_orders.get(OPPONENT_SYSTEMS, {})
+	if system_id == "":
+		orders.erase(opponent_id)
+	else:
+		orders[opponent_id] = system_id
+	if orders.is_empty():
+		standing_orders.erase(OPPONENT_SYSTEMS)
+	else:
+		standing_orders[OPPONENT_SYSTEMS] = orders
+
 ## Starts a job on `day`; `team_key` is a club id or "national:<nation>".
 func take_job(team_key: String, role: String, day: int) -> void:
 	for job in history:
@@ -225,7 +258,7 @@ func current_team(role: String = "club") -> String:
 const FIELDS: Array[String] = ["id", "name", "nation_id", "is_human", "owner_id", "reputation", "temperament",
 	"preferred_system", "set_distribution", "front_court_sets", "back_court_sets", "middle_sets", "outside_sets",
 	"block_commit", "setter_opposite_double_sub", "libero_style", "libero_count", "dog_shot", "setter_chase", "youth_vs_stars", "rest_policy",
-	"contract_style", "standing_orders", "history", "systems"]
+	"contract_style", "standing_orders", "history", "systems", "ambition"]
 
 func to_dict() -> Dictionary:
 	var data := {}

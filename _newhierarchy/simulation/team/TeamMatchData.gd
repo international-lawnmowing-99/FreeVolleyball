@@ -46,6 +46,44 @@ var serve_clock_enabled: bool = false
 ## Resolved role behaviours while a rally is being played (P2; RallyEngine turns it on and
 ## off). Null outside rallies, when lineups and roles may change.
 var behaviour_cache: Variant = null
+## P2: role behaviours resolved with no situation, kept from rally to rally
+## (RoleResolver.behaviours_for): athlete -> phase -> read-only result; and phase positions
+## (get_phase_position_for_player), which follow from those and the strategy's tables. They
+## depend only on the court (who, in which order), the system slots, the liberos, the
+## match's exceptions and receive priorities, and the strategy, so
+## `refresh_resolved_behaviours()` picks the set kept for exactly that state at a rally's
+## start (the court cycles through its rotations and libero swaps, so they come back), and
+## every applied command but a timeout forgets them all (MatchCommandQueue), since a tactic
+## change writes the strategy in place.
+var resolved_behaviours: Dictionary = {}
+var resolved_positions: Dictionary = {}
+## What they depend on (a copy, compared by value) -> [behaviours, positions].
+var _resolved_by_state: Dictionary = {}
+
+## Picks the kept behaviours and positions for the team's state now (new, empty ones for a
+## state not seen since the last command). Slots are assigned first, as the rally's first
+## role question would, so the state is the one the rally plays with.
+func refresh_resolved_behaviours() -> void:
+	var rotations: Array[int] = []
+	for athlete in court_players:
+		RoleResolver.slot_for(self, athlete)
+		rotations.append(athlete.rotation_position if athlete != null else 0)
+	var state := [court_players.duplicate(), rotations, liberos.duplicate(), role_slots.duplicate(),
+		role_exceptions.duplicate(), receive_priorities.duplicate(), libero_role, strategy,
+		strategy.active_system if strategy != null else null,
+		strategy.preferred_setter_system if strategy != null else -1,
+		team.active_system if team != null else null]
+	var kept: Variant = _resolved_by_state.get(state)
+	if kept == null:
+		kept = [{}, {}]
+		_resolved_by_state[state] = kept
+	resolved_behaviours = kept[0]
+	resolved_positions = kept[1]
+
+func forget_resolved_behaviours() -> void:
+	_resolved_by_state.clear()
+	resolved_behaviours = {}
+	resolved_positions = {}
 ## Match-local role state (M5c). Which system slot each court athlete plays, kept by
 ## `RoleResolver` (a substitute inherits the free slot of their role), and the match's
 ## own role exceptions: between-rally tactic changes such as "our setter now blocks
@@ -202,14 +240,30 @@ func get_phase_position_for_player(athlete: AthleteData, phase: String, team_sid
 	if athlete == null:
 		return Vector3.ZERO
 	# P2: within a rally the answer can't change (the lineup, rotations, roles and strategy
-	# are fixed while the ball is in play), so it shares the rally's behaviour cache.
+	# are fixed while the ball is in play), and from rally to rally only when the role
+	# behaviours kept across rallies are forgotten, so it is kept with them.
 	if behaviour_cache == null:
 		return _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
-	var key := ["position", athlete, phase, team_side, highlighted_player, has_ball_control]
-	var cached: Variant = behaviour_cache.get(key)
+	# Kept by athlete, then phase, then the rest as a small number in the usual cases (no
+	# player highlighted, or this one, on either end): building and hashing an array key
+	# for every question was most of the cost.
+	var by_phase: Variant = resolved_positions.get(athlete)
+	if by_phase == null:
+		by_phase = {}
+		resolved_positions[athlete] = by_phase
+	var by_rest: Variant = (by_phase as Dictionary).get(phase)
+	if by_rest == null:
+		by_rest = {}
+		by_phase[phase] = by_rest
+	var rest: Variant
+	if (highlighted_player == null or highlighted_player == athlete) and (team_side == 1.0 or team_side == -1.0):
+		rest = (1 if team_side > 0.0 else 0) + (2 if has_ball_control else 0) + (4 if highlighted_player != null else 0)
+	else:
+		rest = [team_side, highlighted_player, has_ball_control]
+	var cached: Variant = (by_rest as Dictionary).get(rest)
 	if cached == null:
 		cached = _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
-		behaviour_cache[key] = cached
+		by_rest[rest] = cached
 	return cached
 
 ## The libero on court, for serves aimed at them: a designated libero, or (until M6
@@ -290,10 +344,10 @@ func build_phase_context(
 	for athlete in court_players:
 		var player_key: String = player_key_for_athlete(athlete)
 		var tracking_key: String = "%s::%s" % [team.team_name, player_key]
-		var movement_state: Dictionary = movement_states.get(tracking_key, {})
+		var movement_state: PlayerTrack = movement_states.get(tracking_key)
 		# Only work out the formation spot when the movement planner has no position (P2:
 		# as a get() default it was computed for every player of every snapshot).
-		var court_position: Vector3 = movement_state["position"] if movement_state.has("position") \
+		var court_position: Vector3 = movement_state.position if movement_state != null \
 			else _phase_court_position(athlete, phase, team_side, highlighted_player, has_ball_control)
 		players.append(_serialise_player_context(
 			athlete,
@@ -335,7 +389,7 @@ func _serialise_player_context(
 	phase: String,
 	highlighted_player: AthleteData,
 	has_ball_control: bool,
-	movement_state: Dictionary = {},
+	movement_state: PlayerTrack = null,
 	current_time: float = 0.0
 ) -> Dictionary:
 	var role_id: int = RoleResolver.slot_for(self, athlete)
@@ -371,32 +425,32 @@ func _serialise_player_context(
 			"block": float(athlete.block)
 		}
 	}
-	if not movement_state.is_empty():
+	if movement_state != null:
 		internal_state["movement"] = {
 			"current_position": {
 				"x": court_position.x,
 				"y": court_position.y,
 				"z": court_position.z
 			},
-			"goal_position": VectorData.to_dict(movement_state.get("goal_position", court_position)),
-			"start_position": VectorData.to_dict(movement_state.get("start_position", court_position)),
-			"phase": str(movement_state.get("phase", phase)),
-			"state": str(movement_state.get("movement_state", "")),
-			"intent": str(movement_state.get("movement_intent", "")),
-			"plan_type": str(movement_state.get("plan_type", "ground")),
-			"plan_start_time": float(movement_state.get("plan_start_time", current_time)),
-			"expected_arrival_time": float(movement_state.get("expected_arrival_time", current_time)),
-			"time_remaining": float(movement_state.get("time_remaining", 0.0)),
-			"distance_to_goal": float(movement_state.get("distance_to_goal", 0.0)),
-			"movement_complete": bool(movement_state.get("movement_complete", true)),
-			"is_airborne": bool(movement_state.get("is_airborne", false)),
-			"takeoff_time": float(movement_state.get("takeoff_time", -1.0)),
-			"contact_time": float(movement_state.get("contact_time", -1.0)),
-			"landing_time": float(movement_state.get("landing_time", -1.0)),
-			"jump_height": float(movement_state.get("jump_height", 0.0)),
-			"substeps": movement_state.get("substeps", []).duplicate(true),
+			"goal_position": VectorData.to_dict(movement_state.goal_position),
+			"start_position": VectorData.to_dict(movement_state.start_position),
+			"phase": movement_state.phase,
+			"state": movement_state.movement_state,
+			"intent": movement_state.movement_intent,
+			"plan_type": movement_state.plan_type,
+			"plan_start_time": movement_state.plan_start_time,
+			"expected_arrival_time": movement_state.expected_arrival_time,
+			"time_remaining": movement_state.time_remaining,
+			"distance_to_goal": movement_state.distance_to_goal,
+			"movement_complete": movement_state.movement_complete,
+			"is_airborne": movement_state.is_airborne,
+			"takeoff_time": movement_state.takeoff_time,
+			"contact_time": movement_state.contact_time,
+			"landing_time": movement_state.landing_time,
+			"jump_height": movement_state.jump_height,
+			"substeps": movement_state.substeps.duplicate(true),
 			# Shared, not copied: the planner makes a new path for each plan (P2).
-			"path": movement_state.get("path", [])
+			"path": movement_state.path
 		}
 
 	return {

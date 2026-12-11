@@ -47,7 +47,7 @@ static func ball_out_of_net(engine: RallyEngine, ctx: RallyState, attacker: Athl
 		return false
 	var side: float = ctx.court_side_for(ctx.team_with_ball)
 	var at_net: Vector3 = VectorData.from_dict(outcome.metadata.get("projected_target_position", {}), ctx.ball_position)
-	if at_net.y < NET_SAVE_HEIGHT or not BallFlight.inside_antennae(at_net):
+	if at_net.y < NET_SAVE_HEIGHT or not BallFlight.inside_antennae(at_net, ctx.court()):
 		return false
 	var rebound: Vector3 = CourtGeometry.to_world(Vector3(NET_REBOUND_DEPTH, NET_SAVE_HEIGHT, CourtGeometry.to_team_relative(at_net, side).z), side)
 	var drop: float = sqrt(2.0 * (at_net.y - NET_SAVE_HEIGHT) / BallFlight.GRAVITY)
@@ -148,7 +148,7 @@ static func chase_through_external_space(engine: RallyEngine, ctx: RallyState, o
 		return false
 	var point: Vector3 = BallFlight.position_at(flight["origin"], flight["velocity"], played_at, float(flight["gravity_scale"]))
 	var point_local: Vector3 = CourtGeometry.to_team_relative(point, side)
-	var post_local := Vector3(0.0, 0.0, signf(point_local.z) * (CourtGeometry.HALF_WIDTH + POST_CLEARANCE))
+	var post_local := Vector3(0.0, 0.0, signf(point_local.z) * (ctx.court().half_width + POST_CLEARANCE))
 	var chaser: AthleteData = null
 	var best_gap: float = INF
 	for athlete in ctx.team_with_ball_match_data.court_players:
@@ -194,7 +194,7 @@ static func play_free_ball(engine: RallyEngine, ctx: RallyState, player: Athlete
 	var target: Vector3 = CourtGeometry.to_world(Vector3(FREE_BALL_DEPTH, 0.0, 0.0), ctx.court_side_for(ctx.team_without_ball))
 	var over := Vector3(0.0, ctx.rules.net_height + FREE_BALL_CLEARANCE, lerpf(origin.z, target.z, 0.5))
 	var velocity: Vector3 = BallFlight.velocity_through(origin, over, target, 1.0)
-	var flight: Dictionary = BallFlight.judge(origin, velocity, 1.0, ctx.rules.net_height, AttackAttempt.DIG_CONTACT_HEIGHT)
+	var flight: Dictionary = BallFlight.judge(origin, velocity, 1.0, ctx.rules.net_height, AttackAttempt.DIG_CONTACT_HEIGHT, ctx.court())
 	var outcome := AttemptOutcome.new()
 	outcome.actor = player
 	outcome.success = true
@@ -329,7 +329,7 @@ static func _rescue_point(ctx: RallyState, flight: Dictionary, athlete: AthleteD
 	while t <= end_time:
 		var point: Vector3 = BallFlight.position_at(origin, velocity, t, 1.0)
 		var local: Vector3 = CourtGeometry.to_team_relative(point, side)
-		if point.y <= high and point.y >= low and local.x >= min_depth and absf(local.z) <= CourtGeometry.HALF_WIDTH + 1.0:
+		if point.y <= high and point.y >= low and local.x >= min_depth and absf(local.z) <= ctx.court().half_width + 1.0:
 			var distance := Vector2(point.x - from.x, point.z - from.z).length()
 			var gap: float = maxf(distance - MovementModel.distance_in(athlete, t - RESCUE_REACTION - RESCUE_HOP) - MovementModel.LUNGE_REACH, 0.0)
 			if in_time and gap <= 0.0 and (best.is_empty() or point.y > float(best["position"].y)):
@@ -366,5 +366,5 @@ static func _tracked_position(ctx: RallyState, athlete: AthleteData) -> Vector3:
 	var match_data: TeamMatchData = ctx.team_with_ball_match_data
 	var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
 	if ctx.player_tracking_states.has(key):
-		return ctx.player_tracking_states[key]["position"]
+		return (ctx.player_tracking_states[key] as PlayerTrack).position
 	return match_data.get_phase_position_for_player(athlete, "receive", ctx.court_side_for(ctx.team_with_ball))

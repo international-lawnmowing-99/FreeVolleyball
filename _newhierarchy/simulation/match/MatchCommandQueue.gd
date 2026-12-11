@@ -159,6 +159,10 @@ func apply(sim: MatchSimulation, command: MatchCommand) -> Dictionary:
 			for key in command.lineup:
 				six.append(match_data.find_athlete(key))
 			match_data.set_lineup(six)
+	# P2: whatever the command changed, the role behaviours kept across rallies go. A
+	# timeout changes only the ledger, so they stay (timeouts were most of the forgetting).
+	if command.type != MatchCommand.Type.TIMEOUT:
+		match_data.forget_resolved_behaviours()
 	events.append(event)
 	return event
 

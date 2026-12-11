@@ -27,13 +27,56 @@ func test_spans_follow_the_real_editions() -> void:
 	check_eq(CalendarClashes.span_of(cev), Vector2i(GameDate.from_ymd(2027, 5, 16), GameDate.from_ymd(2027, 5, 17)),
 		"the CEV Final Four ends on its day")
 	var vnl_2027: Dictionary = InternationalCircuit.competitions_in(2027)[0]
-	var vnl_2028: Dictionary = InternationalCircuit.competitions_in(2028)[0]
+	var vnl_2028: Dictionary = InternationalCircuit.competition_in(2028, "vnl")
 	var span_2027 := CalendarClashes.span_of(vnl_2027)
 	var span_2028 := CalendarClashes.span_of(vnl_2028)
 	check_eq(span_2027.y - span_2027.x + 1, CalendarClashes.SPANS["vnl"], "a VNL runs into August")
 	check_eq(span_2028.y - span_2028.x + 1, CalendarClashes.SPANS["vnl_olympic"], "and is shorter in an Olympic year")
-	check(span_2028.y < CalendarClashes.span_of(InternationalCircuit.competitions_in(2028)[1]).x,
+	check(span_2028.y < CalendarClashes.span_of(InternationalCircuit.competition_in(2028, "olympics")).x,
 		"the Olympic-year VNL is over before the Olympics")
+
+## C5.3: a played VNL is busy in its weeks and, for its top eight, the Final Eight; not between.
+func test_a_vnl_clashes_only_in_its_weeks() -> void:
+	var circuit := InternationalCircuit.new()
+	var schedule := InternationalCircuit.vnl_schedule(2027)
+	var weeks: Array = []
+	for span in schedule["weeks"]:
+		weeks.append({"start_day": span.x, "end_day": span.y, "pools": []})
+	var entrants: Array = []
+	for i in range(18):
+		entrants.append("N%02d" % i)
+	circuit.history["2027|vnl"] = {"id": "vnl", "entrants": entrants, "ranking": entrants, "weeks": weeks,
+		"finals": {"start_day": schedule["finals"].x, "end_day": schedule["finals"].y}}
+	var entries := CalendarClashes.international_entries(circuit, 2027)
+	check_eq(entries.size(), 4, "three weeks and the Final Eight")
+	check_eq((entries[3]["teams"] as Array).size(), 8, "the Final Eight's eight")
+	var between: int = (schedule["weeks"][0] as Vector2i).y + 1
+	var domestic := [{"day": between, "home": "C1", "away": "C2", "competition": "L"},
+		{"day": (schedule["weeks"][1] as Vector2i).x, "home": "C1", "away": "C2", "competition": "L"},
+		{"day": (schedule["finals"] as Vector2i).x, "home": "C3", "away": "C4", "competition": "L"}]
+	var clashes := CalendarClashes.find(domestic, [], entries, {"N00": {"C1": 2}, "N17": {"C3": 1}})
+	check_eq(clashes.size(), 1, "only the match in a week clashes: %s" % [clashes])
+	check_eq(int(clashes[0]["day"]) if not clashes.is_empty() else -1, (schedule["weeks"][1] as Vector2i).x, "in week 2")
+
+## C5.2: the continental Olympic qualifiers in January are in the club season, so the clubs of
+## the players called up have league matches during them.
+func test_qualifiers_show_as_national_team_clashes() -> void:
+	var circuit := InternationalCircuit.new()
+	circuit.olympic_hosts["2028"] = "BRA"
+	_world.international_circuit = circuit
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var europe := circuit.play_competition(_world, 2028, InternationalCircuit.competition_in(2028, "olympic_qualifier_CEV"),
+		InternationalCircuit.quick_play(_world, 4), rng)
+	_world.international_circuit = null
+	check(not europe.is_empty(), "Italy and the Vatican play the European qualifier")
+	var entries := CalendarClashes.international_entries(circuit, 2028)
+	var clashes := CalendarClashes.find(CalendarClashes.domestic_matches(_outcomes, 2027), [], entries,
+		CalendarClashes.squad_clubs(_world)).filter(func(c: Dictionary) -> bool: return c["kind"] == "national_team")
+	check(not clashes.is_empty(), "the qualifier's players are wanted by their clubs")
+	check(clashes.all(func(c: Dictionary) -> bool: return c["competition"] == "olympic_qualifier_CEV"), "all in the qualifier")
+	var span := CalendarClashes.span_of(InternationalCircuit.competition_in(2028, "olympic_qualifier_CEV"))
+	check(clashes.all(func(c: Dictionary) -> bool: return int(c["day"]) >= span.x and int(c["day"]) <= span.y), "within its days")
 
 func test_every_kind_of_clash_is_found() -> void:
 	var domestic := [

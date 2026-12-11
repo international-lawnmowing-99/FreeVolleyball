@@ -84,6 +84,43 @@ func test_the_career_shows_what_the_staff_have_watched() -> void:
 	check_eq(loop.submit({"type": "ratings_visible", "on": true}), "", "the all-visible option")
 	check(loop.athlete_view(stranger, club.id).has("ratings"), "shows every rating")
 
+## M11b.1 (decision 71): a national-team competition counts for the scouts the matches a
+## watched club's players play in, and nothing when nobody's players are there.
+func test_national_team_matches_count_for_watched_clubs() -> void:
+	var world := SimulationWorldState.new()
+	world.generation_settings = WorldGenerationSettings.new()
+	world.generation_settings.nation_ids.assign(["ITA", "VAT"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	SimulationDirector.new().generate_game_world(world, rng)
+	var club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
+	var italy: TeamData = world.national_team_by_nation["ITA"]
+	var scouted: ClubData = null
+	for athlete in italy.match_players:
+		var home := Economy.club_of(world, athlete)
+		if home != null and home.nation_id == "ITA":
+			scouted = home
+			break
+	check(scouted != null, "an Italian international plays for an Italian club")
+	if scouted == null:
+		return
+	var loop := CareerLoop.new()
+	loop.hold_match_days = false
+	loop.start(world, [club.id], 2026, 6)
+	var vnl := InternationalCircuit.competitions_in(2027)[0]
+	check_eq(loop.submit({"type": "scout", "club": club.id, "target": scouted.id}), "", "scouts on the Italian club")
+	check(loop.scouting.reports.is_empty(), "nothing counted yet")
+	loop._on_international({"data": vnl}, loop.calendar)
+	var counted := scouted.team.match_players.filter(func(a: AthleteData) -> bool:
+		return italy.match_players.has(a) and not loop.scouting.report_for(a.athlete_id).is_empty())
+	check(not counted.is_empty(), "the scouted club's internationals are counted")
+	var squads := {}
+	for team in world.national_team_by_nation.values():
+		for athlete in (team as TeamData).match_players:
+			squads[athlete.athlete_id] = true
+	check(loop.scouting.reports.keys().all(func(id: String) -> bool: return squads.has(id)),
+		"only the national squads' players are counted")
+
 func test_the_transfers_tab_hides_unknown_ratings() -> void:
 	var world := SimulationWorldState.new()
 	world.generation_settings = WorldGenerationSettings.new()

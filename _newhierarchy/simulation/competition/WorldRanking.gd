@@ -31,8 +31,8 @@ const WEIGHT_DIVISOR: float = 8.0
 ## Before 2025: World Championship 45, continental championships 35, annual continental
 ## events 10, the Challenger Cup 20, Olympic qualifiers and the World Cup 35, continental
 ## championship qualifiers 17.5. Olympic qualification keeps 35 (the 2025 table has no line
-## for it). Multi-sport games (the Asian and Pan American Games) and friendlies give no
-## points, as for the FIVB (decision 55); a match of weight 0 changes nothing.
+## for it). Multi-sport games (the Asian, Pan American and C5.1's games) and friendlies give
+## no points, as for the FIVB (decision 55); a match of weight 0 changes nothing.
 const MATCH_WEIGHTS := {
 	"olympics": 50.0,
 	"world_championship": 50.0,

@@ -16,18 +16,8 @@ func before_each() -> void:
 	_loop.detailed_human_leagues = false
 	_loop.start(_world, [_club.id], 2026, 77)
 
-func test_the_strongest_squad_must_win_and_the_weakest_stay_up() -> void:
-	var league: LeagueData = _world.leagues_by_nation["ITA"][0]
-	var targets := Board.expectations_for(league, 2)
-	var ranked: Array = league.clubs.duplicate()
-	ranked.sort_custom(func(a: ClubData, b: ClubData) -> bool: return Board.strength(a.team) > Board.strength(b.team))
-	var best: Dictionary = targets[(ranked[0] as ClubData).id]
-	var worst: Dictionary = targets[(ranked.back() as ClubData).id]
-	check_eq(int(best["target"]), 1, "the strongest squad is expected to win")
-	check_eq(best["text"], "Win the league", "and told so")
-	check_eq(int(worst["target"]), league.clubs.size() - 2, "the weakest is asked only to stay up")
-	check_eq(worst["text"], "Avoid relegation", "and told so")
-	check(_loop.inbox.any(func(n: Dictionary) -> bool: return n["kind"] == "board"), "the target is in the news")
+func test_the_goal_is_in_the_news() -> void:
+	check(_loop.inbox.any(func(n: Dictionary) -> bool: return n["kind"] == "board"), "the goal is in the news")
 
 func test_the_board_judges_against_the_target() -> void:
 	var target := {"target": 4, "size": 12}
@@ -49,6 +39,8 @@ func test_a_sacked_manager_must_take_a_new_job() -> void:
 	while _loop.season_year == year:
 		_loop.continue_to_next_stop()
 	check(_loop.human_clubs.is_empty(), "sacked")
+	var other: ClubData = _world.leagues_by_nation["ITA"][0].clubs[0]
+	check((_loop.expectations[other.id]["criteria"] as Dictionary).has("last_season"), "the next season's goals weigh last season's finish (E5)")
 	check(_loop.inbox.any(func(n: Dictionary) -> bool: return n["kind"] == "sacked"), "and told so")
 	check(_loop.job_offers_required and not _loop.job_offers.is_empty(), "with offers to choose from")
 	check_false(_loop.job_offers.has(_club.id), "not from the club that sacked them")

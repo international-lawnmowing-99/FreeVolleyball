@@ -53,7 +53,10 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
 - **Units:** metres, seconds, metres per second. **Y is up.** Gravity is 9.8 m/s².
 - **World space:** the net is the plane `x = 0`. One team plays on `x < 0`, the other on `x > 0`.
   `Z` runs across the court (sidelines at `z = ±4.5`, court width 9 m). End lines are at
-  `x = ±9`, attack lines at `x = ±3` (`CourtGeometry.HALF_LENGTH`, `HALF_WIDTH`, `ATTACK_LINE`).
+  `x = ±9`, attack lines at `x = ±3` (`CourtGeometry.HALF_LENGTH`, `HALF_WIDTH`, `ATTACK_LINE`):
+  the standard court. A match may play on a smaller one (F8.1): it holds a `CourtGeometry` value
+  from its profile (`RulesProfile.court()`), so in a rally read `ctx.court()` (`.half_length`,
+  `.half_width`, `.attack_line`) and pass it to `BallFlight`'s line calls, never the constants.
 - **Side sign:** `RallyState.court_side_for(team)` returns `-1.0` or `+1.0`, meaning the half of
   the court that team is on. It handles the switch after each set and at 8 points in the fifth
   set.
@@ -75,7 +78,7 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
 - **Rotations:** `TeamMatchData.court_players` is kept in position order. Index 0 is position 1,
   the server. `rotate_on_sideout()` moves P2 into P1, P3 into P2, … and P1 into P6.
 - **Rules come from the match's `RulesProfile`** (F8): net height (2.43 m men's, 2.24 m
-  women's, from the world's gender), match format, per-set limits and squad size. In a rally read
+  women's, from the world's gender), match format, per-set limits, squad size and the court. In a rally read
   `ctx.rules`; in a match, `MatchSimulation.rules`. Never add a rulebook number as a constant.
 
 ### Known geometry issues (don't build on these; fix them deliberately)
@@ -219,6 +222,8 @@ godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
 # the Tactics tab's system editor (G4)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --systems --screenshot=/tmp/systems.png
+# the Tactics tab with a system kept for an opponent (G4.3)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --opponents --screenshot=/tmp/opponents.png
 # the Transfers tab after loaning a player out (E2 loans)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --loan --screenshot=/tmp/loans.png
 # the match day watched live (R6), 8 rallies in

@@ -144,7 +144,7 @@ static func technique_for(ctx: RallyState, setter: AthleteData, set_origin: Vect
 	if setter == null or not RoleResolver.is_libero(ctx.team_with_ball_match_data, setter):
 		return "overhand"
 	var local := CourtGeometry.to_team_relative(set_origin, ctx.court_side_for(ctx.team_with_ball))
-	return "forearm" if local.x < CourtGeometry.ATTACK_LINE else "overhand"
+	return "forearm" if local.x < ctx.court().attack_line else "overhand"
 
 ## Where the hitter meets a set that didn't go where it was meant to (docs/spike-contact.md,
 ## "Adjusting to the set"). Samples the set's path from its apex down and scores each

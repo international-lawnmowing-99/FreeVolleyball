@@ -95,7 +95,7 @@ func resolve() -> ServeOutcome:
 	if ctx.tracing:
 		RallyTrace.roll(ctx, "error factor %.2f: rolled %+.2f° up or down, %+.2f° across, %+.1f %% speed" % [error_factor,
 			rad_to_deg(elevation_error), rad_to_deg(azimuth_error), speed_error * 100.0], RallyTrace.error_short(elevation_error, azimuth_error, speed_error))
-	var flight: Dictionary = BallFlight.judge(origin, actual, gravity_scale, ctx.rules.net_height, RECEIVE_CONTACT_HEIGHT)
+	var flight: Dictionary = BallFlight.judge(origin, actual, gravity_scale, ctx.rules.net_height, RECEIVE_CONTACT_HEIGHT, ctx.court())
 
 	outcome.metadata["flight_origin"] = VectorData.to_dict(origin)
 	outcome.metadata["gravity_scale"] = gravity_scale
@@ -126,7 +126,7 @@ func resolve() -> ServeOutcome:
 		if ctx.tracing:
 			RallyTrace.roll(ctx, "clips the tape; rolls over? " + RallyTrace.against(cord_roll, over_chance))
 		if cord_roll < over_chance:
-			net_cord = _net_cord_flight(flight["end"], BallFlight.velocity_at(actual, float(flight["end_time"]), gravity_scale))
+			net_cord = _net_cord_flight(flight["end"], BallFlight.velocity_at(actual, float(flight["end_time"]), gravity_scale), ctx.court())
 			fault = ""
 	if not fault.is_empty():
 		outcome.success = false
@@ -163,9 +163,9 @@ func resolve() -> ServeOutcome:
 ## The ball's path after clipping the tape: it keeps a share of its speed along the
 ## court and pops up a little. {"origin", "velocity", "target", "time"}; target and time
 ## are where the receivers would play it.
-static func _net_cord_flight(cord_point: Vector3, incoming: Vector3) -> Dictionary:
+static func _net_cord_flight(cord_point: Vector3, incoming: Vector3, court: CourtGeometry = null) -> Dictionary:
 	var velocity := Vector3(incoming.x * NET_CORD_SPEED_KEPT, absf(incoming.y) * NET_CORD_POP + 0.5, incoming.z * NET_CORD_SPEED_KEPT)
-	var after: Dictionary = BallFlight.follow(cord_point, velocity, 1.0, RECEIVE_CONTACT_HEIGHT)
+	var after: Dictionary = BallFlight.follow(cord_point, velocity, 1.0, RECEIVE_CONTACT_HEIGHT, court)
 	return {"origin": cord_point, "velocity": velocity, "target": after["end"], "time": float(after["end_time"])}
 
 ## Contact height for the serve type: underarm at the hip, a standing float at full

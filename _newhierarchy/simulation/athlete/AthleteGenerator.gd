@@ -27,8 +27,9 @@ const TRAINING_START_MAX_AGE := 16
 ## Game read before any training: base skill / this (a typical 25 gives 0.125).
 const READ_PER_SKILL := 200.0
 ## Arm-length factor of the current placeholder model ("new new woman").
-const ARM_FACTOR_SPIKE := 1.25
-const ARM_FACTOR_BLOCK := 1.2
+## AgeingModel moves the reaches with a teenager's growth by the same factors (A1.1).
+const ARM_FACTOR_SPIKE := AgeingModel.SPIKE_REACH_PER_HEIGHT
+const ARM_FACTOR_BLOCK := AgeingModel.BLOCK_REACH_PER_HEIGHT
 
 ## `make_athlete` builds the empty athlete to fill (it must return an AthleteData). The
 ## legacy scenes pass their own subclass's constructor; the sim leaves it empty.
@@ -109,6 +110,10 @@ static func generate_athlete(rng: RandomNumberGenerator, first_names: Array[Stri
 	var age := MIN_AGE + rng.randi() % AGE_SPREAD if fixed_age < 0 else fixed_age
 	stats.stamina = rng.randf()
 	_add_f4_traits(stats, age, as_of_year)
+	# The height drawn is the adult one (A1.1), so adults keep the spread they had; a
+	# teenager stands at his age's share of it. Potential, set above, counts the adult reach.
+	stats.adult_height = stats.height
+	AgeingModel.set_height(stats, stats.adult_height * AgeingModel.adult_height_share(age))
 	# Game read: a base from skill, plus what the years of training have taught (A1).
 	var base := clampf(skill / READ_PER_SKILL, 0.0, 0.5)
 	var closed := minf((0.5 + rng.randf()) * AgeingModel.read_from_training(stats.training_age), 0.95)

@@ -40,6 +40,10 @@ var sponsors: Array[Dictionary] = []
 var loans: Array[Dictionary] = []
 ## Late registrations waiting for their round (E2, Registrations.gd).
 var late_registrations: Array[Dictionary] = []
+## Suspensions still to serve after a disqualification (P6.1, Suspensions.gd).
+var suspensions: Array[Dictionary] = []
+## Players away on national duty during the club season (C5.4.1, NationalDuty.gd).
+var national_duty: Array[Dictionary] = []
 ## Signings per club in windows that limit them (club|window|opening day -> count; E2).
 var window_signings: Dictionary = {}
 

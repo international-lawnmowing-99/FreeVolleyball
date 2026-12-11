@@ -168,7 +168,7 @@ func resolve() -> AttemptOutcome:
 			"rolled %.0f against a difficulty of %.0f" % [pass_roll, rating])
 		RallyTrace.roll(ctx, "miss: %.2f m x a spread of %.2f at %.0f°, from an aim of %s" % [miss_distance_for(margin), spread, rad_to_deg(angle), RallyTrace.at(aim)])
 		RallyTrace.roll(ctx, "handling fault? " + RallyTrace.against(fault_roll, fault_chance))
-	var result: String = classify(landing_local, miss_from_target, fault_roll < fault_chance, float(tolerance["perfect"]))
+	var result: String = classify(landing_local, miss_from_target, fault_roll < fault_chance, float(tolerance["perfect"]), ctx.court())
 	var reception_target: Vector3
 	var ball_max_height: float
 	match result:
@@ -298,19 +298,21 @@ static func miss_distance_for(margin: float) -> float:
 
 ## The pass result for where the ball ends up, in the passing team's frame (+x from the
 ## net into its own half). A negative x is over the net.
-static func classify(landing_local: Vector3, miss_from_target: float, faulted: bool, perfect_distance: float = PERFECT_DISTANCE) -> String:
+static func classify(landing_local: Vector3, miss_from_target: float, faulted: bool, perfect_distance: float = PERFECT_DISTANCE,
+		court: CourtGeometry = null) -> String:
+	court = CourtGeometry.or_standard(court)
 	if faulted:
 		return AttemptResults.PASS_FAULT
 	if landing_local.x < 0.0:
 		var depth: float = -landing_local.x
-		if depth > CourtGeometry.HALF_LENGTH or absf(landing_local.z) > CourtGeometry.HALF_WIDTH:
+		if depth > court.half_length or absf(landing_local.z) > court.half_width:
 			return AttemptResults.PASS_OVERPASS_OUT
 		if depth < ATTACKABLE_OVERPASS_DEPTH:
 			return AttemptResults.PASS_ATTACKABLE_OVERPASS
 		return AttemptResults.PASS_FREE_BALL_OVERPASS
 	if miss_from_target > SHANK_DISTANCE \
-			or landing_local.x > CourtGeometry.HALF_LENGTH + PLAYABLE_OVERRUN \
-			or absf(landing_local.z) > CourtGeometry.HALF_WIDTH + PLAYABLE_OVERRUN:
+			or landing_local.x > court.half_length + PLAYABLE_OVERRUN \
+			or absf(landing_local.z) > court.half_width + PLAYABLE_OVERRUN:
 		return AttemptResults.PASS_SHANK
 	if miss_from_target < perfect_distance:
 		return AttemptResults.PASS_PERFECT

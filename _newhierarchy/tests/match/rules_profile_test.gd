@@ -130,12 +130,27 @@ func test_deciding_set_follows_the_format() -> void:
 
 func test_unplayable_profiles_are_rejected() -> void:
 	var rules := RulesProfile.new()
-	rules.court_half_length = 8.0
-	check(rules.validate() != "", "a non-standard court is not supported yet")
-	rules = RulesProfile.new()
 	rules.sets_to_win = 0
 	check(rules.validate() != "", "no sets to win")
 
+## F8.1: smaller courts down to the minimum are playable; larger, tinier or with the
+## attack line out of place are not.
+func test_other_courts_are_accepted_in_range() -> void:
+	for size in [[9.0, 4.5, 3.0], [8.0, 4.0, 3.0], [7.0, 3.5, 2.5], [7.5, 4.5, 2.0]]:
+		var rules := _court_rules(size[0], size[1], size[2])
+		check_eq(rules.validate(), "", "%s is playable" % str(size))
+		check_eq([rules.court().half_length, rules.court().half_width, rules.court().attack_line], size, "the court is the profile's")
+	for size in [[9.5, 4.5, 3.0], [9.0, 5.0, 3.0], [6.5, 4.5, 3.0], [9.0, 3.0, 3.0], [9.0, 4.5, 1.5], [9.0, 4.5, 3.5]]:
+		check(_court_rules(size[0], size[1], size[2]).validate() != "", "%s is refused" % str(size))
+	check(RulesProfile.new().court() == CourtGeometry.standard(), "the default profile plays on the shared standard court")
+	check(CourtGeometry.standard().is_standard(), "standard is standard")
+
+func _court_rules(half_length: float, half_width: float, attack_line: float) -> RulesProfile:
+	var rules := RulesProfile.new()
+	rules.court_half_length = half_length
+	rules.court_half_width = half_width
+	rules.attack_line = attack_line
+	return rules
 
 func _league_rules() -> RulesProfile:
 	var rules := RulesProfile.new()

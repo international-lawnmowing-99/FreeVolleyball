@@ -341,7 +341,7 @@ func _show_board(club: ClubData) -> void:
 		var expectation: Dictionary = loop.expectations.get(club.id, {})
 		var manager := loop.human_manager()
 		_board.text = "Board: %s   ·   confidence %d %%   ·   your reputation %d" % [
-			str(expectation.get("text", "no target yet")), roundi(float(loop.board_confidence.get(club.id, Board.START_CONFIDENCE)) * 100.0),
+			str(expectation.get("text", "no goal yet")), roundi(float(loop.board_confidence.get(club.id, Board.START_CONFIDENCE)) * 100.0),
 			roundi((manager.reputation if manager != null else 0.0) * 100.0)]
 	for child in _offers.get_children():
 		child.queue_free()

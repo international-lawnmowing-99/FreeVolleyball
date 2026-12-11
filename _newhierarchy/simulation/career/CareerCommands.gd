@@ -23,7 +23,7 @@ const PLAYBOOK_SIZE := 20
 
 ## Commands given for a club, which the manager must run.
 const CLUB_COMMANDS := ["tactics", "lineup", "sign", "buy", "renew", "release", "match_plan", "save_system",
-	"delete_system", "scout", "loan_out", "loan_in", "exercise_option"]
+	"delete_system", "opponent_system", "scout", "loan_out", "loan_in", "exercise_option"]
 
 ## Applies `command` ({"type", …}) and writes it in the journal. Returns "" or why not.
 static func submit(loop: CareerLoop, command: Dictionary) -> String:
@@ -47,6 +47,8 @@ static func _apply(loop: CareerLoop, type: String, command: Dictionary, club_id:
 			return _match_plan(loop, command, club_id)
 		"save_system", "delete_system":
 			return _playbook(loop, type, command, club_id)
+		"opponent_system":
+			return _opponent_system(loop, command, club_id)
 		"scout":
 			return _scout(loop, command)
 		"ratings_visible":
@@ -99,6 +101,10 @@ static func _lineup(loop: CareerLoop, command: Dictionary, club_id: String) -> S
 		if six.has(athlete):
 			return "%s is in the lineup twice" % athlete.last_name
 		if team.unavailable.has(athlete):
+			if Suspensions.is_suspended(loop.world, athlete):
+				return "%s is suspended" % athlete.last_name
+			if NationalDuty.is_away(loop.world, athlete):
+				return "%s is away with the national team" % athlete.last_name
 			return "%s can't play yet (registered late)" % athlete.last_name
 		six.append(athlete)
 	team.court_players = six
@@ -208,7 +214,41 @@ static func _save_system(manager: ManagerData, command: Dictionary) -> String:
 	manager.systems.append(entry)
 	return ""
 
-## Removes a system from the playbook; a club that was going to play it plays the 5-1.
+## G4.3: the command keeping `system_id` as the club's system against `opponent_id` (a
+## standing order on its manager, seam 7); "" goes back to the usual system. Plain data
+## (seam 1): `from_dict()` of what this gives is the same command.
+static func opponent_system(club_id: String, opponent_id: String, system_id: String) -> Dictionary:
+	return {"type": "opponent_system", "club": club_id, "opponent": opponent_id, "system": system_id}
+
+## The command a save, the journal or another client hands back as plain data, checked for
+## its shape only (submit() checks the ids); {} when it isn't one.
+static func opponent_system_from_dict(data: Dictionary) -> Dictionary:
+	if str(data.get("type", "")) != "opponent_system":
+		return {}
+	for key in ["club", "opponent", "system"]:
+		if not data.get(key) is String:
+			return {}
+	return opponent_system(data["club"], data["opponent"], data["system"])
+
+static func _opponent_system(loop: CareerLoop, command: Dictionary, club_id: String) -> String:
+	var manager := loop._manager_for(club_id)
+	if manager == null:
+		return "no manager for that club"
+	var opponent := str(command.get("opponent", ""))
+	if loop._club(opponent) == null:
+		return "no such club"
+	if opponent == club_id:
+		return "a club doesn't play itself"
+	var system_id := str(command.get("system", ""))
+	if system_id != "" and not manager.has_system(system_id):
+		return "no system called %s" % system_id
+	manager.set_system_against(opponent, system_id)
+	# A match day against them already waiting plays the new choice.
+	loop._apply_manager(club_id)
+	return ""
+
+## Removes a system from the playbook; a club that was going to play it plays the 5-1, and
+## the standing orders that named it go back to the usual system (G4.3).
 static func _delete_system(loop: CareerLoop, manager: ManagerData, club_id: String, system_id: String) -> String:
 	var entry: Variant = manager.playbook_entry(system_id)
 	if entry == null:
@@ -218,6 +258,10 @@ static func _delete_system(loop: CareerLoop, manager: ManagerData, club_id: Stri
 		manager.preferred_system = "five_one"
 	if str(loop.match_systems.get(club_id, "")) == system_id:
 		loop.match_systems.erase(club_id)
+	var orders: Dictionary = manager.standing_orders.get(ManagerData.OPPONENT_SYSTEMS, {})
+	for opponent in orders.keys():
+		if str(orders[opponent]) == system_id:
+			manager.set_system_against(str(opponent), "")
 	return ""
 
 ## G3: send the scouts to follow a club's matches, or call them back.

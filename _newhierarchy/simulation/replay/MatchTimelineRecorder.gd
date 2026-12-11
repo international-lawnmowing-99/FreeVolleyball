@@ -21,6 +21,9 @@ var _last_team_a_side: float = 0.0
 func _init(sim: MatchSimulation = null) -> void:
 	if sim != null:
 		timeline.team_names = {"a": sim.team_a.team_name, "b": sim.team_b.team_name}
+		var court: CourtGeometry = sim.court
+		if not court.is_standard():
+			timeline.court = {"half_length": court.half_length, "half_width": court.half_width, "attack_line": court.attack_line}
 
 ## The start of a set: the coin toss (first set and deciding set), the change of ends
 ## otherwise, and both lineups. Called at the end of the set break.
@@ -244,15 +247,15 @@ static func _players_from_tracking(states: Dictionary) -> Array:
 	var keys := states.keys()
 	keys.sort()
 	for key in keys:
-		var state: Dictionary = states[key]
+		var state: PlayerTrack = states[key]
 		players.append({
-			"team": str(state.get("team_slot", "")),
-			"athlete": str(state.get("athlete_key", "")),
-			"name": str(state.get("player_name", "")),
-			"position": state.get("position", Vector3.ZERO),
+			"team": state.team_slot,
+			"athlete": state.athlete_key,
+			"name": state.player_name,
+			"position": state.position,
 			"facing": 0.0,
-			"action": str(state.get("movement_state", state.get("phase", ""))),
-			"intent": str(state.get("movement_intent", "")),
+			"action": state.movement_state,
+			"intent": state.movement_intent,
 		})
 	return players
 

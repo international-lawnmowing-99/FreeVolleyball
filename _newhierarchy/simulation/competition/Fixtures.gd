@@ -41,6 +41,60 @@ static func round_robin(teams: Array, double: bool = false) -> Array:
 		rounds.append_array(second)
 	return rounds
 
+## The VNL's preliminary round as the real one plays it (C5.3): eighteen teams in three
+## weeks, each week in three pools of six (a host city each), every team playing four of its
+## pool's five others, so twelve matches each against twelve different opponents.
+## Returns [week][pool] -> six team ids in pool order (see pool_of_six_rounds), or [] unless
+## there are exactly eighteen teams.
+##
+## The construction: the seeds are dealt into three rows in a serpentine, as week 1's pools,
+## so each row is a balanced pool. Team b of a row skips team b + 3 in week 1. In weeks 2
+## and 3 each pool takes one of those unplayed pairs from every row, so team-mates from one
+## row are the pair that doesn't meet; in week w row r gives pair (k + a·r) mod 3 to pool k,
+## with a = 1 in week 2 and 2 in week 3. Two rows' pairs then meet in week 2 when their
+## pair indices differ by (s − r) and in week 3 when they differ by 2(s − r), never both, so
+## nobody meets twice; and every pool's seeds add up to the same total, as in week 1.
+static func weekly_pools(seeded: Array) -> Array:
+	if seeded.size() != WEEKLY_POOL_COUNT * WEEKLY_POOL_SIZE:
+		return []
+	var rows := serpentine(seeded, WEEKLY_POOL_COUNT)
+	var weeks: Array = [rows.duplicate(true)]
+	for a: int in [1, 2]:
+		var pools: Array = []
+		for k in range(WEEKLY_POOL_COUNT):
+			var pool: Array = []
+			pool.resize(WEEKLY_POOL_SIZE)
+			for r in range(WEEKLY_POOL_COUNT):
+				var j := (k + a * r) % 3
+				pool[r] = rows[r][j]
+				pool[r + 3] = rows[r][j + 3]
+			pools.append(pool)
+		weeks.append(pools)
+	return weeks
+
+const WEEKLY_POOL_COUNT := 3
+const WEEKLY_POOL_SIZE := 6
+## A week's four rounds in a pool of six (positions), each a perfect matching; positions
+## 0 and 3, 1 and 4, 2 and 5 never meet.
+const POOL_OF_SIX_ROUNDS := [[[0, 1], [2, 4], [3, 5]], [[0, 2], [1, 3], [4, 5]],
+	[[0, 4], [1, 5], [2, 3]], [[0, 5], [1, 2], [3, 4]]]
+
+## The four rounds of [home, away] pairs of a weekly pool of six (weekly_pools), home and
+## away alternating.
+static func pool_of_six_rounds(pool: Array) -> Array:
+	var rounds: Array = []
+	for round_index in range(POOL_OF_SIX_ROUNDS.size()):
+		var pairs: Array = []
+		var matching: Array = POOL_OF_SIX_ROUNDS[round_index]
+		for i in range(matching.size()):
+			var pair: Array = matching[i]
+			if (round_index + i) % 2 == 1:
+				pairs.append([pool[pair[1]], pool[pair[0]]])
+			else:
+				pairs.append([pool[pair[0]], pool[pair[1]]])
+		rounds.append(pairs)
+	return rounds
+
 ## Teams in seeding order dealt into `pool_count` pools in a serpentine (snake): seeds 1..P
 ## go left to right, the next P right to left, and so on.
 static func serpentine(seeded: Array, pool_count: int) -> Array:

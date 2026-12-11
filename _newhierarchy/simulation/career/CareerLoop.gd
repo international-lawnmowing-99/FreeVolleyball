@@ -8,8 +8,10 @@ extends RefCounted
 ## relegation are settled, the athletes' year is played (A4) and the next season begins.
 ## The hub's screens read `inbox`, `calendar` and `season`.
 ##
-## The international year (C5) runs on the same calendar from May to September, each
-## competition played on its first day, and the continental club competitions and the Club
+## The international year (C5) runs on the same calendar from May to September (and, in an
+## Olympic year, the continental Olympic qualifiers in January, C5.2), each competition
+## played on its first day (the VNL a week at a time, then its Final Eight, C5.3.1), and the
+## continental club competitions and the Club
 ## World Championship (C4) in November and December, qualified from the season before.
 ##
 ## Every match is played on its day with the teams as they are then, so tactics set in the
@@ -39,8 +41,9 @@ var _start_day: int = 0
 var _previous_outcomes: Dictionary = {}
 ## E6: the human manager (kept when they are between jobs, with no club).
 var human_manager_id: String = ""
-## E6: club id -> the board's target for the season (Board.expectations_for), and club id
-## -> the board's confidence in its manager (0..1).
+## E5/E6: club id -> the season's goal (SeasonGoals.goals_for; saves from before E5's goals
+## have only "target", "size" and "text"), and club id -> the board's confidence in its
+## manager (0..1).
 var expectations: Dictionary = {}
 var board_confidence: Dictionary = {}
 ## E6: clubs offering the human manager a job (club ids). After a sacking the manager must
@@ -69,6 +72,10 @@ var _watched_clubs: Dictionary = {}
 ## result, in calendar order.
 var _watched_lines: Dictionary = {}
 var _watched_lock := Mutex.new()
+## P6.1: game key -> the athletes a detailed match disqualified (Suspensions.disqualified),
+## noted when it is played (maybe on a worker thread, under _watched_lock) and applied with
+## its result. A match played ahead and thrown away notes again when it is played for real.
+var _disqualified: Dictionary = {}
 ## P1: the match day being played rally by rally (begin_match_day's), kept for a save until
 ## finish_match_day; and a loaded save's half-played match (match_snapshot's), until
 ## resume_match_day rebuilds it.
@@ -175,6 +182,7 @@ func _listen() -> void:
 	calendar.on(LiveSeason.EVENT_KIND, _on_season_match)
 	calendar.on("season_end", _on_season_end)
 	calendar.on("international_competition", _on_international)
+	calendar.on(NATIONAL_DUTY_END, _on_national_duty_end)
 	calendar.on("club_competition", _on_club_competition)
 	calendar.on("contract_reminder", _on_contract_reminder)
 	calendar.on("transfer_window", _on_transfer_window)
@@ -218,15 +226,40 @@ func submit(command: Dictionary) -> String:
 	return CareerCommands.submit(self, command)
 
 ## Sets a human club up the way its manager wants, with the match plan's system for the
-## next match on top (G4).
+## next match on top (G4), or else, when its match day is waiting, the system its manager
+## keeps for that opponent (G4.3's standing order).
 func _apply_manager(club_id: String) -> void:
 	var manager := _manager_for(club_id)
 	var team := _club_team(club_id)
 	if manager == null or team == null:
 		return
 	manager.apply_to(team)
+	var system_id := match_system_for(club_id)
+	if system_id != "":
+		manager.play_system(team, system_id)
+
+## The system `club_id` plays in its waiting match day other than its usual one, or "": the
+## match plan's (G4) first, as the more particular choice, then the manager's standing
+## order for that opponent (G4.3). Only a match day's opponent is certain before it is
+## played, so a standing order applies to the matches held for their day (G5).
+func match_system_for(club_id: String) -> String:
 	if match_systems.has(club_id):
-		manager.play_system(team, str(match_systems[club_id]))
+		return str(match_systems[club_id])
+	var data := match_day()
+	if data.is_empty() or not (data["home"] == club_id or data["away"] == club_id):
+		return ""
+	var manager := _manager_for(club_id)
+	if manager == null:
+		return ""
+	var system_id := manager.system_against(str(data["away"] if data["home"] == club_id else data["home"]))
+	return system_id if manager.has_system(system_id) else ""
+
+## G4.3: sets the human clubs of a match day that has just come up for its opponent.
+func _prepare_match_day() -> void:
+	var data := match_day()
+	for club_id in human_clubs:
+		if not data.is_empty() and (data["home"] == club_id or data["away"] == club_id) and match_system_for(club_id) != "":
+			_apply_manager(club_id)
 
 func _manager_for(club_id: String) -> ManagerData:
 	var id := str(world.manager_of.get(club_id, ""))
@@ -257,6 +290,7 @@ func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
 	while has_match_day():
 		play_match_day(false)
 	calendar.advance_until_stop(max_days)
+	_prepare_match_day()
 	return inbox.slice(before)
 
 ## Advances through any other stops (E2's transfer windows, news) to the next match day.
@@ -452,6 +486,7 @@ func finish_match_day(sim: MatchSimulation) -> void:
 	var data := match_day()
 	if not data.is_empty():
 		_keep_replay(str(data["key"]), sim)
+		_note_disqualified(str(data["key"]), Suspensions.disqualified(sim, str(data["home"]), str(data["away"])))
 	if live_match == sim:
 		live_match = null
 	saved_match = {}
@@ -498,6 +533,7 @@ func _play_for(year: int) -> Callable:
 ## G3: a detailed match has ended (maybe on a worker thread): if the manager's staff
 ## watched it (their club's or a scouted club's), its counts wait for its result.
 func _on_played(home: String, away: String, game_key: String, sim: MatchSimulation) -> void:
+	_note_disqualified(game_key, Suspensions.disqualified(sim, home, away))
 	if human_clubs.has(home) or human_clubs.has(away):
 		_keep_replay(game_key, sim)
 	if not (_watches(home) or _watches(away)):
@@ -524,6 +560,40 @@ func _keep_replay(game_key: String, sim: MatchSimulation) -> void:
 	_watched_lock.lock()
 	replays[game_key] = data
 	_watched_lock.unlock()
+
+## Matches can finish on worker threads (P2), so this takes the lock. A match without a
+## disqualification clears its key, in case a version of it played ahead had one.
+func _note_disqualified(game_key: String, found: Array[Dictionary]) -> void:
+	_watched_lock.lock()
+	if found.is_empty():
+		_disqualified.erase(game_key)
+	else:
+		_disqualified[game_key] = found
+	_watched_lock.unlock()
+
+## P6.1: a result is in: the two clubs' suspended players have served this match, and the
+## match's disqualifications suspend theirs. Squads changed, so what was played ahead goes.
+func _apply_suspensions(data: Dictionary) -> void:
+	_watched_lock.lock()
+	var found: Array = _disqualified.get(data["key"], [])
+	_disqualified.erase(data["key"])
+	_watched_lock.unlock()
+	if found.is_empty() and world.suspensions.is_empty():
+		return
+	var changed := {}
+	var added := Suspensions.after_match(world, str(data["competition"]), [data["home"], data["away"]], found, changed)
+	if changed.has("changed"):
+		season.presimulated.clear()
+		_presim_own = {}
+	for entry in added:
+		if not human_clubs.has(entry["club"]):
+			continue
+		var athlete := find_athlete(str(entry["athlete"]))
+		var matches := int(entry["matches"])
+		var kind := str((season.info.get(data["competition"], {}) as Dictionary).get("kind", "competition"))
+		_news("squad", "%s %s was disqualified and is suspended for the %s's next %s." % [athlete.first_name, athlete.last_name,
+			kind, "match" if matches == 1 else "%d matches" % matches],
+			{"club": entry["club"], "athlete": entry["athlete"], "competition": data["competition"]})
 
 func _keep_watched(game_key: String, lines: Dictionary) -> void:
 	_watched_lock.lock()
@@ -567,20 +637,108 @@ func athlete_view(athlete: AthleteData, club_id: String) -> Dictionary:
 
 ## A national-team competition on its first day: played whole (with the quick model, as
 ## national teams are until the play policy covers them, decision 39), with its podium as
-## news. After the year's last one, the VNL's movements.
+## news; the VNL a week at a time and its Final Eight on their own days (C5.3.1), each week's
+## table as news. After the year's last one, the VNL's movements.
 func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 	var competition: Dictionary = event["data"]
 	var year := int(GameDate.to_ymd(int(competition["start_day"]))["year"])
 	var circuit := world.international_circuit
-	var entry := circuit.play_competition(world, year, competition,
-		InternationalCircuit.quick_play(world, hash([career_seed, "international", year])), _rng)
-	if not entry.is_empty():
-		_call_up_news(entry, circuit)
-		_news("international", "%s %d: %s win, ahead of %s." % [str(entry["id"]).capitalize(), year, entry["champion"],
+	# M11b.1 (decision 71): the staff count the national-team matches their clubs' players
+	# play in; matches nobody watched get no box score.
+	var watched: Array = []
+	var watched_lock := Mutex.new()
+	var keep := func(_home: String, _away: String, key: String, result: MatchResult) -> void:
+		var lines := Scouting.lines_from(result)
+		watched_lock.lock()
+		watched.append([key, lines])
+		watched_lock.unlock()
+	# C5.3.1: the VNL is played a week at a time, then its Final Eight, each on its own day.
+	var entry := circuit.play_on_day(world, year, competition,
+		InternationalCircuit.quick_play(world, hash([career_seed, "international", year]), _watched_clubs, keep), _rng)
+	# Matches may finish on worker threads in any order; recorded in game-key order, the
+	# reports come out the same every time.
+	watched.sort_custom(func(a: Array, b: Array) -> bool: return str(a[0]) < str(b[0]))
+	for pair in watched:
+		scouting.record(pair[1], current_day())
+	if str(entry.get("part", "")) == "week":
+		if int(entry["week"]) == 0:
+			_call_up_news(entry, circuit)
+		var table: Array = entry["table"]
+		_news("international", "%s %d, week %d: %s top the table, ahead of %s." % [InternationalCircuit.title_of("vnl"), year,
+			int(entry["week"]) + 1, table[0], ", ".join(table.slice(1, 3))], {"competition": "vnl", "year": year, "week": int(entry["week"])})
+	elif not entry.is_empty():
+		# A VNL played in weeks told of its call-ups in its first week.
+		if str(competition.get("part", "")) != "finals":
+			_call_up_news(entry, circuit)
+		_news("international", "%s %d: %s win, ahead of %s." % [InternationalCircuit.title_of(str(entry["id"])), year, entry["champion"],
 			", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
+	# C5.4.1 (decision 66): in the club season, the squads' players miss their clubs' matches.
+	if not entry.is_empty():
+		_send_on_national_duty(entry, competition)
 	var list := InternationalCircuit.competitions_in(year)
-	if str(list.back()["id"]) == str(competition["id"]):
+	if str(list.back()["id"]) == str(competition["id"]) and str(competition.get("part", "")) != "week":
 		circuit.finish_year(world, year)
+
+## C5.4.1 (decision 66): the day after a national-team competition in the club season, the
+## event whose players come back to their clubs.
+const NATIONAL_DUTY_END := "national_duty_end"
+
+## C5.4.1 (decision 66): a national-team competition (or VNL week) during the club season,
+## just played on its first day: its squads' players miss their clubs' matches until it
+## ends (NationalDuty), back the day after. The human clubs hear who is away until when.
+## Squads changed, so whatever was played ahead goes.
+func _send_on_national_duty(entry: Dictionary, competition: Dictionary) -> void:
+	var year := int(entry.get("year", GameDate.to_ymd(int(competition["start_day"]))["year"]))
+	var span := CalendarClashes.span_of(competition)
+	if str(competition.get("part", "")) == "week":
+		span = InternationalCircuit.vnl_schedule(year)["weeks"][int(competition["week"])]
+	elif str(competition.get("part", "")) == "finals":
+		span = InternationalCircuit.vnl_schedule(year)["finals"]
+	if not _in_club_season(span):
+		return
+	var started := NationalDuty.start(world, world.international_circuit, entry, span.y)
+	if started.is_empty():
+		return
+	season.presimulated.clear()
+	_presim_own = {}
+	calendar.schedule(span.y + 1, NATIONAL_DUTY_END, {"until": span.y}, [], false, -1)
+	var title := InternationalCircuit.title_of(str(entry["id"]))
+	for club_id in human_clubs:
+		var away: Array[String] = []
+		for duty in started:
+			if duty["club"] == club_id:
+				var athlete := find_athlete(str(duty["athlete"]))
+				var team := str(duty["team"])
+				var nation := team.trim_suffix(InternationalCircuit.SECOND_TEAM_SUFFIX)
+				away.append("%s (%s%s)" % [athlete.last_name if athlete != null else duty["athlete"], _nation_name(nation),
+					"" if nation == team else " B"])
+		if not away.is_empty():
+			_news("squad", "Away at the %s until %s, missing our matches: %s." % [title, GameDate.describe(span.y), ", ".join(away)],
+				{"club": club_id, "competition": entry["id"], "until": span.y})
+
+## Whether a span of days falls in the club season being played: from its first league
+## round until its last domestic match.
+func _in_club_season(span: Vector2i) -> bool:
+	if season == null or season.is_finished():
+		return false
+	var league_start := GameDate.from_ymd(season_year, SeasonSchedule.LEAGUE_START.x, SeasonSchedule.LEAGUE_START.y)
+	return span.y >= league_start and span.x <= GameDate.from_ymd(season_year + 1, SEASON_END.x, SEASON_END.y)
+
+## C5.4.1: the players away on national duty whose event has ended are back with their clubs.
+func _on_national_duty_end(event: Dictionary, _calendar: Calendar) -> void:
+	var ended := NationalDuty.end_before(world, int(event["day"]))
+	if ended.is_empty():
+		return
+	season.presimulated.clear()
+	_presim_own = {}
+	for club_id in human_clubs:
+		var back: Array[String] = []
+		for duty in ended:
+			if duty["club"] == club_id:
+				var athlete := find_athlete(str(duty["athlete"]))
+				back.append(athlete.last_name if athlete != null else str(duty["athlete"]))
+		if not back.is_empty():
+			_news("squad", "Back from national duty: %s." % ", ".join(back), {"club": club_id})
 
 ## A club competition on its first day, qualified from the domestic season before the one
 ## now being played.
@@ -630,6 +788,7 @@ func _managers_review_squads() -> void:
 		(pair[0] as ManagerData).apply_to(pair[1] as TeamData, (pair[0] as ManagerData).choose_system(pair[1] as TeamData, candidates))
 
 func _on_result(data: Dictionary) -> void:
+	_apply_suspensions(data)
 	_watched_lock.lock()
 	var lines: Dictionary = _watched_lines.get(data["key"], {})
 	_watched_lines.erase(data["key"])
@@ -639,9 +798,15 @@ func _on_result(data: Dictionary) -> void:
 	if not (human_clubs.has(data["home"]) or human_clubs.has(data["away"])):
 		return
 	for club_id in [data["home"], data["away"]]:
-		if match_systems.has(club_id):
-			# G4: the match plan's system was for this match only.
-			match_systems.erase(club_id)
+		if not human_clubs.has(club_id):
+			continue
+		var opponent := str(data["away"] if data["home"] == club_id else data["home"])
+		var manager := _manager_for(club_id)
+		var played_other := match_systems.has(club_id) or (manager != null and manager.system_against(opponent) != "")
+		# G4: the match plan's system was for this match only; G4.3: so was the system kept
+		# for this opponent. A next match day already waiting gets its own.
+		match_systems.erase(club_id)
+		if played_other or match_system_for(club_id) != "":
 			_apply_manager(club_id)
 	var sets: Array = data["sets"]
 	var home_sets := 0
@@ -653,6 +818,10 @@ func _on_result(data: Dictionary) -> void:
 
 func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	var outcomes := season.finish()
+	# P6.1: suspensions not served by now lapse.
+	Suspensions.end_season(world)
+	# C5.4.1: nobody is still away (duty ends with its event), but a season's end clears it.
+	NationalDuty.end_season(world)
 	var summary := _summary(outcomes)
 	for club_id in human_clubs:
 		var nation := _nation_of(club_id)
@@ -838,8 +1007,9 @@ func _join_presimulation(keep: bool) -> void:
 ## C5.4 (decision 66): which of the manager's players were called up for a national-team
 ## competition (first or second team), and who declined.
 func _call_up_news(entry: Dictionary, circuit: InternationalCircuit) -> void:
-	var title := str(entry["id"]).capitalize()
+	var title := InternationalCircuit.title_of(str(entry["id"]))
 	var declined: Dictionary = entry.get("declined", {})
+	var great_britain: TeamData = null
 	for club_id in human_clubs:
 		var club := _club(club_id)
 		if club == null:
@@ -848,8 +1018,17 @@ func _call_up_news(entry: Dictionary, circuit: InternationalCircuit) -> void:
 		var refused: Array[String] = []
 		for athlete in club.team.match_players:
 			var nation := athlete.nationality_id
-			if (declined.get(nation, []) as Array).has(athlete.athlete_id):
+			# W1.3: the home nations' players are called up by Great Britain at the Olympics.
+			var british := InternationalCircuit.HOME_NATIONS.has(nation) or nation == InternationalCircuit.GREAT_BRITAIN
+			if (declined.get(nation, []) as Array).has(athlete.athlete_id) \
+					or (british and (declined.get(InternationalCircuit.GREAT_BRITAIN, []) as Array).has(athlete.athlete_id)):
 				refused.append(athlete.last_name)
+				continue
+			if british and (entry["entrants"] as Array).has(InternationalCircuit.GREAT_BRITAIN):
+				if great_britain == null:
+					great_britain = InternationalCircuit.great_britain_team(world)
+				if great_britain != null and great_britain.match_players.has(athlete):
+					called.append("%s (%s)" % [athlete.last_name, _nation_name(InternationalCircuit.GREAT_BRITAIN)])
 				continue
 			for team_id in [nation, nation + InternationalCircuit.SECOND_TEAM_SUFFIX]:
 				if not (entry["entrants"] as Array).has(team_id):

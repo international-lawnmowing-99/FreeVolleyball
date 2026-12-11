@@ -70,17 +70,15 @@ static func _build_setup_keyframe(ctx: RallyState) -> Dictionary:
 			0.0
 		)
 
-	var ball_position := Vector3(serving_side * (CourtGeometry.HALF_LENGTH + 0.8), DEFAULT_BALL_CONTACT_HEIGHT, 0.0)
+	var ball_position := Vector3(serving_side * (ctx.court().half_length + 0.8), DEFAULT_BALL_CONTACT_HEIGHT, 0.0)
 	if highlighted_server != null and ctx.serving_team_match_data != null:
 		var tracking_key := "%s::%s" % [
 			ctx.serving_team.team_name if ctx.serving_team != null else "",
 			ctx.serving_team_match_data.player_key_for_athlete(highlighted_server)
 		]
-		var server_tracking: Dictionary = ctx.initial_player_tracking_states.get(tracking_key, {})
-		ball_position = server_tracking.get(
-			"position",
-			ctx.serving_team_match_data.get_phase_position_for_player(highlighted_server, "serve", serving_side, highlighted_server, true)
-		)
+		var server_tracking: PlayerTrack = ctx.initial_player_tracking_states.get(tracking_key)
+		ball_position = server_tracking.position if server_tracking != null \
+			else ctx.serving_team_match_data.get_phase_position_for_player(highlighted_server, "serve", serving_side, highlighted_server, true)
 		ball_position.y = DEFAULT_BALL_CONTACT_HEIGHT
 
 	return {

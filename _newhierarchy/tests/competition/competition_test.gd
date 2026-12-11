@@ -206,6 +206,69 @@ func test_a_round_robin_with_the_match_engine() -> void:
 	check_eq(replayed, first["sets"], "same competition seed, same result")
 
 
+## C5.3: the VNL's weekly pools: three weeks of three pools of six, four matches a week
+## each, twelve different opponents, nobody met twice, and balanced pools every week.
+func test_weekly_pools_give_twelve_different_opponents() -> void:
+	var teams: Array = []
+	for i in range(18):
+		teams.append("T%02d" % i)
+	check_eq(Fixtures.weekly_pools(teams.slice(0, 12)), [], "only for eighteen teams")
+	var weeks := Fixtures.weekly_pools(teams)
+	check_eq(weeks.size(), 3, "three weeks")
+	var met := {}
+	var opponents := {}
+	for team in teams:
+		opponents[team] = {}
+	for week in weeks:
+		check_eq((week as Array).size(), 3, "three pools a week")
+		var seen := {}
+		var seed_totals := {}
+		for pool in week:
+			check_eq((pool as Array).size(), 6, "of six")
+			var total := 0
+			for team in pool:
+				check(not seen.has(team), "%s plays one pool a week" % team)
+				seen[team] = true
+				total += teams.find(team)
+			seed_totals[total] = true
+			var games := {}
+			for round_pairs in Fixtures.pool_of_six_rounds(pool):
+				var in_round := {}
+				for pair in round_pairs:
+					var key := "|".join([pair[0], pair[1]] if pair[0] < pair[1] else [pair[1], pair[0]])
+					check(not met.has(key), "%s meet only once" % key)
+					met[key] = true
+					for team in pair:
+						check(not in_round.has(team), "one match a round")
+						in_round[team] = true
+						games[team] = int(games.get(team, 0)) + 1
+					opponents[pair[0]][pair[1]] = true
+					opponents[pair[1]][pair[0]] = true
+			check(games.values().all(func(n: int) -> bool: return n == 4), "four matches each a week")
+		check_eq(seed_totals.size(), 1, "every pool of a week as strong by seeding")
+	check_eq(met.size(), 108, "108 matches")
+	check(opponents.values().all(func(o: Dictionary) -> bool: return o.size() == 12), "twelve different opponents each")
+
+func test_the_vnl_format_plays_its_weeks() -> void:
+	var teams: Array = []
+	for i in range(18):
+		teams.append("T%02d" % i)
+	var outcome := CompetitionRunner.run(CompetitionFormat.nations_league(), teams, _stronger_seed_wins(teams))
+	var first: Dictionary = outcome["stages"][0]
+	check_eq((first["weeks"] as Array).size(), 3, "the preliminary round keeps its weeks")
+	check_eq((first["tables"] as Array).size(), 1, "in one table")
+	check_eq((first["through"] as Array).slice(0, 8), teams.slice(0, 8), "the best eight go through")
+	var labels := {}
+	for result in first["results"]:
+		labels[SeasonSchedule.slot_key(result)] = true
+	check_eq(labels.size(), 12, "twelve round slots, for a competition played round by round")
+	check_eq(str((first["results"] as Array)[0]["round"]).get_slice(" ", 0), "week", "labelled by week")
+	var compact := CompetitionSummary.compact(outcome)
+	check_eq((compact[0]["weeks"] as Array).size(), 3, "the summary keeps the weeks")
+	# Played round by round (G0's tournaments): round 1 is every pool's first round.
+	var progress := CompetitionProgress.new(CompetitionFormat.nations_league(), teams)
+	check_eq(progress.next_fixtures().size(), 9, "round by round: nine matches in round 1")
+
 ## C5: the VNL Final Eight's host plays it from whatever place it finished in.
 func test_a_host_is_guaranteed_a_place() -> void:
 	var teams: Array = []

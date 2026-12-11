@@ -37,12 +37,12 @@ static func reaction_time(athlete: AthleteData, readability: float = 1.0) -> flo
 
 ## "shuffle" or "run": the faster way to cover `distance`.
 static func footwork(athlete: AthleteData, distance: float) -> String:
-	return "shuffle" if _shuffle_time(athlete, distance) <= _run_time(athlete, distance) else "run"
+	return "shuffle" if shuffle_time(athlete, distance) <= run_time(athlete, distance) else "run"
 
 ## Seconds to cover `distance` from standing, once moving (no reaction), by the faster
 ## footwork.
 static func cover_time(athlete: AthleteData, distance: float) -> float:
-	return minf(_shuffle_time(athlete, distance), _run_time(athlete, distance))
+	return minf(shuffle_time(athlete, distance), run_time(athlete, distance))
 
 ## Metres covered from standing in `time` once moving (no reaction), by the faster footwork.
 static func distance_in(athlete: AthleteData, time: float) -> float:
@@ -73,8 +73,15 @@ static func lunge_share(athlete: AthleteData, distance: float, time: float, read
 static func covered_after(athlete: AthleteData, distance: float, elapsed: float) -> float:
 	if elapsed <= 0.0:
 		return 0.0
+	return covered_with(athlete, distance, elapsed, footwork(athlete, distance) == "shuffle")
+
+## covered_after with the footwork already known (`shuffles`: footwork() is "shuffle"), for
+## a caller that has worked it out (P2).
+static func covered_with(athlete: AthleteData, distance: float, elapsed: float, shuffles: bool) -> float:
+	if elapsed <= 0.0:
+		return 0.0
 	var covered: float
-	if footwork(athlete, distance) == "shuffle":
+	if shuffles:
 		covered = _accelerated(top_speed(athlete) * SHUFFLE_SHARE, elapsed)
 	else:
 		covered = _accelerated(top_speed(athlete), elapsed - TURN_TIME)
@@ -101,8 +108,8 @@ static func _time_for(speed: float, distance: float) -> float:
 		return sqrt(2.0 * distance / ACCELERATION)
 	return to_top + (distance - during) / speed
 
-static func _shuffle_time(athlete: AthleteData, distance: float) -> float:
+static func shuffle_time(athlete: AthleteData, distance: float) -> float:
 	return _time_for(top_speed(athlete) * SHUFFLE_SHARE, distance)
 
-static func _run_time(athlete: AthleteData, distance: float) -> float:
+static func run_time(athlete: AthleteData, distance: float) -> float:
 	return TURN_TIME + _time_for(top_speed(athlete), distance) if distance > 0.0 else 0.0

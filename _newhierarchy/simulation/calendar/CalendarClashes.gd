@@ -16,8 +16,8 @@ extends RefCounted
 ## - **club_competition:** a club entered in a club competition has a domestic match within
 ##   its span.
 ## - **national_team:** a nation's competition span holds a domestic match of a club with
-##   one of that national team's players. National-team call-ups don't exist yet (C5.4), so
-##   these are what call-ups would have to deal with.
+##   one of that national team's players. In the career the called-up players miss those
+##   matches (C5.4.1, NationalDuty), so these show where that happens.
 ## - **international_overlap:** a nation is entered in two international competitions whose
 ##   spans overlap.
 
@@ -31,11 +31,19 @@ extends RefCounted
 ## - CEV Champions League: the Final Four weekend, 2 days (its pool and knockout matches,
 ##   midweek from November to March, aren't modelled as dates yet).
 ## - VNL: 2025 ran from 11 June to 3 August (54 days); 2024, an Olympic year, from 21 May to
-##   30 June (41 days).
+##   30 June (41 days). Since C5.3 span_of() takes its days from InternationalCircuit's
+##   vnl_schedule(), which matches these, and a played VNL's clash entries are its three
+##   weeks and its Final Eight (international_entries()), not the gaps between them.
 ## - Olympics: 15–30 July (16 days). World Championship: 12–28 September 2025 (19 days from
 ##   InternationalCircuit's 10 September).
 ## - Continental championships: Europe about 18 days, Asia and Africa about 10, NORCECA 7,
 ##   South America 5. Asian Games about 15 days, Pan American Games about 10.
+## - C5.1: Commonwealth Games 11 days (Glasgow 2026, 23 July – 2 August), Arab Games 11
+##   (Algeria 2023, 5–15 July), Pacific Games 12 (Apia 2019's volleyball), European Games 15
+##   (Baku 2015's volleyball, 13–27 June), African Games 11 (Rabat 2019's volleyball).
+## - C5.2: the continental Olympic qualifiers, in January of an Olympic year, take their days
+##   from InternationalCircuit.OLYMPIC_QUALIFIERS (3 to 6, Tokyo 2020's); they are the first
+##   national-team competitions in the club season.
 const SPANS := {
 	"club_world_championship": 6,
 	"club_CSV": 5,
@@ -53,6 +61,11 @@ const SPANS := {
 	"continental_CSV": 5,
 	"asian_games": 15,
 	"pan_american_games": 10,
+	"commonwealth_games": 11,
+	"arab_games": 11,
+	"pacific_games": 12,
+	"european_games": 15,
+	"african_games": 11,
 }
 ## Competitions whose day (ClubCircuit's "start_day") is their last day, not their first.
 const ENDS_ON_DAY := ["club_CSV", "club_CAVB", "club_AVC", "club_CEV"]
@@ -63,8 +76,12 @@ static func span_of(competition: Dictionary) -> Vector2i:
 	var day := int(competition.get("start_day", 0))
 	var key := id
 	if id == "vnl":
-		var year := int(GameDate.to_ymd(day)["year"])
-		key = "vnl_olympic" if InternationalCircuit.is_olympic_year(year) else "vnl"
+		var schedule := InternationalCircuit.vnl_schedule(int(GameDate.to_ymd(day)["year"]))
+		return Vector2i((schedule["weeks"][0] as Vector2i).x, (schedule["finals"] as Vector2i).y)
+	# C5.2: an Olympic qualifier's length is in InternationalCircuit.OLYMPIC_QUALIFIERS.
+	if id.begins_with(InternationalCircuit.OLYMPIC_QUALIFIER_PREFIX):
+		var qualifier: Dictionary = InternationalCircuit.OLYMPIC_QUALIFIERS.get(id.trim_prefix(InternationalCircuit.OLYMPIC_QUALIFIER_PREFIX), {})
+		return Vector2i(day, day + int(qualifier.get("days", 1)) - 1)
 	var length := int(SPANS.get(key, 1))
 	if ENDS_ON_DAY.has(id):
 		return Vector2i(day - length + 1, day)
@@ -159,6 +176,16 @@ static func international_entries(circuit: InternationalCircuit, year: int) -> A
 		var played: Dictionary = circuit.history.get("%d|%s" % [year, competition["id"]], {})
 		if played.is_empty():
 			continue
+		if played.has("weeks"):
+			# C5.3: the VNL's teams are busy in its weeks and, for the top eight, the Final Eight.
+			for week in played["weeks"]:
+				entries.append({"id": competition["id"], "span": Vector2i(int(week["start_day"]), int(week["end_day"])),
+					"teams": played["entrants"]})
+			var finals: Dictionary = played.get("finals", {})
+			if not finals.is_empty():
+				entries.append({"id": competition["id"], "span": Vector2i(int(finals["start_day"]), int(finals["end_day"])),
+					"teams": (played["ranking"] as Array).slice(0, 8)})
+			continue
 		entries.append({"id": competition["id"], "span": span_of(competition), "teams": played["entrants"]})
 	return entries
 
@@ -179,6 +206,14 @@ static func squad_clubs(world: SimulationWorldState) -> Dictionary:
 			if club_of.has(athlete):
 				clubs[club_of[athlete]] = int(clubs.get(club_of[athlete], 0)) + 1
 		result[nation] = clubs
+	# W1.3: Great Britain's Olympic squad comes from the home nations' players.
+	var great_britain := InternationalCircuit.great_britain_team(world)
+	if great_britain != null:
+		var clubs := {}
+		for athlete in great_britain.match_players:
+			if club_of.has(athlete):
+				clubs[club_of[athlete]] = int(clubs.get(club_of[athlete], 0)) + 1
+		result[InternationalCircuit.GREAT_BRITAIN] = clubs
 	return result
 
 ## Every domestic match of SeasonRunner `outcomes` for the season starting in `year`, dated

@@ -42,6 +42,7 @@ func set_timeline(timeline: MatchTimeline) -> void:
 	controller.speed = SPEEDS[speed_option.selected]
 	controller.time_changed.connect(_on_time_changed)
 	court.team_names = timeline.team_names.duplicate()
+	court.court = timeline.court_geometry()
 	match_log.set_timeline(timeline)
 	_learn_timeline()
 	refresh()

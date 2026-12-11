@@ -30,15 +30,22 @@ func before_each() -> void:
 func test_the_cycle_of_years() -> void:
 	check(InternationalCircuit.is_olympic_year(2028) and InternationalCircuit.is_olympic_year(2024), "Olympics every four years")
 	check(not InternationalCircuit.is_olympic_year(2026), "not in between")
-	check_eq(_ids(2028), ["vnl", "olympics", "continental_AVC", "continental_CEV", "continental_NORCECA",
-		"continental_CAVB", "continental_CSV"], "an Olympic year: VNL, Olympics, continental championships")
-	check_eq(_ids(2027), ["vnl", "pan_american_games", "world_championship"],
-		"the year before: VNL, the Pan American Games and the World Championship")
-	check_eq(_ids(2026), ["vnl", "continental_AVC", "continental_CEV", "continental_NORCECA",
-		"continental_CAVB", "continental_CSV", "asian_games"], "two years before: continental championships, then the Asian Games")
+	var olympic_year := _ids(2028)
+	var qualifiers := olympic_year.slice(0, 5)
+	qualifiers.sort()
+	check_eq(qualifiers, ["olympic_qualifier_AVC", "olympic_qualifier_CAVB", "olympic_qualifier_CEV",
+		"olympic_qualifier_CSV", "olympic_qualifier_NORCECA"], "an Olympic year: the continental Olympic qualifiers first (C5.2)")
+	check_eq(olympic_year.slice(5), ["vnl", "olympics", "continental_AVC", "continental_CEV", "continental_NORCECA",
+		"continental_CAVB", "continental_CSV"], "then the VNL, Olympics, continental championships")
+	check_eq(_ids(2027), ["vnl", "european_games", "arab_games", "pacific_games", "pan_american_games",
+		"african_games", "world_championship"],
+		"the year before: VNL, the European, Arab, Pacific, Pan American and African Games, the World Championship")
+	check_eq(_ids(2026), ["vnl", "commonwealth_games", "continental_AVC", "continental_CEV", "continental_NORCECA",
+		"continental_CAVB", "continental_CSV", "asian_games"],
+		"two years before: the Commonwealth Games, continental championships, then the Asian Games")
 	check_eq(GameDate.to_ymd(int(InternationalCircuit.competitions_in(2026)[0]["start_day"])), {"year": 2026, "month": 6, "day": 10},
 		"the VNL from 10 June")
-	check_eq(GameDate.to_ymd(int(InternationalCircuit.competitions_in(2028)[1]["start_day"])), {"year": 2028, "month": 7, "day": 15},
+	check_eq(GameDate.to_ymd(int(InternationalCircuit.competition_in(2028, "olympics")["start_day"])), {"year": 2028, "month": 7, "day": 15},
 		"LA28 from 15 July")
 	for year in [2026, 2027, 2028]:
 		var last := 0
@@ -47,6 +54,10 @@ func test_the_cycle_of_years() -> void:
 			check(day >= last, "%d: in date order" % year)
 			last = day
 			var date := GameDate.to_ymd(day)
+			# C5.2: the Olympic qualifiers alone are in the club season, in January.
+			if str(competition["kind"]) == "olympic_qualification":
+				check(int(date["year"]) == year and int(date["month"]) == 1, "%d: %s in January" % [year, competition["id"]])
+				continue
 			check(int(date["year"]) == year and int(date["month"]) >= 5 and int(date["month"]) <= 9,
 				"%d: between the club seasons (May to September)" % year)
 
@@ -59,7 +70,8 @@ func test_olympic_qualification_follows_the_gdd() -> void:
 	for confederation in champions:
 		circuit.history["2026|continental_%s" % confederation] = {"champion": champions[confederation], "ranking": [champions[confederation]]}
 	circuit.history["2027|world_championship"] = {"champion": "MAR", "ranking": ["MAR", "PAN", "PAK", "ITA"]}
-	var olympics := InternationalCircuit.competitions_in(2028)[1]
+	# No qualifier played (a save from before C5.2): the continental champions take their places.
+	var olympics := InternationalCircuit.competition_in(2028, "olympics")
 	var teams := circuit.entrants(_world, olympics, 2028, "RWA")
 	check_eq(teams.size(), InternationalCircuit.OLYMPICS_SIZE, "twelve teams")
 	for team in ["RWA"] + champions.values() + ["MAR", "PAN", "PAK"]:
@@ -131,16 +143,48 @@ func test_the_vnl_plays_twelve_each() -> void:
 	check_eq(preliminary, 108, "108 preliminary matches, as in the real VNL")
 	check(played.values().all(func(n: int) -> bool: return n == 12), "twelve each")
 
+## C5.3: the VNL's weeks on their dates, each pool hosted by one of its members.
+func test_the_vnl_has_weeks_with_hosts() -> void:
+	var circuit := InternationalCircuit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var entry := circuit.play_competition(_world, 2027, InternationalCircuit.competitions_in(2027)[0],
+		InternationalCircuit.quick_play(_world, 4), rng)
+	var weeks: Array = entry.get("weeks", [])
+	check_eq(weeks.size(), 3, "three weeks")
+	check_eq(int(weeks[0]["start_day"]), GameDate.from_ymd(2027, 6, 10), "the first from the VNL's start")
+	check_eq(int(weeks[2]["end_day"]) - int(weeks[2]["start_day"]) + 1, InternationalCircuit.VNL_WEEK_DAYS, "five days a week")
+	check(int(entry["finals"]["start_day"]) > int(weeks[2]["end_day"]), "the Final Eight after the last week")
+	var hosts := {}
+	for week in weeks:
+		for pool in week["pools"]:
+			check((pool["teams"] as Array).has(pool["host"]), "a pool's host plays in it")
+			check(not hosts.has(pool["host"]), "nobody hosts twice")
+			hosts[pool["host"]] = true
+	var lines := CompetitionsView.vnl_week_lines(entry, func(team: String) -> String: return team)
+	check_eq(lines.size(), 13, "the Competitions page lists three weeks of three pools and the Final Eight")
+	var olympic := InternationalCircuit.vnl_schedule(2028)
+	check_eq((olympic["weeks"][2] as Vector2i).x - (olympic["weeks"][0] as Vector2i).x, 28,
+		"an Olympic year's weeks follow one another more closely")
+	check(CalendarClashes.span_of(InternationalCircuit.competition_in(2028, "vnl")).y == (olympic["finals"] as Vector2i).y,
+		"the VNL's span ends with its Final Eight")
+
 func test_seasons_play_out_and_the_vnl_moves() -> void:
 	var circuit := _played(4)
 	for year in range(2025, 2029):
 		for competition in InternationalCircuit.competitions_in(year):
 			var entry: Dictionary = circuit.history.get("%d|%s" % [year, competition["id"]], {})
+			# C5.1: the Pacific Games have no nation in this world, so they aren't played.
+			if circuit._ranked_nations(_world).filter(func(id: String) -> bool:
+					return InternationalCircuit._eligible(_world, competition, id)).size() < 2:
+				check(entry.is_empty(), "%d %s: no members, not played" % [year, competition["id"]])
+				continue
 			check(not entry.is_empty() and str(entry["champion"]) != "", "%d %s has a champion" % [year, competition["id"]])
-	# The 2028 Olympics took the 2026 continental champions and the 2027 podium.
+	# The 2028 Olympics took the 2028 Olympic qualifiers' winners (C5.2) and the 2027 podium.
 	var olympians: Array = circuit.history["2028|olympics"]["entrants"]
 	for confederation in NationCatalogue.CONFEDERATIONS:
-		check(olympians.has(circuit.champion_of(2026, "continental_%s" % confederation)), "%s's champion at the Olympics" % confederation)
+		var winner := circuit.champion_of(2028, "olympic_qualifier_%s" % confederation)
+		check(winner != "" and olympians.has(winner), "%s's qualifier winner at the Olympics" % confederation)
 	for team in circuit.top_of(2027, "world_championship", 3):
 		check(olympians.has(team), "%s from the World Championship podium" % team)
 	# VNL: 2028's last place is out, and the best-ranked outsider is in.
@@ -255,3 +299,118 @@ func test_vnl_members_send_second_teams_to_the_pan_american_games() -> void:
 	check(not (asia["entrants"] as Array).any(func(t: String) -> bool: return t.ends_with("/B")),
 		"the Asian Games (September) don't overlap the VNL: national teams")
 	_world.international_circuit = null
+
+## C5.1: who may play the other multi-sport games. Memberships that aren't a confederation
+## (the Commonwealth, the Arab League, the Pacific Games), and the home nations, never Great
+## Britain, at the European and Commonwealth Games (decision 68, W1.3).
+func test_the_other_multi_sport_games_take_their_members() -> void:
+	var catalogue := NationCatalogue.load_default()
+	for id in InternationalCircuit.MULTI_SPORT:
+		var games: Dictionary = InternationalCircuit.MULTI_SPORT[id]
+		for nation_id in games.get("nations", []) + games.get("exclude", []):
+			var nation := catalogue.get_nation(nation_id)
+			check(nation != null, "%s: %s is in the nation data" % [id, nation_id])
+			if nation != null and games.has("nations"):
+				check((games["confederations"] as Array).has(nation.confederation),
+					"%s: %s's confederation is among the games'" % [id, nation_id])
+	var expect := {
+		"commonwealth_games": {"ENG": true, "SCO": true, "GBR": false, "AUS": true, "IND": true, "CAN": true, "FRA": false},
+		"european_games": {"GBR": false, "ENG": true, "WAL": true, "ITA": true, "ISR": true, "KAZ": false},
+		"arab_games": {"TUN": true, "EGY": true, "QAT": true, "IRI": false, "ISR": false, "NGA": false},
+		"pacific_games": {"FIJ": true, "TAH": true, "AUS": false, "NZL": false, "JPN": false},
+		"african_games": {"EGY": true, "KEN": true, "QAT": false},
+	}
+	var world := SimulationWorldState.new()
+	world.nations = catalogue
+	for id in expect:
+		var games := _games(id)
+		for nation_id in expect[id]:
+			check_eq(InternationalCircuit._eligible(world, games, nation_id), expect[id][nation_id],
+				"%s: %s may enter" % [id, nation_id])
+
+## C5.1: each games plays out with its own nations, seeded, and gives no ranking points; the
+## European Games overlap the VNL, so VNL members send second teams (decision 54).
+func test_the_other_multi_sport_games_play_out() -> void:
+	var circuit := InternationalCircuit.new()
+	circuit.seed_ranking(_world)
+	_world.international_circuit = circuit
+	circuit.vnl_members.assign(["ITA", "POL", "FRA", "TUR", "EGY"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var points_before := circuit.ranking.points.duplicate()
+	for id in ["commonwealth_games", "european_games", "arab_games", "african_games"]:
+		var games := _games(id)
+		var year := int(GameDate.to_ymd(int(games["start_day"]))["year"])
+		var entry := circuit.play_competition(_world, year, games, InternationalCircuit.quick_play(_world, 11), rng)
+		check(not entry.is_empty() and str(entry["champion"]) != "", "%s has a champion" % id)
+		var entrants: Array = entry.get("entrants", [])
+		var size := int(InternationalCircuit.MULTI_SPORT[id]["size"])
+		check(entrants.size() >= 2 and entrants.size() <= size, "%s: %d entrants, at most %d" % [id, entrants.size(), size])
+		for team in entrants:
+			var nation := str(team).trim_suffix(InternationalCircuit.SECOND_TEAM_SUFFIX)
+			check(InternationalCircuit._eligible(_world, games, nation), "%s: %s may enter" % [id, nation])
+		var host := str(entry["host"])
+		check(host == "" or InternationalCircuit._eligible(_world, games, host), "%s: host %s is a member" % [id, host])
+		if id == "european_games":
+			check(entrants.has("ITA/B") and entrants.has("POL/B"), "VNL members send second teams to Baku-style Games (%s)" % str(entrants))
+		if id == "african_games":
+			check(entrants.has("EGY"), "the African Games (late August) don't overlap the VNL: Egypt's national team")
+	check_eq(circuit.ranking.points, points_before, "the games give no ranking points")
+	_world.international_circuit = null
+
+func _games(id: String) -> Dictionary:
+	for year in [2026, 2027]:
+		for competition in InternationalCircuit.competitions_in(year):
+			if competition["id"] == id:
+				return competition
+	return {}
+
+## M11b.1 (decision 71): a national-team match gets a box score when a watched club has a
+## player in either squad, none otherwise, and none at all when nobody watches; the scores
+## are the same either way.
+func test_box_scores_for_matches_a_watched_club_follows() -> void:
+	var italy: TeamData = _world.national_team_by_nation["ITA"]
+	var club: ClubData = null
+	var player: AthleteData = null
+	for athlete in italy.match_players:
+		club = Economy.club_of(_world, athlete)
+		if club != null:
+			player = athlete
+			break
+	check(club != null, "an Italian international plays for a club")
+	if club == null:
+		return
+	# Nations with no player of that club in their squads.
+	var others: Array[String] = []
+	for nation_id in ["POL", "FRA", "BRA", "USA", "JPN", "EGY"]:
+		var team: TeamData = _world.national_team_by_nation[nation_id]
+		if not team.match_players.any(func(a: AthleteData) -> bool: return club.team.match_players.has(a)):
+			others.append(nation_id)
+	check(others.size() >= 2, "some national teams have none of the club's players")
+	var seen: Array = []
+	var keep := func(home: String, away: String, key: String, result: MatchResult) -> void:
+		seen.append([home, away, key, result])
+	var watched := InternationalCircuit.quick_play(_world, 21, {club.id: true}, keep)
+	var plain := InternationalCircuit.quick_play(_world, 21)
+	var nobody := InternationalCircuit.quick_play(_world, 21, {}, keep)
+	for nation_id in others:
+		check_eq(watched.call("ITA", nation_id, "g|ITA|" + nation_id), plain.call("ITA", nation_id, "g|ITA|" + nation_id),
+			"the same score with a box score")
+	check_eq(seen.size(), others.size(), "a box score for each match Italy plays")
+	var counted := false
+	for entry in seen:
+		counted = counted or Scouting.lines_from(entry[3]).has(player.athlete_id)
+	check(counted, "the club's player is counted")
+	seen.clear()
+	watched.call(others[0], others[1], "g|other")
+	check(seen.is_empty(), "no box score for a match no watched club has a player in")
+	nobody.call("ITA", others[0], "g|nobody")
+	check(seen.is_empty(), "none when nobody watches")
+	# Second teams too: the same score whether or not the match is watched.
+	var everyone := {}
+	for each in _world.clubs:
+		everyone[each.id] = true
+	var all_watched := InternationalCircuit.quick_play(_world, 21, everyone, keep)
+	check_eq(all_watched.call("ITA/B", "POL/B", "g|seconds"), plain.call("ITA/B", "POL/B", "g|seconds"),
+		"a second teams' match keeps its score")
+	check_eq(seen.size(), 1, "and, watched, has a box score")
