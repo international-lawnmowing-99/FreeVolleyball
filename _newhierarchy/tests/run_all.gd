@@ -145,7 +145,7 @@ func _run_jobs(jobs: Array[String], filter: String, quick: bool) -> Dictionary:
 			instance.call(method_name)
 			instance.call("after_each")
 			var problems: Array[String] = instance.call("_take_failures")
-			problems.append_array(_capture.take())
+			problems.append_array(instance.call("_unexpected", _capture.take()))
 			var elapsed := Time.get_ticks_msec() - test_started
 			if problems.is_empty():
 				outcome["passed"] += 1

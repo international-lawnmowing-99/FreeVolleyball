@@ -9,8 +9,8 @@ disagree, the code wins and this file is out of date.
 ## 1. Transport and encoding
 
 - **WebSocket** (`WebSocketServerTransport`), binary frames. `server_main.gd --listen=PORT`
-  serves on 127.0.0.1 by default. `listen()` takes `TLSOptions` for `wss://`; a reverse
-  proxy that ends TLS works too.
+  serves on 127.0.0.1 by default. Web clients need `wss://`: see "TLS" below for the two
+  ways to serve it.
 - **One message per frame:** a Dictionary encoded with Godot's `var_to_bytes` and decoded
   with `bytes_to_var` with objects **not** allowed, so Vector3s and floats cross exactly and
   nothing executable can.
@@ -19,6 +19,66 @@ disagree, the code wins and this file is out of date.
   protocol versions are refused with an `error`.
 - Requests get their replies in order. The server never blocks: a room waiting for an
   answer just stops until it comes.
+
+### TLS (`wss://`)
+
+Browsers only open `wss://` from an `https://` page, and anything on a public network should
+be encrypted, so a server open to the internet serves TLS one of two ways. The protocol is the
+same either way.
+
+**Direct.** Give the server a PEM certificate (the full chain) and its private key:
+
+```bash
+godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --bind=0.0.0.0 \
+    --tls-cert=/etc/freevolleyball/fullchain.pem --tls-key=/etc/freevolleyball/privkey.pem
+```
+
+(An exported server takes the same arguments after `--`.) It prints
+`listening on wss://…` and refuses plain `ws://` clients. Both flags are needed; a file that
+won't load stops the server with an error. The server reads them once at start, so a renewed
+certificate (Let's Encrypt's every 60–90 days) needs a restart. A client connects to
+`wss://host:8910` with `TLSOptions.client()` (the system's trusted certificates);
+`tests/server/tls_test.gd` makes a self-signed certificate at run time and trusts only it with
+`TLSOptions.client(cert, "localhost")`. Behind the flags is
+`WebSocketServerTransport.tls_from_files()` and `listen(port, bind, TLSOptions.server(key, cert))`.
+
+**Reverse proxy.** Leave the server on plain `ws://` on 127.0.0.1 (the default bind, so it is
+unreachable from outside) and let a web server in front end TLS and pass the WebSocket upgrade
+through. This suits a machine that already runs one, and the proxy renews certificates by
+itself. Caddy (gets and renews a Let's Encrypt certificate for the name, and proxies
+WebSockets without extra settings):
+
+```
+play.example.org {
+	reverse_proxy 127.0.0.1:8910
+}
+```
+
+nginx (certificate from certbot or similar; the upgrade headers must be passed by hand, and the
+read timeout raised, since a room waiting on a slow decision can be quiet for a while):
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name play.example.org;
+    ssl_certificate     /etc/letsencrypt/live/play.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/play.example.org/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8910;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 1h;
+    }
+}
+```
+
+Clients then use `wss://play.example.org` (port 443). Behind a proxy every connection comes
+from 127.0.0.1; nothing in the server goes by address (rate limits are per connection, bans
+per account), so that changes nothing. The proxy route isn't tested here: it is the proxy's
+job, and the server sees an ordinary local `ws://` connection, which
+`tests/server/websocket_match_test.gd` covers.
 
 ## 2. Session
 

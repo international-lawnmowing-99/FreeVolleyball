@@ -3,8 +3,10 @@ extends RefCounted
 
 ## The server's network transport (N2): WebSocket connections carrying ServerMessages'
 ## encoded messages to a RoomManager. Call `poll()` often (the server's main loop does);
-## it never blocks. Plain `ws://` here: for web clients a server runs behind TLS, either
-## by passing `tls` (a TLSOptions.server(...)) or behind a reverse proxy (N13's guide).
+## it never blocks. Plain `ws://` by default. For web clients a server runs behind TLS
+## (N2.1, docs/protocol.md §1): either `listen()` is given `tls` (a TLSOptions.server(...);
+## `server_main.gd --tls-cert= --tls-key=` loads one) and serves `wss://` itself, or it stays
+## on plain ws:// on localhost behind a reverse proxy that ends TLS.
 ##
 ## Limits: messages over ServerMessages.MAX_BYTES are refused by the peer's buffer and the
 ## decoder; a connection sending more than RATE_LIMIT messages in a second has the rest of
@@ -25,10 +27,28 @@ var _next_connection: int = 1
 func _init(room_manager: RoomManager) -> void:
 	rooms = room_manager
 
+## Port 0 asks the system for a free one; `port` is then the one it gave.
 func listen(listen_port: int, bind_address: String = "127.0.0.1", tls: TLSOptions = null) -> Error:
 	_tls = tls
-	port = listen_port
-	return _tcp.listen(listen_port, bind_address)
+	var error := _tcp.listen(listen_port, bind_address)
+	port = _tcp.get_local_port() if error == OK else listen_port
+	return error
+
+func uses_tls() -> bool:
+	return _tls != null
+
+## The server's TLS options from a PEM certificate (chain) and its private key, or null with
+## the reason pushed as an error. Used by `--tls-cert=` / `--tls-key=`.
+static func tls_from_files(cert_path: String, key_path: String) -> TLSOptions:
+	var cert := X509Certificate.new()
+	if cert.load(cert_path) != OK:
+		push_error("can't load the TLS certificate %s" % cert_path)
+		return null
+	var key := CryptoKey.new()
+	if key.load(key_path) != OK:
+		push_error("can't load the TLS key %s" % key_path)
+		return null
+	return TLSOptions.server(key, cert)
 
 func stop() -> void:
 	for connection in _peers:
@@ -48,7 +68,15 @@ func poll() -> void:
 		var peer := WebSocketPeer.new()
 		peer.inbound_buffer_size = ServerMessages.MAX_BYTES
 		peer.outbound_buffer_size = ServerMessages.MAX_BYTES * 4
-		if peer.accept_stream(_tcp.take_connection()) == OK:
+		var stream: StreamPeer = _tcp.take_connection()
+		if _tls != null:
+			# The TLS handshake runs in the WebSocket peer's own polls, so it never blocks;
+			# a client that fails it just closes.
+			var tls_stream := StreamPeerTLS.new()
+			if tls_stream.accept_stream(stream, _tls) != OK:
+				continue
+			stream = tls_stream
+		if peer.accept_stream(stream) == OK:
 			_peers["c%d" % _next_connection] = peer
 			_next_connection += 1
 	_send_all(rooms.tick(Time.get_ticks_msec() / 1000.0), "")

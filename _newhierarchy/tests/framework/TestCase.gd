@@ -9,6 +9,7 @@ extends RefCounted
 ## push_error) are also captured by the runner and reported as failures.
 
 var _failures: Array[String] = []
+var _expected_errors: Array[String] = []
 
 ## Called before every test method. Override as needed.
 func before_each() -> void:
@@ -42,7 +43,22 @@ func check_not_null(value: Variant, message: String = "expected a non-null value
 func fail(message: String) -> void:
 	_failures.append(message)
 
+## For a test that provokes an engine error on purpose (a refused TLS handshake, say): captured
+## errors containing `fragment` don't fail this test. Only for errors the engine reports
+## itself; a test still can't hide its own push_error behind a vague fragment, so be specific.
+func expect_errors(fragment: String) -> void:
+	_expected_errors.append(fragment)
+
 # --- used by the runner ---
+
+## The runner's captured errors, less the ones this test said to expect.
+func _unexpected(errors: Array[String]) -> Array[String]:
+	var kept: Array[String] = []
+	for error in errors:
+		if not _expected_errors.any(func(fragment: String) -> bool: return error.contains(fragment)):
+			kept.append(error)
+	_expected_errors.clear()
+	return kept
 
 func _take_failures() -> Array[String]:
 	var taken := _failures.duplicate()

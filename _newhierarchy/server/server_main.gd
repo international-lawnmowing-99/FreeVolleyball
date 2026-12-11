@@ -1,11 +1,13 @@
 extends SceneTree
 
 ## The dedicated server's entry script (N1, N2). With `--listen=PORT` it serves rooms over
-## WebSocket (plain ws:// on 127.0.0.1 unless `--bind=` says otherwise; put TLS in front
-## for web clients) until stopped. Without it, it plays a head-to-head match between two
+## WebSocket (plain ws:// on 127.0.0.1 unless `--bind=` says otherwise) until stopped; with
+## `--tls-cert=FILE --tls-key=FILE` it serves wss:// itself, or a reverse proxy in front ends
+## TLS (docs/protocol.md §1). Without it, it plays a head-to-head match between two
 ## in-process loopback clients through the message layer and prints the result:
 ##
 ##   godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910
+##   godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --tls-cert=cert.pem --tls-key=key.pem
 ##   godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 ##
 ## An exported build ignores `-s`, so the dedicated-server export starts ServerMain.tscn instead
