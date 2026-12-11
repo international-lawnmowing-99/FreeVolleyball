@@ -23,6 +23,9 @@ var _tls: TLSOptions = null
 var _peers: Dictionary = {}       # connection id -> WebSocketPeer
 var _rate: Dictionary = {}        # connection id -> [second, count]
 var _next_connection: int = 1
+## The clock poll() runs the rooms on (`RoomManager.tick()`): seconds since start by default;
+## the dedicated server gives it its ServerClock's, which carries over restarts (N8.2).
+var clock: Callable = ServerClock.engine_seconds
 
 func _init(room_manager: RoomManager) -> void:
 	rooms = room_manager
@@ -79,7 +82,7 @@ func poll() -> void:
 		if peer.accept_stream(stream) == OK:
 			_peers["c%d" % _next_connection] = peer
 			_next_connection += 1
-	_send_all(rooms.tick(Time.get_ticks_msec() / 1000.0), "")
+	_send_all(rooms.tick(float(clock.call())), "")
 	for connection in _peers.keys():
 		var peer: WebSocketPeer = _peers[connection]
 		peer.poll()

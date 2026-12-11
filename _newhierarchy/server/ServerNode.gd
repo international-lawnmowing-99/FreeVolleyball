@@ -6,11 +6,23 @@ extends Node
 ## With `--tls-cert=FILE --tls-key=FILE` (PEM; N2.1) it serves `wss://` instead of `ws://`.
 ## `--rating-period-days=N` or `--rating-period-hours=N` (N8.1) sets how long the ranked
 ## ladder's rating periods are; without either, a ladder keeps its own (by hand, by default).
+## A listening server keeps its accounts, ladder and moderation in `--data-dir=PATH` (N8.2;
+## default `user://server/`, see ServerStore): loaded at start, saved after every change, every
+## SAVE_INTERVAL seconds (so the clock's reading stays close) and when it quits cleanly. A
+## damaged file there stops the server with an error instead of being overwritten.
 ## server_main.gd adds it when run from the project, ServerMain.tscn in an exported server.
 
 const ServerMain = preload("res://_newhierarchy/server/server_main.gd")
 
+## How often a running server saves even when nothing changed (seconds). Godot quits at once
+## on SIGTERM or Ctrl-C without telling the scene, so this bounds how much of the clock a
+## server stopped that way (or crashed) loses; changes themselves are saved as they happen.
+const SAVE_INTERVAL := 60.0
+
 var _transport: WebSocketServerTransport
+var _manager: RoomManager
+var _store: ServerStore
+var _last_save: float = 0.0
 
 func _ready() -> void:
 	var seed_value := 7
@@ -18,6 +30,7 @@ func _ready() -> void:
 	var bind := "127.0.0.1"
 	var tls_cert := ""
 	var tls_key := ""
+	var data_dir := ServerStore.DEFAULT_DIR
 	var period := rating_period_from_args(OS.get_cmdline_user_args())
 	if str(period["error"]) != "":
 		printerr("FreeVolleyball server: %s" % period["error"])
@@ -34,6 +47,12 @@ func _ready() -> void:
 			tls_cert = arg.trim_prefix("--tls-cert=")
 		elif arg.begins_with("--tls-key="):
 			tls_key = arg.trim_prefix("--tls-key=")
+		elif arg.begins_with("--data-dir="):
+			data_dir = arg.trim_prefix("--data-dir=")
+	if data_dir.strip_edges() == "":
+		printerr("FreeVolleyball server: --data-dir needs a folder")
+		get_tree().quit(1)
+		return
 	if listen_port > 0:
 		var tls: TLSOptions = null
 		if tls_cert != "" or tls_key != "":
@@ -45,14 +64,24 @@ func _ready() -> void:
 			if tls == null:
 				get_tree().quit(1)
 				return
-		var manager := RoomManager.new(ServerMain.teams_for_seed)
-		manager.rating_period = float(period["seconds"])
-		_transport = WebSocketServerTransport.new(manager)
+		var opened := ServerStore.open(data_dir)
+		if str(opened["error"]) != "":
+			printerr("FreeVolleyball server: %s" % opened["error"])
+			get_tree().quit(1)
+			return
+		_store = opened["store"]
+		_manager = make_room_manager(_store, float(period["seconds"]))
+		_transport = WebSocketServerTransport.new(_manager)
+		_transport.clock = _store.clock.now
+		_last_save = _store.clock.now()
 		var error := _transport.listen(listen_port, bind, tls)
 		print("FreeVolleyball server: %s on %s://%s:%d (protocol %d)" % [
 			"listening" if error == OK else error_string(error), "wss" if tls != null else "ws", bind,
 			_transport.port, ServerMessages.PROTOCOL_VERSION])
+		print("FreeVolleyball server: data in %s (%d accounts, %d on the ladder)" % [
+			_store.dir, _store.accounts.accounts.size(), _store.ladder.players.size()])
 		if error != OK:
+			_store = null  # nothing ran, so nothing to save
 			get_tree().quit(1)
 		return
 	var started := Time.get_ticks_msec()
@@ -92,6 +121,29 @@ static func rating_period_from_args(args: PackedStringArray) -> Dictionary:
 			return {"seconds": 0.0, "error": "%s: %s" % [arg, error]}
 	return {"seconds": seconds, "error": ""}
 
+## The room manager a listening server runs: the store's accounts, ladder and moderation, and
+## the rating period from the command line (0 keeps the ladder's own).
+static func make_room_manager(store: ServerStore, rating_period: float) -> RoomManager:
+	var manager := RoomManager.new(ServerMain.teams_for_seed)
+	store.attach(manager)
+	manager.rating_period = rating_period
+	return manager
+
 func _process(_delta: float) -> void:
 	if _transport != null:
 		_transport.poll()
+	if _store != null and (_manager.take_changed() or _store.clock.now() - _last_save >= SAVE_INTERVAL):
+		_save()
+
+func _save() -> void:
+	_last_save = _store.clock.now()
+	var problem := _store.save()
+	if problem != "":
+		printerr("FreeVolleyball server: %s" % problem)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
+		if _store != null:
+			_save()
+			if what == NOTIFICATION_EXIT_TREE:
+				_store = null

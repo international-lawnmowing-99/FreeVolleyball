@@ -179,6 +179,10 @@ func to_dict() -> Dictionary:
 static func from_dict(data: Dictionary) -> RankedLadder:
 	var ladder := RankedLadder.new()
 	ladder.players = (data.get("players", {}) as Dictionary).duplicate(true)
+	# JSON (ServerStore, N8.2) reads every number back as a float; counts stay whole.
+	for account in ladder.players:
+		for count in ["games", "wins"]:
+			ladder.players[account][count] = int(ladder.players[account].get(count, 0))
 	ladder.period_results = (data.get("period_results", []) as Array).duplicate(true)
 	ladder.queue = (data.get("queue", {}) as Dictionary).duplicate()
 	ladder.period_length = float(data.get("period_length", 0.0))

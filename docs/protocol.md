@@ -147,10 +147,12 @@ Any refusal is `error {reason}`, a sentence meant for the player. Unknown types 
   else stops the server with an error). Without either, the ladder keeps its saved length, and a
   new ladder closes periods only when the server's code calls `close_period()`, as before N8.1.
   Timed periods close on the server's own clock (`RoomManager.tick()`'s, never read from the
-  system by the ladder): a result goes into the period it was played in, every period that ends
-  is closed in turn (players idle for several grow that much less sure), and a clock that goes
-  back (a restart) starts the current period again. The length and the current period's start
-  are saved with the ladder (`RankedLadder.to_dict()`).
+  system by the ladder): a result goes into the period it was played in, and every period that
+  ends is closed in turn (players idle for several grow that much less sure). The dedicated
+  server's clock is running time carried over restarts (§6), so a period is so many days of
+  the server being up and continues where it was after a restart; a clock that goes back
+  anyway (a ladder saved on another clock) starts the current period again. The length and the
+  current period's start are saved with the ladder (`RankedLadder.to_dict()`).
 - **Playing:** between rallies, players send `command`s for their own team only. The match
   advances on `advance`, or by itself with a decision clock (N4): it plays the next rally
   when both seated players are ready or the clock runs out, and an accepted timeout stops the
@@ -158,13 +160,48 @@ Any refusal is `error {reason}`, a sentence meant for the player. Unknown types 
 - **Chat:** set phrases (`ChatModeration.PHRASES`) always; free text up to 200 characters
   only when the server turns it on. Muted and blocked players' lines aren't delivered.
 
-## 6. Not yet
+## 6. Server data and clock
+
+A listening server keeps its accounts, ranked ladder and moderation (admins, bans, reports) in
+a data folder, `--data-dir=PATH` (default `user://server/`: on Linux,
+`~/.local/share/godot/app_userdata/FreeVolleyball/server/`). `ServerStore` holds them:
+
+| File | Holds |
+| - | - |
+| `accounts.json` | `AccountStore.to_dict()`: names, salted password hashes, hashed login tokens, mute and block lists |
+| `ladder.json` | `{"clock": seconds, "ladder": RankedLadder.to_dict()}` (the matchmaking queue is not kept: nobody in it is still connected after a restart) |
+| `moderation.json` | `ChatModeration.to_dict()`: free text on or off, admins (lower-case names), bans, reports |
+
+Each is a JSON object `{"format": "freevolleyball-server-<name>", "version": 1, "data": …}`.
+
+- **Start.** A missing folder is made, and a missing file starts that part fresh (a new
+  server has none). A file that is there but can't be used (not JSON, another file's format, a
+  newer version, a field of the wrong type) stops the server with exit code 1 and a message
+  naming the file; nothing is overwritten. Fix the file, restore it from a backup, or move it
+  aside to start that part fresh. An admin can edit `moderation.json` (for example to name
+  admins) while the server is stopped.
+- **Saving.** After every change (a registration, a login, a report, a ban, a ranked result, a
+  rating period closing or the period setting changing), every 60 s (`ServerNode.SAVE_INTERVAL`)
+  and when the server quits cleanly. Each file is written to `<name>.tmp` and renamed over the
+  old one, so a crash mid-save leaves the old file whole (a leftover `.tmp` is ignored). Godot
+  quits at once on SIGTERM or Ctrl-C without a last save, so a server stopped that way loses
+  at most the last minute of its clock; changes are already saved. Back the folder up by
+  copying it.
+- **Clock.** `ServerClock`: the reading saved in `ladder.json` plus the time since this start.
+  It counts only the server's running time (days it is down don't count) and never reads the
+  date, so changing the machine's clock can't close or reopen a rating period. Rooms, session
+  expiry and rating periods all run on it through `RoomManager.tick()`. Login tokens and bans
+  keep using the system's date (Unix time), as they did, so a token expires 30 days after it
+  was issued whether or not the server ran.
+- Rooms, sessions and invites are not saved: a restart ends matches in progress (a ranked match
+  unfinished at a restart is not rated) and sessions must log in again with their account
+  token.
+
+## 7. Not yet
 
 - No protocol version negotiation: client and server must match exactly.
-- The dedicated server doesn't yet make or save accounts and a ladder of its own, so ranked
-  play and the rating period only work where code gives `RoomManager` an `AccountStore` and a
-  `RankedLadder` (tests, an embedding host). Saving them needs a clock that survives restarts
-  (N8.2).
+- The dedicated server has no world yet, so its lobby has no teams to invite with (choosing a
+  team from a server's world or an upload is N7.1); ranked play on it waits for that.
 - No official server with a global ladder (N13).
 - No lobby chat outside rooms, no word filter, no admin tools for reports (N14.1).
 - Spectators, live shouts and match speeds are later chunks (docs/multiplayer.md §7).

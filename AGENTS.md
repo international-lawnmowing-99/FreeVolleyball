@@ -212,6 +212,9 @@ godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --tls-cert=cert.pem --tls-key=key.pem
 # rating periods of a week for the ranked ladder (N8.1; or --rating-period-hours=N; default: by hand)
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --rating-period-days=7
+# keep accounts, the ladder and bans in a folder of your choice (N8.2; default user://server/;
+# a damaged file there stops the server rather than being overwritten, docs/protocol.md §6)
+godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --data-dir=/srv/freevolleyball
 
 # export the server and run it (N1.1; export_presets.cfg is local, with Data/*.txt in every preset)
 godot --headless --export-release "Linux Server" ../FreeVolleyballServer.x86_64

@@ -39,6 +39,9 @@ var _account_of: Dictionary = {}
 var chat := ChatModeration.new()
 ## Connections the transport should close (kicked), taken by `take_kicks()`.
 var _kicks: Array[String] = []
+## Whether accounts, the ladder or moderation changed since `take_changed()` last asked, so
+## the dedicated server knows when to save them (N8.2).
+var _changed: bool = false
 
 func _init(teams_for_seed: Callable, room_rules: RulesProfile = null, account_store: AccountStore = null) -> void:
 	team_source = teams_for_seed
@@ -93,6 +96,7 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 				var problem := accounts.register(str(message.get("name", "")), str(message.get("password", "")))
 				if problem != "":
 					return [_reply(client, "error", {"reason": problem})]
+				_changed = true
 				return [_reply(client, "registered", {"name": str(message["name"])})]
 			if message.has("account_token"):
 				var name := accounts.account_for_token(str(message["account_token"]), now)
@@ -108,6 +112,7 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 			if login.has("error"):
 				return [_reply(client, "error", {"reason": login["error"]})]
 			_account_of[client] = str(login["name"])
+			_changed = true  # a new login token
 			return [_reply(client, "logged_in", login)]
 		"chat":
 			var room: MatchRoom = rooms.get(str(message.get("room", "")))
@@ -129,7 +134,10 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 		"report":
 			var problem := chat.report(_speaker(client), str(message.get("about", "")), str(message.get("reason", "")),
 				{"room": str(message.get("room", ""))}, Time.get_unix_time_from_system())
-			return [_reply(client, "error", {"reason": problem})] if problem != "" else [_reply(client, "reported", {})]
+			if problem != "":
+				return [_reply(client, "error", {"reason": problem})]
+			_changed = true
+			return [_reply(client, "reported", {})]
 		"kick", "ban":
 			var admin := account_of(client)
 			var target := str(message.get("account", ""))
@@ -139,6 +147,7 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 				var problem := chat.ban(admin, target, float(message.get("seconds", INF)), Time.get_unix_time_from_system())
 				if problem != "":
 					return [_reply(client, "error", {"reason": problem})]
+				_changed = true
 			for session in _account_of.keys():
 				if str(_account_of[session]).to_lower() == target.to_lower():
 					var target_connection := connection_for(session)
@@ -190,7 +199,7 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 				return [_reply(client, "error", {"reason": "you are not seated in this room"})]
 			if room.decision_clock > 0.0:
 				# With a decision clock, asking to play on means "I'm ready".
-				var readied := _encode_all(room.ready(client, Time.get_ticks_msec() / 1000.0))
+				var readied := _encode_all(room.ready(client, _now))
 				_after_advance(room)
 				return readied
 			var advanced := _encode_all(room.advance())
@@ -204,9 +213,11 @@ func tick(now: float) -> Array:
 	_now = now
 	expire_sessions(now)
 	if ladder != null:
+		var before := [ladder.period_length, ladder.period_start]
 		if rating_period > 0.0 and ladder.period_length != rating_period:
 			ladder.set_period_length(rating_period, now)
-		ladder.advance(now)
+		if ladder.advance(now) > 0 or [ladder.period_length, ladder.period_start] != before:
+			_changed = true
 	var out: Array = []
 	for code in rooms:
 		var room: MatchRoom = rooms[code]
@@ -240,6 +251,12 @@ func expire_sessions(now: float) -> Array[String]:
 			if _session_by_token[token] == client:
 				_session_by_token.erase(token)
 	return expired
+
+## Whether anything worth saving changed since the last call (N8.2); clears the flag.
+func take_changed() -> bool:
+	var was := _changed
+	_changed = false
+	return was
 
 ## Connections to close now (kicked or banned); the transport takes them each poll.
 func take_kicks() -> Array[String]:
@@ -348,6 +365,7 @@ func _after_advance(room: MatchRoom) -> void:
 		var winner := room.sim.score.get_match_winner()
 		var a_won := winner == room.sim.team_a
 		ladder.record(players["a"] if a_won else players["b"], players["b"] if a_won else players["a"], _now)
+		_changed = true
 
 func _reply(client: String, type: String, fields: Dictionary) -> Array:
 	return [client, ServerMessages.encode(ServerMessages.make(type, fields))]
