@@ -10,6 +10,10 @@ What has landed is in `CHANGELOG.md`; answered design questions are in `docs/dec
   here has what is left) · `ask-first` (ask the user many questions before designing anything) ·
   `blocked:user` (waits on data or a decision only the user can give; listed in section 6) ·
   `idea` (not scheduled) · `late` (deliberately near the end).
+- **Release:** each board row says whether the first release needs it (**needed**) or can do without
+  it (nice). The first release is a single-player club career that plays seasons sensibly;
+  competitions may be a little off their real-world bases, and rarely seen mechanics (screening,
+  suspensions, tournament-specific squad rules) can wait. Section 5 is ordered by this.
 - **IDs:** the letter is the phase. A letter suffix (M2b) is a sibling chunk planned with the
   original; a `.N` suffix (M3.1) is a follow-up split off a chunk that has landed.
 - **Earlier work:** read the summary at the top of `CHANGELOG.md` (it ends at `## Entries`), then
@@ -151,38 +155,55 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 
 ## 5. Next up
 
-A suggestion, in order; reorder freely. Each needs nothing from the user (the E-pieces need only a
-"done when" confirmed, section 6). Features come first; speed, balance and calibration wait for the
-end (decisions 64, 79), and visuals come after the sim and the manager game (decision 2).
+Ordered by what the first release needs (the **Release** column on the board): a single-player club
+career whose seasons play sensibly. Competitions may be a little off their real-world bases, and
+mechanics a manager rarely sees (screening, suspensions, tournament squad rules) can wait. Within
+each tier, work that needs nothing from the user comes first; speed, balance and calibration stay
+last (decisions 64, 79).
 
-**The match and its screens**
-1. **R6.2** The live screen between sets: the next set's six, and double substitutions.
+### Needed for the first release
 
-**The manager game**
-2. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
-   manager's system (decisions 70, 75).
-3. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
-   roster rules (decision 62: find the figures, then foreign-player caps per league).
-4. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
-   salaries and stadium overheads.
-5. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
-    managers' reputations fading.
-6. **G1** The national-team game modes (needs 6), then difficulty and the start-of-career stadium
-    and budget view.
+*Now (nothing from the user, or only a "done when" to confirm in section 6):*
+1. **R6.2** The live screen between sets: choose the next set's six (a basic manager action); the
+   double substitution in one call can come with it.
+2. **E3** Income and costs, so club money makes sense over several seasons: sponsors (W4b's),
+   gate takings, coach salaries and stadium overheads. (Club-competition prize money and staff
+   can follow; they are nice.)
+3. **G1** (part) Difficulty, and the start-of-career stadium and budget view (after 2). The
+   national-team modes are nice.
+4. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
+   head-to-head ships in the first release (section 6); the ranked queue is nice.
 
-**Multiplayer, server side and client** (docs/multiplayer.md)
-7. **N1.3** the small server as a binary, measured (needs the export templates).
-8. **N4.1** R6.1's panels on the head-to-head client, then **N7.1** the team-builder screen and
-   **N4.2** private rooms and the ranked queue.
+*Waiting on the user (section 6):*
+5. **A2** Training and **A3** form and injuries, then **A3b** in-match injuries and **E5**'s rest
+   rotation. The injury part of A3 is designed (docs/injuries.md).
+6. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
 
-**Visuals** (decision 2)
-9. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
+*Last, before release* (decisions 64, 79):
+7. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
+   bands for the women's game (offered at new game, decision 8) and lower levels.
+8. **P9** The release build.
 
-**Last, before polish** (decisions 64, 79): P2's remaining speed work and P2b, then P3, M10b.1,
-M10b.2, M10b.3 and C6.1.
+### Nice to have (after the first release, or sooner if there is time)
 
-When the user is ready: A2 (training) and A3 (form and niggles) unblock A2b, A3b, C2.2, C5.4.2 and
-E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
+Roughly in order of value to a season's play:
+1. **The manager game, deeper:** E4 managers' stylistic preferences; E1 negotiation, promises and
+   happiness; E2 naturalisation, AI late registrations and real roster rules; E3 club-competition
+   prize money and staff; E5 match preparation and season planning; E6 national-team jobs, then
+   G1's national-team modes; G4.5 AI systems per opponent beyond the league.
+2. **Multiplayer, more:** N4.1 the panels on the head-to-head client; N7.1 the team-builder; N4.2's
+   ranked queue; N1.3 the small server binary; then N5, N6, N9–N13, N15, N16.
+3. **Visuals** (decision 2): R4 3D ball replay, R5 3D athletes, then R7 and P4 retiring legacy,
+   R8–R16 the replay viewer, V0–V9 animation, G7 the player editor, P8 the warm-up.
+4. **Rarely seen mechanics:** G4.2.1 the rest of the tactical positions (screening and block or
+   defence targets); P6.2 suspension rules; M3.1 bad sets by type; P7 simultaneous contacts; A2b
+   play designer and familiarity; A2c novel tactics.
+5. **Tournament and real-world detail:** C2.2 the Olympic injury 13th; C5.4.2 rest after national
+   duty; C6.1 coefficient points; W1.2 regional name lists; real manager names (E4).
+6. **World flavour:** A1.2 growth by gender and burn-out; A5 societal factors; W4b.1 backers;
+   W4b.2 the elephant easter egg; P5 local calendars.
+7. **Speed and balance beyond the release bar:** P2b native core; M10b.2 transition attacks;
+   M10b.3 net errors.
 
 ## 6. Waiting on the user
 
@@ -203,11 +224,14 @@ E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
   keep them, or drop either?
 - **P6.2** Does a suspension not served by the season's end carry into the next (today it lapses)?
   Should aggression bring longer bans, and can coaches be disqualified?
-- **"Done when" to confirm** for the E-pieces in Next up (proposed): E4, a seeded run where
-  managers' signings and lineups fit their system's roles measurably better than chance; E2, a
+- **The first release's scope:** does it ship head-to-head multiplayer (playable now, from the
+  title screen), and with the 2D court only, or does it wait for 3D (R4, R5)? Both are marked nice
+  on the board; head-to-head would make N4.2's private rooms needed.
+- **"Done when" to confirm** (proposed): E3 (needed), a season's club accounts showing each new
+  income and cost line, and clubs' balances staying plausible over five seasons; E4, a seeded run
+  where managers' signings and lineups fit their system's roles measurably better than chance; E2, a
   seeded case of a player naturalising and switching national team, and a league's foreign-player
-  cap holding through a transfer window; E3, a season's club accounts showing each new income and
-  cost line; E6, national-team managers hired, sacked and rehired over seeded years.
+  cap holding through a transfer window; E6, national-team managers hired, sacked and rehired over seeded years.
 - **Data only the user can give:** regional name lists (W1.2), club names and cities (W3.1), real
   manager names (E4).
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
@@ -220,108 +244,109 @@ E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
 
 **Phase 1: Match engine**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — | nice |
 
 **Phase 2: Replay and presentation**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| R4 | 3D court replay, ball only (spec below). | todo | — |
-| R5 | 3D athletes (spec below). | late | R4 |
-| R6.2 | The live screen between sets: choose the next set's six (SET_LINEUP already works), and a double substitution in one call (`multi_substitution`). | todo | — |
-| R7 | Retire legacy match logic (spec below). | late | R5 |
-| R8–R16 | The replay viewer: seekable playback, cameras, POVs, multi-view, replay UI, overlays, "what they saw", auto director, sharing. | todo | R4 (specs: docs/replay-viewer.md §7) |
-| V0–V9 | Animation: bench, modifier stack, contact planner, clips, dig, locomotion, gaze, motion signature, secondary motion, body proportions. | todo | R5 (specs: docs/animation.md §6) |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| R4 | 3D court replay, ball only (spec below). | todo | — | nice |
+| R5 | 3D athletes (spec below). | late | R4 | nice |
+| R6.2 | The live screen between sets: choose the next set's six (SET_LINEUP already works), and a double substitution in one call (`multi_substitution`). | todo | — | **needed** |
+| R7 | Retire legacy match logic (spec below). | late | R5 | nice |
+| R8–R16 | The replay viewer: seekable playback, cameras, POVs, multi-view, replay UI, overlays, "what they saw", auto director, sharing. | todo | R4 (specs: docs/replay-viewer.md §7) | nice |
+| V0–V9 | Animation: bench, modifier stack, contact planner, clips, dig, locomotion, gaze, motion signature, secondary motion, body proportions. | todo | R5 (specs: docs/animation.md §6) | nice |
 
 **Phase 3: World model**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| W1.2 | Regional name lists: `name_region` is the continent and names are one global list. | todo | name data |
-| W3.1 | Club names and cities (no data yet); promotion places beyond the default of 2. | todo | data |
-| W4b.1 | The backers: shelved (decision 69). | idea | — |
-| W4b.2 | The elephant stadium upgrade easter egg. | todo | E3's stadiums |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| W1.2 | Regional name lists: `name_region` is the continent and names are one global list. | todo | name data | nice |
+| W3.1 | Club names and cities (no data yet); promotion places beyond the default of 2. | todo | data | **needed** (names) |
+| W4b.1 | The backers: shelved (decision 69). | idea | — | nice |
+| W4b.2 | The elephant stadium upgrade easter egg. | todo | E3's stadiums | nice |
 
 **Phase 4: Calendar and competitions**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| C2.2 | The Olympic injury 13th (a squad rule). | todo | A3 |
-| C5.4.2 | Rest after a summer of national duty. | todo | A3 |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| C2.2 | The Olympic injury 13th (a squad rule). | todo | A3 | nice |
+| C5.4.2 | Rest after a summer of national duty. | todo | A3 | nice |
 
 **Phase 5: Athlete lifecycle**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| A1.2 | Teenage growth by gender (girls finish growing earlier); early burn-out (potential that falls). | idea | — |
-| A2 | Training (spec below). | ask-first | — |
-| A2b | Play designer and familiarity (spec below). | todo | A2 |
-| A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 |
-| A3 | Form and injuries (spec below). | ask-first | — |
-| A3b | In-match injuries (spec below). | todo | A3 |
-| A5 | Long-term societal factors (spec below). | late | W2 |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| A1.2 | Teenage growth by gender (girls finish growing earlier); early burn-out (potential that falls). | idea | — | nice |
+| A2 | Training (spec below). | ask-first | — | **needed** |
+| A2b | Play designer and familiarity (spec below). | todo | A2 | nice |
+| A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 | nice |
+| A3 | Form and injuries (spec below). | ask-first | — | **needed** |
+| A3b | In-match injuries (spec below). | todo | A3 | **needed** |
+| A5 | Long-term societal factors (spec below). | late | W2 | nice |
 
 **Phase 6: Economy and AI clubs**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| E1 | Contracts and free agency (spec below). | partial | — |
-| E2 | Transfers (spec below). | partial | — |
-| E3 | Finances (spec below). | partial | — |
-| E4 | Managers as entities (spec below). | partial | — |
-| E5 | AI manager decisions (spec below). | partial | A3 for rest rotation |
-| E6 | Manager job market (spec below). | partial | — |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| E1 | Contracts and free agency (spec below). | partial | — | nice |
+| E2 | Transfers (spec below). | partial | — | nice |
+| E3 | Finances (spec below). | partial | — | **needed** (income and costs) |
+| E4 | Managers as entities (spec below). | partial | — | nice |
+| E5 | AI manager decisions (spec below). | partial | A3 for rest rotation | **needed** (rest rotation only) |
+| E6 | Manager job market (spec below). | partial | — | nice |
 
 **Phase 7: Game loop and UI**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| G1 | Career start (spec below). | partial | E6 for national-team modes |
-| G4.2.1 | The rest of the tactical positions: edit the attack, block and defence targets per lane (and the receive formation per system), wired into the sim the way the setter target is, so the editor's preview and the rally agree; today only the preview reads them, so they stay uneditable. | todo | — |
-| G4.5 | AI systems per opponent beyond the league: orders for cup and club-competition opponents and for national teams, planned again after the winter window and injuries (today once a season, for league opponents, G4.4). | todo | — |
-| G7 | Player editor (spec below). | todo | — |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| G1 | Career start (spec below). | partial | E6 for national-team modes | **needed** (difficulty, budget view) |
+| G4.2.1 | The rest of the tactical positions: edit the attack, block and defence targets per lane (and the receive formation per system), wired into the sim the way the setter target is, so the editor's preview and the rally agree; today only the preview reads them, so they stay uneditable. | todo | — | nice |
+| G4.5 | AI systems per opponent beyond the league: orders for cup and club-competition opponents and for national teams, planned again after the winter window and injuries (today once a season, for league opponents, G4.4). | todo | — | nice |
+| G7 | Player editor (spec below). | todo | — | nice |
 
 **Phase 8: Persistence, performance, polish**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| P4 | Remove legacy (spec below). | late | R7 |
-| P5 | Calendar display in local calendars (spec below). | late | — |
-| P6.2 | Suspensions, more. **Left:** whether an unserved one carries into next season (today it lapses); longer bans for aggression; coaches' disqualifications. | partial | the user (section 6) |
-| P7 | Revisit simultaneous contacts (spec below). | late | — |
-| P8 | Watchable warm-up (spec below). | late | R5 |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| P9 | Release build: export the game itself for Linux, Windows and macOS (presets kept in the repo the way `tools/server/` keeps the server's), check a fresh install starts a career, plays a season and saves, and keep the binary's size in view. | todo | export templates | **needed** |
+| P4 | Remove legacy (spec below). | late | R7 | nice |
+| P5 | Calendar display in local calendars (spec below). | late | — | nice |
+| P6.2 | Suspensions, more. **Left:** whether an unserved one carries into next season (today it lapses); longer bans for aggression; coaches' disqualifications. | partial | the user (section 6) | nice |
+| P7 | Revisit simultaneous contacts (spec below). | late | — | nice |
+| P8 | Watchable warm-up (spec below). | late | R5 | nice |
 
 **Speed, balance and calibration** (decisions 64, 79: all of it waits until just before polish;
 first-guess numbers and today's speed stay as they are until then)
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| P2 | Performance (spec below). | late | the other phases' features |
-| P2b | Native sim core (spec below). | late | P2 |
-| P3 | Balance passes (spec below), including every chunk's first-guess numbers (nation culture, economy, loans, managers' leans, ageing). | late | the other phases' features |
-| M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | late | P3 |
-| M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | late | P3 |
-| M10b.3 | Attack errors are almost all balls hit out: attacks into the net or outside the antennae are about 0.3 % of attacks, roughly 3 % of attack errors; find the real split and decide whether the attack's error model needs more net errors. | late | P3 |
-| C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | late | targets |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| P2 | Performance (spec below). | late | the other phases' features | **needed** |
+| P2b | Native sim core (spec below). | late | P2 | nice |
+| P3 | Balance passes (spec below), including every chunk's first-guess numbers (nation culture, economy, loans, managers' leans, ageing). | late | the other phases' features | **needed** |
+| M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | late | P3 | **needed** |
+| M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | late | P3 | nice |
+| M10b.3 | Attack errors are almost all balls hit out: attacks into the net or outside the antennae are about 0.3 % of attacks, roughly 3 % of attack errors; find the real split and decide whether the attack's error model needs more net errors. | late | P3 | nice |
+| C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | late | targets | nice |
 
 **Phase 9: Multiplayer**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| N1.3 | The small server as a binary: export it with the Linux export templates installed (`tools/server/build_server.sh ../FreeVolleyballServer.x86_64`), measure it against the 150 MB target (docs/done-when.md N1.2) and play seed 7 with it. | todo | export templates |
-| N4.1 | R6.1's panels on the head-to-head client: lineup cards, substitutions with their legality and the substitutions left, tactics. They read a `MatchSimulation`, which a client doesn't have, so the server sends each seat its own match state (its team only: tactics are hidden information, seam 5) and the panels read that. | todo | — |
-| N4.2 | Private head-to-head rooms and the ranked queue on the wire: `create_room`'s codes are sequential (`R0001`), so anyone connected can take a free seat; random codes or seats held for the invited player, and messages for `RankedLadder`'s matchmaking queue in the client's lobby. | todo | N7.1 for ranked teams |
-| N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby (uploaded team and athlete names go through the server's word filter, `WordFilter`). | todo | N4 |
-| N5, N6, N9–N13, N15, N16 | Coach shouts, match speeds, shared career worlds, live career match days, absence, async leagues, server list, official server with its global ladder, and guide, web and mobile clients, spectators. | todo | Phase 7, P1, P2 (specs: docs/multiplayer.md §7) |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| N1.3 | The small server as a binary: export it with the Linux export templates installed (`tools/server/build_server.sh ../FreeVolleyballServer.x86_64`), measure it against the 150 MB target (docs/done-when.md N1.2) and play seed 7 with it. | todo | export templates | nice |
+| N4.1 | R6.1's panels on the head-to-head client: lineup cards, substitutions with their legality and the substitutions left, tactics. They read a `MatchSimulation`, which a client doesn't have, so the server sends each seat its own match state (its team only: tactics are hidden information, seam 5) and the panels read that. | todo | — | nice |
+| N4.2 | Private head-to-head rooms and the ranked queue on the wire: `create_room`'s codes are sequential (`R0001`), so anyone connected can take a free seat; random codes or seats held for the invited player, and messages for `RankedLadder`'s matchmaking queue in the client's lobby. | todo | N7.1 for ranked teams | **needed** |
+| N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby (uploaded team and athlete names go through the server's word filter, `WordFilter`). | todo | N4 | nice |
+| N5, N6, N9–N13, N15, N16 | Coach shouts, match speeds, shared career worlds, live career match days, absence, async leagues, server list, official server with its global ladder, and guide, web and mobile clients, spectators. | todo | Phase 7, P1, P2 (specs: docs/multiplayer.md §7) | nice |
 
 **After the first release**
 
-| ID | What | Status | Needs |
-| - | - | - | - |
-| G7.1 | A savefile editor (decision 78). | late | G7 |
-| E5.2 | Revisit what season goals drive: squad building, young players' minutes, the owner's and fans' mood (decision 76). | late | E5 |
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| G7.1 | A savefile editor (decision 78). | late | G7 | nice |
+| E5.2 | Revisit what season goals drive: squad building, young players' minutes, the owner's and fans' mood (decision 76). | late | E5 | nice |
 
 ### Specs
 
