@@ -149,6 +149,12 @@ func test_an_unwatched_match_is_coached_by_the_assistant() -> void:
 	var human: String = world.leagues_by_nation["VAT"][0].clubs[0].id
 	var loop := CareerLoop.new()
 	loop.start(world, [human], 2026, 8)
+	# G4.4: the AI club keeps the 6-2 against the human club's block, and in this world that
+	# makes every match too one-sided for a call; its usual 5-1 gives the close match this
+	# test needs.
+	for manager in world.managers:
+		if not manager.is_human:
+			manager.standing_orders.erase(ManagerData.OPPONENT_SYSTEMS)
 	loop.advance_to_match_day()
 	# Over a few match days (any one match may need no calls).
 	var calls := 0
