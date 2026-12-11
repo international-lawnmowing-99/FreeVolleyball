@@ -106,9 +106,18 @@ func serve_defence_setup_local(athlete: AthleteData, team_match_data: TeamMatchD
 ## Where a player on the serving team stands as the serve is hit: their own rotation
 ## spot, in rotation order (M6). A role that switches block lane or defensive slot waits
 ## at the switched spot only once the ball is in the air (serve_defence_setup_local);
-## standing there at the hit would be a positional fault (rule 7.5).
-func serve_hit_local(athlete: AthleteData) -> Vector3:
-	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(int(clamp(athlete.rotation_position, 1, 6)), Vector3(6.0, 0.0, 0.0))
+## standing there at the hit would be a positional fault (rule 7.5). G4.2: a spot the
+## manager moved in the system's serving formation for this rotation wins (kept legal by
+## `SystemPositionEdit`); a system with no formation asks nothing more, as before.
+func serve_hit_local(athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
+	var position := int(clamp(athlete.rotation_position, 1, 6))
+	if team_match_data != null and position != 1:
+		var system := RoleResolver.system_for(team_match_data)
+		if not system.serving_formation.is_empty():
+			var rotation := RoleResolver.team_rotation(team_match_data)
+			if rotation > 0 and system.has_serving_spots(rotation):
+				return system.serving_spot(rotation, position)
+	return SERVE_DEFENCE_SETUP_BY_ROTATION.get(position, Vector3(6.0, 0.0, 0.0))
 
 ## Where the server stands: behind the end line, in line with their rotation spot.
 func server_local(athlete: AthleteData) -> Vector3:

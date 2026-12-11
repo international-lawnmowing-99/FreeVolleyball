@@ -238,6 +238,17 @@ static func slot_for(team_match_data: TeamMatchData, athlete: AthleteData) -> in
 		_assign_slots(team_match_data)
 	return int(team_match_data.role_slots.get(athlete, -1))
 
+## G4.2: the system rotation the team stands in (slot 0 in court position r), from any
+## court player with a slot; 0 if none has one.
+static func team_rotation(team_match_data: TeamMatchData) -> int:
+	if team_match_data == null:
+		return 0
+	for athlete in team_match_data.court_players:
+		var slot := slot_for(team_match_data, athlete)
+		if slot >= 0:
+			return TeamSystem.rotation_for(slot, int(clamp(athlete.rotation_position, 1, 6)))
+	return 0
+
 ## Whether the athlete is a designated libero in this match (M6 designates them).
 static func is_libero(team_match_data: TeamMatchData, athlete: AthleteData) -> bool:
 	return team_match_data != null and team_match_data.liberos.has(athlete)

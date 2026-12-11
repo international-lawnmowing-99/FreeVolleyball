@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Run by system/template_editing_test.gd in a separate Godot process: drives the legacy
-## system editor scene (M5i role mode, rotation exceptions, reset, template picker),
+## system editor scene (M5i role mode, rotation exceptions, reset, template picker, G4.2's
+## Positions tab),
 ## which needs a running scene tree. Prints EDITOR_CHECK_FAILED lines and exits non-zero
 ## on any failed check.
 
@@ -19,6 +20,7 @@ func _run() -> void:
 	_rotation_mode_makes_an_exception_and_resets_it()
 	_template_picker_and_default_systems()
 	_career_mode_hands_back_plain_data()
+	_positions_tab_edits_through_checked_commands()
 	print("EDITOR_PROBE_DONE")
 	quit(0 if _failures == 0 else 1)
 
@@ -102,4 +104,36 @@ func _career_mode_hands_back_plain_data() -> void:
 	editor._new_system()
 	editor._save_system()
 	_check(saved.size() == 2 and str(saved[1]["id"]) != "custom-1", "a new system has its own id")
+	editor.queue_free()
+
+## G4.2: the Positions tab's numbers become SystemPositionEdits: a legal move changes the
+## draft, an illegal one is refused with the sim's reason and changes nothing, and a save
+## hands the formation back with the system.
+func _positions_tab_edits_through_checked_commands() -> void:
+	var editor := _editor()
+	editor.editor_tabs.current_tab = editor.POSITIONS_TAB
+	editor._set_rotation(2)
+	var draft: TeamSystem = editor.draft
+	var row: Dictionary = editor.formation_rows[4]
+	row["x"].value = 2.5
+	_check(draft.serving_spot(2, 4).is_equal_approx(Vector3(2.5, 0.0, 2.05)), "position 4 moved back in rotation 2: %s" % str(draft.serving_spot(2, 4)))
+	_check(draft.serving_spot(1, 4).is_equal_approx(TeamSystem.default_serving_spot(4)), "rotation 1 untouched")
+	_check(str(row["who"].text).ends_with("*"), "the moved player marked")
+	var before := draft.to_dict()
+	editor.formation_rows[5]["x"].value = 2.0  # position 5 in front of position 4: an overlap
+	_check(draft.to_dict() == before, "an overlap changes nothing")
+	_check(str(editor.status.text).begins_with("Not allowed") and str(editor.status.text).contains("rule 7.4.1"), "the reason shows: %s" % editor.status.text)
+	_check(is_equal_approx(editor.formation_rows[5]["x"].value, 7.5), "the number goes back")
+	editor.setter_target_x.value = 2.2
+	_check(is_equal_approx(draft.setter_target().x, 2.2), "setter target moved")
+	row["reset"].pressed.emit()
+	_check(draft.serving_spot(2, 4).is_equal_approx(TeamSystem.default_serving_spot(4)), "reset puts the player back")
+	editor.career_mode = true
+	var saved: Array = []
+	editor.system_saved.connect(func(data: Dictionary) -> void: saved.append(data))
+	row["z"].value = 2.5
+	editor._save_system()
+	_check(saved.size() == 1 and saved[0].has("serving_formation") and saved[0].has("setter_target"), "the save carries the positions")
+	if saved.size() == 1:
+		_check(TeamSystem.problem_with(saved[0]) == "", "a system the career accepts")
 	editor.queue_free()

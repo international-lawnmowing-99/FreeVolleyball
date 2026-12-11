@@ -222,6 +222,8 @@ godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
 # the Tactics tab's system editor (G4)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --systems --screenshot=/tmp/systems.png
+# the system editor's Positions tab: a serving formation that screens, a refused overlap, the warning (G4.2)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --systems --formation --screenshot=/tmp/formation.png
 # the Tactics tab with a system kept for an opponent (G4.3)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --opponents --screenshot=/tmp/opponents.png
 # the Transfers tab after loaning a player out (E2 loans)

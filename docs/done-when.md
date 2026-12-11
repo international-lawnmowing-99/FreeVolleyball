@@ -560,15 +560,15 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 **Out:** training setup (A2), a tutorial, custom clubs.
 
-### G4.2 · Positions and serving formations in the system editor
+### G4.2.1 · The rest of the tactical positions
 
-**Done when:** a manager moves a player in a formation, the match uses the new spot, and a screening formation warns before it costs a fault.
+G4.2 landed serving formations and the setter target, as plain data checked for overlap, read by the match, with M6c's warning and unchanged fingerprints (CHANGELOG.md). What is left:
+
+**Done when:** a manager moves an attack, block or defence target, the match uses the new spot, and the editor's preview agrees with the rally.
 
 |  | Piece | Test |
 | - | - | - |
-| a | Positions are part of a system's plain data, checked for court and overlap faults | `world/playbook_test::positions_survive_plain_data`, `::an_overlap_is_refused` |
-| b | The match reads them | `system/tactical_positions_test::players_stand_where_the_system_says` |
-| c | Serving formations, and M6c's warning triggered by one | `system/system_validator_test::a_grouped_serve_formation_warns`; `match/screening_test` *(exists)* |
+| b | The match reads the attack, block and defence targets (and a receive formation per system) | `system/tactical_positions_test::players_stand_where_the_system_says` |
 | d | Dragging in the editor, mirrored correctly on both ends | `system_editor_review_test::a_drag_saves_a_position`; `court_symmetry_test` with a custom system; *by eye* |
 | e | Built-in systems play as before | Both fingerprint probes unchanged |
 

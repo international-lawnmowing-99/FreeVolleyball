@@ -32,6 +32,12 @@ const SCHEMA_VERSION := 2
 ## Rotation and phase exceptions. Later entries win where two change the same field.
 @export var exceptions: Array[PlayerRoleException] = []
 @export var tactical_positions: RoleTacticalSystem = TacticalSystem.new()
+## G4.2: the serving formation, where the serving team's players (not the server) stand as
+## the serve is hit, as {rotation (1..6): {court position (2..6): team-relative spot}}.
+## Only the spots the manager moved are kept; every other spot is the default
+## (`TeamServeStrategy.SERVE_DEFENCE_SETUP_BY_ROTATION`), so an empty formation plays
+## exactly as before. Edits go through `SystemPositionEdit`, which keeps it legal.
+@export var serving_formation: Dictionary = {}
 
 ## Version 1 storage, read only by the migration.
 @export_storage var player_roles: Array[PlayerRoleDefinition] = []
@@ -198,6 +204,97 @@ func _rotation_exception(slot: int, rotation: int) -> PlayerRoleException:
 			return exception
 	return null
 
+## G4.2: the court positions a serving formation places (the server, in position 1,
+## stands behind the end line and is placed by the serve strategy).
+const SERVING_POSITIONS: Array[int] = [2, 3, 4, 5, 6]
+## Where a serving formation's spots may be, in team-relative metres: on the team's own
+## court (rule 7.4: every player but the server is on court as the serve is hit).
+const SERVING_SPOT_LIMITS := Rect2(0.2, -4.5, 8.8, 9.0)
+## Two players can't stand closer than this (their points stand for whole bodies).
+const SERVING_SPOT_SPACING: float = 0.4
+## Where the setter target may be: in front of the attack line, inside the sidelines.
+const SETTER_TARGET_LIMITS := Rect2(0.5, -3.0, 2.5, 6.0)
+
+## Where the player in `position` stands at the serve hit in `rotation`: the manager's
+## spot, or the default one (team-relative).
+func serving_spot(rotation: int, position: int) -> Vector3:
+	var spots: Variant = serving_formation.get(rotation)
+	if spots != null and (spots as Dictionary).has(position):
+		return spots[position]
+	return default_serving_spot(position)
+
+## Whether the manager moved anyone in this rotation's serving formation.
+func has_serving_spots(rotation: int) -> bool:
+	return serving_formation.has(rotation)
+
+static func default_serving_spot(position: int) -> Vector3:
+	return TeamServeStrategy.SERVE_DEFENCE_SETUP_BY_ROTATION.get(position, Vector3(6.0, 0.0, 0.0))
+
+## The five spots of a rotation's serving formation, by court position.
+func serving_spots(rotation: int) -> Dictionary:
+	var spots := {}
+	for position in SERVING_POSITIONS:
+		spots[position] = serving_spot(rotation, position)
+	return spots
+
+## Moves the player in `position` to `spot` at the serve hit in `rotation`, unchecked
+## (`SystemPositionEdit` checks first). A spot back on the default is dropped, so editing
+## back leaves no residue and the system plays exactly as before.
+func set_serving_spot(rotation: int, position: int, spot: Vector3) -> void:
+	var spots: Dictionary = serving_formation.get(rotation, {})
+	spot = Vector3(spot.x, 0.0, spot.z)
+	if spot.is_equal_approx(default_serving_spot(position)):
+		spots.erase(position)
+	else:
+		spots[position] = spot
+	if spots.is_empty():
+		serving_formation.erase(rotation)
+	else:
+		serving_formation[rotation] = spots
+
+## Why a rotation's serving formation (the five spots by court position) isn't legal, or
+## "": every spot on court, no two players on one spot, and rotation order at the hit
+## (rules 7.4 and 7.5; the server is exempt, 7.4.3). Names the players by slot.
+static func serving_spots_problem(rotation: int, spots: Dictionary) -> String:
+	for position in SERVING_POSITIONS:
+		var spot: Vector3 = spots[position]
+		if not _within(SERVING_SPOT_LIMITS, spot):
+			return "rotation %d: %s must stand on court (0.2 to 9 m from the net, within the sidelines)" % [rotation, _who(rotation, position)]
+	for a in SERVING_POSITIONS:
+		for b in SERVING_POSITIONS:
+			if a < b and Vector2(spots[a].x, spots[a].z).distance_to(Vector2(spots[b].x, spots[b].z)) < SERVING_SPOT_SPACING:
+				return "rotation %d: %s and %s can't stand on the same spot" % [rotation, _who(rotation, a), _who(rotation, b)]
+	var faults := RotationOverlap.faults(spots, 1)
+	if faults.is_empty():
+		return ""
+	var fault: Dictionary = faults[0]
+	var pair: Array = fault["positions"]
+	if str(fault["kind"]) == "front_back":
+		return "rotation %d: %s must stand nearer the net than %s behind them (rule 7.4.1, overlap)" % [rotation, _who(rotation, pair[0]), _who(rotation, pair[1])]
+	return "rotation %d: %s must stand to the left of %s (rule 7.4.2, overlap)" % [rotation, _who(rotation, pair[0]), _who(rotation, pair[1])]
+
+static func setter_target_problem(spot: Vector3) -> String:
+	if not _within(SETTER_TARGET_LIMITS, spot):
+		return "the setter target must be 0.5 to 3 m from the net and within 3 m of the centre line"
+	return ""
+
+## Whether a team-relative spot is inside `limits` (x, z), edges included (Rect2.has_point
+## leaves out the far ones).
+static func _within(limits: Rect2, spot: Vector3) -> bool:
+	return spot.x >= limits.position.x and spot.x <= limits.end.x and spot.z >= limits.position.y and spot.z <= limits.end.y
+
+## "position 4 (Player C)": the court position and the slot standing there in `rotation`.
+static func _who(rotation: int, position: int) -> String:
+	return "position %d (%s)" % [position, slot_name(posmod(position - rotation, 6))]
+
+func setter_target() -> Vector3:
+	return tactical_positions.setter_target if tactical_positions != null else TacticalSystem.new().setter_target
+
+func set_setter_target(spot: Vector3) -> void:
+	if tactical_positions == null:
+		tactical_positions = TacticalSystem.new()
+	tactical_positions.setter_target = Vector3(spot.x, 0.0, spot.z)
+
 ## The highest value each behaviour field may take (G4: checking a system sent as a
 ## command); bool fields are marked `true`, and `block_can_shift_to` holds lanes.
 const FIELD_LIMITS := {
@@ -209,8 +306,10 @@ const FIELD_LIMITS := {
 }
 
 ## The system as plain data (G4): what a manager's playbook saves and what the hub sends
-## in a command (seam 1), so no object reference ever leaves the career. The tactical
-## positions aren't included: no editor changes them, so every system plays the defaults.
+## in a command (seam 1), so no object reference ever leaves the career. G4.2: the serving
+## formation's moved spots and a moved setter target are included, only when there are any,
+## so a system nobody moved gives the same data as before. The rest of the tactical
+## positions aren't: no editor changes them yet (G4.2.1).
 func to_dict() -> Dictionary:
 	initialise_default_roles()
 	var roles: Array = []
@@ -224,8 +323,23 @@ func to_dict() -> Dictionary:
 		if exception != null:
 			rules.append({"slot": exception.slot, "rotations": exception.rotations.duplicate(), "phases": exception.phases,
 				"hold_position": exception.hold_position, "changes": exception.changes.duplicate(true)})
-	return {"id": id, "name": display_name, "guide": guide_text,
+	var data := {"id": id, "name": display_name, "guide": guide_text,
 		"touches": [first_touch, second_touch, third_touch], "roles": roles, "exceptions": rules}
+	var spots: Array = []
+	var rotations: Array = serving_formation.keys()
+	rotations.sort()
+	for rotation in rotations:
+		var positions: Array = serving_formation[rotation].keys()
+		positions.sort()
+		for position in positions:
+			var spot: Vector3 = serving_formation[rotation][position]
+			spots.append({"rotation": int(rotation), "position": int(position), "spot": [spot.x, spot.z]})
+	if not spots.is_empty():
+		data["serving_formation"] = spots
+	var target := setter_target()
+	if not target.is_equal_approx(TacticalSystem.new().setter_target):
+		data["setter_target"] = [target.x, target.z]
+	return data
 
 ## Builds a system from `to_dict()`'s data. Check it with `problem_with()` first when it
 ## came from outside the career.
@@ -262,8 +376,25 @@ static func from_dict(data: Dictionary) -> TeamSystem:
 		exception.hold_position = bool(rule.get("hold_position", false))
 		exception.changes = _typed_changes(rule.get("changes", {}))
 		system.exceptions.append(exception)
+	for entry in data.get("serving_formation", []):
+		system.set_serving_spot(int(entry["rotation"]), int(entry["position"]), spot_from_data(entry["spot"]))
+	if data.has("setter_target"):
+		system.set_setter_target(spot_from_data(data["setter_target"]))
 	system.initialise_default_roles()
 	return system
+
+## A spot sent as [x, z] (team-relative metres).
+static func spot_from_data(pair: Array) -> Vector3:
+	return Vector3(float(pair[0]), 0.0, float(pair[1]))
+
+## Whether `value` is a spot as plain data: [x, z], two finite numbers.
+static func is_spot_data(value: Variant) -> bool:
+	return value is Array and value.size() == 2 \
+		and value.all(func(v: Variant) -> bool: return (v is int or v is float) and is_finite(float(v)))
+
+## Whether `value` is a whole number (an int, or a float with no fraction, as JSON gives).
+static func is_whole_number(value: Variant) -> bool:
+	return value is int or (value is float and is_finite(value) and value == floorf(value))
 
 ## Why `data` isn't a system `from_dict()` can build, or "" when it is: six roles, known
 ## behaviour fields with values in range, exceptions for real slots, rotations and phases.
@@ -306,6 +437,37 @@ static func problem_with(data: Variant) -> String:
 		var problem := _changes_problem(rule.get("changes", {}))
 		if problem != "":
 			return problem
+	return _positions_problem(data)
+
+## G4.2: the serving formation and setter target in `data`: their shape, then each
+## rotation's formation is legal and the setter target in range.
+static func _positions_problem(data: Dictionary) -> String:
+	var spots: Variant = data.get("serving_formation", [])
+	if not spots is Array or spots.size() > 30:
+		return "a serving formation is a list of up to 30 spots"
+	var by_rotation := {}
+	for entry in spots:
+		if not entry is Dictionary or not is_whole_number(entry.get("rotation")) or not is_whole_number(entry.get("position")) \
+				or not is_spot_data(entry.get("spot")):
+			return "each serving spot has a rotation, a position and a spot [x, z]"
+		var rotation := int(entry["rotation"])
+		var position := int(entry["position"])
+		if rotation < 1 or rotation > 6 or not SERVING_POSITIONS.has(position):
+			return "a serving spot is for rotation 1 to 6 and court position 2 to 6"
+		if not by_rotation.has(rotation):
+			by_rotation[rotation] = {}
+		by_rotation[rotation][position] = spot_from_data(entry["spot"])
+	for rotation in by_rotation:
+		var formation := {}
+		for position in SERVING_POSITIONS:
+			formation[position] = by_rotation[rotation].get(position, default_serving_spot(position))
+		var problem := serving_spots_problem(rotation, formation)
+		if problem != "":
+			return problem
+	if data.has("setter_target"):
+		if not is_spot_data(data["setter_target"]):
+			return "the setter target is a spot [x, z]"
+		return setter_target_problem(spot_from_data(data["setter_target"]))
 	return ""
 
 static func _changes_problem(changes: Variant) -> String:

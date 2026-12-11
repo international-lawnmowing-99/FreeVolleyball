@@ -11,6 +11,7 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --watch --screenshot=/tmp/match.png  # match day, watched
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --screenshot=/tmp/systems.png  # the system editor (G4)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --formation --screenshot=/tmp/formation.png  # positions (G4.2)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --opponents --screenshot=/tmp/opponents.png  # a system kept for an opponent (G4.3)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --loan --screenshot=/tmp/loans.png  # a player loaned out (E2)
 
@@ -26,6 +27,9 @@ var _watch := false
 var _live := -1
 ## --systems: open the Tactics tab's system editor (G4).
 var _systems := false
+## --formation (with --systems): edit the 5-1's serving formation into one that screens, try
+## an illegal move and press Check, on the editor's Positions tab (G4.2).
+var _formation := false
 ## --opponents: keep the 6-2 for the first opponent in the Tactics tab's list and show the tab (G4.3).
 var _opponents := false
 ## --loan: loan the club's most promising spare player out, with an option to buy, and show
@@ -53,6 +57,8 @@ func _initialize() -> void:
 			_live = int(arg.trim_prefix("--live="))
 		elif arg == "--systems":
 			_systems = true
+		elif arg == "--formation":
+			_formation = true
 		elif arg == "--opponents":
 			_opponents = true
 		elif arg.begins_with("--page="):
@@ -119,10 +125,25 @@ func _initialize() -> void:
 	elif _systems:
 		hub._tabs.current_tab = 2
 		hub._tactics.open_editor.call_deferred()
+		if _formation:
+			_edit_formation.bind(hub).call_deferred()
 	elif _watch:
 		hub.play_and_watch()
 		hub._replay.controller.seek(40.0)
 		hub._replay.refresh()
+
+## G4.2: two players grouped in front of the server in rotation 1 (they screen an underarm
+## serve), then a move out of rotation order, refused, and the editor's check.
+func _edit_formation(hub: CareerHub) -> void:
+	var editor: Node = hub._tactics.editor
+	editor._on_default_system_selected(1)
+	editor._edit_selected()
+	editor.editor_tabs.current_tab = editor.POSITIONS_TAB
+	editor._set_rotation(1)
+	editor._try_edit(SystemPositionEdit.serving_spot(1, 2, Vector3(8.6, 0.0, -3.0)))
+	editor._try_edit(SystemPositionEdit.serving_spot(1, 6, Vector3(8.6, 0.0, -2.5)))
+	editor._check_system()
+	editor._try_edit(SystemPositionEdit.serving_spot(1, 3, Vector3(8.8, 0.0, 0.0)))
 
 func _process(_delta: float) -> bool:
 	if _screenshot.is_empty():

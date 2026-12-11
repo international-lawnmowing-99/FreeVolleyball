@@ -155,31 +155,29 @@ A suggestion, in order; reorder freely. Each needs nothing from the user (the E-
 end (decisions 64, 79), and visuals come after the sim and the manager game (decision 2).
 
 **The match and its screens**
-1. **G4.2** Editing tactical positions and serving formations in systems (lets M6c's screening
-   warning fire).
-2. **R6.1** Re-host the legacy match-UI panels (lineups, subs, tactics) on the live screen.
-3. **P6.2** (display part) Show suspensions on the squad and lineup screens.
-4. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
+1. **R6.1** Re-host the legacy match-UI panels (lineups, subs, tactics) on the live screen.
+2. **P6.2** (display part) Show suspensions on the squad and lineup screens.
+3. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
 
 **The manager game**
-5. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
+4. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
    manager's system (decisions 70, 75).
-6. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
+5. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
    roster rules (decision 62: find the figures, then foreign-player caps per league).
-7. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
+6. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
    salaries and stadium overheads.
-8. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
+7. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
     managers' reputations fading.
-9. **G1** The national-team game modes (needs 8), then difficulty and the start-of-career stadium
+8. **G1** The national-team game modes (needs 7), then difficulty and the start-of-career stadium
     and budget view.
 
 **Multiplayer, server side and client** (docs/multiplayer.md)
-10. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
+9. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
     **N8.1** the rating period as a server setting; **N14.1** lobby chat, word filter, report tools.
-11. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
+10. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
 
 **Visuals** (decision 2)
-12. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
+11. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
 
 **Last, before polish** (decisions 64, 79): P2's remaining speed work and P2b, then P3, M10b.1,
 M10b.2, M10b.3 and C6.1.
@@ -283,7 +281,7 @@ E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
 | ID | What | Status | Needs |
 | - | - | - | - |
 | G1 | Career start (spec below). | partial | E6 for national-team modes |
-| G4.2 | Editing tactical positions and serving formations in systems; M6c's screening warning needs a serving formation before anything can trigger it. | todo | — |
+| G4.2.1 | The rest of the tactical positions: edit the attack, block and defence targets per lane (and the receive formation per system), wired into the sim the way the setter target is, so the editor's preview and the rally agree; today only the preview reads them, so they stay uneditable. | todo | — |
 | G4.5 | AI systems per opponent beyond the league: orders for cup and club-competition opponents and for national teams, planned again after the winter window and injuries (today once a season, for league opponents, G4.4). | todo | — |
 | G7 | Player editor (spec below). | todo | — |
 
