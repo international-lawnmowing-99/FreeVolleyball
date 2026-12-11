@@ -43,6 +43,10 @@ const DEFENSIVE_HOME_BY_ROTATION := {
 	6: Vector3(7.5, 0.0, 0.0)
 }
 
+## P2: the default for a plan with no blockers or back court, shared rather than a new
+## empty array at every question (the planner asks for every player at most contacts).
+const NO_PLANS: Array = []
+
 var team_strategy: TeamStrategy
 
 func _init(_team_strategy: TeamStrategy = null) -> void:
@@ -81,13 +85,13 @@ static func shifts(athlete: AthleteData, team_match_data: TeamMatchData = null) 
 func defensive_plan_local_target(athlete: AthleteData, team_side: float, positioning_plan: Dictionary, team_match_data: TeamMatchData = null) -> Vector3:
 	if athlete == null:
 		return Vector3.ZERO
-	for blocker_plan_variant in positioning_plan.get("blockers", []):
+	for blocker_plan_variant in positioning_plan.get("blockers", NO_PLANS):
 		var blocker_plan: Dictionary = blocker_plan_variant
 		if blocker_plan.get("athlete") == athlete:
 			if blocker_plan.has("start_position"):
 				return CourtGeometry.to_team_relative(blocker_plan["start_position"], team_side)
 			return block_start_local(athlete, team_match_data)
-	for backcourt_plan_variant in positioning_plan.get("backcourt", []):
+	for backcourt_plan_variant in positioning_plan.get("backcourt", NO_PLANS):
 		var backcourt_plan: Dictionary = backcourt_plan_variant
 		if backcourt_plan.get("athlete") == athlete:
 			if backcourt_plan.has("target_position"):
@@ -122,6 +126,17 @@ func block_start_local(athlete: AthleteData, team_match_data: TeamMatchData = nu
 ## The back-court dig spot for the player's defensive slot. Front-row players, and
 ## players with no defensive slot, use their defensive home.
 func backcourt_defence_local(athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
+	# P2: kept with the role behaviours it follows from (TeamMatchData.kept_answer).
+	var kept: Variant = team_match_data.kept_answer(athlete, TeamMatchData.KeptAnswer.BACKCOURT_DEFENCE) \
+		if team_match_data != null else null
+	if kept != null:
+		return kept
+	var spot := _backcourt_defence_now(athlete, team_match_data)
+	if team_match_data != null:
+		team_match_data.keep_answer(athlete, TeamMatchData.KeptAnswer.BACKCOURT_DEFENCE, spot)
+	return spot
+
+func _backcourt_defence_now(athlete: AthleteData, team_match_data: TeamMatchData) -> Vector3:
 	var defence := _defence(athlete, team_match_data)
 	var slot := int(defence.defensive_slot)
 	if defence.is_front_row or slot == PlayerRoleDefinition.DefensiveSlot.NONE:

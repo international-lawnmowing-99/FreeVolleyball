@@ -21,12 +21,24 @@ static func initialise_rally_tracking(ctx: RallyState) -> void:
 ## role, two players with the same cover bucket, a clamp at the court's edge).
 const MIN_TEAMMATE_SPACING: float = 1.0
 ## The ground moves that may be nudged apart: nobody playing the ball, hitting or blocking.
-const SPREADABLE_STATES: Array[String] = ["coverage_balance", "off_ball_adjust", "attack_cover",
-	"defence_after_block", "defensive_read", "readjust", "recover_from_pass"]
+const SPREADABLE_STATES := {"coverage_balance": true, "off_ball_adjust": true, "attack_cover": true,
+	"defence_after_block": true, "defensive_read": true, "readjust": true, "recover_from_pass": true}
 ## Team-relative court a nudged goal stays in: off the net and inside the lines.
 const SPREAD_MIN_X: float = 0.5
 const SPREAD_MAX_X: float = 8.5
 const SPREAD_MAX_Z: float = 4.3
+
+## How each rally phase moves the players (_plan_team_phase). NONE: a first contact
+## nobody played, which leaves everyone where they are; OTHER: everyone readjusts.
+enum PhaseKind { NONE, SERVE, FIRST_CONTACT, SET, ATTACK, BLOCK, OTHER }
+const PHASE_KINDS := {
+	"serve": PhaseKind.SERVE,
+	"receive": PhaseKind.FIRST_CONTACT,
+	"dig": PhaseKind.FIRST_CONTACT,
+	"set": PhaseKind.SET,
+	"attack": PhaseKind.ATTACK,
+	"block": PhaseKind.BLOCK,
+}
 
 ## No window start given: the plan's own start is the window's.
 const NO_WINDOW: float = -1.0e9
@@ -80,22 +92,28 @@ static func _initialise_team_tracking(ctx: RallyState, team_match_data: TeamMatc
 	if team_match_data == null:
 		return
 
+	# P2: the server and the court once for the team, not for every player.
+	var server: AthleteData = team_match_data.get_server() \
+		if is_serving_team and not team_match_data.court_players.is_empty() else null
+	var court: CourtGeometry = ctx.court()
 	for athlete in team_match_data.court_players:
-		var player_key: String = team_match_data.player_key_for_athlete(athlete)
-		var key: String = _tracking_key(team_match_data.team, player_key)
+		var keys: PackedStringArray = _keys_for(team_match_data, athlete)
+		var player_key: String = keys[0]
+		var key: String = keys[1]
+		var serves: bool = is_serving_team and athlete == server
 		var start_position: Vector3 = team_match_data.get_phase_position_for_player(
 			athlete,
 			"serve_hit" if is_serving_team else "receive",
 			team_side,
-			athlete if is_serving_team and athlete == team_match_data.get_server() else null,
-			is_serving_team and athlete == team_match_data.get_server()
+			athlete if serves else null,
+			serves
 		)
 
-		var state := _new_track(ctx, team_match_data, athlete, team_side, start_position, player_key)
+		var state := _new_track(ctx, team_match_data, athlete, team_side, start_position, player_key, court)
 		state.phase = "serve_setup" if is_serving_team else "receive_setup"
 		state.movement_intent = "pre_serve_shape" if is_serving_team else "serve_receive_shape"
 
-		if is_serving_team and athlete == team_match_data.get_server():
+		if serves:
 			_apply_serve_setup_state(state, athlete, team_side, ctx)
 		ctx.player_tracking_states[key] = state
 		ctx.tracking_by_athlete[athlete] = state
@@ -114,51 +132,66 @@ static func _plan_team_phase(
 	if team == null or team_match_data == null:
 		return
 
+	# P2: the phase is told apart once for the team rather than for every player, and the
+	# spreading below reads the same tracks, so they are found once here.
+	var kind: int = PHASE_KINDS.get(phase, PhaseKind.OTHER)
+	# One first-contact action (M2d). A ball played moves players like a reception; one
+	# nobody reached, or a faulted contact, leaves them where they are.
+	if kind == PhaseKind.FIRST_CONTACT and not outcome.metadata.has("reception_target"):
+		kind = PhaseKind.NONE
+	var states: Array[PlayerTrack] = []
 	for athlete in team_match_data.court_players:
-		var state: PlayerTrack = _ensure_tracking_state(ctx, team_match_data, athlete, team_side)
-		match phase:
-			"serve":
+		var state: PlayerTrack = ctx.tracking_by_athlete.get(athlete)
+		if state == null:
+			state = _ensure_tracking_state(ctx, team_match_data, athlete, team_side)
+		states.append(state)
+		match kind:
+			PhaseKind.NONE:
+				pass
+			PhaseKind.SERVE:
 				_plan_serve_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
-			"receive", "dig":
-				# One first-contact action (M2d). A ball played moves players like a reception;
-				# one nobody reached, or a faulted contact, leaves them where they are.
-				if outcome.metadata.has("reception_target"):
-					_plan_receive_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
-			"set":
+			PhaseKind.FIRST_CONTACT:
+				_plan_receive_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
+			PhaseKind.SET:
 				_plan_set_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
-			"attack":
+			PhaseKind.ATTACK:
 				_plan_attack_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
-			"block":
+			PhaseKind.BLOCK:
 				_plan_block_phase(ctx, team_match_data, athlete, state, team_side, outcome, start_time, end_time, is_source_team)
 			_:
 				var target_position: Vector3 = team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
 				_apply_ground_plan(state, athlete, target_position, phase, "readjust", "rally_balance", start_time, end_time)
-	_spread_team_goals(ctx, team_match_data, team_side, start_time, end_time)
+	_spread_team_goals(team_match_data, states, team_side, start_time, end_time)
 
 ## R2b.2: an off-ball player whose goal is within MIN_TEAMMATE_SPACING of a team-mate's
 ## (taken in court order, ball players and hitters first) moves to the nearest spot that
 ## isn't, in the team's own space so both ends mirror, and their move is planned again.
-static func _spread_team_goals(ctx: RallyState, team_match_data: TeamMatchData, team_side: float,
+static func _spread_team_goals(team_match_data: TeamMatchData, states: Array[PlayerTrack], team_side: float,
 		start_time: float, end_time: float) -> void:
 	# P2: which goals may move, and where each goal is (on the ground), worked out in the
 	# loops: this runs for both teams at every contact, and nearly always moves nobody.
-	var states: Array[PlayerTrack] = []
-	for athlete in team_match_data.court_players:
-		states.append(_ensure_tracking_state(ctx, team_match_data, athlete, team_side))
-	var claimed: Array = []
+	# `states` are the court players' tracks in court order (_plan_team_phase).
+	var claimed: Array[Vector3] = []
 	var movable: Array[int] = []
 	for index in range(states.size()):
 		var state: PlayerTrack = states[index]
-		var ground := state.plan_type == "ground"
-		if ground and SPREADABLE_STATES.has(state.movement_state):
-			movable.append(index)
+		if state.plan_type == "ground":
+			if SPREADABLE_STATES.has(state.movement_state):
+				movable.append(index)
+			else:
+				claimed.append(Vector3(state.goal_position.x, 0.0, state.goal_position.z))
 		else:
-			var at: Vector3 = state.goal_position if ground else state.position
-			claimed.append(Vector3(at.x, 0.0, at.z))
+			claimed.append(Vector3(state.position.x, 0.0, state.position.z))
 	for index in movable:
 		var state: PlayerTrack = states[index]
 		var goal := Vector3(state.goal_position.x, 0.0, state.goal_position.z)
-		if _clear_of(goal, claimed):
+		# The usual case, clear of everyone, checked here rather than through _clear_of.
+		var clear := true
+		for other in claimed:
+			if Vector2(goal.x - other.x, goal.z - other.z).length() < MIN_TEAMMATE_SPACING:
+				clear = false
+				break
+		if clear:
 			claimed.append(goal)
 			continue
 		var local := CourtGeometry.to_team_relative(goal, team_side)
@@ -179,13 +212,13 @@ static func _spread_team_goals(ctx: RallyState, team_match_data: TeamMatchData, 
 		var new_goal := CourtGeometry.to_world(best, team_side)
 		var athlete: AthleteData = team_match_data.court_players[index]
 		state.position = state.start_position
-		_apply_ground_plan(state, athlete, new_goal, str(state.phase), str(state.movement_state),
-			str(state.movement_intent), start_time, end_time)
+		_apply_ground_plan(state, athlete, new_goal, state.phase, state.movement_state,
+			state.movement_intent, start_time, end_time)
 		claimed.append(new_goal)
 
-static func _clear_of(point: Vector3, others: Array) -> bool:
+static func _clear_of(point: Vector3, others: Array[Vector3]) -> bool:
 	for other in others:
-		if Vector2(point.x - (other as Vector3).x, point.z - (other as Vector3).z).length() < MIN_TEAMMATE_SPACING:
+		if Vector2(point.x - other.x, point.z - other.z).length() < MIN_TEAMMATE_SPACING:
 			return false
 	return true
 
@@ -224,7 +257,7 @@ static func _plan_serve_phase(
 			start_time
 		)
 		# The rally's opening snapshot shows the server at the contact.
-		var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
+		var key: String = _keys_for(team_match_data, athlete)[1]
 		if ctx.initial_player_tracking_states.has(key):
 			var opening: PlayerTrack = (ctx.initial_player_tracking_states[key] as PlayerTrack).copy()
 			opening.position = serve_plan["contact_position"]
@@ -294,13 +327,6 @@ static func _plan_receive_phase(
 		return
 
 	if is_source_team:
-		var transition_target: Vector3 = _receive_transition_target(
-			team_match_data,
-			athlete,
-			team_side,
-			ctx.last_pass_target,
-			ctx.chosen_set_option
-		)
 		if athlete == ctx.second_ball.get("player"):
 			# Decision 40 with M12 change 1: whoever plays the second ball goes to where the
 			# pass is actually going, not to the planned setting window.
@@ -315,6 +341,9 @@ static func _plan_receive_phase(
 			_approach_plan(state, athlete, team_match_data, team_side, hitter_contact,
 				end_time + float(ctx.chosen_set_option.get("set_time", 0.0)), "receive", start_time, end_time)
 			return
+		# P2: worked out only for the players who go there (not the second ball's or the hitter's).
+		var transition_target: Vector3 = _receive_transition_target(team_match_data, athlete, team_side,
+			ctx.last_pass_target, ctx.chosen_set_option)
 		var releases := _receive_preparation(team_match_data, athlete) == PlayerRoleDefinition.Preparation.SET_SECOND_BALL
 		var movement_state: String = "transition_to_set" if releases else "transition_to_attack"
 		var movement_intent: String = "setter_window" if releases else "attack_timing"
@@ -514,16 +543,19 @@ static func _apply_ground_plan(
 		target_position = state.court.keep_in_free_zone(target_position)
 	var start_position: Vector3 = state.position
 	var distance: float = start_position.distance_to(target_position)
-	var reaction: float = MovementModel.reaction_time(athlete) if distance > 0.001 and react else 0.0
-	# P2: the shuffle and run times once, for the cover time, the footwork and the distance
-	# covered (MovementModel.cover_time, footwork and covered_after, which each work them out).
-	var shuffle_time: float = MovementModel.shuffle_time(athlete, distance)
-	var run_time: float = MovementModel.run_time(athlete, distance)
-	var shuffles: bool = shuffle_time <= run_time
-	var travel_time: float = reaction + minf(shuffle_time, run_time) if distance > 0.001 else 0.0
-	var elapsed: float = max(end_time - start_time, 0.0)
-	var travelled: float = MovementModel.covered_with(athlete, distance, elapsed - reaction, shuffles)
-	var end_position: Vector3 = start_position.move_toward(target_position, travelled)
+	var reaction: float = 0.0
+	var shuffles: bool = true
+	var travel_time: float = 0.0
+	var end_position: Vector3 = target_position
+	# P2: a player already on their goal (often: the same spot asked for again) has no move
+	# to work out; they stand there, as the movement model would leave them.
+	if distance != 0.0:
+		# P2: the reaction, cover time, footwork and distance covered in one go.
+		var move: PackedFloat64Array = MovementModel.ground_move(athlete, distance, maxf(end_time - start_time, 0.0), react)
+		reaction = move[0]
+		travel_time = move[1]
+		shuffles = move[3] != 0.0
+		end_position = start_position.move_toward(target_position, move[2])
 	var expected_arrival_time: float = start_time + travel_time
 	state.footwork = ("shuffle" if shuffles else "run") if distance > 0.001 else "set"
 	if state.record_path:
@@ -745,7 +777,7 @@ static func _attack_runup_start(contact_position: Vector3, team_side: float, ath
 		return Vector3(team_side * 6.4, 0.0, 0.0)
 	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
 		var local_contact := CourtGeometry.to_team_relative(contact_position, team_side)
-		return _local_to_world(team_match_data.strategy.attack_runup_start_local(local_contact, athlete, team_match_data), team_side)
+		return CourtGeometry.to_world(team_match_data.strategy.attack_strategy.attack_runup_start_local(local_contact, athlete, team_match_data), team_side)
 	return Vector3(
 		contact_position.x + team_side * (3.0 + float(athlete.vertical_jump) * 0.5),
 		0.0,
@@ -777,22 +809,22 @@ static func _receive_transition_target(
 ) -> Vector3:
 	if team_match_data == null or team_match_data.team == null or team_match_data.strategy == null:
 		return _transition_target(team_match_data, athlete, team_side, pass_target)
-	var local_target: Vector3 = team_match_data.strategy.receive_transition_local(
+	var local_target: Vector3 = team_match_data.strategy.receive_strategy.receive_transition_local(
 		team_match_data,
 		athlete,
 		team_side,
 		pass_target,
 		chosen_option
 	)
-	return _local_to_world(local_target, team_side)
+	return CourtGeometry.to_world(local_target, team_side)
 
 static func _attack_cover_target(team_match_data: TeamMatchData, athlete: AthleteData, team_side: float, chosen_option: Dictionary) -> Vector3:
 	if team_match_data == null:
 		return Vector3(team_side * 6.0, 0.0, 0.0)
 	if team_match_data.team == null or team_match_data.strategy == null:
 		return team_match_data.get_phase_position_for_player(athlete, "receive", team_side)
-	var local_target: Vector3 = team_match_data.strategy.attack_cover_local(athlete, team_side, chosen_option, team_match_data)
-	return _local_to_world(local_target, team_side)
+	var local_target: Vector3 = team_match_data.strategy.attack_strategy.attack_cover_local(athlete, team_side, chosen_option, team_match_data)
+	return CourtGeometry.to_world(local_target, team_side)
 
 static func _setter_window_target(team_match_data: TeamMatchData, athlete: AthleteData, team_side: float) -> Vector3:
 	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
@@ -808,8 +840,8 @@ static func _defensive_target(team_match_data: TeamMatchData, athlete: AthleteDa
 
 static func _block_plan_target(ctx: RallyState, athlete: AthleteData, team_match_data: TeamMatchData, team_side: float) -> Vector3:
 	if team_match_data != null and team_match_data.team != null and team_match_data.strategy != null:
-		var local_target: Vector3 = team_match_data.strategy.defensive_plan_local_target(athlete, team_side, ctx.defensive_positioning_plan, team_match_data)
-		return _local_to_world(local_target, team_side)
+		var local_target: Vector3 = team_match_data.strategy.block_strategy.defensive_plan_local_target(athlete, team_side, ctx.defensive_positioning_plan, team_match_data)
+		return CourtGeometry.to_world(local_target, team_side)
 	for blocker_plan in ctx.defensive_positioning_plan.get("blockers", []):
 		if blocker_plan.get("athlete") == athlete:
 			return blocker_plan.get("start_position", team_match_data.get_phase_position_for_player(athlete, "block", team_side))
@@ -817,9 +849,6 @@ static func _block_plan_target(ctx: RallyState, athlete: AthleteData, team_match
 		if backcourt_plan.get("athlete") == athlete:
 			return backcourt_plan.get("target_position", team_match_data.get_phase_position_for_player(athlete, "block", team_side))
 	return team_match_data.get_phase_position_for_player(athlete, "block", team_side)
-
-static func _local_to_world(local_position: Vector3, team_side: float) -> Vector3:
-	return CourtGeometry.to_world(local_position, team_side)
 
 static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchData, athlete: AthleteData, team_side: float) -> PlayerTrack:
 	var known: PlayerTrack = ctx.tracking_by_athlete.get(athlete)
@@ -838,29 +867,52 @@ static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchDa
 	return ctx.player_tracking_states[key]
 
 ## A player standing at `at`, holding their shape, with no plan yet.
-## `player_key` is the athlete's (TeamMatchData.player_key_for_athlete), if the caller has it.
+## `player_key` is the athlete's (TeamMatchData.player_key_for_athlete), and `court` the
+## rally's, if the caller has them.
 static func _new_track(ctx: RallyState, team_match_data: TeamMatchData, athlete: AthleteData, team_side: float,
-		at: Vector3, player_key: String = "") -> PlayerTrack:
+		at: Vector3, player_key: String = "", court: CourtGeometry = null) -> PlayerTrack:
 	var state := PlayerTrack.new()
 	state.team_name = team_match_data.team.team_name
 	state.team_side = team_side
 	state.player_key = player_key if player_key != "" else team_match_data.player_key_for_athlete(athlete)
-	state.athlete_key = MatchStatsRecorder.athlete_key(athlete)
+	var labels: Array = _labels_for(team_match_data, athlete)
+	state.athlete_key = labels[0]
 	state.team_slot = team_match_data.team_slot
-	state.player_name = "%s %s" % [athlete.first_name, athlete.last_name]
+	state.player_name = labels[1]
 	state.position = at
 	state.goal_position = at
 	state.start_position = at
 	state.movement_state = "hold_shape"
 	state.record_path = ctx.record_paths
-	state.court = ctx.court()
+	state.court = court if court != null else ctx.court()
 	return state
 
 static func _duplicate_tracking_snapshot(states: Dictionary) -> Dictionary:
 	var duplicate: Dictionary = {}
-	for key in states.keys():
+	for key: String in states:
 		duplicate[key] = (states[key] as PlayerTrack).copy()
 	return duplicate
+
+## P2: an athlete's stats key and name, and their keys at each rotation spot, don't change
+## during a match, so they are made once (TeamMatchData.track_labels) rather than formatted
+## for every player before every rally: [stats key, "first last", {spot: keys}].
+static func _labels_for(team_match_data: TeamMatchData, athlete: AthleteData) -> Array:
+	var labels: Variant = team_match_data.track_labels.get(athlete)
+	if labels == null:
+		labels = [MatchStatsRecorder.athlete_key(athlete), "%s %s" % [athlete.first_name, athlete.last_name], {}]
+		team_match_data.track_labels[athlete] = labels
+	return labels
+
+## The athlete's player key (TeamMatchData.player_key_for_athlete) and tracking key
+## (_tracking_key) at their rotation spot now.
+static func _keys_for(team_match_data: TeamMatchData, athlete: AthleteData) -> PackedStringArray:
+	var by_spot: Dictionary = _labels_for(team_match_data, athlete)[2]
+	var keys: Variant = by_spot.get(athlete.rotation_position)
+	if keys == null:
+		var player_key: String = team_match_data.player_key_for_athlete(athlete)
+		keys = PackedStringArray([player_key, _tracking_key(team_match_data.team, player_key)])
+		by_spot[athlete.rotation_position] = keys
+	return keys
 
 static func _tracking_key(team: TeamData, player_key: String) -> String:
 	return "%s::%s" % [team.team_name if team != null else "UnknownTeam", player_key]

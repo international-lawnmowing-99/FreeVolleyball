@@ -87,6 +87,30 @@ static func covered_with(athlete: AthleteData, distance: float, elapsed: float, 
 		covered = _accelerated(top_speed(athlete), elapsed - TURN_TIME)
 	return minf(covered, distance)
 
+## A whole ground move at once, for the movement planner (P2: it plans one for every player
+## at nearly every contact, and asking reaction_time, shuffle_time, run_time and
+## covered_with in turn worked out the top speed four times). For a goal `distance` away
+## and a window of `elapsed` seconds, with a reaction first if `react` (and the move is more
+## than a millimetre): [reaction, seconds to arrive including the reaction (0 for no
+## move), metres covered in the window, 1.0 if the footwork is a shuffle else 0.0]. The
+## same numbers, to the bit, as those functions give.
+static func ground_move(athlete: AthleteData, distance: float, elapsed: float, react: bool) -> PackedFloat64Array:
+	var moves: bool = distance > 0.001
+	var reaction: float = reaction_time(athlete) if moves and react else 0.0
+	var speed: float = top_speed(athlete)
+	var shuffle_time: float = _time_for(speed * SHUFFLE_SHARE, distance)
+	var run_time: float = TURN_TIME + _time_for(speed, distance) if distance > 0.0 else 0.0
+	var shuffles: bool = shuffle_time <= run_time
+	var travel_time: float = reaction + minf(shuffle_time, run_time) if moves else 0.0
+	var moving: float = elapsed - reaction
+	var travelled: float = 0.0
+	if moving > 0.0:
+		if shuffles:
+			travelled = minf(_accelerated(speed * SHUFFLE_SHARE, moving), distance)
+		else:
+			travelled = minf(_accelerated(speed, moving - TURN_TIME), distance)
+	return PackedFloat64Array([reaction, travel_time, travelled, 1.0 if shuffles else 0.0])
+
 # --- internals ---------------------------------------------------------------
 
 ## Distance from standing after `time` accelerating at ACCELERATION up to `speed`.

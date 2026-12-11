@@ -57,8 +57,20 @@ var behaviour_cache: Variant = null
 ## change writes the strategy in place.
 var resolved_behaviours: Dictionary = {}
 var resolved_positions: Dictionary = {}
-## What they depend on (a copy, compared by value) -> [behaviours, positions].
+## P2: other answers worked out from those alone (kept_answer): athlete -> KeptAnswer ->
+## value.
+var resolved_answers: Dictionary = {}
+## What they depend on (a copy, compared by value) -> [behaviours, positions, answers].
 var _resolved_by_state: Dictionary = {}
+## The answers kept with the behaviours (kept_answer): the attack strategy's waiting spot
+## (TeamAttackStrategy.attack_transition_local) and cover job (_cover_role_bucket), the
+## block strategy's back-court spot (TeamBlockStrategy.backcourt_defence_local), and the
+## kind of attacker the role makes a player (RoleResolver.attack_kind).
+enum KeptAnswer { ATTACK_TRANSITION, COVER_BUCKET, BACKCOURT_DEFENCE, ATTACK_KIND }
+## P2: athlete -> [stats key, "first last", rotation spot -> track keys], for the movement
+## planner's tracks (PlayerMovementPlanner._labels_for), which were formatting them for
+## every player before every rally. None changes during a match.
+var track_labels: Dictionary = {}
 
 ## Picks the kept behaviours and positions for the team's state now (new, empty ones for a
 ## state not seen since the last command). Slots are assigned first, as the rally's first
@@ -75,15 +87,38 @@ func refresh_resolved_behaviours() -> void:
 		team.active_system if team != null else null]
 	var kept: Variant = _resolved_by_state.get(state)
 	if kept == null:
-		kept = [{}, {}]
+		kept = [{}, {}, {}]
 		_resolved_by_state[state] = kept
 	resolved_behaviours = kept[0]
 	resolved_positions = kept[1]
+	resolved_answers = kept[2]
 
 func forget_resolved_behaviours() -> void:
 	_resolved_by_state.clear()
 	resolved_behaviours = {}
 	resolved_positions = {}
+	resolved_answers = {}
+
+## P2: an answer kept with the behaviours (KeptAnswer), or null when it isn't known yet or
+## no rally is being played. Only for answers that follow from the athlete's rotation
+## spot, slot and role, their behaviours with no situation and constant tables, which
+## change only when the kept behaviours do; the movement planner and the set assessment
+## ask for them for nearly every player at every contact.
+func kept_answer(athlete: AthleteData, answer: KeptAnswer) -> Variant:
+	if behaviour_cache == null or athlete == null:
+		return null
+	var by_answer: Variant = resolved_answers.get(athlete)
+	return null if by_answer == null else (by_answer as Dictionary).get(answer)
+
+## Keeps an answer worked out during a rally (see kept_answer); does nothing outside one.
+func keep_answer(athlete: AthleteData, answer: KeptAnswer, value: Variant) -> void:
+	if behaviour_cache == null or athlete == null:
+		return
+	var by_answer: Variant = resolved_answers.get(athlete)
+	if by_answer == null:
+		by_answer = {}
+		resolved_answers[athlete] = by_answer
+	by_answer[answer] = value
 ## Match-local role state (M5c). Which system slot each court athlete plays, kept by
 ## `RoleResolver` (a substitute inherits the free slot of their role), and the match's
 ## own role exceptions: between-rally tactic changes such as "our setter now blocks
