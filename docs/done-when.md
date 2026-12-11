@@ -30,22 +30,22 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 |  | Item | Question | I'd pick |
 | - | - | - | - |
-| Q1 | P6.1 | How many matches does a disqualification cost? | 1, or 3 for aggression by default, but vary slightly in different club leagues around the world, if competitions have published real-world rules, defer to those.  |
+| Q1 | P6.1 | How many matches does a disqualification cost? | 1, or 3 for aggression by default, but vary slightly in different club leagues around the world, if competitions have published real-world rules, defer to those. |
 | Q2 | M11b.1 | Does a club have an interest in a national-team match when one of its own players, or a scouted club's, is in either squad? | Yes |
 | Q3 | W1.3 | In a career saved before this, do Great Britain's clubs and players stay? | Yes, only its competitions change |
-| Q4 | C5.1 | The Commonwealth Games have had only beach volleyball (docs/nation-data.md), and beach is out (decision 12). Drop them? | They appear after 2034. Add a message to the player at the start of that year saying that indoor volleyball has been included in the Commonwealth Games  |
+| Q4 | C5.1 | The Commonwealth Games have had only beach volleyball (docs/nation-data.md), and beach is out (decision 12). Drop them? | They appear after 2034. Add a message to the player at the start of that year saying that indoor volleyball has been included in the Commonwealth Games |
 | Q5 | C5.2 | Which qualifiers? The game's Olympic places already come from champions, the World Championship and the ranking, with none left over for one. | I don’t understand the question, please clarify |
 | Q6 | P2 | Does the 1 s budget hold when the manager clicks straight on, or after 2 s of reading? On which machine? | Straight on, on this machine |
 | Q7 | E4 | Do owners have stylistic goals? | No, only results, money and youth minutes |
 | Q8 | E6 | Are managers sacked mid-season? | Yes, at any time |
 | Q9 | A3 | Can a player play on with a niggle, and at what cost? | Yes: lower jump and speed, higher effective brittleness |
 | Q10 | A3 | Is form sine waves, recent results or both? | Suggest mathematical models that could be used, with a primary focus on verisimilitude |
-| Q11 | A2 | How much does the manager set, does an assistant cover it, and are sessions daily? | There is a time budget for training. Training can be athletic or skills and teamwork based. Players move asymptotically towards their potential with more training in specific areas. If they don’t train in a particular area for a while they suffer a patch of bad form, interacting with A3. When making the UI around this, focus of user ease of distributing time. Training inside of a team-based block also builds familiarity with plays (attack timing), and accumulates familiarity bonuses between players.  |
-| Q12 | R16 | Does a replay file from another sim version play? | Yes, with a warning: the timeline is stored, not re-simulated.   This isn’t a concern until the first release, but if the engine is changed in a way that would affect the outcomes of rolls after release there should be a utility that exports full timelines so that they can be imported into the new version without losing any history.  |
-| Q13 | N8.1 | How long is a rating period? | 7 days, as a server setting |
-| Q14 | V3 | Where do new animation clips come from? | Openly licensed and GPL-compatible, or V3 waits |
+| Q11 | A2 | How much does the manager set, does an assistant cover it, and are sessions daily? | There is a time budget for training. Training can be athletic or skills and teamwork based. Players move asymptotically towards their potential with more training in specific areas. If they don’t train in a particular area for a while they suffer a patch of bad form, interacting with A3. When making the UI around this, focus of user ease of distributing time. Training inside of a team-based block also builds familiarity with plays (attack timing), and accumulates familiarity bonuses between players. |
+| Q12 | R16 | Does a replay file from another sim version play? | Yes, with a warning: the timeline is stored, not re-simulated.   This isn’t a concern until the first release, but if the engine is changed in a way that would affect the outcomes of rolls after release there should be a utility that exports full timelines so that they can be imported into the new version without losing any history. |
+| Q13 | N8.1 | How long is a rating period? | 7 days, as a server setting – I don’t fully get this, please elaborate |
+| Q14 | V3 | Where do new animation clips come from? | Openly licensed and GPL-compatible, or V3 waits. Can you build passable animations? |
 | Q15 | V | Does handedness affect the sim from day one? | Yes |
-| Q16 | P3 | What are the world-scale targets? | Don’t accept this yet. The table under P3 |
+| Q16 | P3 | What are the world-scale targets? | Don’t accept this yet. Elaborate on what is meant by: The table under P3 |
 | Q17 | R11 | What frame rate must multi-view hold, and on what machine? | 60 fps with four panes, on this machine |
 
 
@@ -58,7 +58,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 - **`TeamData.unavailable` can't carry suspensions as it is.** It maps a player to `true`, and a late registration's release erases the entry. A player both suspended and waiting would be freed early. P6.1's first piece gives each entry its reasons.
 
 - **The animation chunks need data nobody records.** docs/animation.md §5 asks for handedness, the hand used and an attention target. The sim has none of them, and no board row covers it. I've put it first in the V group.
-
 
 ## Next up (the roadmap's order)
 
@@ -179,7 +178,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 **Out:** the European and World University Games, Great Britain in one-off games, other combined teams.
 
-
 ## Phase 0 and 1: foundations and match engine
 
 ### F8.1 · Court size per match
@@ -221,7 +219,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 
 **Out:** season statistics by set, charts. Old results show the whole match only.
-
 
 ## Phase 2: replay and presentation
 
@@ -312,7 +309,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 | **V9** Proportions | Limbs and shoulders vary, and V2's 3 cm still holds at the extremes | `animation/proportions_test::contact_holds_for_the_tallest_and_shortest` | Faces and weight (G7) |
 
 
-
 ## Phase 3: world model
 
 ### W1.2 · Regional name lists
@@ -355,7 +351,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 
 **Out:** a 3D elephant.
-
 
 ## Phase 4: calendar and competitions
 
@@ -409,7 +404,6 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 
 **Out:** legally required holidays.
-
 
 ## Phase 5: athlete lifecycle
 
@@ -513,7 +507,6 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 **Out:** events such as hosting an Olympics, politics, players affecting the factors.
 
-
 ## Phase 6: economy and AI clubs
 
 ### E1 · Contracts and free agency
@@ -591,7 +584,6 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 **Out:** interviews, contracts and pay for managers, staff following a manager. (c)'s money goal needs E3's ledger.
 
-
 ## Phase 7: game loop and UI
 
 ### G1 · Career start
@@ -637,7 +629,6 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 
 **Out:** editing during a game, the savefile editor (G7.1), kits and hair design, faces from photographs.
-
 
 ## Phase 8: performance and polish
 
@@ -705,7 +696,6 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 **Out:** warm-up injuries or form, choosing drills.
 
-
 ## Balance and calibration *(late, decision 64)*
 
 ### P3 · Balance passes
@@ -760,7 +750,6 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 
 **Out:** changing the competitions' formats.
-
 
 ## Phase 9: multiplayer
 
@@ -855,7 +844,6 @@ You asked me to put many questions to you before any design, so this is a shape 
 | **N13** List and guide | (a) opt-in registration, entries that expire; (b) joining by address, list or code; (c) a guide someone else follows to a running server | `server/server_list_test::off_by_default`, `::a_dead_server_drops_off`; (c) a tester who isn't me | The official server, until you decide it exists |
 | **N15** Web and mobile | (a) a web build plays a match over `wss://`; (b) screens work at 375 px wide; (c) a slept phone resumes | Browser run with console output; `presentation/layout_test::nothing_is_cut_off_at_375`; `online_test::a_long_sleep_resumes` | App stores, offline careers on the web |
 | **N16** Spectators | (a) read-only; (b) a delay the server enforces; (c) no hidden data | `server/spectator_test::commands_are_refused`, `::events_arrive_late`, `::nothing_hidden_is_sent` | Chat with players, casting tools |
-
 
 
 ## After the first release
