@@ -97,7 +97,7 @@ static func _initialise_team_tracking(ctx: RallyState, team_match_data: TeamMatc
 		if is_serving_team and not team_match_data.court_players.is_empty() else null
 	var court: CourtGeometry = ctx.court()
 	for athlete in team_match_data.court_players:
-		var keys: PackedStringArray = _keys_for(team_match_data, athlete)
+		var keys: PackedStringArray = team_match_data.keys_for(athlete)
 		var player_key: String = keys[0]
 		var key: String = keys[1]
 		var serves: bool = is_serving_team and athlete == server
@@ -257,7 +257,7 @@ static func _plan_serve_phase(
 			start_time
 		)
 		# The rally's opening snapshot shows the server at the contact.
-		var key: String = _keys_for(team_match_data, athlete)[1]
+		var key: String = team_match_data.keys_for(athlete)[1]
 		if ctx.initial_player_tracking_states.has(key):
 			var opening: PlayerTrack = (ctx.initial_player_tracking_states[key] as PlayerTrack).copy()
 			opening.position = serve_plan["contact_position"]
@@ -854,7 +854,7 @@ static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchDa
 	var known: PlayerTrack = ctx.tracking_by_athlete.get(athlete)
 	if known != null:
 		return known
-	var key: String = _tracking_key(team_match_data.team, team_match_data.player_key_for_athlete(athlete))
+	var key: String = team_match_data.keys_for(athlete)[1]
 	if not ctx.player_tracking_states.has(key):
 		var state := _new_track(ctx, team_match_data, athlete, team_side,
 			team_match_data.get_phase_position_for_player(athlete, "receive", team_side))
@@ -875,7 +875,7 @@ static func _new_track(ctx: RallyState, team_match_data: TeamMatchData, athlete:
 	state.team_name = team_match_data.team.team_name
 	state.team_side = team_side
 	state.player_key = player_key if player_key != "" else team_match_data.player_key_for_athlete(athlete)
-	var labels: Array = _labels_for(team_match_data, athlete)
+	var labels: Array = team_match_data.labels_for(athlete)
 	state.athlete_key = labels[0]
 	state.team_slot = team_match_data.team_slot
 	state.player_name = labels[1]
@@ -892,27 +892,3 @@ static func _duplicate_tracking_snapshot(states: Dictionary) -> Dictionary:
 	for key: String in states:
 		duplicate[key] = (states[key] as PlayerTrack).copy()
 	return duplicate
-
-## P2: an athlete's stats key and name, and their keys at each rotation spot, don't change
-## during a match, so they are made once (TeamMatchData.track_labels) rather than formatted
-## for every player before every rally: [stats key, "first last", {spot: keys}].
-static func _labels_for(team_match_data: TeamMatchData, athlete: AthleteData) -> Array:
-	var labels: Variant = team_match_data.track_labels.get(athlete)
-	if labels == null:
-		labels = [MatchStatsRecorder.athlete_key(athlete), "%s %s" % [athlete.first_name, athlete.last_name], {}]
-		team_match_data.track_labels[athlete] = labels
-	return labels
-
-## The athlete's player key (TeamMatchData.player_key_for_athlete) and tracking key
-## (_tracking_key) at their rotation spot now.
-static func _keys_for(team_match_data: TeamMatchData, athlete: AthleteData) -> PackedStringArray:
-	var by_spot: Dictionary = _labels_for(team_match_data, athlete)[2]
-	var keys: Variant = by_spot.get(athlete.rotation_position)
-	if keys == null:
-		var player_key: String = team_match_data.player_key_for_athlete(athlete)
-		keys = PackedStringArray([player_key, _tracking_key(team_match_data.team, player_key)])
-		by_spot[athlete.rotation_position] = keys
-	return keys
-
-static func _tracking_key(team: TeamData, player_key: String) -> String:
-	return "%s::%s" % [team.team_name if team != null else "UnknownTeam", player_key]

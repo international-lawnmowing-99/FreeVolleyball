@@ -297,12 +297,16 @@ static func _paths_from_context(context: Dictionary, clock: float) -> Dictionary
 			paths[str(player.get("athlete_key", ""))] = shifted
 	return paths
 
+## The attempt facts a touch's details keep, in this order. A constant (P2): written in the
+## loop, the list was built afresh for every touch of every rally.
+const TOUCH_DETAIL_KEYS: Array[String] = ["serve_type", "serve_aggression", "set_quality", "set_lane", "technique", "fault", "rule",
+		"fault_kind", "reception_grade", "block_result", "lands_in", "out_kind", "serve_speed_kmh",
+		"attack_type", "dump", "overpass_attack", "dog_shot",
+		"libero_set_noticed", "libero_front_zone_overhand_set", "contact_adjustment", "hitter_late_by", "bad_set_rescue", "out_of_net", "external_space"]
+
 static func _touch_details(outcome: AttemptOutcome) -> Dictionary:
 	var details := {"success": outcome.success, "terminal": outcome.terminal}
-	for key in ["serve_type", "serve_aggression", "set_quality", "set_lane", "technique", "fault", "rule",
-			"fault_kind", "reception_grade", "block_result", "lands_in", "out_kind", "serve_speed_kmh",
-			"attack_type", "dump", "overpass_attack", "dog_shot",
-			"libero_set_noticed", "libero_front_zone_overhand_set", "contact_adjustment", "hitter_late_by", "bad_set_rescue", "out_of_net", "external_space"]:
+	for key in TOUCH_DETAIL_KEYS:
 		if outcome.metadata.has(key):
 			details[key] = outcome.metadata[key]
 	return details

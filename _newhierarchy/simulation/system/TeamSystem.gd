@@ -46,6 +46,11 @@ func ensure_id() -> void:
 ## Migrates a version 1 system and makes sure every slot has a role. Safe to call
 ## repeatedly; everything that reads the system calls it first.
 func initialise_default_roles() -> void:
+	# P2: the role lookups call this every time (several thousand times a match), and once
+	# done it has nothing to do: the same checks as below, made at once.
+	if rotation_roles.is_empty() and player_roles.is_empty() and schema_version == SCHEMA_VERSION \
+			and slot_roles.size() >= 6 and not slot_roles.has(null):
+		return
 	if not rotation_roles.is_empty() or not player_roles.is_empty():
 		_migrate_from_v1()
 	schema_version = SCHEMA_VERSION

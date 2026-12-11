@@ -67,15 +67,14 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 	var best_gain := SUB_SCORE_MARGIN
 	var best_out: AthleteData = null
 	var best_in: AthleteData = null
+	var tired_below: float = _strategy(sim, slot).rest_tired_below
 	for athlete in match_data.court_players:
-		# Like for like: the replacement is judged on the role the tired player plays.
 		if RoleResolver.slot_for(match_data, athlete) < 0 or match_data.is_libero(athlete):
 			continue
-		var role := RoleResolver.role_of(match_data, athlete)
 		var key := MatchStatsRecorder.athlete_key(athlete)
 		var candidates: Array[AthleteData] = []
 		if ledger.is_starter(key):
-			if tracker.jump_capacity(athlete) >= _strategy(sim, slot).rest_tired_below:
+			if tracker.jump_capacity(athlete) >= tired_below:
 				continue
 			candidates = _eligible_bench(match_data, ledger)
 		else:
@@ -83,6 +82,10 @@ func decide_fatigue_substitution(sim: MatchSimulation, slot: String) -> MatchCom
 			if starter == null or tracker.jump_capacity(starter) < FRESH_CAPACITY:
 				continue
 			candidates = [starter]
+		# Like for like: the replacement is judged on the role the tired player plays. Only
+		# looked up for a player who may come off (P2: nearly every player at nearly every
+		# point break is fresh enough, and their slot was just made current above).
+		var role := RoleResolver.role_of(match_data, athlete)
 		var legal: Array[AthleteData] = []
 		for candidate in candidates:
 			if ledger.validate_substitution(match_data.court_players, match_data.bench_players,
