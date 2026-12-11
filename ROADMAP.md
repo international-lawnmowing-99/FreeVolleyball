@@ -37,7 +37,7 @@ international tournaments; matches are simulated first and *replayed* by the gra
 - **Sources:** the user's GDD and process flow (`.odt` files outside the repo); section 8 maps their
   items onto chunks.
 
-## 2. Where things stand (2026-12-10)
+## 2. Where things stand (2026-12-11)
 
 - **Playable:** a single-player club career. The title screen leads to a new career (men's or
   women's, a world size and seed, a nation and a club) and the career hub: inbox, squad with
@@ -52,6 +52,9 @@ international tournaments; matches are simulated first and *replayed* by the gra
   head-to-head logic. The title screen also offers a one-off game and a tournament mode (G0).
 - **Not yet:** training, form and injuries (A2, A3: ask first); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
   multiplayer clients and shared worlds (N4 on).
+- **Speed:** a background rally takes about 4.3 ms on a 2-core machine, and a match day meets the
+  1 s budget (decision 63) only after the manager has spent a while on the hub. Further speed work
+  waits until the end (decision 79).
 - **Code:** `_newhierarchy/` is about 40k lines of GDScript. The legacy `Scripts/` and `Scenes/`
   (about 11.5k) still hold the 3D match scene, its assets and the system editor the career uses.
 
@@ -142,20 +145,50 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, performance, then balance and calibration (last before polish, decision 64), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2 partial | all |
+| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 79), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2 partial, rest deferred to the end | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
 
 ## 5. Next up
 
-A suggestion, in order; reorder freely. Each needs nothing from the user.
+A suggestion, in order; reorder freely. Each needs nothing from the user (the E-pieces need only a
+"done when" confirmed, section 6). Features come first; speed, balance and calibration wait for the
+end (decisions 64, 79), and visuals come after the sim and the manager game (decision 2).
 
-1. **P2** A match day within 1 s (decision 63) even when the manager clicks straight on: the
-   movement planner and the set assessment, or P2b.
+**The match and its screens**
+1. **M2.1** The failing outcome test: find whether spike errors became too rare or the test's
+   seeds are too few. A correctness check before more is built on the engine.
+2. **G4.4** AI managers choose a system per opponent and keep it in their standing orders.
+3. **G4.2** Editing tactical positions and serving formations in systems (lets M6c's screening
+   warning fire).
+4. **R6.1** Re-host the legacy match-UI panels (lineups, subs, tactics) on the live screen.
+5. **P6.2** (display part) Show suspensions on the squad and lineup screens.
+6. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
 
-Balance and calibration wait until just before polish (decision 64).
+**The manager game**
+7. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
+   manager's system (decisions 70, 75).
+8. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
+   roster rules (decision 62: find the figures, then foreign-player caps per league).
+9. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
+   salaries and stadium overheads.
+10. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
+    managers' reputations fading.
+11. **G1** The national-team game modes (needs 10), then difficulty and the start-of-career stadium
+    and budget view.
 
-When the user is ready: the remaining questions for A2 (training) and A3 (form and niggles). The injury
-part of A3 is designed (docs/injuries.md).
+**Multiplayer, server side and client** (docs/multiplayer.md)
+12. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
+    **N8.1** the rating period as a server setting; **N14.1** lobby chat, word filter, report tools.
+13. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
+
+**Visuals** (decision 2)
+14. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
+
+**Last, before polish** (decisions 64, 79): P2's remaining speed work and P2b, then P3, M10b.1,
+M10b.2 and C6.1.
+
+When the user is ready: A2 (training) and A3 (form and niggles) unblock A2b, A3b, C2.2, C5.4.2 and
+E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
 
 ## 6. Waiting on the user
 
@@ -174,6 +207,15 @@ part of A3 is designed (docs/injuries.md).
 - **C5.1** Indoor volleyball has never been on the Commonwealth Games' programme (only beach, and not
   at Glasgow 2026), and the European Games had it only in 2015. Both are in, as the GDD lists them:
   keep them, or drop either?
+- **P6.2** Does a suspension not served by the season's end carry into the next (today it lapses)?
+  Should aggression bring longer bans, and can coaches be disqualified?
+- **"Done when" to confirm** for the E-pieces in Next up (proposed): E4, a seeded run where
+  managers' signings and lineups fit their system's roles measurably better than chance; E2, a
+  seeded case of a player naturalising and switching national team, and a league's foreign-player
+  cap holding through a transfer window; E3, a season's club accounts showing each new income and
+  cost line; E6, national-team managers hired, sacked and rehired over seeded years.
+- **Data only the user can give:** regional name lists (W1.2), club names and cities (W3.1), real
+  manager names (E4).
 - **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
   official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
   variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
@@ -214,7 +256,7 @@ part of A3 is designed (docs/injuries.md).
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| C2.2 | The Olympic injury 13th (a squad rule). | todo | — |
+| C2.2 | The Olympic injury 13th (a squad rule). | todo | A3 |
 | C5.4.2 | Rest after a summer of national duty. | todo | A3 |
 
 **Phase 5: Athlete lifecycle**
@@ -253,19 +295,19 @@ part of A3 is designed (docs/injuries.md).
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| P2 | Performance (spec below). | partial | — |
-| P2b | Native sim core (spec below). | idea | P2 |
 | P4 | Remove legacy (spec below). | late | R7 |
 | P5 | Calendar display in local calendars (spec below). | late | — |
 | P6.2 | Suspensions, more: show them on the squad and lineup screens; whether an unserved one carries into next season (today it lapses); longer bans for aggression; coaches' disqualifications. | todo | — |
 | P7 | Revisit simultaneous contacts (spec below). | late | — |
 | P8 | Watchable warm-up (spec below). | late | R5 |
 
-**Balance and calibration** (decision 64: all of it waits until just before polish; first-guess
-numbers stay as they are until then)
+**Speed, balance and calibration** (decisions 64, 79: all of it waits until just before polish;
+first-guess numbers and today's speed stay as they are until then)
 
 | ID | What | Status | Needs |
 | - | - | - | - |
+| P2 | Performance (spec below). | late | the other phases' features |
+| P2b | Native sim core (spec below). | late | P2 |
 | P3 | Balance passes (spec below), including every chunk's first-guess numbers (nation culture, economy, loans, managers' leans, ageing). | late | the other phases' features |
 | M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | late | P3 |
 | M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | late | P3 |
@@ -473,7 +515,7 @@ something opponents erode:
 - **Read first:** docs/athlete-models.md.
 
 #### P2 · Performance
-`partial` · landed: three passes; playing ahead while the manager reads; typed planner state and role behaviours kept across rallies; cheaper role, setter, condition and planner lookups; cheaper movement planning, set assessment and decision point (CHANGELOG P2)
+`late` (decision 79) · partial · landed: three passes; playing ahead while the manager reads; typed planner state and role behaviours kept across rallies; cheaper role, setter, condition and planner lookups; cheaper movement planning, set assessment and decision point (CHANGELOG P2)
 - **Left:** the budget holds only once the manager has spent a while on the hub (on 2 cores), since a
   week's work is several seconds of one core's time, mostly the human league's detailed matches. What
   is left is interpreter overhead spread over many small steps: the movement planner is still about
@@ -487,7 +529,7 @@ something opponents erode:
 - **Read first:** `tools/perf/bench_match.gd`.
 
 #### P2b · Native sim core
-`idea` (exploratory) · decision 11
+`late` (decision 79; exploratory) · decision 11
 - **Scope:** port the rally engine to Rust (gdext) or C++ (godot-cpp) behind the same interface
   (docs/technical-notes.md §2).
 - **Done when:** it matches the GDScript version seed for seed on the M10 harness.
@@ -559,7 +601,7 @@ something opponents erode:
 | File | What it holds |
 | - | - |
 | `CHANGELOG.md` | Every chunk that has landed: a one-line summary each, then the full entries. |
-| `docs/decisions.md` | Every answered design question, numbered (decisions 1–78). |
+| `docs/decisions.md` | Every answered design question, numbered (decisions 1–79). |
 | `docs/nation-data.md` | Where GDP and volleyball culture come from, the formula, and when Great Britain plays. |
 | `docs/athlete-models.md` | Options for customisable 3D athletes and the recommendation (G7). |
 | `docs/injuries.md` | Brittleness and injuries: the research, the formulae and the numbers (A3, A3b). |

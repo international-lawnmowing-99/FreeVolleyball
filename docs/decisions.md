@@ -187,3 +187,7 @@ here so they can be found.
 77. **The player editor uses MakeHuman targets as blend shapes** (G7, settles decision 69): option A in docs/athlete-models.md. Players can be edited only before a game is started.
 
 78. **A savefile editor comes after the first release** (G7.1).
+
+## Answered 2026-12-11
+
+79. **Optimisation waits until the end** (P2, P2b; extends decision 64): no more speed work, the native engine (P2b) included, until the features are in. P2's remaining work and P2b join balance and calibration in the last stretch before polish. Decision 63's budget still stands as the target then.
