@@ -155,37 +155,35 @@ A suggestion, in order; reorder freely. Each needs nothing from the user (the E-
 end (decisions 64, 79), and visuals come after the sim and the manager game (decision 2).
 
 **The match and its screens**
-1. **M2.1** The failing outcome test: find whether spike errors became too rare or the test's
-   seeds are too few. A correctness check before more is built on the engine.
-2. **G4.4** AI managers choose a system per opponent and keep it in their standing orders.
-3. **G4.2** Editing tactical positions and serving formations in systems (lets M6c's screening
+1. **G4.4** AI managers choose a system per opponent and keep it in their standing orders.
+2. **G4.2** Editing tactical positions and serving formations in systems (lets M6c's screening
    warning fire).
-4. **R6.1** Re-host the legacy match-UI panels (lineups, subs, tactics) on the live screen.
-5. **P6.2** (display part) Show suspensions on the squad and lineup screens.
-6. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
+3. **R6.1** Re-host the legacy match-UI panels (lineups, subs, tactics) on the live screen.
+4. **P6.2** (display part) Show suspensions on the squad and lineup screens.
+5. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
 
 **The manager game**
-7. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
+6. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
    manager's system (decisions 70, 75).
-8. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
+7. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
    roster rules (decision 62: find the figures, then foreign-player caps per league).
-9. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
+8. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
    salaries and stadium overheads.
-10. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
+9. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
     managers' reputations fading.
-11. **G1** The national-team game modes (needs 10), then difficulty and the start-of-career stadium
+10. **G1** The national-team game modes (needs 9), then difficulty and the start-of-career stadium
     and budget view.
 
 **Multiplayer, server side and client** (docs/multiplayer.md)
-12. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
+11. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
     **N8.1** the rating period as a server setting; **N14.1** lobby chat, word filter, report tools.
-13. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
+12. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
 
 **Visuals** (decision 2)
-14. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
+13. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
 
 **Last, before polish** (decisions 64, 79): P2's remaining speed work and P2b, then P3, M10b.1,
-M10b.2 and C6.1.
+M10b.2, M10b.3 and C6.1.
 
 When the user is ready: A2 (training) and A3 (form and niggles) unblock A2b, A3b, C2.2, C5.4.2 and
 E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
@@ -228,7 +226,6 @@ E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
 
 | ID | What | Status | Needs |
 | - | - | - | - |
-| M2.1 | `outcome_sets_test::test_main_outcomes_all_occur` fails (no spike error in its 3 seeded matches, already at 93a4743): find whether spike errors became too rare or the test's seeds are too few. | todo | — |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — |
 | M9.1 | Per-set box-score lines, for a by-set filter like the legacy stats screen (decision 22). | todo | a screen that needs it |
 
@@ -311,6 +308,7 @@ first-guess numbers and today's speed stay as they are until then)
 | P3 | Balance passes (spec below), including every chunk's first-guess numbers (nation culture, economy, loans, managers' leans, ageing). | late | the other phases' features |
 | M10b.1 | Calibration bands for the women's game and for lower levels; every world uses elite men's bands now. | late | P3 |
 | M10b.2 | Side-out and transition attacks differ only through the set (51 % against 43 % kills at M10b); decide whether transition play needs more. | late | P3 |
+| M10b.3 | Attack errors are almost all balls hit out: attacks into the net or outside the antennae are about 0.3 % of attacks, roughly 3 % of attack errors; find the real split and decide whether the attack's error model needs more net errors. | late | P3 |
 | C6.1 | Tune the club-coefficient points (first guesses; the national ranking was checked against the FIVB's documents). | late | targets |
 
 **Phase 9: Multiplayer**
