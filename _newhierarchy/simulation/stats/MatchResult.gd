@@ -150,6 +150,90 @@ static func _fill_set_team(total: TeamMatchStats, start: Dictionary, into: TeamM
 			line.team_slot = total_line.team_slot
 			into.players.append(line)
 
+## Plain data (N4): every saved field, the teams, their players and the set lines as nested
+## dictionaries, so a server can send a finished match's box score to its clients (a
+## Resource can't cross the wire: objects are never decoded). `from_dict()` rebuilds it.
+func to_dict() -> Dictionary:
+	var data := _plain_fields(self, ["team_a", "team_b", "set_scores", "set_lines"])
+	data["team_a"] = _team_to_dict(team_a)
+	data["team_b"] = _team_to_dict(team_b)
+	var scores: Array = []
+	for set_score in set_scores:
+		scores.append([set_score.x, set_score.y])
+	data["set_scores"] = scores
+	var lines: Array = []
+	for line in set_lines:
+		lines.append(line.to_dict())
+	data["set_lines"] = lines
+	return data
+
+static func from_dict(data: Dictionary) -> MatchResult:
+	var result := MatchResult.new()
+	_set_plain_fields(result, data)
+	result.team_a = _team_from_dict(data.get("team_a", {}))
+	result.team_b = _team_from_dict(data.get("team_b", {}))
+	for set_score in data.get("set_scores", []):
+		if set_score is Array and set_score.size() == 2:
+			result.set_scores.append(Vector2i(int(set_score[0]), int(set_score[1])))
+	for line in data.get("set_lines", []):
+		if line is Dictionary:
+			result.set_lines.append(from_dict(line))
+	return result
+
+static func _team_to_dict(stats: TeamMatchStats) -> Dictionary:
+	var data := _plain_fields(stats, ["players"])
+	var players: Array = []
+	for line in stats.players:
+		players.append(_plain_fields(line, []))
+	data["players"] = players
+	return data
+
+static func _team_from_dict(data: Dictionary) -> TeamMatchStats:
+	var stats := TeamMatchStats.new()
+	_set_plain_fields(stats, data)
+	for line_data in data.get("players", []):
+		if line_data is Dictionary:
+			var line := PlayerMatchStats.new()
+			_set_plain_fields(line, line_data)
+			stats.players.append(line)
+	return stats
+
+## The script's saved fields of plain types (numbers, strings, bools), less `skip`.
+static func _plain_fields(object: Object, skip: Array) -> Dictionary:
+	var data := {}
+	for property in object.get_property_list():
+		var usage := int(property["usage"])
+		if usage & PROPERTY_USAGE_SCRIPT_VARIABLE == 0 or usage & PROPERTY_USAGE_STORAGE == 0:
+			continue
+		var name := str(property["name"])
+		if skip.has(name) or not int(property["type"]) in [TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_BOOL]:
+			continue
+		data[name] = object.get(name)
+	return data
+
+## Sets the plain fields `_plain_fields()` wrote, by their declared types; anything else in
+## `data` (unknown names, other types) is left alone, so a doctored message can't set more.
+static func _set_plain_fields(object: Object, data: Dictionary) -> void:
+	for property in object.get_property_list():
+		var name := str(property["name"])
+		var usage := int(property["usage"])
+		if not data.has(name) or usage & PROPERTY_USAGE_SCRIPT_VARIABLE == 0 or usage & PROPERTY_USAGE_STORAGE == 0:
+			continue
+		var value: Variant = data[name]
+		match int(property["type"]):
+			TYPE_INT:
+				if value is int or value is float:
+					object.set(name, int(value))
+			TYPE_FLOAT:
+				if value is int or value is float:
+					object.set(name, float(value))
+			TYPE_STRING:
+				if value is String:
+					object.set(name, value)
+			TYPE_BOOL:
+				if value is bool:
+					object.set(name, value)
+
 ## A fixed-width text box score, for the debug UI and logs.
 func format_box_score() -> String:
 	var lines: Array[String] = []

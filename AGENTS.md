@@ -15,7 +15,7 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
 | Path | What it is |
 |---|---|
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
-| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); the career screens (`career/`, G2+), which read the world and only ask the career loop to act; and the sim's debug harness (`debug/`, R3). |
+| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); the career screens (`career/`, G2+), which read the world and only ask the career loop to act; the head-to-head client (`multiplayer/`, N4), which holds only what a server sends; and the sim's debug harness (`debug/`, R3). |
 | `_newhierarchy/server/` | The dedicated server (N1+): message layer, rooms, loopback clients. Drives the sim through commands and decision answers only. |
 | `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness, A1 ageing curves). Not sim code. |
 | `_newhierarchy/tests/` | Headless tests and the runner. |
@@ -263,6 +263,14 @@ xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=setti
 # the game modes (G0): the one-off game's picker and its match live, a tournament set up and finished
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=one_off --screenshot=/tmp/one_off.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=tournament_done --screenshot=/tmp/tournament_done.png
+
+# the head-to-head client (N4) with a server and a bot opponent in the same process: the lobby,
+# a made match's code, the match 6 rallies in, or the result screen
+xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=lobby --screenshot=/tmp/h2h_lobby.png
+xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=match --rallies=6 --screenshot=/tmp/h2h_match.png
+xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=result --screenshot=/tmp/h2h_result.png
+# two game windows against a local server: run the server with --listen=8910, then the game twice
+# (Head-to-head, ws://127.0.0.1:8910; one makes a match, the other joins with its code)
 
 # the sim's debug harness (R3) after a few points, for a screenshot
 xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png

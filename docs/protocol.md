@@ -2,6 +2,7 @@
 
 How a client talks to the dedicated server (`_newhierarchy/server/`). Written for N2.1 on
 2026-12-05 from the code (lobby chat, the word filter and the report tools added for N14.1 on
+2026-12-11; watched rooms, the `clock` message and the result in `match_end` for N4's client on
 2026-12-11): `ServerMessages` (encoding), `RoomManager` (sessions, accounts,
 chat, lobby, rooms), `MatchRoom` (one match) and `ChatModeration`. The design behind it is
 docs/multiplayer.md; this file is what is on the wire now. When the code and this file
@@ -104,9 +105,9 @@ job, and the server sees an ordinary local `ws://` connection, which
 | `login` | `name` and `password`, or `account_token` | `logged_in {name, token, expires?}` |
 | `invite` | `team` (a lobby key, §5), `ranked` (bool) | `invite {code}` |
 | `accept` | `code`, `team` | `room {room, slot, team_names}` to both players |
-| `create_room` | `seed` | `room {room, slot: ""}` (a room with teams from the seed; nobody seated) |
-| `join` | `room`, `slot` ("a" or "b") | `room {room, slot, team_names}` |
-| `command` | `room`, `command` (`MatchCommand.to_dict()`) | `command_result {room, problem}` ("" when accepted) |
+| `create_room` | `seed`, optional `decision_clock` (seconds, at most 120) | `room {room, slot: "", decision_clock}` (a room with teams from the seed; nobody seated; with a clock, a watched room, §5) |
+| `join` | `room` (any case), `slot` ("a" or "b") | `room {room, slot, team_names, decision_clock}` |
+| `command` | `room`, `command` (`MatchCommand.to_dict()`) | `command_result {room, problem}` ("" when accepted); an accepted timeout also sends `clock` to the room's seats |
 | `answer` | `room`, `answer`, `key` (the decision's) | the match plays on: `events`, `decision`, `match_end` |
 | `advance` | `room` | with a decision clock: "ready"; without one, the match plays on |
 | `chat` | `room`, `phrase` or `text` | `chat` to the other seats |
@@ -134,7 +135,8 @@ Any refusal is `error {reason}`, a sentence meant for the player. Unknown types 
 | `events` | `room`, `events` (`TimelineEvent.to_dict()` each, in order) | the timeline grew; each client gets only what it hasn't had |
 | `decision` | `room`, `request`, `key` | the match waits for this client's in-rally choice (M7b); asked again on each advance until answered, so answer with its `key` (a repeated answer is ignored) |
 | `command_result` | `room`, `problem` | after `command` |
-| `match_end` | `room`, `sets` ([a, b]) | the match is over |
+| `clock` | `room`, `left` (seconds before the next rally), `rally` (rallies played) | a watched room's decision clock started (after each rally) or a timeout stopped it |
+| `match_end` | `room`, `sets` ([a, b]), `result` (`MatchResult.to_dict()`: the box score with its set lines) | the match is over |
 | `chat` | `room`, `from`, `text`, `phrase`? | a line from the other seat |
 | `lobby_joined`, `lobby_left` | `members` (sessions in the lobby); — | after `lobby_join`, `lobby_leave` |
 | `lobby_chat` | `from`, `text`, `phrase`? | a line from another lobby member |
@@ -169,6 +171,16 @@ Any refusal is `error {reason}`, a sentence meant for the player. Unknown types 
   advances on `advance`, or by itself with a decision clock (N4): it plays the next rally
   when both seated players are ready or the clock runs out, and an accepted timeout stops the
   clock for its length.
+- **Watched rooms** (N4's client): a room made by `create_room` with a `decision_clock` is
+  watched rally by rally (`MatchRoom.watched`). Nothing is played until both seats are taken;
+  the clock starts only once a rally has been played out (not while a seat's in-rally answer
+  is awaited; an answer that never comes is retried after the clock's length), and its window
+  is the clock plus the time the rally takes to watch at normal speed (from its `rally_start`
+  to its last event; clients skip the pause between rallies), so a manager who watches the
+  whole rally still has the whole clock. Each start, and each accepted timeout, sends `clock`
+  with the seconds left. `advance` means "ready", as with any clock. The game's client
+  (`presentation/multiplayer/`) makes rooms this way, the room code standing in for an invite
+  code until the dedicated server has teams (N7.1).
 - **Chat:** set phrases (`ChatModeration.PHRASES`) always; free text up to 200 characters
   only when the server turns it on (`free_text_enabled` in `moderation.json`, §6). Muted and
   blocked players' lines aren't delivered. The same rules hold in a room and in the lobby:
@@ -241,6 +253,9 @@ Each is a JSON object `{"format": "freevolleyball-server-<name>", "version": 1, 
 ## 7. Not yet
 
 - No protocol version negotiation: client and server must match exactly.
+- Room codes are sequential (`R0001`), so anyone connected can take a free seat in a room made
+  with `create_room`; invites (random codes) need the server's world (N4.2).
+- No message for the ranked matchmaking queue (N8's `RankedLadder` has the queue; N4.2).
 - The dedicated server has no world yet, so its lobby has no teams to invite with (choosing a
   team from a server's world or an upload is N7.1); ranked play on it waits for that.
 - No official server with a global ladder (N13).

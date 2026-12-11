@@ -184,25 +184,32 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 			return _accept(client, message)
 		"create_room":
 			var room := create_room(int(message.get("seed", 1)))
-			return [_reply(client, "room", {"room": room.code, "slot": ""})]
+			# N4: a client's room with a decision clock is watched rally by rally (MatchRoom.watched).
+			var clock := clampf(float(message.get("decision_clock", 0.0)), 0.0, MAX_DECISION_CLOCK)
+			if clock > 0.0:
+				room.decision_clock = clock
+				room.watched = true
+			return [_reply(client, "room", {"room": room.code, "slot": "", "decision_clock": room.decision_clock})]
 		"join":
-			var room: MatchRoom = rooms.get(str(message.get("room", "")))
+			var room: MatchRoom = rooms.get(str(message.get("room", "")).to_upper())
 			if room == null:
 				return [_reply(client, "error", {"reason": "no such room"})]
 			var problem := room.join(client, str(message.get("slot", "")))
 			if problem != "":
 				return [_reply(client, "error", {"reason": problem})]
 			return [_reply(client, "room", {"room": room.code, "slot": str(message["slot"]),
-				"team_names": room.sim.timeline.team_names.duplicate()})]
+				"team_names": room.sim.timeline.team_names.duplicate(), "decision_clock": room.decision_clock})]
 		"command":
 			var room: MatchRoom = rooms.get(str(message.get("room", "")))
 			if room == null:
 				return [_reply(client, "error", {"reason": "no such room"})]
 			var command_data: Dictionary = message.get("command", {})
 			var problem := room.submit(client, command_data)
+			var replies: Array = [_reply(client, "command_result", {"room": room.code, "problem": problem})]
 			if problem == "" and str(command_data.get("type", "")).to_lower() == "timeout":
 				room.pause_clock(room.sim.rules.timeout_seconds)
-			return [_reply(client, "command_result", {"room": room.code, "problem": problem})]
+				replies.append_array(_encode_all(room.clock_messages(_now)))
+			return replies
 		"answer":
 			var room: MatchRoom = rooms.get(str(message.get("room", "")))
 			if room == null:
@@ -384,6 +391,8 @@ var invites: Dictionary = {}
 ## Room code -> {"a": account, "b": account, "ranked": bool, "recorded": bool}.
 var _room_players: Dictionary = {}
 const INVITE_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+## The longest decision clock a client may ask for in `create_room` (N4; seconds).
+const MAX_DECISION_CLOCK := 120.0
 
 ## The world's team for a lobby key, or null.
 func team_for(key: String) -> TeamData:

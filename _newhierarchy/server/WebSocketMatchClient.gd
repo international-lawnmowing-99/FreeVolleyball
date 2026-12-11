@@ -7,6 +7,10 @@ extends RefCounted
 ## `answer_with` is set. Call `poll()` often. For a `wss://` url, `tls_options` is the client's
 ## TLSOptions (null means TLSOptions.client(): the system's trusted certificates).
 
+## Every message from the server, after the client has kept what it keeps (N4: the game's
+## head-to-head screens follow the rest, such as logins, the clock and the result).
+signal message_received(message: Dictionary)
+
 var url: String
 var token: String = ""
 var room: String = ""
@@ -69,6 +73,10 @@ func poll() -> void:
 		_handle(ServerMessages.decode(_peer.get_packet()))
 
 func _handle(message: Dictionary) -> void:
+	_handle_own(message)
+	message_received.emit(message)
+
+func _handle_own(message: Dictionary) -> void:
 	match str(message.get("type", "")):
 		"welcome":
 			token = str(message.get("token", token))

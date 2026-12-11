@@ -90,7 +90,7 @@ The eight seams are rules that apply to today's work, so they live in `ROADMAP.m
 
 ## 7. Chunks (Phase 9)
 
-Seams are folded into the chunks they name and need no chunk of their own. N0–N3, N7, N8 and N14 have landed (CHANGELOG.md); what is left of N1, N4 and N7 is in ROADMAP.md (N14.1, lobby chat, a word filter and the report tools, landed 2026-12-11). The specs of the chunks not yet started are here.
+Seams are folded into the chunks they name and need no chunk of their own. N0–N4, N7, N8 and N14 have landed (CHANGELOG.md; N4's client, a match from the lobby to the result screen, on 2026-12-11); what is left of N1, N4 and N7 is in ROADMAP.md (N14.1, lobby chat, a word filter and the report tools, landed 2026-12-11). The specs of the chunks not yet started are here.
 
 - **N5. Live coach shouts.** The shout catalogue, the resumable rally (seam 3, from M7b), decision windows and the playback buffer, shouts shown to both sides, the perception hook for the listening team (M3b), cooldown and diminishing effect. *Done:* seeded tests show "use the pipe!" raising pipe sets and "watch the pipe!" raising pipe blocks, and shouts land at the same logical position whatever the simulated lag.
 
@@ -110,7 +110,7 @@ Seams are folded into the chunks they name and need no chunk of their own. N0–
 
 - **N16. Spectators (later).** Delayed, read-only match viewing.
 
-Suggested order: the server-side logic of N0–N4, N7, N8 and N14 landed early (2026-12-03). Next, after Phase 7 and P1–P2: the rest of N4 (client playback and result screen, with R6) → N5 → N6 → N7.1, which completes head-to-head for strangers (N8.2, the server saving its accounts and ladder, landed 2026-12-11); then N9 → N10 → N11 → N12; N1.3, N13 and N15 alongside wherever they're needed; N16 last.
+Suggested order: the server-side logic of N0–N4, N7, N8 and N14 landed early (2026-12-03). Next, after Phase 7 and P1–P2: the rest of N4 (the client playback and result screen landed 2026-12-11; R6.1's panels on the client are N4.1) → N5 → N6 → N7.1, which completes head-to-head for strangers (N8.2, the server saving its accounts and ladder, landed 2026-12-11); then N9 → N10 → N11 → N12; N1.3, N13 and N15 alongside wherever they're needed; N16 last.
 
 ## 8. Still open
 

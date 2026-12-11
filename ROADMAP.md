@@ -51,7 +51,8 @@ international tournaments; matches are simulated first and *replayed* by the gra
   contracts, transfers, finances, AI managers and the job market, and a headless server with
   head-to-head logic. The title screen also offers a one-off game and a tournament mode (G0).
 - **Not yet:** training, form and injuries (A2, A3: ask first); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
-  multiplayer clients and shared worlds (N4 on).
+  shared worlds (N9 on). The title screen's Head-to-head plays a match against another manager on
+  a server (N4), without R6.1's panels yet (N4.1).
 - **Speed:** a background rally takes about 4.3 ms on a 2-core machine, and a match day meets the
   1 s budget (decision 63) only after the manager has spent a while on the hub. Further speed work
   waits until the end (decision 79).
@@ -146,7 +147,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
 | **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 79), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
-| **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
+| **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; the head-to-head client (N4); team builder and other clients open | 7, 8 |
 
 ## 5. Next up
 
@@ -171,7 +172,8 @@ end (decisions 64, 79), and visuals come after the sim and the manager game (dec
 
 **Multiplayer, server side and client** (docs/multiplayer.md)
 7. **N1.3** the small server as a binary, measured (needs the export templates).
-8. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
+8. **N4.1** R6.1's panels on the head-to-head client, then **N7.1** the team-builder screen and
+   **N4.2** private rooms and the ranked queue.
 
 **Visuals** (decision 2)
 9. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
@@ -309,7 +311,8 @@ first-guess numbers and today's speed stay as they are until then)
 | ID | What | Status | Needs |
 | - | - | - | - |
 | N1.3 | The small server as a binary: export it with the Linux export templates installed (`tools/server/build_server.sh ../FreeVolleyballServer.x86_64`), measure it against the 150 MB target (docs/done-when.md N1.2) and play seed 7 with it. | todo | export templates |
-| N4 | Head-to-head match: the client side (spec below). | partial | R6 |
+| N4.1 | R6.1's panels on the head-to-head client: lineup cards, substitutions with their legality and the substitutions left, tactics. They read a `MatchSimulation`, which a client doesn't have, so the server sends each seat its own match state (its team only: tactics are hidden information, seam 5) and the panels read that. | todo | — |
+| N4.2 | Private head-to-head rooms and the ranked queue on the wire: `create_room`'s codes are sequential (`R0001`), so anyone connected can take a free seat; random codes or seats held for the invited player, and messages for `RankedLadder`'s matchmaking queue in the client's lobby. | todo | N7.1 for ranked teams |
 | N7.1 | The team-builder screen; choosing a team from a server's world or an uploaded save in the lobby (uploaded team and athlete names go through the server's word filter, `WordFilter`). | todo | N4 |
 | N5, N6, N9–N13, N15, N16 | Coach shouts, match speeds, shared career worlds, live career match days, absence, async leagues, server list, official server with its global ladder, and guide, web and mobile clients, spectators. | todo | Phase 7, P1, P2 (specs: docs/multiplayer.md §7) |
 
@@ -554,12 +557,6 @@ something opponents erode:
 - **Scope:** the official warm-up (rule 7.2: 10 minutes at FIVB events, otherwise 6 or 10, from the
   F8 `RulesProfile`) plays with R5's warm-up animations. The player can watch all of it, and it
   ends at the allotted time; skipping, which most players will do, goes straight to the match.
-
-#### N4 · Head-to-head match, full speed
-`partial` · landed: lobby, invite codes, ranked results, the decision clock (CHANGELOG N4)
-- **Left:** streamed timeline playback on a client (multiplayer seam 6) and the result screen, with
-  R6's live view; AI cover on disconnect is in N2.
-- **Done when:** two clients on localhost play a full match from the lobby to the result screen.
 
 ## 8. Where the design documents landed
 
