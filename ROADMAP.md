@@ -186,6 +186,7 @@ part of A3 is designed (docs/injuries.md).
 
 | ID | What | Status | Needs |
 | - | - | - | - |
+| M2.1 | `outcome_sets_test::test_main_outcomes_all_occur` fails (no spike error in its 3 seeded matches, already at 93a4743): find whether spike errors became too rare or the test's seeds are too few. | todo | — |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — |
 | M9.1 | Per-set box-score lines, for a by-set filter like the legacy stats screen (decision 22). | todo | a screen that needs it |
 
@@ -472,14 +473,15 @@ something opponents erode:
 - **Read first:** docs/athlete-models.md.
 
 #### P2 · Performance
-`partial` · landed: three passes; playing ahead while the manager reads; typed planner state and role behaviours kept across rallies; cheaper role, setter, condition and planner lookups (CHANGELOG P2)
+`partial` · landed: three passes; playing ahead while the manager reads; typed planner state and role behaviours kept across rallies; cheaper role, setter, condition and planner lookups; cheaper movement planning, set assessment and decision point (CHANGELOG P2)
 - **Left:** the budget holds only once the manager has spent a while on the hub (on 2 cores), since a
-  week's work is several seconds of one core's time, mostly the human league's detailed matches. Make
-  that work cheaper: the movement planner is still about a third of a background rally, spread
-  thinly (the ground-move plans, the per-player strategy lookups that depend on the pass and the
-  chosen set, the spreading of team-mates, setting up each rally's tracks); the set assessment
-  (`RallySetPlanner.assess_set_phase`, about an eighth); the decision point between rallies (about
-  7 %). Then decide on P2b.
+  week's work is several seconds of one core's time, mostly the human league's detailed matches. What
+  is left is interpreter overhead spread over many small steps: the movement planner is still about
+  30 % of a background rally (setting up each rally's tracks, about 24 `PlayerTrack`s; the defensive
+  plan lookups asked again in the set, attack and block phases); the set assessment about 11 %
+  (evaluating the attacking options about 4 %); recording in background mode (the timeline about 5 %,
+  the box score 2 %); the decision point about 8 % (AI substitutions, the libero check, tempers).
+  Then decide on P2b.
 - **Done when** (decision 63): "continue" through a match day takes at most 1 s on a default-size
   world, with the other matches simulated in the background while the human plays.
 - **Read first:** `tools/perf/bench_match.gd`.
