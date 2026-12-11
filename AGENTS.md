@@ -221,6 +221,15 @@ godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 -
 # export the server and run it (N1.1; export_presets.cfg is local, with Data/*.txt in every preset)
 godot --headless --export-release "Linux Server" ../FreeVolleyballServer.x86_64
 ../FreeVolleyballServer.x86_64 --headless -- --listen=8910
+# the small server export (N1.2): only the files the server reaches, no models, textures or
+# fonts (a 1.7 MB pack). It never changes export_presets.cfg (moves it aside and back). A .pck
+# needs no export templates; any other name exports a binary, which needs the Linux templates
+tools/server/build_server.sh ../FreeVolleyballServer.pck
+godot --headless --main-pack ../FreeVolleyballServer.pck -- --listen=8910
+tools/server/build_server.sh ../FreeVolleyballServer.x86_64
+# the files it carries, and how each is reached (ServerFiles; a "Blender path" error while
+# exporting comes from the editor's import scan and doesn't matter)
+godot --headless -s res://_newhierarchy/tools/server/server_preset.gd -- --list
 
 # rebuild GDP, ISO codes and culture in Data/nations.json from their inputs (W1.1, docs/nation-data.md)
 python3 tools/nation_data/build_nations.py
