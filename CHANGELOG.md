@@ -183,7 +183,8 @@ was done, why, and how it measured at the time.
 | N3 | Accounts | done | 2026-12-03 | Accounts with PBKDF2 passwords, expiring tokens, mute and block lists. |
 | N4 | Head-to-head match, full speed | partial | 2026-12-03 | Lobby with invite codes, ranked results to the ladder, the between-rally decision clock. |
 | N7 | Points-budget teams | done | 2026-12-03 | One public price function; the server re-prices uploaded squads. Open: N7.1. |
-| N8 | Ranked ladder | done | 2026-12-03 | Glicko-2 ratings, matchmaking, ranked rules, leaderboard. Open: N8.1. |
+| N8 | Ranked ladder | done | 2026-12-03 | Glicko-2 ratings, matchmaking, ranked rules, leaderboard; the rating period's length is a server setting (N8.1). Open: N8.2. |
+| N8.1 | Rating period length | done | 2026-12-11 | `--rating-period-days=`/`--rating-period-hours=` time the ladder's periods on the server's clock; by default they close by hand, as before. The official global ladder is N13's. Open: N8.2. |
 | N14 | Chat & moderation | done | 2026-12-03 | Preset phrases, optional free text, mute and block, reports, kick and ban. Open: N14.1. |
 
 ## Entries
@@ -1499,12 +1500,21 @@ An expelled or disqualified player leaves through M7d's chain, which can leave t
 
 **Plan as written.** The price function, the team builder (from any world: default, server, uploaded save), server-side re-pricing and range checks, and the clear-injuries and clear-form toggles. *Done:* a doctored upload is either rejected or priced over budget.
 
+### N8.1 · Rating period length
+*done · 2026-12-11*
+
+**Summary.** `--rating-period-days=`/`--rating-period-hours=` time the ladder's periods on the server's clock; by default they close by hand, as before. The official global ladder is N13's. Open: N8.2.
+
+**Landed.** `RankedLadder` has `period_length` (seconds; 0, the default, keeps N8's behaviour: periods close only when `close_period()` is called) and `period_start`, both saved by `to_dict()` (a ladder saved before this loads as by-hand). `set_period_length(seconds, now)` refuses anything but 0 or 1 hour to 365 days (`period_length_error()`) and leaves the ladder alone then; `advance(now)` closes every period that has ended by `now`, one at a time, so a quiet stretch makes idle players that much less sure, and a clock that goes back (a restarted server) starts the current period again instead of closing any. `record()` takes an optional `now` and advances first, so a result counts in the period it was played in (a game exactly on a boundary belongs to the new period). Time is always passed in: `RoomManager.tick(now)` applies its `rating_period` (from `ServerNode`) to the ladder and advances it, and a ranked room's result is recorded at tick()'s time. `ServerNode.rating_period_from_args()` reads `--rating-period-days=N` or `--rating-period-hours=N` (whole numbers, one of the two); anything else stops the server with an error and exit code 1. Documented in docs/protocol.md §5 and AGENTS.md. Tests (`tests/server/ranked_ladder_test.gd`): the default closes nothing on its own and rates as before; daily and two-day periods over the same games close at their boundaries and rate exactly as the same periods closed by hand (and differently from each other), the first day matching Glicko-2's one-win period; limits, saving, old saves and a clock going back; the setting reaching the ladder through `RoomManager.tick()`; the command-line arguments, good and bad. Both fingerprint probes unchanged. **Not done:** the dedicated server still makes no accounts or ladder of its own and saves neither, so the setting only takes effect where code gives `RoomManager` a ladder; making and saving them, on a clock that survives restarts (the transport's is time since start), is N8.2. The official server's global ladder is part of N13. Glicko-2 lets an idle player's deviation grow without limit, so with short periods it climbs past a new player's 350 after many idle periods; a cap (Glicko-1 caps at 350) is a balance question for later.
+
+**Plan as written.** How long a rating period is (a server setting); the official global ladder (N13).
+
 ### N8 · Ranked ladder
 *done · 2026-12-03*
 
-**Summary.** Glicko-2 ratings, matchmaking, ranked rules, leaderboard. Open: N8.1.
+**Summary.** Glicko-2 ratings, matchmaking, ranked rules, leaderboard; the rating period's length is a server setting (N8.1). Open: N8.2.
 
-**Landed.** Done as server logic, 2026-12-03. `server/Glicko2.gd` implements Glicko-2 (tested against Glickman's worked example: 1464.06, 151.52, 0.05999). `server/RankedLadder.gd`: ratings per account, rated once per period against opponents' start-of-period ratings (idle players only grow less sure); a matchmaking queue pairing the longest-waiting player with the closest rating inside both players' windows (100 points, widening 5 a second up to 600), never a blocked pair (N3); the ranked rules as data (points-budget squads of 12, FIVB format, full speed, injuries and form cleared; the budget of 1,800 is a first guess against N7's prices); and a leaderboard of players with at least 5 rated games and a deviation under 150. Saved with `to_dict()`. Ranked rooms from N4's lobby report their results to it. **Not done:** how long a period is (a server setting), and the official server's global ladder (N13). Tests: `tests/server/ranked_ladder_test.gd`.
+**Landed.** Done as server logic, 2026-12-03. `server/Glicko2.gd` implements Glicko-2 (tested against Glickman's worked example: 1464.06, 151.52, 0.05999). `server/RankedLadder.gd`: ratings per account, rated once per period against opponents' start-of-period ratings (idle players only grow less sure); a matchmaking queue pairing the longest-waiting player with the closest rating inside both players' windows (100 points, widening 5 a second up to 600), never a blocked pair (N3); the ranked rules as data (points-budget squads of 12, FIVB format, full speed, injuries and form cleared; the budget of 1,800 is a first guess against N7's prices); and a leaderboard of players with at least 5 rated games and a deviation under 150. Saved with `to_dict()`. Ranked rooms from N4's lobby report their results to it. **Not done:** how long a period is (a server setting), and the official server's global ladder (N13). Tests: `tests/server/ranked_ladder_test.gd`. *Since:* N8.1 (2026-12-11) made the period's length a server setting; the global ladder is N13's.
 
 **Plan as written.** Glicko-2 ratings, matchmaking, ranked rules, leaderboards.
 

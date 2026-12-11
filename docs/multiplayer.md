@@ -104,13 +104,13 @@ Seams are folded into the chunks they name and need no chunk of their own. N0–
 
 - **N12. Async leagues.** Leaving orders between advances, admin tools (advance by a day or to a date), a "what happened since you were last here" summary.
 
-- **N13. Server list, official server and server guide.** Optional registration with a public list, join by address or invite code, a guide for running a community server (TLS, backups, updates), and the official server's operations.
+- **N13. Server list, official server and server guide.** Optional registration with a public list, join by address or invite code, a guide for running a community server (TLS, backups, updates), and the official server's operations, with its global ranked ladder (N8's ladder on the project's server).
 
 - **N15. Web & mobile clients.** Web export (single-threaded build, `wss://` only), mobile layouts for the management and match screens, and reconnect behaviour when a phone sleeps or changes network.
 
 - **N16. Spectators (later).** Delayed, read-only match viewing.
 
-Suggested order: the server-side logic of N0–N4, N7, N8 and N14 landed early (2026-12-03). Next, after Phase 7 and P1–P2: the rest of N4 (client playback and result screen, with R6) → N5 → N6 → N7.1 → N8.1, which completes head-to-head for strangers; then N9 → N10 → N11 → N12; N1.2, N2.1, N13, N14.1 and N15 alongside wherever they're needed; N16 last.
+Suggested order: the server-side logic of N0–N4, N7, N8 and N14 landed early (2026-12-03). Next, after Phase 7 and P1–P2: the rest of N4 (client playback and result screen, with R6) → N5 → N6 → N7.1 → N8.2, which completes head-to-head for strangers; then N9 → N10 → N11 → N12; N1.2, N2.1, N13, N14.1 and N15 alongside wherever they're needed; N16 last.
 
 ## 8. Still open
 

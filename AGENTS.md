@@ -210,6 +210,8 @@ godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
 # serve wss:// with a PEM certificate and key (N2.1; or a reverse proxy, docs/protocol.md §1)
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --tls-cert=cert.pem --tls-key=key.pem
+# rating periods of a week for the ranked ladder (N8.1; or --rating-period-hours=N; default: by hand)
+godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --rating-period-days=7
 
 # export the server and run it (N1.1; export_presets.cfg is local, with Data/*.txt in every preset)
 godot --headless --export-release "Linux Server" ../FreeVolleyballServer.x86_64

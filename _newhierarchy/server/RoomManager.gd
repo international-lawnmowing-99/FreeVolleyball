@@ -203,6 +203,10 @@ func receive(connection: String, bytes: PackedByteArray) -> Array:
 func tick(now: float) -> Array:
 	_now = now
 	expire_sessions(now)
+	if ladder != null:
+		if rating_period > 0.0 and ladder.period_length != rating_period:
+			ladder.set_period_length(rating_period, now)
+		ladder.advance(now)
 	var out: Array = []
 	for code in rooms:
 		var room: MatchRoom = rooms[code]
@@ -270,6 +274,10 @@ func create_room_with(team_a: TeamData, team_b: TeamData, seed_value: int) -> Ma
 var world: SimulationWorldState = null
 ## The ranked ladder (N8); ranked rooms report their result to it.
 var ladder: RankedLadder = null
+## The rating period the server was started with (N8.1, seconds), or 0 to keep the ladder's
+## own (a loaded ladder's saved length, or closing periods by hand). tick() applies it to the
+## ladder and closes the ladder's periods as their time comes, on tick()'s clock.
+var rating_period: float = 0.0
 ## Invite code -> {"host", "team", "ranked"}.
 var invites: Dictionary = {}
 ## Room code -> {"a": account, "b": account, "ranked": bool, "recorded": bool}.
@@ -339,7 +347,7 @@ func _after_advance(room: MatchRoom) -> void:
 	if bool(players["ranked"]) and ladder != null and players["a"] != "" and players["b"] != "":
 		var winner := room.sim.score.get_match_winner()
 		var a_won := winner == room.sim.team_a
-		ladder.record(players["a"] if a_won else players["b"], players["b"] if a_won else players["a"])
+		ladder.record(players["a"] if a_won else players["b"], players["b"] if a_won else players["a"], _now)
 
 func _reply(client: String, type: String, fields: Dictionary) -> Array:
 	return [client, ServerMessages.encode(ServerMessages.make(type, fields))]

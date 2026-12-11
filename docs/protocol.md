@@ -141,6 +141,16 @@ Any refusal is `error {reason}`, a sentence meant for the player. Unknown types 
   the guest as "b". A ranked invite needs both players logged in; the result goes to the
   ladder (N8) when the match ends. Players who block each other can't see each other's
   invites.
+- **Rating periods** (N8.1): the ladder rates everyone once per period (Glicko-2), from that
+  period's results. A server sets the length with `--rating-period-days=N` or
+  `--rating-period-hours=N` (a whole number, one or the other, from 1 hour to 365 days; anything
+  else stops the server with an error). Without either, the ladder keeps its saved length, and a
+  new ladder closes periods only when the server's code calls `close_period()`, as before N8.1.
+  Timed periods close on the server's own clock (`RoomManager.tick()`'s, never read from the
+  system by the ladder): a result goes into the period it was played in, every period that ends
+  is closed in turn (players idle for several grow that much less sure), and a clock that goes
+  back (a restart) starts the current period again. The length and the current period's start
+  are saved with the ladder (`RankedLadder.to_dict()`).
 - **Playing:** between rallies, players send `command`s for their own team only. The match
   advances on `advance`, or by itself with a decision clock (N4): it plays the next rally
   when both seated players are ready or the clock runs out, and an accepted timeout stops the
@@ -151,5 +161,10 @@ Any refusal is `error {reason}`, a sentence meant for the player. Unknown types 
 ## 6. Not yet
 
 - No protocol version negotiation: client and server must match exactly.
+- The dedicated server doesn't yet make or save accounts and a ladder of its own, so ranked
+  play and the rating period only work where code gives `RoomManager` an `AccountStore` and a
+  `RankedLadder` (tests, an embedding host). Saving them needs a clock that survives restarts
+  (N8.2).
+- No official server with a global ladder (N13).
 - No lobby chat outside rooms, no word filter, no admin tools for reports (N14.1).
 - Spectators, live shouts and match speeds are later chunks (docs/multiplayer.md §7).
