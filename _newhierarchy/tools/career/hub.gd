@@ -16,6 +16,7 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --formation --screenshot=/tmp/formation.png  # positions (G4.2)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --opponents --screenshot=/tmp/opponents.png  # a system kept for an opponent (G4.3)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --loan --screenshot=/tmp/loans.png  # a player loaned out (E2)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --suspend --screenshot=/tmp/suspended.png  # a suspended player (P6.2)
 
 var _screenshot := ""
 var _frames := 0
@@ -40,6 +41,9 @@ var _opponents := false
 ## --loan: loan the club's most promising spare player out, with an option to buy, and show
 ## the Transfers tab's own squad (E2 loans).
 var _loan := false
+## --suspend: suspend the club's best bench player for its league's next match, as a
+## disqualification would (P6.1), and show the Squad tab (P6.2); with --live, the live screen.
+var _suspend := false
 
 func _initialize() -> void:
 	var settings := WorldGenerationSettings.new()
@@ -72,6 +76,8 @@ func _initialize() -> void:
 			_page = int(arg.trim_prefix("--page="))
 		elif arg == "--loan":
 			_loan = true
+		elif arg == "--suspend":
+			_suspend = true
 		elif arg == "--until-bid":
 			_until_bid = true
 		elif arg.begins_with("--tab="):
@@ -106,6 +112,22 @@ func _initialize() -> void:
 		var option := snappedf(Economy.value(athlete, loop.season_year) * 1.5, 1000.0)
 		print("loan out: ", loop.submit({"type": "loan_out", "club": club_id, "athlete": athlete.athlete_id,
 			"fee": Loans.fee_for(athlete, loop.season_year, true), "option": option}))
+	if _suspend:
+		var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]
+		var bench: Array = club.team.bench_players.duplicate()
+		bench.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
+		var league: LeagueData = null
+		for leagues in world.leagues_by_nation.values():
+			for candidate in leagues:
+				if (candidate as LeagueData).clubs.has(club):
+					league = candidate
+		# A test hook: what CareerLoop._apply_suspensions does after a disqualification.
+		loop._join_presimulation(true)
+		Suspensions.after_match(world, league.id, [], [{"club": club_id, "athlete": (bench[0] as AthleteData).athlete_id}])
+		loop.season.presimulated.clear()
+		loop._presim_own = {}
+		if _live < 0:
+			_tab = 1
 	root.size = Vector2i(1280, 820)
 	root.title = "FreeVolleyball: career hub"
 	var hub := CareerHub.new()

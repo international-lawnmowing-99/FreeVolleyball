@@ -228,6 +228,8 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --opponents --screenshot=/tmp/opponents.png
 # the Transfers tab after loaning a player out (E2 loans)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --loan --screenshot=/tmp/loans.png
+# the Squad tab with a suspended player (P6.2); with --stops=1 --live=8, the live lineup panel
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --suspend --screenshot=/tmp/suspended.png
 # the match day watched live (R6), 8 rallies in
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --screenshot=/tmp/live.png
 # its side panels (R6.1): lineup, subs (a player picked to come off) or tactics (--page=N for its Nth page)

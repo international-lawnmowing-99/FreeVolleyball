@@ -19,6 +19,7 @@ const CARD_CHOSEN := Color(0.45, 0.22, 0.55)
 const CARD_LEGAL := Color(0.2, 0.45, 0.2)
 const CARD_REFUSED := Color(0.45, 0.16, 0.16)
 const CARD_OUT := Color(0.22, 0.24, 0.28)
+const SUSPENDED := Color(0.95, 0.45, 0.4)
 ## Court positions as the manager sees them from behind their own end line: front row
 ## (at the net) 4, 3, 2; back row 5, 6, 1.
 const COURT_LAYOUT: Array[int] = [4, 3, 2, 5, 6, 1]
@@ -32,6 +33,11 @@ var _court: GridContainer
 var _liberos: HBoxContainer
 var _bench: GridContainer
 var _opponent: Label
+## P6.2: the team's players suspended for this match (short names), set by the live screen
+## from the career; a suspended player is in neither the six nor the bench, so without this
+## line he would just be missing. Only the manager's own team's, as on the squad screen.
+var absent: Array[String] = []
+var _absent: Label
 var _libero_choice: OptionButton
 var _swap: Button
 
@@ -67,6 +73,10 @@ func _init() -> void:
 	_bench.add_theme_constant_override("h_separation", 6)
 	_bench.add_theme_constant_override("v_separation", 6)
 	add_child(_bench)
+	_absent = _label("", 13, SUSPENDED)
+	_absent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_absent.visible = false
+	add_child(_absent)
 	_opponent = _label("", 13, DIM)
 	_opponent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_opponent)
@@ -111,14 +121,38 @@ func refresh() -> void:
 		var note := ""
 		if athlete == data.libero_replaced:
 			note = "libero in"
-		elif not data.is_available(athlete):
-			note = "out"
-		_bench.add_child(card(sim, data, athlete, note, CARD_OUT if note == "out" else CARD))
+		var out := not data.is_available(athlete)
+		if out:
+			note = out_note(data, athlete)
+		var bench_card := card(sim, data, athlete, note, CARD_OUT if out else CARD)
+		if out:
+			bench_card.tooltip_text += "\n" + out_reason(data, athlete)
+		_bench.add_child(bench_card)
+	_absent.text = "" if absent.is_empty() else "Suspended, not in the squad: %s" % ", ".join(absent)
+	_absent.visible = not absent.is_empty()
 	var other := sim.match_data_for_slot(MatchSimulation.other_slot(slot))
 	var names := PackedStringArray()
 	for i in range(other.court_players.size()):
 		names.append("P%d %s" % [i + 1, short_name(other.court_players[i])])
 	_opponent.text = "%s on court: %s" % [other.team.team_name, "  ".join(names)]
+
+## P6.2: a bench card's note for a player removed in this match: "disqualified" (out for
+## the match, and in a career suspended for later ones), "expelled" (out for this set) or
+## "out" (injured, or exceptionally replaced).
+static func out_note(data: TeamMatchData, athlete: AthleteData) -> String:
+	var key := MatchStatsRecorder.athlete_key(athlete)
+	if str(data.out_for_match.get(key, "")) == Sanctions.DISQUALIFICATION:
+		return "disqualified"
+	if data.out_for_set.has(key):
+		return "expelled"
+	return "out"
+
+## Why the player can't come back, for the card's tooltip.
+static func out_reason(data: TeamMatchData, athlete: AthleteData) -> String:
+	var key := MatchStatsRecorder.athlete_key(athlete)
+	if data.out_for_set.has(key):
+		return "Out for the rest of this set (%s)" % str(data.out_for_set[key])
+	return "Out for the rest of the match (%s)" % str(data.out_for_match.get(key, "removed"))
 
 ## Makes the chosen designated libero the acting one.
 func swap_libero() -> void:

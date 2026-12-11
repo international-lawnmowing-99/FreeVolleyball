@@ -145,7 +145,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 79), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2 partial, rest deferred to the end | all |
+| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 79), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; clients open | 7, 8 |
 
 ## 5. Next up
@@ -155,29 +155,28 @@ A suggestion, in order; reorder freely. Each needs nothing from the user (the E-
 end (decisions 64, 79), and visuals come after the sim and the manager game (decision 2).
 
 **The match and its screens**
-1. **P6.2** (display part) Show suspensions on the squad and lineup screens.
-2. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
-3. **R6.2** The live screen between sets: the next set's six, and double substitutions.
+1. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
+2. **R6.2** The live screen between sets: the next set's six, and double substitutions.
 
 **The manager game**
-4. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
+3. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
    manager's system (decisions 70, 75).
-5. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
+4. **E2** Naturalisation and national-team eligibility; late registrations by AI clubs; the real
    roster rules (decision 62: find the figures, then foreign-player caps per league).
-6. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
+5. **E3** Income and costs: sponsors (W4b's), gate takings, club-competition prize money, coach
    salaries and stadium overheads.
-7. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
+6. **E6** National-team jobs, held with a club job by game mode (decision 5); out-of-work
     managers' reputations fading.
-8. **G1** The national-team game modes (needs 7), then difficulty and the start-of-career stadium
+7. **G1** The national-team game modes (needs 6), then difficulty and the start-of-career stadium
     and budget view.
 
 **Multiplayer, server side and client** (docs/multiplayer.md)
-9. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
+8. **N2.1** TLS in practice (or document the reverse-proxy route); **N1.2** a smaller server build;
     **N8.1** the rating period as a server setting; **N14.1** lobby chat, word filter, report tools.
-10. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
+9. **N4** The client side of a head-to-head match, then **N7.1** the team-builder screen.
 
 **Visuals** (decision 2)
-11. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
+10. **R4** 3D court replay, ball only; then **G7**'s prototype (docs/athlete-models.md).
 
 **Last, before polish** (decisions 64, 79): P2's remaining speed work and P2b, then P3, M10b.1,
 M10b.2, M10b.3 and C6.1.
@@ -291,7 +290,7 @@ E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
 | - | - | - | - |
 | P4 | Remove legacy (spec below). | late | R7 |
 | P5 | Calendar display in local calendars (spec below). | late | — |
-| P6.2 | Suspensions, more: show them on the squad and lineup screens; whether an unserved one carries into next season (today it lapses); longer bans for aggression; coaches' disqualifications. | todo | — |
+| P6.2 | Suspensions, more. **Left:** whether an unserved one carries into next season (today it lapses); longer bans for aggression; coaches' disqualifications. | partial | the user (section 6) |
 | P7 | Revisit simultaneous contacts (spec below). | late | — |
 | P8 | Watchable warm-up (spec below). | late | R5 |
 

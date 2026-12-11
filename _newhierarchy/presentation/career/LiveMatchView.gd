@@ -171,6 +171,7 @@ func _show_match(match_sim: MatchSimulation, message: String, human_slot: String
 	box_score.visible = false
 	_stats.set_pressed_no_signal(false)
 	_status.text = message
+	lineup.absent = SquadView.suspended_names(loop, sim.match_data_for_slot(slot).team) if slot != "" else ([] as Array[String])
 	for panel in [lineup, substitutions, tactics]:
 		panel.show_match(sim, slot)
 	refresh()
