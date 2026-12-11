@@ -238,12 +238,10 @@ func test_a_match_day_can_be_watched_live() -> void:
 	hub.live._stats.button_pressed = true
 	check(hub.live.box_score.visible and hub.live.box_score.get_root() != null, "the box score so far, mid-match")
 	hub.live._stats.button_pressed = false
-	hub.live._tactic.select(0)
-	hub.live._show_tactic()
-	hub.live._tactic_value.value = 1.6
-	hub.live.change_tactic()
+	var key := "block_commit_tendency"
+	hub.live.tactics.set_slider(key, 1.6)
+	hub.live.tactics.apply_page("Block")
 	hub.live.next_rally()
-	var key := str(hub.live._tactic.get_item_metadata(0))
 	check(is_equal_approx(float(hub.live.sim.match_data_for_slot(hub.live.slot).strategy.get(key)), 1.6), "a tactic changed for the match")
 	check(not is_equal_approx(float(club.team.team_strategy.get(key)), 1.6), "but not the club's saved tactics")
 	hub.continue_career()

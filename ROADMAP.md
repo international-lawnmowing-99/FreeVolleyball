@@ -43,7 +43,7 @@ international tournaments; matches are simulated first and *replayed* by the gra
   women's, a world size and seed, a nation and a club) and the career hub: inbox, squad with
   contracts and scouting, tactics with a system editor and a system per opponent, transfers within transfer windows,
   competitions (tables, brackets, rankings, champions), a live match day on the 2D court with
-  between-rally calls, season goals and sackings, saves and autosave.
+  between-rally calls from lineup, substitution and tactics panels, season goals and sackings, saves and autosave.
 - **Underneath:** the detailed match engine (the full rally loop and FIVB rules, fatigue, pressure,
   perception, calibrated to elite men's bands), a quick model for leagues without a human manager
   (decision 39), a generated world of 222 nations, domestic seasons, club and international
@@ -155,9 +155,9 @@ A suggestion, in order; reorder freely. Each needs nothing from the user (the E-
 end (decisions 64, 79), and visuals come after the sim and the manager game (decision 2).
 
 **The match and its screens**
-1. **R6.1** Re-host the legacy match-UI panels (lineups, subs, tactics) on the live screen.
-2. **P6.2** (display part) Show suspensions on the squad and lineup screens.
-3. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
+1. **P6.2** (display part) Show suspensions on the squad and lineup screens.
+2. **M9.1** Per-set box-score lines, with a by-set filter on the match stats screen.
+3. **R6.2** The live screen between sets: the next set's six, and double substitutions.
 
 **The manager game**
 4. **E4** Managers' stylistic preferences in signings and lineups: players who fit the roles of the
@@ -232,8 +232,8 @@ E5's rest rotation. The injury part of A3 is designed (docs/injuries.md).
 | - | - | - | - |
 | R4 | 3D court replay, ball only (spec below). | todo | — |
 | R5 | 3D athletes (spec below). | late | R4 |
-| R6.1 | Re-host the legacy match-UI panel layouts (lineups, subs, tactics) on the live screen; the calls themselves already work. | todo | — |
-| R7 | Retire legacy match logic (spec below). | late | R5, R6.1 |
+| R6.2 | The live screen between sets: choose the next set's six (SET_LINEUP already works), and a double substitution in one call (`multi_substitution`). | todo | — |
+| R7 | Retire legacy match logic (spec below). | late | R5 |
 | R8–R16 | The replay viewer: seekable playback, cameras, POVs, multi-view, replay UI, overlays, "what they saw", auto director, sharing. | todo | R4 (specs: docs/replay-viewer.md §7) |
 | V0–V9 | Animation: bench, modifier stack, contact planner, clips, dig, locomotion, gaze, motion signature, secondary motion, body proportions. | todo | R5 (specs: docs/animation.md §6) |
 
@@ -352,7 +352,7 @@ before starting.
   plane, and no diagonal jumps from unfinished transitions.
 
 #### R7 · Retire legacy match logic
-`late` · needs R5, R6.1
+`late` · needs R5
 - **Scope:** once R5 and R6 match the old features, archive the `Scripts/State/*` state machines and
   the `TeamNode`/`MatchManager` logic (decision 23).
 - **Done when:** to agree.

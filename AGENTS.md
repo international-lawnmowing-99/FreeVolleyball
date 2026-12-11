@@ -230,6 +230,8 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --loan --screenshot=/tmp/loans.png
 # the match day watched live (R6), 8 rallies in
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --screenshot=/tmp/live.png
+# its side panels (R6.1): lineup, subs (a player picked to come off) or tactics (--page=N for its Nth page)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --panel=subs --screenshot=/tmp/subs.png
 
 # the game's own screens (G1): the title screen, or the new-career screen after generating
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
