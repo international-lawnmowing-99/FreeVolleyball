@@ -150,7 +150,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A2, A3 ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 79), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
+| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 90), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; the head-to-head client (N4); team builder and other clients open | 7, 8 |
 
 ## 5. Next up
@@ -159,7 +159,7 @@ Ordered by what the first release needs (the **Release** column on the board): a
 career whose seasons play sensibly. Competitions may be a little off their real-world bases, and
 mechanics a manager rarely sees (screening, suspensions, tournament squad rules) can wait. Within
 each tier, work that needs nothing from the user comes first; speed, balance and calibration stay
-last (decisions 64, 79).
+last (decisions 64, 90).
 
 ### Needed for the first release
 
@@ -174,15 +174,19 @@ last (decisions 64, 79).
 4. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
-*Waiting on the user (section 6):*
-5. **A2** Training and **A3** form and injuries, then **A3b** in-match injuries and **E5**'s rest
-   rotation. The injury part of A3 is designed (docs/injuries.md).
-6. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+*Now answered enough to build (decisions 81, 84):*
+5. **A3** injuries and niggles (form waits on section 6), then **A3b** in-match injuries and
+   **E5**'s rest rotation.
+6. **A2** Training's sim side: a time budget per player, growth towards potential from training and
+   match time, atrophy, an injury roll per session (decision 84). The training screen comes later.
 
-*Last, before release* (decisions 64, 79):
-7. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
+*Waiting on the user (section 6):*
+7. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+
+*Last, before release* (decisions 64, 90):
+8. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
    bands for the women's game (offered at new game, decision 8) and lower levels.
-8. **P9** The release build.
+9. **P9** The release build.
 
 ### Nice to have (after the first release, or sooner if there is time)
 
@@ -207,36 +211,30 @@ Roughly in order of value to a season's play:
 
 ## 6. Waiting on the user
 
-- **E4** Should owners have stylistic goals ("play our youth"), or only pick managers whose style they like?
-- **A3** Injuries are designed (docs/injuries.md). Still open: can a player play on with a niggle (the
-  spec's "ongoing" injuries), and at what cost? How does form work: the sine waves in the spec,
-  recent results, or both?
-- **A2** Training: how much does the manager set (a weekly plan, individual focus, or intensity only)?
-  Does an assistant do it by default? Do sessions happen daily, each with its injury roll?
-- **E6** Are managers sacked mid-season, or only at its end as now?
-- **E5** Season goals: a human manager's ambition counts as neutral when the board sets the goal.
-  Should the human state one (a promise at the season's start), or keep it neutral? Decision 75 allows
-  one to three stated goals; only the league goal exists. Which others come first (the cup, a
-  continental place, finances, as in E6's left list), and does missing any one of them cost
-  confidence, or only missing all?
-- **C5.1** Indoor volleyball has never been on the Commonwealth Games' programme (only beach, and not
-  at Glasgow 2026), and the European Games had it only in 2015. Both are in, as the GDD lists them:
-  keep them, or drop either?
-- **P6.2** Does a suspension not served by the season's end carry into the next (today it lapses)?
-  Should aggression bring longer bans, and can coaches be disqualified?
+Answered on 2026-12-11 and since: decisions 80–90 (owners' goals, niggles, training, sackings,
+suspensions by league, the Commonwealth Games, the rating period, handedness, money carrying over).
+Still open:
+
+- **A3** How does form work: the sine waves in the spec, recent results, or both? (docs/done-when.md
+  Q10: regimes favoured, options on skill execution proposed.) Injuries and niggles are decided
+  (decisions 72, 74, 81), so they are built first.
+- **A2** What counts as neglect for atrophy (decision 84), and the familiarity model (A2b). Until
+  then neglect is a placeholder threshold, easy to change.
+- **C5.2** Which Olympic qualifiers (docs/done-when.md Q5)?
+- **E5** Season goals: should the human state one (a promise at the season's start), or keep it
+  neutral? Which goals beyond the league come first (the cup, a continental place, finances), and
+  does missing any one of them cost confidence, or only missing all?
+- **P6.2** Does a suspension not served by the season's end carry into the next (today it lapses),
+  and can coaches be disqualified? (Longer bans for aggression: decision 80.)
 - **The first release's scope:** does it ship head-to-head multiplayer (playable now, from the
-  title screen), and with the 2D court only, or does it wait for 3D (R4, R5)? Both are marked nice
-  on the board; head-to-head would make N4.2's private rooms needed.
-- **"Done when" to confirm** (proposed): E3 (needed), a season's club accounts showing each new
-  income and cost line, and clubs' balances staying plausible over five seasons; E4, a seeded run
-  where managers' signings and lineups fit their system's roles measurably better than chance; E2, a
-  seeded case of a player naturalising and switching national team, and a league's foreign-player
-  cap holding through a transfer window; E6, national-team managers hired, sacked and rehired over seeded years.
+  title screen), and with the 2D court only, or does it wait for 3D (R4, R5)? Head-to-head would
+  make N4.2's private rooms needed.
+- **"Done when" to confirm:** the proposals in docs/done-when.md for E2, E3, E4 and E6.
 - **Data only the user can give:** regional name lists (W1.2), club names and cities (W3.1), real
   manager names (E4).
-- **Design questions still open:** docs/multiplayer.md §8 (shouts, decision clock, price function,
-  official server, notifications), docs/animation.md §7 (clip sources, handedness, how far
-  variation goes), docs/replay-viewer.md §8 (live layout, replays from older sim versions).
+- **Design questions still open:** docs/multiplayer.md §8 (shouts, price function, official
+  server, notifications), docs/animation.md §7 (how far variation goes; attack angles for
+  left-handers, Q15), docs/replay-viewer.md §8 (live layout).
 
 ## 7. Open chunks
 
@@ -280,10 +278,10 @@ Roughly in order of value to a season's play:
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
 | A1.2 | Teenage growth by gender (girls finish growing earlier); early burn-out (potential that falls). | idea | — | nice |
-| A2 | Training (spec below). | ask-first | — | **needed** |
+| A2 | Training (spec below; decision 84). | todo | — | **needed** |
 | A2b | Play designer and familiarity (spec below). | todo | A2 | nice |
 | A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 | nice |
-| A3 | Form and injuries (spec below). | ask-first | — | **needed** |
+| A3 | Form and injuries (spec below; injuries and niggles decided, form ask-first). | todo | — | **needed** |
 | A3b | In-match injuries (spec below). | todo | A3 | **needed** |
 | A5 | Long-term societal factors (spec below). | late | W2 | nice |
 
@@ -318,7 +316,7 @@ Roughly in order of value to a season's play:
 | P7 | Revisit simultaneous contacts (spec below). | late | — | nice |
 | P8 | Watchable warm-up (spec below). | late | R5 | nice |
 
-**Speed, balance and calibration** (decisions 64, 79: all of it waits until just before polish;
+**Speed, balance and calibration** (decisions 64, 90: all of it waits until just before polish;
 first-guess numbers and today's speed stay as they are until then)
 
 | ID | What | Status | Needs | Release |
@@ -612,7 +610,7 @@ something opponents erode:
 | File | What it holds |
 | - | - |
 | `CHANGELOG.md` | Every chunk that has landed: a one-line summary each, then the full entries. |
-| `docs/decisions.md` | Every answered design question, numbered (decisions 1–79). |
+| `docs/decisions.md` | Every answered design question, numbered (decisions 1–90). |
 | `docs/nation-data.md` | Where GDP and volleyball culture come from, the formula, and when Great Britain plays. |
 | `docs/athlete-models.md` | Options for customisable 3D athletes and the recommendation (G7). |
 | `docs/injuries.md` | Brittleness and injuries: the research, the formulae and the numbers (A3, A3b). |
