@@ -79,6 +79,9 @@ var _watched_lock := Mutex.new()
 ## noted when it is played (maybe on a worker thread, under _watched_lock) and applied with
 ## its result. A match played ahead and thrown away notes again when it is played for real.
 var _disqualified: Dictionary = {}
+## E5/A3.2: club id -> how many starters its AI manager has rested before matches (a count
+## for tools and tests; not saved). Hidden (seam 5).
+var rests: Dictionary = {}
 ## A3b: game key -> a detailed match's injuries (Injuries.from_match), until its result.
 var _match_injuries: Dictionary = {}
 ## P1: the match day being played rally by rally (begin_match_day's), kept for a save until
@@ -241,6 +244,59 @@ func _on_day_start(day: int, day_calendar: Calendar) -> void:
 	if not (report["clubs"] as Dictionary).is_empty():
 		_drop_played_ahead(report["clubs"])
 	_injury_news(report)
+	_plan_rests(day, day_calendar)
+
+## E5/A3.2: before its match, an AI club's manager rests tired and niggled starters as
+## RestRotation's rule says, by their rest_policy and how much the match matters
+## (LiveSeason.importance_for). Only clubs with a candidate (or players rested before) pick
+## again; a club whose six changes loses its matches played ahead (P2). The human clubs'
+## sixes are their managers'. Club competitions played in one go (C3) don't rest.
+func _plan_rests(day: int, day_calendar: Calendar) -> void:
+	if season == null:
+		return
+	var changed := {}
+	var tables := {}
+	var teams := {}
+	for event in day_calendar.events_on(day):
+		if event["kind"] != LiveSeason.EVENT_KIND:
+			continue
+		if teams.is_empty():
+			for club in world.clubs:
+				teams[club.id] = club.team
+		var data: Dictionary = event["data"]
+		for club_id in [str(data["home"]), str(data["away"])]:
+			var team: TeamData = teams.get(club_id)
+			if team == null or team.is_human or human_clubs.has(club_id):
+				continue
+			if team.rested.is_empty() and not RestRotation.has_candidates(team.court_players, day):
+				continue
+			var manager := _manager_for(club_id)
+			team.rest_context = {"day": day, "importance": season.importance_for(data, club_id, tables),
+				"policy": manager.rest_policy if manager != null else RestRotation.DEFAULT_POLICY}
+			var before := team.court_players.duplicate()
+			team.select_starting_lineup()
+			rests[club_id] = int(rests.get(club_id, 0)) + team.rested.size()
+			if team.court_players != before:
+				changed[club_id] = true
+	if not changed.is_empty():
+		_drop_played_ahead(changed)
+
+## E5/A3.2: after its match an AI club that rested anyone picks its best six again.
+func _end_rests(club_ids: Array) -> void:
+	var changed := {}
+	for club_id in club_ids:
+		var team := _club_team(str(club_id))
+		if team == null or team.is_human or team.rest_context.is_empty():
+			continue
+		team.rest_context = {}
+		if team.rested.is_empty():
+			continue
+		var before := team.court_players.duplicate()
+		team.select_starting_lineup()
+		if team.court_players != before:
+			changed[club_id] = true
+	if not changed.is_empty():
+		_drop_played_ahead(changed)
 
 ## A3: the human clubs' injuries that started and ended (Injuries.day_start's report) as news.
 func _injury_news(report: Dictionary) -> void:
@@ -995,6 +1051,7 @@ func _on_result(data: Dictionary) -> void:
 	_apply_match_injuries(data, day)
 	for i in range(2):
 		Injuries.after_match(sixes[i], day, played[i])
+	_end_rests([data["home"], data["away"]])
 	_take_gate(data)
 	_watched_lock.lock()
 	var lines: Dictionary = _watched_lines.get(data["key"], {})

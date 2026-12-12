@@ -107,6 +107,39 @@ func table(competition_id: String) -> Array:
 	var regular := running.played().filter(func(r: Dictionary) -> bool: return int(r.get("stage", 0)) == 0)
 	return Standings.compute(running.teams, regular, running.format.points_rule, running.format.tiebreakers)
 
+## E5/A3.2: how much the match in `data` (a season_match event's) matters to `club_id`, 0–1
+## (MatchImportance): a cup round by its distance from the final, a league's play-offs
+## likewise, a regular-season match from the table. `tables` caches a competition's table
+## for callers asking for many matches of one day.
+func importance_for(data: Dictionary, club_id: String, tables: Dictionary = {}) -> float:
+	var id := str(data.get("competition", ""))
+	var running: CompetitionProgress = progress.get(id)
+	if running == null:
+		return MatchImportance.LEAGUE_EARLY
+	var details: Dictionary = info[id]
+	var stage := int(data.get("stage", 0))
+	var round := SeasonSchedule.round_number(data)
+	if str(details["kind"]) == "cup":
+		return MatchImportance.cup(int(details.get("total_rounds", 1)) - round)
+	var stages: Array[Dictionary] = running.format.stages
+	if stage > 0:
+		var best_of = stages[mini(stage, stages.size() - 1)].get("best_of", [])
+		var rounds: int = (best_of as Array).size() if best_of is Array else 1
+		return MatchImportance.playoff(rounds - round)
+	if not tables.has(id):
+		tables[id] = table(id)
+	var rows: Array = tables[id]
+	var teams := rows.size()
+	var first: Dictionary = stages[0] if not stages.is_empty() else {}
+	var games := (teams - 1) * (2 if bool(first.get("double", true)) else 1)
+	var playoff_teams := int(first.get("advance", 0)) if stages.size() > 1 else 0
+	var leagues: Array = world.leagues_by_nation.get(str(details.get("nation", "")), [])
+	var tier := int(details.get("tier", 0))
+	var places: int = (leagues[0] as LeagueData).promotion_places if leagues.size() > 1 else 0
+	var lines := MatchImportance.league_lines(teams, playoff_teams, places if tier > 0 else 0,
+		places if tier < leagues.size() - 1 else 0)
+	return MatchImportance.league(rows, club_id, games, lines)
+
 func is_finished() -> bool:
 	for id in progress:
 		if not (progress[id] as CompetitionProgress).is_finished():

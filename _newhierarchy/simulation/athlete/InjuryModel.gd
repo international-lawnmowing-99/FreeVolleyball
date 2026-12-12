@@ -230,9 +230,7 @@ const NIGGLE_JUMP_LOSS := 0.06
 const NIGGLE_SPEED_LOSS := 0.05
 ## Effective brittleness is this many times higher while niggled.
 const NIGGLE_BRITTLENESS := 1.5
-## An AI club rests a niggled starter when the six without him is weaker by at most this
-## share of his overall (a fit replacement near his level).
-const NIGGLE_REST_MARGIN := 0.1
+## Whom an AI club rests (niggled or tired) is RestRotation's rule (A3.2, E5).
 
 static func is_niggled(athlete: AthleteData) -> bool:
 	return athlete.niggle_until > 0

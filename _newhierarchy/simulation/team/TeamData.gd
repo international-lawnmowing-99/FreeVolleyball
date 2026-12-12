@@ -15,6 +15,12 @@ class_name TeamData
 ## E2: players in the squad who can't play yet (Italy's late registrations: Registrations.gd).
 ## Not saved here: the world's registrations rebuild it on load.
 var unavailable: Dictionary = {}
+## E5/A3.2: the match an AI club's six is being picked for, {"day", "importance" (0–1,
+## MatchImportance), "policy" (its manager's rest_policy)}, from its match day's start to the
+## result (CareerLoop); {} otherwise. `rested`: the ids of the starters the last pick rested
+## (RestRotation). Both hidden (seam 5): an AI manager's intentions, in no other manager's view.
+@export var rest_context: Dictionary = {}
+@export var rested: Array[String] = []
 @export var rotations_elapsed:int = 0
 
 ## Legacy UI selection state (a PlayerChoiceState). Typed as Resource so the
@@ -72,8 +78,16 @@ func select_starting_lineup() -> void:
 	if not unavailable.is_empty():
 		available = match_players.filter(func(a: AthleteData) -> bool: return not unavailable.has(a))
 	var selected: Array[AthleteData] = team_strategy.select_starting_lineup(available)
+	rested.clear()
 	if not is_human:
-		selected = _rest_niggled(available, selected)
+		# E5/A3.2: the AI manager rests tired and niggled starters (RestRotation), for the
+		# match in rest_context or, with none, niggles only by the default rule.
+		var rest := RestRotation.choose(team_strategy, available, selected,
+			float(rest_context.get("policy", RestRotation.DEFAULT_POLICY)),
+			float(rest_context.get("importance", RestRotation.DEFAULT_IMPORTANCE)), int(rest_context.get("day", -1)))
+		selected = rest["six"]
+		for athlete in rest["rested"]:
+			rested.append(athlete.athlete_id)
 	court_players = selected
 	bench_players.clear()
 
@@ -82,31 +96,6 @@ func select_starting_lineup() -> void:
 			bench_players.append(athlete)
 
 	_sync_rotation_positions()
-
-## A3.1: an AI club rests its niggled starters when the best six without them is weaker by
-## at most InjuryModel.NIGGLE_REST_MARGIN of their overall (a fit replacement near their
-## level). Otherwise they play on. Changes nothing for a six with no niggle.
-func _rest_niggled(available: Array[AthleteData], selected: Array[AthleteData]) -> Array[AthleteData]:
-	var niggled: Array[AthleteData] = []
-	for athlete in selected:
-		if athlete.niggle_until > 0:
-			niggled.append(athlete)
-	if niggled.is_empty():
-		return selected
-	var fit: Array[AthleteData] = available.filter(func(a: AthleteData) -> bool: return not niggled.has(a))
-	if fit.size() < 6:
-		return selected
-	var rested: Array[AthleteData] = team_strategy.select_starting_lineup(fit)
-	var margin := 0.0
-	for athlete in niggled:
-		margin += athlete.overall() * InjuryModel.NIGGLE_REST_MARGIN
-	return rested if _sum_overall(selected) - _sum_overall(rested) <= margin else selected
-
-static func _sum_overall(six: Array[AthleteData]) -> float:
-	var total := 0.0
-	for athlete in six:
-		total += athlete.overall()
-	return total
 
 func _sync_rotation_positions() -> void:
 	for i in range(court_players.size()):

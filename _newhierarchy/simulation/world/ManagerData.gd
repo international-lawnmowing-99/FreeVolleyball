@@ -340,6 +340,11 @@ func team_against(team: TeamData, opponent_id: String) -> TeamData:
 	var available: Array[AthleteData] = team.match_players
 	if not team.unavailable.is_empty():
 		available = team.match_players.filter(func(a: AthleteData) -> bool: return not team.unavailable.has(a))
+	# E5/A3.2: whom the manager rests for this match sits out in this system too.
+	if not team.rested.is_empty():
+		var fit: Array[AthleteData] = available.filter(func(a: AthleteData) -> bool: return not team.rested.has(a.athlete_id))
+		if fit.size() >= 6:
+			available = fit
 	# Not TeamData.select_starting_lineup(): that numbers the shared athletes' rotation spots.
 	view.court_players = view.team_strategy.select_starting_lineup(available)
 	for athlete in available:

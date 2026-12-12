@@ -168,15 +168,12 @@ last (decisions 64, 90).
 1. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
-*Now answered enough to build (decision 81):*
-2. **E5**'s rest rotation (A3's form waits on section 6).
-
 *Waiting on the user (section 6):*
-3. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
-4. **A2**'s neglect definition (a placeholder threshold today); the training screen comes later.
+2. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+3. **A2**'s neglect definition (a placeholder threshold today); the training screen comes later.
 
 *Last, before release* (decisions 64, 90):
-5. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
+4. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
    bands for the women's game (offered at new game, decision 8) and lower levels.
 6. **P9** The release build.
 
@@ -276,7 +273,6 @@ Still open:
 | A2b | Play designer and familiarity (spec below). | todo | A2 | nice |
 | A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 | nice |
 | A3 | Form and injuries (spec below; injuries landed, form ask-first). | partial | — | **needed** |
-| A3.2 | An AI manager also rests a niggled player when the match matters less (A3.1 rests him only when a fit replacement is near his level): needs a measure of how much a match matters (league position, cup round, a dead rubber). | todo | — | nice |
 | A3b.1 | The recent-load term (InjuryModel's `week`) in a detailed match's injury rolls: the match needs its day, and MatchRecipe must carry it to replay the same rolls. | todo | — | nice |
 | A5 | Long-term societal factors (spec below). | late | W2 | nice |
 
@@ -288,7 +284,7 @@ Still open:
 | E2 | Transfers (spec below). | partial | — | nice |
 | E3 | Finances (spec below). | partial | — | nice (the first-release part is in) |
 | E4 | Managers as entities (spec below). | partial | — | nice |
-| E5 | AI manager decisions (spec below). | partial | A3 for rest rotation | **needed** (rest rotation only) |
+| E5 | AI manager decisions (spec below). | partial | — | nice |
 | E6 | Manager job market (spec below). | partial | — | nice |
 
 **Phase 7: Game loop and UI**
@@ -473,8 +469,8 @@ seat upgrades out (CHANGELOG E3)
 - **Done when:** to agree.
 
 #### E5 · AI manager decisions
-`partial` · landed: system choice by squad fit; signings, renewals and lineups by youth_vs_stars and contract style; season goals from decision 65's criteria, judging the manager (CHANGELOG E5)
-- **Left:** rest rotation (waits for A3), driven by the manager's preferences (E4). From the stubs removed in P4.2: *match preparation* per opponent
+`partial` · landed: system choice by squad fit; signings, renewals and lineups by youth_vs_stars and contract style; season goals from decision 65's criteria, judging the manager; rest rotation by rest policy and match importance (CHANGELOG E5)
+- **Left:** from the stubs removed in P4.2: *match preparation* per opponent
   (the squad from fatigue, injuries and fit; libero use; the starting rotation; serve targets such
   as a weak passer or the libero; receive plans and play calls); *season planning* (a goal such as
   a top-half finish or a semi-final, sponsor and fan expectations, depth and contingency lineups,
@@ -482,8 +478,7 @@ seat upgrades out (CHANGELOG E3)
   the result against the goal, morale, and the next training focus (with A2).
 - **Done when** (decision 59): AI managers sign, keep and start players by their preferences (youth
   or stars, contract style), and a seeded run over several seasons shows it (youth-minded clubs end
-  up younger; star-minded ones needn't end up stronger, decision 73); rest rotation follows the
-  manager's rest policy once A3 lands.
+  up younger; star-minded ones needn't end up stronger, decision 73).
 
 #### E6 · Manager job market
 `partial` · landed: boards, targets, sackings, offers, rehiring (CHANGELOG E6)

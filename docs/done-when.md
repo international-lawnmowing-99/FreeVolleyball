@@ -148,7 +148,9 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 | f | Match preparation: serve targets and starting rotation chosen per opponent | `strategy/match_preparation_test::a_weak_passer_is_served_more` |
 
 
-**Out:** rest rotation (after A3), training focus (A2), morale, effects on squad building, minutes or fans (E5.2), cup, money and youth goals (E6).
+Rest rotation landed 2026-12-12 (CHANGELOG E5): the rest follows the manager's rest policy and the match's importance (`competition/match_importance_test`, `world/rest_rotation_test`).
+
+**Out:** training focus (A2), morale, effects on squad building, minutes or fans (E5.2), cup, money and youth goals (E6).
 
 ### M11b.1 · Box scores for scouted national-team matches
 
