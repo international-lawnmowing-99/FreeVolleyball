@@ -105,6 +105,12 @@ func record_year(year: int, age: int) -> void:
 @export var injured_until: int = 0
 @export var injury: String = ""
 @export var injury_damage: Dictionary = {}
+## A3.1 (decision 81): a niggle he plays on with, from `niggle_on` until the start of
+## `niggle_until` (0: none), named `niggle`. In matches he jumps and moves less and is likelier
+## to be hurt (InjuryModel's NIGGLE_ constants); his stored ratings are never changed by it.
+@export var niggle_on: int = 0
+@export var niggle_until: int = 0
+@export var niggle: String = ""
 ## Recent load (InjuryModel): a match adds the share of its points played, a session 0.2,
 ## fading by e^(−days/7) from `load_day`. `usual_match_share`: the share of his club's
 ## matches he usually plays (-1: none yet).

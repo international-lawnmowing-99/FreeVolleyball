@@ -100,12 +100,17 @@ static func serve_strength(six: Array, rotation: int) -> float:
 	var blocking := _mean(front, "block") + 10.0 * (_mean(front, "block_height") - 2.9)
 	return SERVE_WEIGHT * float(server.serve) + BLOCK_WEIGHT * blocking + DEFENCE_WEIGHT * _mean(back, "reception")
 
-## The starting six in rotation order. The libero isn't modelled separately: their effect
-## is on passing, which the three best passers already capture.
+## The starting six in rotation order (a niggled player as InjuryModel.match_copy). The
+## libero isn't modelled separately: their effect is on passing, which the three best
+## passers already capture.
 static func _six(team: TeamData) -> Array:
 	if team.court_players.size() < 6:
 		team.select_starting_lineup()
-	return team.court_players.duplicate()
+	var six := team.court_players.duplicate()
+	# A3.1: a niggled player plays with his match ratings (a copy; none without a niggle).
+	for i in range(six.size()):
+		six[i] = InjuryModel.match_copy(six[i])
+	return six
 
 ## The athletes at rotation positions `positions` when the team has rotated `rotation` times.
 static func _positions(six: Array, rotation: int, positions: Array) -> Array:

@@ -18,6 +18,9 @@ const SUSPENDED_COLOUR := Color(0.95, 0.45, 0.4)
 ## A3: an injured player's mark and the colour of his row.
 const INJURED_MARK := "✚"
 const INJURED_COLOUR := Color(0.95, 0.7, 0.35)
+## A3.1: a niggle he can play on with.
+const NIGGLE_MARK := "◐"
+const NIGGLE_COLOUR := Color(0.9, 0.85, 0.45)
 
 var _list: Tree
 var _profile: Label
@@ -132,8 +135,13 @@ func show_team(team: TeamData, day: int) -> void:
 		var away := loop != null and NationalDuty.is_away(loop.world, athlete)
 		var suspension := suspension_note(loop, athlete)
 		var injured := Injuries.is_injured(athlete)
-		row.set_text(0, "●" if team.court_players.has(athlete) else (INJURED_MARK if injured else
-			(SUSPENDED_MARK if suspension != "" else ("✈" if away else ""))))
+		var niggled := InjuryModel.is_niggled(athlete)
+		row.set_text(0, ("●" if not niggled else "●" + NIGGLE_MARK) if team.court_players.has(athlete) else (INJURED_MARK if injured else
+			(SUSPENDED_MARK if suspension != "" else ("✈" if away else (NIGGLE_MARK if niggled else "")))))
+		if niggled:
+			row.set_tooltip_text(0, niggle_note(athlete))
+			for column in range(_list.columns):
+				row.set_custom_color(column, NIGGLE_COLOUR)
 		if suspension != "":
 			row.set_tooltip_text(0, suspension.left(1).to_upper() + suspension.substr(1))
 			for column in range(_list.columns):
@@ -163,6 +171,9 @@ func show_team(team: TeamData, day: int) -> void:
 	var injured_line := injured_text(team)
 	if injured_line != "":
 		_profile.text += "\n" + injured_line
+	var niggle_line := niggled_text(team)
+	if niggle_line != "":
+		_profile.text += "\n" + niggle_line
 	var system := team.team_strategy.playing_system()
 	for slot in range(6):
 		_slot_labels[slot].text = system.role_for_slot(slot).display_name
@@ -171,7 +182,8 @@ func show_team(team: TeamData, day: int) -> void:
 		for athlete in team.match_players:
 			# A suspended player stays choosable: the lineup command refuses him and says why.
 			choice.add_item("%s %s%s" % [athlete.first_name.left(1) + ".", athlete.last_name,
-				" (injured)" if Injuries.is_injured(athlete) else (" (suspended)" if suspension_note(loop, athlete) != "" else "")])
+				" (injured)" if Injuries.is_injured(athlete) else (" (suspended)" if suspension_note(loop, athlete) != "" else
+				(" (niggle)" if InjuryModel.is_niggled(athlete) else ""))])
 			choice.set_item_metadata(choice.item_count - 1, athlete.athlete_id)
 		if slot < team.court_players.size():
 			choice.select(team.match_players.find(team.court_players[slot]))
@@ -206,7 +218,30 @@ static func brittleness_cell(athlete: AthleteData, day: int) -> String:
 static func brittleness_text(athlete: AthleteData, day: int) -> String:
 	var base := roundi(maxf(athlete.brittleness, 0.0))
 	var now := roundi(InjuryModel.effective_on(athlete, day))
-	return "Brittleness %d" % base + (" (%d now: tired)" % now if now > base else "")
+	var why := "niggle" if InjuryModel.is_niggled(athlete) else "tired"
+	if why == "niggle" and InjuryModel.effective(maxf(athlete.brittleness, 0.0), InjuryModel.week_on(athlete, day)) > base + 0.5:
+		why = "niggle, tired"
+	return "Brittleness %d" % base + (" (%d now: %s)" % [now, why] if now > base else "")
+
+## A3.1: what a niggle costs and until when: "Niggle (sore back, until 14 December): plays
+## on at 6 % less jump and 5 % less speed, brittleness ×1.5; each match he plays adds 2 days.
+## Leave him out to rest it."
+static func niggle_note(athlete: AthleteData) -> String:
+	return "Niggle (%s): plays on at %d %% less jump and %d %% less speed, brittleness ×%.1f; each match he plays adds %d days. Leave him out to rest it." % [
+		Injuries.describe_niggle(athlete), roundi(InjuryModel.NIGGLE_JUMP_LOSS * 100.0), roundi(InjuryModel.NIGGLE_SPEED_LOSS * 100.0),
+		InjuryModel.NIGGLE_BRITTLENESS, InjuryModel.NIGGLE_DAYS_PER_MATCH]
+
+## A3.1: the team's niggled players (◐ in the list), what and until when, and what it costs, or "".
+static func niggled_text(team: TeamData) -> String:
+	var lines: Array[String] = []
+	for athlete in team.match_players:
+		if InjuryModel.is_niggled(athlete):
+			lines.append("%s %s (%s)" % [athlete.first_name.left(1) + ".", athlete.last_name, Injuries.describe_niggle(athlete)])
+	if lines.is_empty():
+		return ""
+	return "%s Niggles: %s. They can play at %d %% less jump and %d %% less speed and are likelier to be hurt; each match played adds %d days." % [
+		NIGGLE_MARK, "; ".join(lines), roundi(InjuryModel.NIGGLE_JUMP_LOSS * 100.0), roundi(InjuryModel.NIGGLE_SPEED_LOSS * 100.0),
+		InjuryModel.NIGGLE_DAYS_PER_MATCH]
 
 ## A3: the team's injured players (✚ in the list), what and until when, or "".
 static func injured_text(team: TeamData) -> String:
@@ -324,6 +359,8 @@ func _on_selected() -> void:
 		_profile.text = profile_text(selected, _day) + "\n" + contract_text(selected)
 		if Injuries.is_injured(selected):
 			_profile.text += "\n%s Injured: %s." % [INJURED_MARK, Injuries.describe(selected)]
+		if InjuryModel.is_niggled(selected):
+			_profile.text += "\n%s %s" % [NIGGLE_MARK, niggle_note(selected)]
 		var suspension := suspension_note(loop, selected)
 		if suspension != "":
 			_profile.text += "\n%s %s." % [SUSPENDED_MARK, suspension.left(1).to_upper() + suspension.substr(1)]

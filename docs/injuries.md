@@ -119,6 +119,22 @@ brings training, A3 can roll once for each assumed session (five a week).
 - Measured: 4.45 per 1,000 player hours on court at brittleness 50; with the quick model's match rolls
   a squad's season comes to 13.6 injuries (11.9 training, 1.8 matches).
 
+## As built (A3.1): niggles
+
+- An injury of 1–2 days (a session's, or a match's knock played through) to a player without a niggle
+  is a niggle instead: he stays available for 3 days per day out. In matches he plays at 6 % less jump
+  (the reaches lose the same) and 5 % less speed, on the match's copies only (MatchConditionTracker's
+  fresh ratings; a copy in the quick model), and his effective brittleness is 1.5 times higher (sessions,
+  points, the quick model's match roll, the squad tab). Each match he plays on in adds 2 days.
+- A further 1–2 day injury while niggled escalates it: he is out for the knock's days or the rest of
+  the niggle, whichever is longer. A worse injury takes over from it.
+- An AI club rests a niggled starter when its best six without him is weaker by at most 10 % of his
+  overall; a human manager rests him by leaving him out. In a detailed match, a niggled player's knock
+  marks his niggle as worse, and an AI coach leaves him out of the next set for the bench player who
+  fits his role best.
+- All first guesses (InjuryModel's NIGGLE_ constants). The injury table still counts niggles as the
+  1–2 day injuries they came from.
+
 ## When A3 was planned
 
 - **Test:** over seeded seasons, injuries per squad, the severity split and days lost stay within 20 %

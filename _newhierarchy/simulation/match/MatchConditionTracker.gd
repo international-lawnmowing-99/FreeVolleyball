@@ -40,6 +40,9 @@ func _init(team_a_data: TeamMatchData = null, team_b_data: TeamMatchData = null)
 			var base: Dictionary = {}
 			for field in JUMP_FIELDS + TOUCH_FIELDS:
 				base[field] = float(athlete[field])
+			# A3.1: a niggle costs jump and speed for the whole match (the copy's base only).
+			if athlete.niggle_until > 0:
+				InjuryModel.apply_niggle(base)
 			_athletes[MatchStatsRecorder.athlete_key(athlete)] = {
 				"athlete": athlete, "slot": pair[0], "base": base, "load": 0.0, "jumps": 0,
 			}

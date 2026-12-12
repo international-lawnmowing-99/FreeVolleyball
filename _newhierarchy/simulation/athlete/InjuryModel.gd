@@ -213,7 +213,62 @@ static func week_on(athlete: AthleteData, day: int) -> float:
 
 ## Brittleness now, with the recent load (and `match_tiredness` in a match).
 static func effective_on(athlete: AthleteData, day: int, match_tiredness: float = 0.0) -> float:
-	return effective(maxf(athlete.brittleness, 0.0), week_on(athlete, day), match_tiredness)
+	return effective(maxf(athlete.brittleness, 0.0), week_on(athlete, day), match_tiredness) * niggle_factor(athlete)
+
+# --- Niggles (A3.1, decision 81) ----------------------------------------------------------
+# A minor injury he plays on with: lower jump and speed in matches, likelier to be hurt.
+# All first guesses (decision 64).
+
+## Injuries of at most this many days out become niggles (when he has none already).
+const NIGGLE_MAX_DAYS := 2
+## A niggle lasts this many days for each day out the injury would have cost.
+const NIGGLE_DAYS_PER_DAY_OUT := 3
+## Each match he plays while niggled adds this many days.
+const NIGGLE_DAYS_PER_MATCH := 2
+## In matches: shares of the vertical jump and of the speed lost while niggled.
+const NIGGLE_JUMP_LOSS := 0.06
+const NIGGLE_SPEED_LOSS := 0.05
+## Effective brittleness is this many times higher while niggled.
+const NIGGLE_BRITTLENESS := 1.5
+## An AI club rests a niggled starter when the six without him is weaker by at most this
+## share of his overall (a fit replacement near his level).
+const NIGGLE_REST_MARGIN := 0.1
+
+static func is_niggled(athlete: AthleteData) -> bool:
+	return athlete.niggle_until > 0
+
+static func niggle_factor(athlete: AthleteData) -> float:
+	return NIGGLE_BRITTLENESS if athlete.niggle_until > 0 else 1.0
+
+## How long a niggle from an injury of `days` out lasts.
+static func niggle_days(days: int) -> int:
+	return maxi(days, 1) * NIGGLE_DAYS_PER_DAY_OUT
+
+## A niggled athlete's match ratings in `base` ({field: value}, MatchConditionTracker's
+## fresh ratings): the jump and the reaches it carries lose NIGGLE_JUMP_LOSS of the jump,
+## the speed NIGGLE_SPEED_LOSS. Touches only the dictionary.
+static func apply_niggle(base: Dictionary) -> void:
+	var lost := float(base[&"vertical_jump"]) * NIGGLE_JUMP_LOSS
+	for field in [&"vertical_jump", &"spike_height", &"block_height", &"jump_set_height"]:
+		if base.has(field):
+			base[field] = float(base[field]) - lost
+	base[&"speed"] = float(base[&"speed"]) * (1.0 - NIGGLE_SPEED_LOSS)
+
+## A copy of a niggled athlete with his match ratings (for the quick model), or the athlete.
+static func match_copy(athlete: AthleteData) -> AthleteData:
+	if athlete.niggle_until <= 0:
+		return athlete
+	var copy := athlete.duplicate() as AthleteData
+	var base := {&"vertical_jump": copy.vertical_jump, &"spike_height": copy.spike_height, &"block_height": copy.block_height,
+		&"jump_set_height": copy.jump_set_height, &"speed": copy.speed}
+	apply_niggle(base)
+	# (AthleteData's `set` rating hides Object.set, so field by field.)
+	copy.vertical_jump = base[&"vertical_jump"]
+	copy.spike_height = base[&"spike_height"]
+	copy.block_height = base[&"block_height"]
+	copy.jump_set_height = base[&"jump_set_height"]
+	copy.speed = base[&"speed"]
+	return copy
 
 ## The seed of the athlete's own injury stream on `day`: its own, so no other roll (a
 ## match's, the career's) moves when injuries are added or change.

@@ -105,6 +105,9 @@ var injury_dives: int = 0
 var injured_beyond_recovery: Dictionary = {}
 ## Minor injuries of the rally being played, recorded with it when it is committed.
 var _pending_minor_injuries: Array[Dictionary] = []
+## A3.1: athlete keys of niggled players whose niggle got worse in this match (a knock played
+## through). An AI coach leaves them out of the next set if a sub is there (SetReviewStage).
+var niggle_worsened: Dictionary = {}
 ## Slots whose human manager isn't watching (G5: "continue" past their match): their AI
 ## assistant makes the between-rally and set-break calls, as for an AI team.
 var assisted_slots: Array[String] = []
@@ -616,6 +619,9 @@ func _roll_injuries(rally: RallyState) -> bool:
 				serious.append(injury)
 			else:
 				_pending_minor_injuries.append(injury)
+				if athlete.niggle_until > 0:
+					injury["niggle_worse"] = true
+					niggle_worsened[key] = true
 		if rally.tracing and not rows.is_empty():
 			RallyTrace.note_before_rally(rally, RallyTrace.CHECK, "between rallies", data.team, null, "is anyone hurt in this rally?", rows)
 	if serious.is_empty():

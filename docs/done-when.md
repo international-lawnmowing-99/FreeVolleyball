@@ -425,7 +425,7 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 The injury criteria (a)–(g) are built (CHANGELOG A3).
 
-**Form:** no criterion until you answer Q10. Also: is form visible? Does it move ratings or only choices? Does a bench player lose it? **Niggles:** Q9 (decision 81), as A3.1. **Out:** injuries during a rally (A3b), physios (E3), training beyond five assumed sessions a week (A2).
+**Form:** no criterion until you answer Q10. Also: is form visible? Does it move ratings or only choices? Does a bench player lose it? **Out:** injuries during a rally (A3b), physios (E3), training beyond five assumed sessions a week (A2).
 
 ### A5 · Long-term societal factors *(late)*
 

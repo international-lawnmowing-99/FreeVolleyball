@@ -34,6 +34,7 @@ func decide_set_commands(sim: MatchSimulation, slot: String, previous_six: Array
 func decide_lineup(sim: MatchSimulation, slot: String, previous_six: Array[AthleteData]) -> MatchCommand:
 	if previous_six.size() != 6:
 		return null
+	previous_six = rest_worsened_niggles(sim, slot, previous_six)
 	var strategy: TeamStrategy = sim.match_data_for_slot(slot).strategy
 	var offset := 0
 	if strategy != null:
@@ -43,6 +44,34 @@ func decide_lineup(sim: MatchSimulation, slot: String, previous_six: Array[Athle
 		keys.append(MatchStatsRecorder.athlete_key(athlete))
 	_log("Choosing rotation %d for the next set." % offset, sim.match_data_for_slot(slot).team)
 	return MatchCommand.set_lineup(slot, keys, "rotation %d" % offset)
+
+## A3.1: `six` with each player whose niggle got worse in the match (sim.niggle_worsened)
+## replaced by the bench player who fits his role best, if there is one; the six unchanged
+## when nobody's did.
+func rest_worsened_niggles(sim: MatchSimulation, slot: String, six: Array[AthleteData]) -> Array[AthleteData]:
+	if sim.niggle_worsened.is_empty():
+		return six
+	var match_data := sim.match_data_for_slot(slot)
+	var result: Array[AthleteData] = six.duplicate()
+	for i in range(result.size()):
+		var athlete := result[i]
+		if not sim.niggle_worsened.has(MatchStatsRecorder.athlete_key(athlete)):
+			continue
+		var role := RoleResolver.role_of(match_data, athlete)
+		var best: AthleteData = null
+		var best_fit := -INF
+		for candidate in match_data.bench_players:
+			if result.has(candidate) or match_data.is_libero(candidate) or not match_data.is_available(candidate) \
+					or sim.niggle_worsened.has(MatchStatsRecorder.athlete_key(candidate)):
+				continue
+			var fit := RoleFit.fit(candidate, role) if role != null else candidate.overall()
+			if fit > best_fit:
+				best = candidate
+				best_fit = fit
+		if best != null:
+			_log("Resting %s, whose niggle got worse." % athlete.last_name, match_data.team)
+			result[i] = best
+	return result
 
 ## After losing a set heavily, commit the block a little more.
 func decide_tactic_change(sim: MatchSimulation, slot: String) -> MatchCommand:

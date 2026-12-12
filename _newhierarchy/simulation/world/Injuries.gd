@@ -35,8 +35,10 @@ static func is_injured(athlete: AthleteData) -> bool:
 
 ## The start of `day`, before its matches: injuries that end today end, and every club that
 ## trains today and doesn't play (`playing`: club id -> true) rolls a session for each fit
-## player. Returns {"started": [...], "ended": [...] (start's and finish's entries),
-## "clubs": {club id: true} whose available players changed}.
+## player. Returns {"started": [...], "ended": [...] (start's, start_niggle's, finish's and
+## end_niggle's entries), "clubs": {club id: true} whose available players or match ratings
+## changed}. A3.1: a niggle whose day has come clears; a niggled player's session roll is
+## NIGGLE_BRITTLENESS times likelier, and a roll that would be a niggle's puts him out instead.
 static func day_start(world: SimulationWorldState, day: int, world_seed: int, playing: Dictionary = {}) -> Dictionary:
 	var report := {"started": [], "ended": [], "clubs": {}}
 	var session := is_session_day(day)
@@ -47,6 +49,9 @@ static func day_start(world: SimulationWorldState, day: int, world_seed: int, pl
 			continue
 		var trains := session and not playing.has(club.id)
 		for athlete in team.match_players.duplicate():
+			if athlete.niggle_until > 0 and day >= athlete.niggle_until:
+				report["ended"].append(end_niggle(club, athlete))
+				report["clubs"][club.id] = true
 			if is_injured(athlete):
 				if day >= athlete.injured_until:
 					report["ended"].append(finish(world, club, athlete))
@@ -66,18 +71,22 @@ static func day_start(world: SimulationWorldState, day: int, world_seed: int, pl
 			var week := clampf(load / usual - 1.0, 0.0, 1.0)
 			var chance := InjuryModel.BASE_PER_SESSION * maxf(athlete.brittleness, 0.0) * (1.0 + InjuryModel.WEEK_WEIGHT * week) \
 				/ InjuryModel.AVERAGE
+			if athlete.niggle_until > 0:
+				chance *= InjuryModel.NIGGLE_BRITTLENESS
 			athlete.recent_load = load + InjuryModel.SESSION_LOAD
 			athlete.load_day = day
 			var seed_value := InjuryModel.roll_seed(world_seed, athlete.athlete_id.hash(), day)
 			var roll := InjuryModel.roll_from(seed_value)
 			if roll < chance:
 				rng.seed = seed_value
-				report["started"].append(start(club, athlete, day, InjuryModel.days_out(1.0 - roll / chance), rng))
+				report["started"].append(knock(club, athlete, day, InjuryModel.days_out(1.0 - roll / chance), rng))
 				report["clubs"][club.id] = true
 	# Free agents heal too (nobody's lineup to change).
 	for athlete in world.free_agent_players:
 		if is_injured(athlete) and day >= athlete.injured_until:
 			finish(world, null, athlete)
+		if athlete.niggle_until > 0 and day >= athlete.niggle_until:
+			end_niggle(null, athlete)
 	return report
 
 ## `athlete` of `club` is injured on `day` for `days`: out from today, back on day + days.
@@ -87,12 +96,59 @@ static func start(club: ClubData, athlete: AthleteData, day: int, days: int, rng
 		injury_name: String = "") -> Dictionary:
 	athlete.injured_on = day
 	athlete.injured_until = day + days
+	# An injury takes over from a niggle (A3.1).
+	athlete.niggle_on = 0
+	athlete.niggle_until = 0
+	athlete.niggle = ""
 	athlete.injury = injury_name if not injury_name.is_empty() else InjuryModel.injury_name(days, rng)
 	athlete.injury_damage = InjuryModel.lasting_damage(days, rng)
 	if club != null and club.team != null and _available(club.team) > MIN_AVAILABLE:
 		_sit_out(club.team, athlete)
 	return {"athlete": athlete.athlete_id, "club": club.id if club != null else "", "injury": athlete.injury, "days": days,
 		"until": athlete.injured_until}
+
+## A3.1: an injury of `days` out to `athlete` on `day`. A minor one (NIGGLE_MAX_DAYS or
+## less) to a player without a niggle is a niggle he plays on with (start_niggle); one to a
+## player already niggled escalates it: he is out (start) for the knock's days or the rest
+## of the niggle, whichever is longer. Anything worse is an injury as before.
+static func knock(club: ClubData, athlete: AthleteData, day: int, days: int, rng: RandomNumberGenerator,
+		injury_name: String = "") -> Dictionary:
+	if days <= InjuryModel.NIGGLE_MAX_DAYS:
+		if athlete.niggle_until <= 0:
+			return start_niggle(club, athlete, day, days, rng, injury_name)
+		days = maxi(days, athlete.niggle_until - day)
+		if injury_name.is_empty():
+			injury_name = athlete.niggle
+	return start(club, athlete, day, days, rng, injury_name)
+
+## A3.1: `athlete` has a niggle from `day`, from an injury of `days` out: he stays available
+## and plays on until day + InjuryModel.niggle_days(days). An AI club picks its six again
+## (TeamData.select_starting_lineup rests him if a fit replacement is near his level).
+## Returns start's shape with "niggle": true ("days" the injury's, for the injury table).
+static func start_niggle(club: ClubData, athlete: AthleteData, day: int, days: int, rng: RandomNumberGenerator,
+		injury_name: String = "") -> Dictionary:
+	athlete.niggle_on = day
+	athlete.niggle_until = day + InjuryModel.niggle_days(days)
+	athlete.niggle = injury_name if not injury_name.is_empty() else InjuryModel.injury_name(days, rng)
+	if club != null and club.team != null and not club.team.is_human and club.team.court_players.has(athlete):
+		club.team.select_starting_lineup()
+	return {"athlete": athlete.athlete_id, "club": club.id if club != null else "", "injury": athlete.niggle, "days": days,
+		"until": athlete.niggle_until, "niggle": true}
+
+## A3.1: the niggle has cleared. An AI club that rested him picks its six again.
+static func end_niggle(club: ClubData, athlete: AthleteData) -> Dictionary:
+	var entry := {"athlete": athlete.athlete_id, "club": club.id if club != null else "", "injury": athlete.niggle, "niggle": true}
+	athlete.niggle_on = 0
+	athlete.niggle_until = 0
+	athlete.niggle = ""
+	if club != null and club.team != null and not club.team.is_human and not club.team.unavailable.has(athlete) \
+			and not club.team.court_players.has(athlete):
+		club.team.select_starting_lineup()
+	return entry
+
+## "sore back, until 14 December" style text for a niggled athlete.
+static func describe_niggle(athlete: AthleteData) -> String:
+	return "%s, until %s" % [athlete.niggle, GameDate.describe(athlete.niggle_until)]
 
 ## `athlete` is back: a major injury's lasting losses and brittleness now (InjuryModel), and
 ## he is available again unless something else keeps him out. Returns {"athlete", "club",
@@ -117,12 +173,16 @@ static func finish(world: SimulationWorldState, club: ClubData, athlete: Athlete
 
 ## A match of `team`'s has been played: its six (`six`, or its six now) played it whole (a
 ## first guess until per-point shares are kept), the rest none; the load counts from `day`.
+## A3.1: a niggle from before the match lasts NIGGLE_DAYS_PER_MATCH days longer for each
+## match he plays on with it.
 static func after_match(team: TeamData, day: int, six: Array = []) -> void:
 	if team == null:
 		return
 	var played: Array = six if not six.is_empty() else team.court_players
 	for athlete in team.match_players:
 		InjuryModel.add_match(athlete, day, 1.0 if played.has(athlete) else 0.0)
+		if athlete.niggle_until > 0 and athlete.niggle_on < day and played.has(athlete):
+			athlete.niggle_until += InjuryModel.NIGGLE_DAYS_PER_MATCH
 
 ## Mixed into the career seed for a match's rolls and draws, so they are a stream apart
 ## from the training sessions' (which a club playing that day doesn't roll anyway).
@@ -162,7 +222,8 @@ static func quick_match(club: ClubData, day: int, points: int, world_seed: int) 
 
 ## A match's injuries (from_match's or quick_match's entries) start for `club`'s players on
 ## `day`, the match day: out from today, as a session's. One already injured (playing
-## through it) keeps whichever ends later. Returns start's entries, with "in_match".
+## through it) keeps whichever ends later. A3.1: a minor one is a niggle, or escalates one
+## (knock). Returns start's (or start_niggle's) entries, with "in_match".
 static func apply_match(club: ClubData, entries: Array, day: int, world_seed: int) -> Array[Dictionary]:
 	var started: Array[Dictionary] = []
 	if club == null or club.team == null:
@@ -178,7 +239,8 @@ static func apply_match(club: ClubData, entries: Array, day: int, world_seed: in
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = InjuryModel.roll_seed(world_seed ^ MATCH_STREAM, athlete.athlete_id.hash(), day + 1)
-		var report := start(club, athlete, day, int(entry["days"]), rng, str(entry.get("injury", "")))
+		var report := knock(club, athlete, day, int(entry["days"]), rng, str(entry.get("injury", ""))) \
+			if not is_injured(athlete) else start(club, athlete, day, int(entry["days"]), rng, str(entry.get("injury", "")))
 		report["in_match"] = true
 		started.append(report)
 	return started

@@ -83,11 +83,12 @@ static func weight(net: int, dives: int) -> float:
 	return float(p["net"]) + float(p["dives"]) + float(p["rest"])
 
 ## The chance of an injury in a point for `athlete` (brittleness -1, never drawn, counts as
-## average), `jump_capacity` left in this match, before the point's weight.
+## average), `jump_capacity` left in this match, before the point's weight; a niggle (A3.1)
+## raises it.
 static func point_chance(athlete: AthleteData, jump_capacity: float) -> float:
 	var brittleness := athlete.brittleness if athlete.brittleness >= 0.0 else InjuryModel.AVERAGE
 	return InjuryModel.chance(InjuryModel.BASE_PER_POINT,
-		InjuryModel.effective(brittleness, 0.0, InjuryModel.match_term(jump_capacity)))
+		InjuryModel.effective(brittleness, 0.0, InjuryModel.match_term(jump_capacity))) * InjuryModel.niggle_factor(athlete)
 
 ## What he was doing when it happened, drawn by the parts' weight from `pick` (0–1).
 static func during(net: int, dives: int, pick: float) -> String:
@@ -103,6 +104,7 @@ static func during(net: int, dives: int, pick: float) -> String:
 ## The quick model's chance for a whole match of `points` points: 1 − (1 − p)^points, with p
 ## the point's chance at brittleness × (1 + 0.5 × week + 0.25 × QUICK_MATCH_TIREDNESS).
 static func match_chance(athlete: AthleteData, day: int, points: int) -> float:
-	var effective := InjuryModel.effective(maxf(athlete.brittleness, 0.0), InjuryModel.week_on(athlete, day), QUICK_MATCH_TIREDNESS)
+	var effective := InjuryModel.effective(maxf(athlete.brittleness, 0.0), InjuryModel.week_on(athlete, day), QUICK_MATCH_TIREDNESS) \
+		* InjuryModel.niggle_factor(athlete)
 	var per_point := minf(InjuryModel.chance(InjuryModel.BASE_PER_POINT, effective), 1.0)
 	return 1.0 - pow(1.0 - per_point, float(points))

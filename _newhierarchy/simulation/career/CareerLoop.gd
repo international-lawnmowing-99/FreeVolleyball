@@ -243,6 +243,14 @@ func _injury_news(report: Dictionary) -> void:
 	for entry in report["started"]:
 		if human_clubs.has(entry["club"]):
 			var athlete := find_athlete(str(entry["athlete"]))
+			if entry.get("niggle", false):
+				# A3.1: a niggle he can play on with, or rest him until it clears.
+				_news("injury", "%s %s has a niggle%s (%s): he can play on until %s, at %d %% less jump and %d %% less speed and likelier to be hurt, and each match he plays adds %d days. Rest him and it clears." % [
+					athlete.first_name, athlete.last_name, " from the match" if entry.get("in_match", false) else "", entry["injury"],
+					GameDate.describe(int(entry["until"])), roundi(InjuryModel.NIGGLE_JUMP_LOSS * 100.0),
+					roundi(InjuryModel.NIGGLE_SPEED_LOSS * 100.0), InjuryModel.NIGGLE_DAYS_PER_MATCH],
+					{"club": entry["club"], "athlete": entry["athlete"], "until": entry["until"]})
+				continue
 			var days := int(entry["days"])
 			_news("injury", "%s %s is injured%s (%s): out for %d day%s, back on %s." % [athlete.first_name, athlete.last_name,
 				" in the match" if entry.get("in_match", false) else "", entry["injury"], days, "" if days == 1 else "s", GameDate.describe(int(entry["until"]))],
@@ -250,6 +258,10 @@ func _injury_news(report: Dictionary) -> void:
 	for entry in report["ended"]:
 		if human_clubs.has(entry["club"]):
 			var athlete := find_athlete(str(entry["athlete"]))
+			if entry.get("niggle", false):
+				_news("injury", "%s %s's niggle (%s) has cleared." % [athlete.first_name, athlete.last_name, entry["injury"]],
+					{"club": entry["club"], "athlete": entry["athlete"]})
+				continue
 			var losses := Injuries.losses_text(entry, athlete)
 			_news("injury", "%s %s is back from his %s.%s" % [athlete.first_name, athlete.last_name, entry["injury"],
 				" It has cost him for good: %s." % losses if losses != "" else ""], {"club": entry["club"], "athlete": entry["athlete"]})

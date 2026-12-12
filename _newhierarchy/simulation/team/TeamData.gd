@@ -72,6 +72,8 @@ func select_starting_lineup() -> void:
 	if not unavailable.is_empty():
 		available = match_players.filter(func(a: AthleteData) -> bool: return not unavailable.has(a))
 	var selected: Array[AthleteData] = team_strategy.select_starting_lineup(available)
+	if not is_human:
+		selected = _rest_niggled(available, selected)
 	court_players = selected
 	bench_players.clear()
 
@@ -80,6 +82,31 @@ func select_starting_lineup() -> void:
 			bench_players.append(athlete)
 
 	_sync_rotation_positions()
+
+## A3.1: an AI club rests its niggled starters when the best six without them is weaker by
+## at most InjuryModel.NIGGLE_REST_MARGIN of their overall (a fit replacement near their
+## level). Otherwise they play on. Changes nothing for a six with no niggle.
+func _rest_niggled(available: Array[AthleteData], selected: Array[AthleteData]) -> Array[AthleteData]:
+	var niggled: Array[AthleteData] = []
+	for athlete in selected:
+		if athlete.niggle_until > 0:
+			niggled.append(athlete)
+	if niggled.is_empty():
+		return selected
+	var fit: Array[AthleteData] = available.filter(func(a: AthleteData) -> bool: return not niggled.has(a))
+	if fit.size() < 6:
+		return selected
+	var rested: Array[AthleteData] = team_strategy.select_starting_lineup(fit)
+	var margin := 0.0
+	for athlete in niggled:
+		margin += athlete.overall() * InjuryModel.NIGGLE_REST_MARGIN
+	return rested if _sum_overall(selected) - _sum_overall(rested) <= margin else selected
+
+static func _sum_overall(six: Array[AthleteData]) -> float:
+	var total := 0.0
+	for athlete in six:
+		total += athlete.overall()
+	return total
 
 func _sync_rotation_positions() -> void:
 	for i in range(court_players.size()):
