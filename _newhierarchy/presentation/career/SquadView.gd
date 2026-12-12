@@ -6,13 +6,18 @@ extends VBoxContainer
 ## profile. Shows only what a manager may know about their own players: hidden traits
 ## (temperament, potential) stay hidden (seam 5). Each player's contract (E1) shows too,
 ## with Renew (at their wage demand, for the seasons chosen) and Release. A suspended player
-## (P6.1) is marked ⊘ with the matches he still misses and why (P6.2).
+## (P6.1) is marked ⊘ with the matches he still misses and why (P6.2). A3: every player's
+## brittleness shows (with what it is now, when tiredness raises it), and an injured player
+## is marked ✚ with his injury and the day he is back. The hidden ageing rate never shows.
 
 const VISIBLE_SKILLS: Array[StringName] = [&"serve", &"reception", &"set", &"spike", &"block"]
 ## P6.2: a suspended player's mark in the list (beside ● for the six and ✈ for national
 ## duty) and the colour of his row.
 const SUSPENDED_MARK := "⊘"
 const SUSPENDED_COLOUR := Color(0.95, 0.45, 0.4)
+## A3: an injured player's mark and the colour of his row.
+const INJURED_MARK := "✚"
+const INJURED_COLOUR := Color(0.95, 0.7, 0.35)
 
 var _list: Tree
 var _profile: Label
@@ -36,15 +41,15 @@ var selected: AthleteData
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list = Tree.new()
-	_list.columns = 12
+	_list.columns = 13
 	_list.hide_root = true
 	_list.column_titles_visible = true
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var titles := ["", "Name", "Age", "Role", "Overall", "Serve", "Rec", "Set", "Spike", "Block", "Wage", "Until"]
+	var titles := ["", "Name", "Age", "Role", "Overall", "Serve", "Rec", "Set", "Spike", "Block", "Brittle", "Wage", "Until"]
 	for i in range(titles.size()):
 		_list.set_column_title(i, titles[i])
 		_list.set_column_expand(i, i == 1)
-		_list.set_column_custom_minimum_width(i, [34, 240, 50, 170, 70, 55, 55, 55, 55, 55, 80, 80][i])
+		_list.set_column_custom_minimum_width(i, [34, 220, 50, 170, 70, 55, 55, 55, 55, 55, 75, 80, 80][i])
 	_list.item_selected.connect(_on_selected)
 	add_child(_list)
 	var lineup_row := HBoxContainer.new()
@@ -126,19 +131,27 @@ func show_team(team: TeamData, day: int) -> void:
 		var row := _list.create_item(root)
 		var away := loop != null and NationalDuty.is_away(loop.world, athlete)
 		var suspension := suspension_note(loop, athlete)
-		row.set_text(0, "●" if team.court_players.has(athlete) else (SUSPENDED_MARK if suspension != "" else ("✈" if away else "")))
+		var injured := Injuries.is_injured(athlete)
+		row.set_text(0, "●" if team.court_players.has(athlete) else (INJURED_MARK if injured else
+			(SUSPENDED_MARK if suspension != "" else ("✈" if away else ""))))
 		if suspension != "":
 			row.set_tooltip_text(0, suspension.left(1).to_upper() + suspension.substr(1))
 			for column in range(_list.columns):
 				row.set_custom_color(column, SUSPENDED_COLOUR)
+		if injured:
+			row.set_tooltip_text(0, "Injured: " + Injuries.describe(athlete))
+			for column in range(_list.columns):
+				row.set_custom_color(column, INJURED_COLOUR)
 		row.set_text(1, "%s %s" % [athlete.first_name, athlete.last_name])
 		row.set_text(2, str(athlete.age_on(day)))
 		row.set_text(3, best_role(athlete))
 		row.set_text(4, "%.0f" % athlete.overall())
 		for i in range(VISIBLE_SKILLS.size()):
 			row.set_text(5 + i, "%.0f" % float(athlete.get(VISIBLE_SKILLS[i])))
-		row.set_text(10, Economy.money(athlete.wage))
-		row.set_text(11, season_label(athlete.contract_until))
+		row.set_text(10, brittleness_cell(athlete, day))
+		row.set_tooltip_text(10, brittleness_text(athlete, day))
+		row.set_text(11, Economy.money(athlete.wage))
+		row.set_text(12, season_label(athlete.contract_until))
 		row.set_metadata(0, athlete)
 	_profile.text = "%d players; ● marks the starting six. Select a player for their profile." % players.size()
 	var away_line := away_text(loop.world, team) if loop != null else ""
@@ -147,6 +160,9 @@ func show_team(team: TeamData, day: int) -> void:
 	var suspended_line := suspended_text(loop, team)
 	if suspended_line != "":
 		_profile.text += "\n" + suspended_line
+	var injured_line := injured_text(team)
+	if injured_line != "":
+		_profile.text += "\n" + injured_line
 	var system := team.team_strategy.playing_system()
 	for slot in range(6):
 		_slot_labels[slot].text = system.role_for_slot(slot).display_name
@@ -155,7 +171,7 @@ func show_team(team: TeamData, day: int) -> void:
 		for athlete in team.match_players:
 			# A suspended player stays choosable: the lineup command refuses him and says why.
 			choice.add_item("%s %s%s" % [athlete.first_name.left(1) + ".", athlete.last_name,
-				" (suspended)" if suspension_note(loop, athlete) != "" else ""])
+				" (injured)" if Injuries.is_injured(athlete) else (" (suspended)" if suspension_note(loop, athlete) != "" else "")])
 			choice.set_item_metadata(choice.item_count - 1, athlete.athlete_id)
 		if slot < team.court_players.size():
 			choice.select(team.match_players.find(team.court_players[slot]))
@@ -179,6 +195,26 @@ func show_team(team: TeamData, day: int) -> void:
 		for i in range(_server_choice.item_count):
 			if str(_server_choice.get_item_metadata(i)) == server:
 				_server_choice.select(i)
+
+## A3: brittleness for the list: "52", or "52 (62)" when tiredness raises it now.
+static func brittleness_cell(athlete: AthleteData, day: int) -> String:
+	var base := roundi(maxf(athlete.brittleness, 0.0))
+	var now := roundi(InjuryModel.effective_on(athlete, day))
+	return str(base) if now <= base else "%d (%d)" % [base, now]
+
+## A3: "Brittleness 52 (62 now: tired)" or "Brittleness 52".
+static func brittleness_text(athlete: AthleteData, day: int) -> String:
+	var base := roundi(maxf(athlete.brittleness, 0.0))
+	var now := roundi(InjuryModel.effective_on(athlete, day))
+	return "Brittleness %d" % base + (" (%d now: tired)" % now if now > base else "")
+
+## A3: the team's injured players (✚ in the list), what and until when, or "".
+static func injured_text(team: TeamData) -> String:
+	var lines: Array[String] = []
+	for athlete in team.match_players:
+		if Injuries.is_injured(athlete):
+			lines.append("%s %s (%s)" % [athlete.first_name.left(1) + ".", athlete.last_name, Injuries.describe(athlete)])
+	return "" if lines.is_empty() else INJURED_MARK + " Injured: " + "; ".join(lines) + "."
 
 ## C5.4.1: who in `team` is away on national duty and until when (✈ in the list), or "".
 static func away_text(world: SimulationWorldState, team: TeamData) -> String:
@@ -268,7 +304,7 @@ static func profile_text(athlete: AthleteData, day: int) -> String:
 	return "%s %s, %d, from %s. %.2f m tall, %.0f cm jump; reaches %.2f m spiking and %.2f m blocking. Speed %.1f, stamina %.0f %%, reads the game %.0f %%. Dump %.0f." % [
 		athlete.first_name, athlete.last_name, athlete.age_on(day), athlete.nationality_id, athlete.height,
 		athlete.vertical_jump * 100.0, athlete.spike_height, athlete.block_height, athlete.speed, athlete.stamina * 100.0,
-		athlete.game_read * 100.0, athlete.dump] + history_text(athlete)
+		athlete.game_read * 100.0, athlete.dump] + " %s." % brittleness_text(athlete, day) + history_text(athlete)
 
 ## The last HISTORY_SHOWN year ends of the athlete's ratings (G3), newest first.
 static func history_text(athlete: AthleteData) -> String:
@@ -286,6 +322,8 @@ func _on_selected() -> void:
 	if item != null and item.get_metadata(0) is AthleteData:
 		selected = item.get_metadata(0)
 		_profile.text = profile_text(selected, _day) + "\n" + contract_text(selected)
+		if Injuries.is_injured(selected):
+			_profile.text += "\n%s Injured: %s." % [INJURED_MARK, Injuries.describe(selected)]
 		var suspension := suspension_note(loop, selected)
 		if suspension != "":
 			_profile.text += "\n%s %s." % [SUSPENDED_MARK, suspension.left(1).to_upper() + suspension.substr(1)]

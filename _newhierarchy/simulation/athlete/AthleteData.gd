@@ -88,6 +88,30 @@ func record_year(year: int, age: int) -> void:
 ## Never shown to managers directly (G3 fog of war).
 @export var temperament: float = 0.5
 
+## A3 (decisions 72, 74; docs/injuries.md): how injury-prone the athlete is, 0–100, 50
+## average, the injury chance proportional to it. Visible to managers. -1 means not drawn
+## yet (a save from before A3): InjuryModel.ensure draws it from the athlete's id.
+@export var brittleness: float = -1.0
+## How fast brittleness rises with age: the athlete's own, log-normal around 1, fixed for
+## life. Hidden: no view shows it, only what it did to brittleness.
+@export var brittleness_ageing_rate: float = 1.0
+## This year's permanent brittleness changes, [{"reason", "amount"}], for the year-end
+## summary; cleared once it has been given.
+@export var brittleness_changes: Array[Dictionary] = []
+## The injury the athlete has now: out from `injured_on` (a GameDate day) and back on
+## `injured_until` (0: fit). `injury` names it ("sprained ankle"); `injury_damage` is the
+## lasting loss a major one does, applied on return ({"vertical_jump": share, …}).
+@export var injured_on: int = 0
+@export var injured_until: int = 0
+@export var injury: String = ""
+@export var injury_damage: Dictionary = {}
+## Recent load (InjuryModel): a match adds the share of its points played, a session 0.2,
+## fading by e^(−days/7) from `load_day`. `usual_match_share`: the share of his club's
+## matches he usually plays (-1: none yet).
+@export var recent_load: float = 0.0
+@export var load_day: int = 0
+@export var usual_match_share: float = -1.0
+
 ## Hand-authored flourishes for the presentation (W4b), such as "block_crucifix". Empty
 ## for generated athletes; the sim never reads them.
 @export var presentation_tags: Array[String] = []

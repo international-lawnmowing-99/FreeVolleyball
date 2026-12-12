@@ -30,6 +30,9 @@ var _buckets: Dictionary = {}
 ## kind -> Array of Callable(event: Dictionary, calendar: Calendar).
 var _handlers: Dictionary = {}
 var _next_id: int = 1
+## Callable(day: int, calendar: Calendar) run at the start of every day, before its events
+## (A3's training and recovery). Not saved: the owner registers them again.
+var _day_start_handlers: Array[Callable] = []
 
 func _init(start_day: int = 0) -> void:
 	today = start_day
@@ -81,10 +84,16 @@ func on(kind: String, handler: Callable) -> void:
 		_handlers[kind] = []
 	_handlers[kind].append(handler)
 
+## Runs `handler` at the start of every day played, before the day's events.
+func on_day_start(handler: Callable) -> void:
+	_day_start_handlers.append(handler)
+
 ## Plays today: runs each event's handlers, drops the day's bucket and moves to tomorrow.
 ## Returns {"day", "flags", "events", "stop"} for what was played.
 func advance_day() -> Dictionary:
 	var day := today
+	for handler in _day_start_handlers:
+		handler.call(day, self)
 	var flags := flags_for(day)
 	var events := events_on(day)
 	var stop := false

@@ -421,22 +421,11 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 **Out:** AI inventing tactics nobody designed.
 
-### A3 · Form and injuries *(injuries designed, form ask-first)*
+### A3 · Form and injuries *(injuries built 2026-12-12; form ask-first)*
 
-**Done when, for injuries** (docs/injuries.md): players get hurt and miss matches at the documented rates, and the manager sees who, how long and why their brittleness changed.
+The injury criteria (a)–(g) are built (CHANGELOG A3).
 
-|  | Piece | Test |
-| - | - | - |
-| a | Brittleness and the hidden ageing rate, generated, aged and saved; old saves draw them from the athlete's id | `athlete/brittleness_test::the_spread_and_ageing_match_the_document`, `::an_old_save_gets_the_same_numbers_twice` |
-| b | The roll and the days-out curve as pure functions | `athlete/injury_test::depth_gives_the_documented_days`, `::brittle_means_oftener_not_worse` |
-| c | Load and fatigue raise it for a while | `injury_test::three_matches_a_week_give_about_1_35` |
-| d | Injured players miss matches in both engines and come back (uses P6.1a's reasons) | `world/injury_career_test::he_is_out_and_returns_on_the_day` |
-| e | Major injuries lower physicals for good and raise brittleness | `injury_test::lasting_damage_stays_in_its_bands` |
-| f | Squad tab, inbox and the year-end summary, with the ageing rate never in a view | `injury_career_test::the_summary_gives_reasons`, `::the_rate_is_in_no_view` |
-| g | Whole-season rates | `injury_test::seasons_match_the_table` (slow; injuries per squad, severity split and days lost within 20 %) |
-
-
-**Form:** no criterion until you answer Q10. Also: is form visible? Does it move ratings or only choices? Does a bench player lose it? **Niggles:** Q9, as a piece after (g). **Out:** injuries during a rally (A3b), physios (E3), training beyond five assumed sessions a week (A2).
+**Form:** no criterion until you answer Q10. Also: is form visible? Does it move ratings or only choices? Does a bench player lose it? **Niggles:** Q9 (decision 81), as A3.1. **Out:** injuries during a rally (A3b), physios (E3), training beyond five assumed sessions a week (A2).
 
 ### A3b · In-match injuries
 

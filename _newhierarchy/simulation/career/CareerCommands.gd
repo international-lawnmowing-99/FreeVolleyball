@@ -122,6 +122,8 @@ static func _lineup(loop: CareerLoop, command: Dictionary, club_id: String) -> S
 		if six.has(athlete):
 			return "%s is in the lineup twice" % athlete.last_name
 		if team.unavailable.has(athlete):
+			if Injuries.is_injured(athlete):
+				return "%s is injured" % athlete.last_name
 			if Suspensions.is_suspended(loop.world, athlete):
 				return "%s is suspended" % athlete.last_name
 			if NationalDuty.is_away(loop.world, athlete):

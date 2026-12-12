@@ -20,6 +20,7 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --opponents --screenshot=/tmp/opponents.png  # a system kept for an opponent (G4.3)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --loan --screenshot=/tmp/loans.png  # a player loaned out (E2)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --suspend --screenshot=/tmp/suspended.png  # a suspended player (P6.2)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --injure --screenshot=/tmp/injured.png  # injured players (A3)
 
 var _screenshot := ""
 var _frames := 0
@@ -51,6 +52,9 @@ var _loan := false
 ## --suspend: suspend the club's best bench player for its league's next match, as a
 ## disqualification would (P6.1), and show the Squad tab (P6.2); with --live, the live screen.
 var _suspend := false
+## --injure: injure the club's best starter for six weeks and a bench player for a few days,
+## as a training session's roll would (A3), and show the Squad tab.
+var _injure := false
 
 func _initialize() -> void:
 	var settings := WorldGenerationSettings.new()
@@ -89,6 +93,8 @@ func _initialize() -> void:
 			_loan = true
 		elif arg == "--suspend":
 			_suspend = true
+		elif arg == "--injure":
+			_injure = true
 		elif arg == "--until-bid":
 			_until_bid = true
 		elif arg.begins_with("--tab="):
@@ -139,6 +145,18 @@ func _initialize() -> void:
 		loop._presim_own = {}
 		if _live < 0:
 			_tab = 1
+	if _injure:
+		var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]
+		var injury_rng := RandomNumberGenerator.new()
+		injury_rng.seed = seed_value
+		# A test hook: what Injuries.day_start does when a session's roll comes in under.
+		loop._join_presimulation(true)
+		var starter: AthleteData = club.team.court_players[0]
+		var bench: AthleteData = club.team.bench_players[0]
+		Injuries.start(club, starter, loop.current_day(), 45, injury_rng)
+		Injuries.start(club, bench, loop.current_day(), 4, injury_rng)
+		loop._drop_played_ahead({club_id: true})
+		_tab = 1
 	root.size = Vector2i(1280, 820)
 	root.title = "FreeVolleyball: career hub"
 	var hub := CareerHub.new()

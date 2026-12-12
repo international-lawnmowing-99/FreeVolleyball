@@ -1,6 +1,7 @@
 # Injuries and brittleness: the model and its numbers (A3, A3b)
 
-Designed 2026-12-09 from decisions 72 and 74. **Not built yet.** The rates and severities come from
+Designed 2026-12-09 from decisions 72 and 74. **Built 2026-12-12 (A3)** in `InjuryModel` and `Injuries`,
+except the rolls during a match (A3b). The rates and severities come from
 studies; the other numbers are design choices, marked as such. All are for P3 to tune.
 
 ## What the research says
@@ -96,7 +97,16 @@ Simulated outside the game: 6,000 squads of 14 over a 34-match season with about
 About 88 % of injuries happen in training, because players spend far more hours there (440 a season against about 25 in matches). Until A2
 brings training, A3 can roll once for each assumed session (five a week).
 
-## When A3 is built
+## As built (A3)
+
+- Sessions are Monday to Friday, none on the club's match days and none in June and July (216 a season).
+  A match adds load to the six only, a whole match each, until per-point shares are kept.
+- An injured player is out from the day of the session and back at the start of the last day counted.
+  A club keeps six available: an injury that would leave fewer is played through until others are back.
+- Measured over 400 squads (training only): 11.9 injuries a squad, split 6.53 / 2.59 / 1.93 / 0.62 / 0.27,
+  12.3 days lost a player. Two matches a week settle at 1.19 times the risk and three at 1.39.
+
+## When A3 was planned
 
 - **Test:** over seeded seasons, injuries per squad, the severity split and days lost stay within 20 %
   of the table.

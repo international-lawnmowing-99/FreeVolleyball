@@ -67,7 +67,7 @@ static func release(world: SimulationWorldState, competition_id: String, stage: 
 			# P6.1: a player also suspended stays out until he has served it; C5.4.1: one away
 			# on national duty until he is back.
 			if (athlete as AthleteData).athlete_id == entry["athlete"] and not Suspensions.is_suspended(world, athlete) \
-					and not NationalDuty.is_away(world, athlete):
+					and not NationalDuty.is_away(world, athlete) and not Injuries.is_injured(athlete):
 				club.team.unavailable.erase(athlete)
 		club.team.select_starting_lineup()
 		released = true

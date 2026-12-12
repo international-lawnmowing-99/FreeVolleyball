@@ -27,6 +27,9 @@ const FACILITY_SKILL_BONUS := 5.0
 const ABILITY_WEIGHT := 0.3
 const ABILITY_FACTOR_MIN := 0.25
 const ABILITY_FACTOR_MAX := 1.75
+## A3: a year's brittleness changes are cleared once the career's summary has given them;
+## outside a career (tools) only this many are kept.
+const MAX_BRITTLENESS_CHANGES_KEPT := 8
 ## Athletes without a club retire this much more readily.
 const FREE_AGENT_FACTOR := 1.5
 
@@ -41,6 +44,11 @@ static func run_year(world: SimulationWorldState, year: int, rng: RandomNumberGe
 	for athlete in world.players:
 		ages[athlete] = athlete.age_on(previous_year_end)
 		AgeingModel.age_one_year(athlete, int(ages[athlete]), rng)
+		# A3: brittleness rises with age at the athlete's own hidden rate (no shared roll).
+		InjuryModel.ensure(athlete, int(ages[athlete]))
+		if athlete.brittleness_changes.size() > MAX_BRITTLENESS_CHANGES_KEPT:
+			athlete.brittleness_changes.assign(athlete.brittleness_changes.slice(-MAX_BRITTLENESS_CHANGES_KEPT))
+		InjuryModel.age_one_year(athlete, int(ages[athlete]))
 		athlete.record_year(year - 1, int(ages[athlete]))
 	# Teams whose roster changed, so only they pick a new lineup.
 	var changed := {}

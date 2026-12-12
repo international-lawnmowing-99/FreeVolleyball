@@ -134,6 +134,8 @@ static func _add_f4_traits(athlete: AthleteData, age: int, as_of_year: int) -> v
 			+ years_left * traits.randf_range(HEADROOM_PER_YEAR_MIN, HEADROOM_PER_YEAR_MAX)
 	athlete.temperament = clampf(traits.randfn(0.5, 0.15), 0.0, 1.0)
 	athlete.training_age = maxi(age - traits.randi_range(TRAINING_START_MIN_AGE, TRAINING_START_MAX_AGE), 0)
+	# A3: brittleness and its hidden ageing rate, from their own id-seeded stream too.
+	InjuryModel.draw(athlete, age)
 
 static func _sum_of(rng: RandomNumberGenerator, rolls: int, low: float, high: float) -> float:
 	var total := 0.0

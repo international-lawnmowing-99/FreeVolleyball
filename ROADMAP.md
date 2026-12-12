@@ -55,7 +55,7 @@ international tournaments; matches are simulated first and *replayed* by the gra
   competitions on real-world calendars, ageing, intake and retirement, first versions of
   contracts, transfers, finances, AI managers and the job market, and a headless server with
   head-to-head logic. The title screen also offers a one-off game and a tournament mode (G0).
-- **Not yet:** training, form and injuries (A2, A3: ask first); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
+- **Not yet:** training and form (A2; A3, ask first), niggles and in-match injuries (A3.1, A3b); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
   shared worlds (N9 on). The title screen's Head-to-head plays a match against another manager on
   a server (N4), without R6.1's panels yet (N4.1).
 - **Speed:** a background rally takes about 4.3 ms on a 2-core machine, and a match day meets the
@@ -148,7 +148,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **2. Replay & presentation** | Timeline, text printer, 2D player, then 3D replay and the replay viewer | 2D and the playback controller done; 3D, V and R8+ not started | 1 |
 | **3. World model** | Nations, talent pools, athletes, clubs, leagues, national teams | Done; data follow-ups | 0 |
 | **4. Calendar & competitions** | Daily calendar, formats, domestic, club and international competitions, rankings | Done; follow-ups | 3, 1 |
-| **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A2, A3 ask first | 3, 4 |
+| **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A3 partial (injuries); A2, A3 form ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
 | **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 90), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
@@ -169,7 +169,7 @@ last (decisions 64, 90).
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
 *Now answered enough to build (decisions 81, 84):*
-2. **A3** injuries and niggles (form waits on section 6), then **A3b** in-match injuries and
+2. **A3.1** niggles (A3's form waits on section 6), then **A3b** in-match injuries and
    **E5**'s rest rotation.
 3. **A2** Training's sim side: a time budget per player, growth towards potential from training and
    match time, atrophy, an injury roll per session (decision 84). The training screen comes later.
@@ -275,7 +275,8 @@ Still open:
 | A2 | Training (spec below; decision 84). | todo | — | **needed** |
 | A2b | Play designer and familiarity (spec below). | todo | A2 | nice |
 | A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 | nice |
-| A3 | Form and injuries (spec below; injuries and niggles decided, form ask-first). | todo | — | **needed** |
+| A3 | Form and injuries (spec below; injuries landed, form ask-first). | partial | — | **needed** |
+| A3.1 | Niggles: a player plays on at lower jump and speed and higher effective brittleness (decision 81). | todo | — | **needed** |
 | A3b | In-match injuries (spec below). | todo | A3 | **needed** |
 | A5 | Long-term societal factors (spec below). | late | W2 | nice |
 
@@ -409,17 +410,12 @@ something opponents erode:
   in-match simulation stays a pure snapshot (docs/technical-notes.md §1).
 
 #### A3 · Form and injuries
-`ask-first` (decision 52)
-- **Decided (72):** injuries come from a per-athlete brittleness number, rolled before each point and
-  each training session; how far under the roll falls sets the severity, from a day off to the season;
-  major ones can permanently lower physical attributes. Brittleness is visible; age, major injuries and
-  fatigue raise it (74). Formulae and numbers: docs/injuries.md. Open questions: section 6.
-- **Scope as first planned:** a condition stage (the old `PlayerConditionStage` stub went in P4.2).
-  Form comes from stacked sine
-  waves plus a separate training/match-performance term. Injuries are either *acute* (out for a set
-  time) or *ongoing niggles* (reduced physicals and higher acute risk while the player pushes
-  through). Risk depends on load and age. A physio shortens recovery (E3).
-- **Done when:** to agree with the user.
+`partial` · landed: injuries from brittleness (CHANGELOG A3) · form `ask-first` (decision 52)
+- **Left:** form (Q10, section 6): stacked sine waves, a training/match-performance term, or both;
+  whether it is visible, whether it moves ratings or only choices, whether a bench player loses it.
+  Niggles are A3.1 (decision 81): the player pushes through at lower jump and speed and higher
+  effective brittleness. A physio shortening recovery is E3's.
+- **Done when:** to agree with the user (form).
 
 #### A3b · In-match injuries
 `todo` · needs A3 · decision 72 (a roll before each point for each athlete on court)

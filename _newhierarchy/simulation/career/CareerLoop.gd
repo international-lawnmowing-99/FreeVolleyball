@@ -112,6 +112,8 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 	# E3: every club's stadium and sponsor, made from the world's data.
 	Stadium.ensure(world)
 	Sponsors.ensure(world)
+	# A3: a world made before brittleness gets it now.
+	Injuries.ensure(world, _start_day)
 	_start_season(year)
 
 ## G1 (e): the human clubs' starting balance scaled by the difficulty (Normal leaves it).
@@ -187,6 +189,8 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	# E3: a save from before stadiums and sponsors gets them now.
 	Stadium.ensure(career_world)
 	Sponsors.ensure(career_world)
+	# A3: a save from before brittleness draws it from each athlete's id.
+	Injuries.ensure(career_world, loop.current_day())
 	loop.season = LiveSeason.from_dict(data["season"], career_world, loop.calendar, loop._play_for(loop.season_year), false)
 	loop.season.on_result = loop._on_result
 	loop.season.parallel = loop.parallel_rounds
@@ -216,6 +220,49 @@ func _listen() -> void:
 	calendar.on("contract_reminder", _on_contract_reminder)
 	calendar.on("transfer_window", _on_transfer_window)
 	calendar.on("ai_winter_window", _on_ai_winter_window)
+	calendar.on_day_start(_on_day_start)
+
+## A3: the start of each day, before its matches: injuries that end today end and the clubs
+## that train today roll their sessions (Injuries). A club whose available players changed
+## loses whatever of its matches was played ahead (P2); the human clubs hear of it.
+func _on_day_start(day: int, day_calendar: Calendar) -> void:
+	var playing := {}
+	for event in day_calendar.events_on(day):
+		if event["kind"] == LiveSeason.EVENT_KIND:
+			playing[event["data"]["home"]] = true
+			playing[event["data"]["away"]] = true
+	var report := Injuries.day_start(world, day, career_seed, playing)
+	if not (report["clubs"] as Dictionary).is_empty():
+		_drop_played_ahead(report["clubs"])
+	_injury_news(report)
+
+## A3: the human clubs' injuries that started and ended (Injuries.day_start's report) as news.
+func _injury_news(report: Dictionary) -> void:
+	for entry in report["started"]:
+		if human_clubs.has(entry["club"]):
+			var athlete := find_athlete(str(entry["athlete"]))
+			var days := int(entry["days"])
+			_news("injury", "%s %s is injured (%s): out for %d day%s, back on %s." % [athlete.first_name, athlete.last_name,
+				entry["injury"], days, "" if days == 1 else "s", GameDate.describe(int(entry["until"]))],
+				{"club": entry["club"], "athlete": entry["athlete"], "until": entry["until"]})
+	for entry in report["ended"]:
+		if human_clubs.has(entry["club"]):
+			var athlete := find_athlete(str(entry["athlete"]))
+			var losses := Injuries.losses_text(entry, athlete)
+			_news("injury", "%s %s is back from his %s.%s" % [athlete.first_name, athlete.last_name, entry["injury"],
+				" It has cost him for good: %s." % losses if losses != "" else ""], {"club": entry["club"], "athlete": entry["athlete"]})
+
+## P2: forgets the matches played ahead of the clubs in `clubs` (club id -> true): their
+## squads changed since.
+func _drop_played_ahead(clubs: Dictionary) -> void:
+	if season != null:
+		for key in season.presimulated.keys():
+			var pair: Array = _presim_clubs.get(key, [])
+			if pair.is_empty() or clubs.has(pair[0]) or clubs.has(pair[1]):
+				season.presimulated.erase(key)
+	for club_id in human_clubs:
+		if clubs.has(club_id):
+			_presim_own = {}
 
 ## One forwarder for every season's matches: each year's LiveSeason is new.
 func _on_season_match(event: Dictionary, _calendar_arg: Calendar) -> void:
@@ -321,6 +368,37 @@ func continue_to_next_stop(max_days: int = 400) -> Array[Dictionary]:
 	calendar.advance_until_stop(max_days)
 	_prepare_match_day()
 	return inbox.slice(before)
+
+## A3: the human clubs' players' physicals before the athletes' year end, for its summary.
+func _before_year_end() -> Dictionary:
+	var before := {}
+	for club_id in human_clubs:
+		var team := _club_team(club_id)
+		if team == null:
+			continue
+		for athlete in team.match_players:
+			before[athlete] = {"club": club_id, "vertical_jump": athlete.vertical_jump, "speed": athlete.speed}
+	return before
+
+## A3 (decision 74): one message per human club listing each player's changes at the year
+## end, with the reasons for his brittleness's; then the year's changes are cleared.
+func _year_end_summary(before: Dictionary) -> void:
+	var lines_by_club := {}
+	for athlete in before:
+		var club_id := str(before[athlete]["club"])
+		var line := Injuries.summary_line(athlete, athlete.age_on(current_day()), before[athlete])
+		if line != "":
+			if not lines_by_club.has(club_id):
+				lines_by_club[club_id] = []
+			lines_by_club[club_id].append(line)
+	for club_id in human_clubs:
+		var lines: Array = lines_by_club.get(club_id, [])
+		if not lines.is_empty():
+			lines.sort()
+			_news("year_end_stats", "The players' year end: " + "; ".join(lines) + ".", {"club": club_id, "lines": lines})
+	for list in [world.players, world.free_agent_players, world.retired_players]:
+		for athlete in list:
+			athlete.brittleness_changes.clear()
 
 ## Advances through any other stops (E2's transfer windows, news) to the next match day.
 ## Returns the news that came in on the way.
@@ -527,6 +605,7 @@ func finish_match_day(sim: MatchSimulation) -> void:
 
 func _start_season(year: int) -> void:
 	season_year = year
+	_presim_clubs.clear()
 	# E3: the season just ended is kept as a summary and a new ledger opens.
 	for club in world.clubs:
 		Ledger.begin_season(club, year)
@@ -844,6 +923,10 @@ func _managers_review_squads() -> void:
 
 func _on_result(data: Dictionary) -> void:
 	_apply_suspensions(data)
+	# A3: the match's load (before anyone's six changes for the next one).
+	var day := int(data.get("day", current_day()))
+	Injuries.after_match(_club_team(str(data["home"])), day)
+	Injuries.after_match(_club_team(str(data["away"])), day)
 	_take_gate(data)
 	_watched_lock.lock()
 	var lines: Dictionary = _watched_lines.get(data["key"], {})
@@ -926,7 +1009,9 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	CareerBoard.board_review(self, outcomes, year)
 	var transfers := Economy.ai_transfers(world, year + 1, human_clubs, _rng)
 	CareerTransfers.transfer_news(self, transfers)
+	var before := _before_year_end()
 	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs)
+	_year_end_summary(before)
 	Economy.ensure_contracts(world, year + 1, _rng)
 	var emergency := Economy.emergency_signings(world, human_clubs, year + 1, _rng)
 	var ai_loans := Loans.ai_loans(world, year + 1, human_clubs, _rng)
@@ -1006,6 +1091,9 @@ var _presim_stop := false
 var _presim_results: Dictionary = {}
 ## The human club's match day played ahead (as play_match_day(false) would): {"key", "sim"}.
 var _presim_own: Dictionary = {}
+## A3: game key -> [home, away] of each game played ahead, so a club whose squad changes
+## loses only its own (_drop_played_ahead).
+var _presim_clubs: Dictionary = {}
 
 ## Starts playing ahead on a background thread, while the manager reads the hub: the human
 ## club's waiting match (as the assistant would coach it) and the next PRESIM_SLOTS round
@@ -1059,6 +1147,7 @@ func _presimulate(own: Dictionary, games: Array, play: Callable) -> void:
 				_presim_own = {"key": str(chunk[i]["key"]), "sim": results[i]}
 			else:
 				_presim_results[chunk[i][2]] = results[i]
+				_presim_clubs[chunk[i][2]] = [chunk[i][0], chunk[i][1]]
 		index += chunk_size
 
 ## Stops playing ahead and keeps what was played (the hub, when it closes).

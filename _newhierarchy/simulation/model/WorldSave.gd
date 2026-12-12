@@ -159,6 +159,7 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 	Registrations.restore(world)
 	Suspensions.restore(world)
 	NationalDuty.restore(world)
+	Injuries.restore(world)
 	return world
 
 static func save_to(world: SimulationWorldState, path: String) -> Error:

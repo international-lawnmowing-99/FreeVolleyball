@@ -113,7 +113,8 @@ static func _sit_out(team: TeamData, athlete: AthleteData) -> void:
 static func _release(world: SimulationWorldState, duty: Dictionary) -> void:
 	var club := _club(world, str(duty["club"]))
 	var athlete := _athlete(club, str(duty["athlete"]))
-	if athlete == null or Registrations.waiting(world, athlete) or Suspensions.is_suspended(world, athlete):
+	if athlete == null or Registrations.waiting(world, athlete) or Suspensions.is_suspended(world, athlete) \
+			or Injuries.is_injured(athlete):
 		return
 	club.team.unavailable.erase(athlete)
 	if club.team.is_human:
