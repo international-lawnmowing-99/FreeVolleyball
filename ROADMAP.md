@@ -55,7 +55,7 @@ international tournaments; matches are simulated first and *replayed* by the gra
   competitions on real-world calendars, ageing, intake and retirement, first versions of
   contracts, transfers, finances, AI managers and the job market, and a headless server with
   head-to-head logic. The title screen also offers a one-off game and a tournament mode (G0).
-- **Not yet:** training and form (A2; A3, ask first); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
+- **Not yet:** the training screen (A2's sim side is in) and form (A3, ask first); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
   shared worlds (N9 on). The title screen's Head-to-head plays a match against another manager on
   a server (N4), without R6.1's panels yet (N4.1).
 - **Speed:** a background rally takes about 4.3 ms on a 2-core machine, and a match day meets the
@@ -148,7 +148,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **2. Replay & presentation** | Timeline, text printer, 2D player, then 3D replay and the replay viewer | 2D and the playback controller done; 3D, V and R8+ not started | 1 |
 | **3. World model** | Nations, talent pools, athletes, clubs, leagues, national teams | Done; data follow-ups | 0 |
 | **4. Calendar & competitions** | Daily calendar, formats, domestic, club and international competitions, rankings | Done; follow-ups | 3, 1 |
-| **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A3 partial (injuries); A2, A3 form ask first | 3, 4 |
+| **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A2 partial (sim side), A3 partial (injuries); A3 form ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
 | **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 90), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
@@ -168,13 +168,12 @@ last (decisions 64, 90).
 1. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
-*Now answered enough to build (decisions 81, 84):*
+*Now answered enough to build (decision 81):*
 2. **E5**'s rest rotation (A3's form waits on section 6).
-3. **A2** Training's sim side: a time budget per player, growth towards potential from training and
-   match time, atrophy, an injury roll per session (decision 84). The training screen comes later.
 
 *Waiting on the user (section 6):*
-4. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+3. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+4. **A2**'s neglect definition (a placeholder threshold today); the training screen comes later.
 
 *Last, before release* (decisions 64, 90):
 5. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
@@ -212,7 +211,9 @@ Still open:
   Q10: regimes favoured, options on skill execution proposed.) Injuries and niggles are decided
   (decisions 72, 74, 81), so they are built first.
 - **A2** What counts as neglect for atrophy (decision 84), and the familiarity model (A2b). Until
-  then neglect is a placeholder threshold, easy to change.
+  then neglect is a placeholder threshold (`TrainingModel.NEGLECT_SHARE`: under 5 % of a
+  player's time, game time included), easy to change. Should a club's default plan differ by
+  role (setters more set work), and do free agents train (today: the default plan)?
 - **C5.2** Which Olympic qualifiers (docs/done-when.md Q5)?
 - **E5** Season goals: should the human state one (a promise at the season's start), or keep it
   neutral? Which goals beyond the league come first (the cup, a continental place, finances), and
@@ -271,7 +272,7 @@ Still open:
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
 | A1.2 | Teenage growth by gender (girls finish growing earlier); early burn-out (potential that falls). | idea | — | nice |
-| A2 | Training (spec below; decision 84). | todo | — | **needed** |
+| A2 | Training: the UI, the neglect definition, familiarity (spec below; decision 84). | partial | — | **needed** |
 | A2b | Play designer and familiarity (spec below). | todo | A2 | nice |
 | A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 | nice |
 | A3 | Form and injuries (spec below; injuries landed, form ask-first). | partial | — | **needed** |
@@ -371,14 +372,15 @@ before starting.
 - **Done when:** to agree.
 
 #### A2 · Training
-`ask-first` (decision 52)
-- **Scope as first planned:** a training stage (the old `TrainingStage` stub went in P4.2) for a
-  weekly schedule around fixtures, travel and recovery, and time split per player by skill
-  focus, physical training (jump, speed, acceleration, arm swing; needed from about 28 to slow
-  decline), load, and the connection (chemistry) bonus. Setter–hitter connection allows riskier
-  quick sets off bad passes. Clubs only; national teams don't train long-term. A1's training age
-  may feed it.
-- **Done when:** to agree with the user.
+`partial` (decision 84): the sim side landed (plans, weekly growth, game time, atrophy, the
+physical peak, the plan command). **Left:**
+- **The training UI** (deferred by decision 84: easy distribution of time; it sends
+  `TrainingPlanCommand`). Today the squad tab shows the plan read only.
+- **What counts as neglect** (a question for the user, section 6): a placeholder,
+  `TrainingModel.NEGLECT_SHARE` (under 5 % of the time, game time included).
+- **The team share's familiarity and connection** (A2b): reserved in every plan, no effect yet.
+- Not in decision 84, open if wanted: physical work slowing decline after 28, facilities or
+  coaches scaling growth, over-training beyond the injury roll.
 
 #### A2b · Play designer and familiarity
 `todo` · needs A2

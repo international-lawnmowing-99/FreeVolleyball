@@ -118,6 +118,21 @@ func record_year(year: int, age: int) -> void:
 @export var load_day: int = 0
 @export var usual_match_share: float = -1.0
 
+## A2 (decision 84; TrainingModel): the age (years, about 24) until which athletic training
+## still raises his physical attributes, his own noise around AgeingModel's 24. 0 means not
+## drawn yet (a save from before A2): TrainingModel.ensure draws it from the athlete's id.
+@export var physical_peak_age: float = 0.0
+## What training grows each attribute towards (field -> level), set from `potential` when he
+## first trains, and "potential": the potential they were set at (a late bloomer's rise is
+## shared out when it moves). Empty: not set yet.
+@export var growth_ceilings: Dictionary = {}
+## Training area -> the GameDate day its neglect began (absent: trained), and area -> the
+## share of the area's attributes atrophy has taken (0 to TrainingModel.ATROPHY_MAX_LOSS).
+@export var neglected_since: Dictionary = {}
+@export var atrophy: Dictionary = {}
+## Matches he has played since the last training week (game time counts as training).
+@export var games_this_week: int = 0
+
 ## Hand-authored flourishes for the presentation (W4b), such as "block_crucifix". Empty
 ## for generated athletes; the sim never reads them.
 @export var presentation_tags: Array[String] = []

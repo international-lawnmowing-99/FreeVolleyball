@@ -29,4 +29,9 @@ var stadium_capacity: int = 0
 var sponsor: Dictionary = {}
 ## E3: the club's last results, 1 a win and 0 a loss, newest last (for gate takings).
 var form: Array = []
+## A2 (decision 84): the club's training plan (TrainingModel: area -> share of the time;
+## empty: the assistant's default), and per-player overrides (athlete id -> plan). Set by
+## the manager with TrainingPlanCommand; the training itself runs by itself.
+var training_plan: Dictionary = {}
+var training_overrides: Dictionary = {}
 var team: TeamData

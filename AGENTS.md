@@ -283,8 +283,10 @@ xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=
 # the sim's debug harness (R3) after a few points, for a screenshot
 xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png
 
-# print how a cohort of 17-year-olds develops and declines to 37 (A1)
+# print how a cohort of 17-year-olds develops and declines to 37: weekly training on the default
+# plan (A2), or A1's yearly growth with --yearly
 godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500
+godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --cohort=500 --yearly
 
 # refresh the global class cache after adding or renaming a class_name, then check for import errors
 godot --headless --editor --quit

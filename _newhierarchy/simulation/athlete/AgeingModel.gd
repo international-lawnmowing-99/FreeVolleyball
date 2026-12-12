@@ -21,6 +21,11 @@ extends RefCounted
 ## noise, and never passes it. Decline is a fraction of the attribute lost per year.
 ## Every random roll uses the injected RNG.
 ##
+## A2 (decision 84): in a career, training and game time replace that yearly growth
+## (TrainingModel, week by week, Training in the world), and the year end passes
+## `grow = false`: only height, late blooming, game read and decline stay yearly. Tools and
+## tests that step whole years without a calendar keep this yearly growth as a stand-in.
+##
 ## A1.1 adds two things. **Height:** teenagers grow towards an adult height fixed at birth
 ## (`adult_height`), along `ADULT_HEIGHT_SHARE`, and every reach height moves with them;
 ## from 19 the height is the adult one. Height growth uses no roll. **Late bloomers:**
@@ -78,10 +83,11 @@ const LATE_BLOOM_RISE_MAX := 10.0
 const TECHNICAL_FIELDS: Array[StringName] = [&"serve", &"reception", &"set", &"dump", &"spike", &"block"]
 
 ## Ages `athlete` by one year, from `age` (whole years at the start of the year).
-static func age_one_year(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
+## `grow`: the yearly growth towards potential (A1); false when weekly training (A2) did it.
+static func age_one_year(athlete: AthleteData, age: int, rng: RandomNumberGenerator, grow: bool = true) -> void:
 	_grow_taller(athlete, age)
 	_bloom_late(athlete, age, rng)
-	_grow(athlete, age, rng)
+	_grow(athlete, age, rng, grow)
 	_decline(athlete, age, rng)
 
 ## Ages every athlete in the world by one year, as of `on_day` (a GameDate day number).
@@ -142,11 +148,13 @@ static func _bloom_late(athlete: AthleteData, age: int, rng: RandomNumberGenerat
 	if rng.randf() < LATE_BLOOM_CHANCE:
 		athlete.potential += rng.randf_range(LATE_BLOOM_RISE_MIN, LATE_BLOOM_RISE_MAX)
 
-static func _grow(athlete: AthleteData, age: int, rng: RandomNumberGenerator) -> void:
+static func _grow(athlete: AthleteData, age: int, rng: RandomNumberGenerator, towards_potential: bool = true) -> void:
 	# A year's experience always adds something, however long the athlete has trained.
 	var share := read_from_training(1.0) * rng.randf_range(NOISE_LOW, NOISE_HIGH)
 	athlete.game_read += (1.0 - athlete.game_read) * share
 	athlete.training_age += 1
+	if not towards_potential:
+		return
 	if age < PHYSICAL_GROWTH_END:
 		athlete.speed += SPEED_GROWTH_PER_YEAR * rng.randf_range(NOISE_LOW, NOISE_HIGH)
 		athlete.stamina = minf(athlete.stamina + STAMINA_GROWTH_PER_YEAR * rng.randf_range(NOISE_LOW, NOISE_HIGH), 1.0)
@@ -185,6 +193,9 @@ static func _decline(athlete: AthleteData, age: int, rng: RandomNumberGenerator)
 			athlete[field] = float(athlete[field]) * (1.0 - technical * rng.randf_range(NOISE_LOW, NOISE_HIGH))
 
 ## Changes the jump and every reach height that includes it.
+static func add_jump(athlete: AthleteData, metres: float) -> void:
+	_add_jump(athlete, metres)
+
 static func _add_jump(athlete: AthleteData, metres: float) -> void:
 	athlete.vertical_jump += metres
 	athlete.spike_height += metres

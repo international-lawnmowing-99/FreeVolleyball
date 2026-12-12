@@ -2,8 +2,8 @@ class_name Injuries
 extends RefCounted
 
 ## Injuries in a world, day by day (A3; the model is InjuryModel's, docs/injuries.md).
-## Until A2 brings training, every club trains five sessions a week (Monday to Friday, not
-## on its own match days, not in the June–July break), and each session is a roll for each
+## Every club trains five sessions a week (A2's plans split their time: Training), Monday to
+## Friday, not on its own match days, not in the June–July break, and each session is a roll for each
 ## athlete in the squad who isn't injured. An injured player is in the squad and paid but
 ## out of every lineup and match, quick or detailed (TeamData.unavailable, as for P6.1's
 ## suspensions), and back on `injured_until`, at the start of that day. A major injury
@@ -181,6 +181,9 @@ static func after_match(team: TeamData, day: int, six: Array = []) -> void:
 	var played: Array = six if not six.is_empty() else team.court_players
 	for athlete in team.match_players:
 		InjuryModel.add_match(athlete, day, 1.0 if played.has(athlete) else 0.0)
+		# A2: game time counts as training in the week's step (Training).
+		if played.has(athlete):
+			athlete.games_this_week += 1
 		if athlete.niggle_until > 0 and athlete.niggle_on < day and played.has(athlete):
 			athlete.niggle_until += InjuryModel.NIGGLE_DAYS_PER_MATCH
 

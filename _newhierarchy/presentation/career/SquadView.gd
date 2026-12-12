@@ -174,6 +174,11 @@ func show_team(team: TeamData, day: int) -> void:
 	var niggle_line := niggled_text(team)
 	if niggle_line != "":
 		_profile.text += "\n" + niggle_line
+	# A2: the training plan, read only (the training UI is deferred, decision 84).
+	if loop != null:
+		for club in loop.world.clubs:
+			if club.team == team:
+				_profile.text += "\n" + Training.describe(club)
 	var system := team.team_strategy.playing_system()
 	for slot in range(6):
 		_slot_labels[slot].text = system.role_for_slot(slot).display_name

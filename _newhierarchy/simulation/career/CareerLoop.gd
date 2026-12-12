@@ -233,6 +233,10 @@ func _on_day_start(day: int, day_calendar: Calendar) -> void:
 		if event["kind"] == LiveSeason.EVENT_KIND:
 			playing[event["data"]["home"]] = true
 			playing[event["data"]["away"]] = true
+	# A2: on Mondays every squad trains the week just gone; ratings change, so nothing
+	# played ahead holds (P2).
+	if Training.week_start(world, day, career_seed):
+		_drop_all_played_ahead()
 	var report := Injuries.day_start(world, day, career_seed, playing)
 	if not (report["clubs"] as Dictionary).is_empty():
 		_drop_played_ahead(report["clubs"])
@@ -277,6 +281,12 @@ func _drop_played_ahead(clubs: Dictionary) -> void:
 	for club_id in human_clubs:
 		if clubs.has(club_id):
 			_presim_own = {}
+
+## A2: forgets every match played ahead (a training week changed everyone's ratings).
+func _drop_all_played_ahead() -> void:
+	if season != null:
+		season.presimulated.clear()
+	_presim_own = {}
 
 ## One forwarder for every season's matches: each year's LiveSeason is new.
 func _on_season_match(event: Dictionary, _calendar_arg: Calendar) -> void:
@@ -1068,7 +1078,7 @@ func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	var transfers := Economy.ai_transfers(world, year + 1, human_clubs, _rng)
 	CareerTransfers.transfer_news(self, transfers)
 	var before := _before_year_end()
-	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs)
+	var report := AthleteLifecycle.run_year(world, year + 1, _rng, human_clubs, true)
 	_year_end_summary(before)
 	Economy.ensure_contracts(world, year + 1, _rng)
 	var emergency := Economy.emergency_signings(world, human_clubs, year + 1, _rng)

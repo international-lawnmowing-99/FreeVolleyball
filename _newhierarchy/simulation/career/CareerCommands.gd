@@ -23,7 +23,7 @@ const PLAYBOOK_SIZE := 20
 
 ## Commands given for a club, which the manager must run.
 const CLUB_COMMANDS := ["tactics", "lineup", "sign", "buy", "renew", "release", "match_plan", "save_system",
-	"delete_system", "opponent_system", "scout", "loan_out", "loan_in", "exercise_option", "upgrade_stadium"]
+	"delete_system", "opponent_system", "scout", "loan_out", "loan_in", "exercise_option", "upgrade_stadium", "training_plan"]
 
 ## Applies `command` ({"type", …}) and writes it in the journal. Returns "" or why not.
 static func submit(loop: CareerLoop, command: Dictionary) -> String:
@@ -45,6 +45,8 @@ static func _apply(loop: CareerLoop, type: String, command: Dictionary, club_id:
 			return _squad_business(loop, type, command, club_id)
 		"match_plan":
 			return _match_plan(loop, command, club_id)
+		"training_plan":
+			return TrainingPlanCommand.from_dict(command).apply(loop.world)
 		"save_system", "delete_system":
 			return _playbook(loop, type, command, club_id)
 		"opponent_system":

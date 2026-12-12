@@ -37,13 +37,15 @@ const FREE_AGENT_FACTOR := 1.5
 ## taken at the end of the year before, entrants are aged as of the end of this one.
 ## Returns {"year", "retired", "entered", "players"}.
 ## `human_clubs`: clubs whose managers sign their own players (E2): the refill leaves
-## them alone.
-static func run_year(world: SimulationWorldState, year: int, rng: RandomNumberGenerator, human_clubs: Array = []) -> Dictionary:
+## them alone. `trained`: the year's growth came from weekly training (A2, a career), so
+## AgeingModel leaves out its yearly growth towards potential.
+static func run_year(world: SimulationWorldState, year: int, rng: RandomNumberGenerator, human_clubs: Array = [],
+		trained: bool = false) -> Dictionary:
 	var previous_year_end := GameDate.from_ymd(year - 1, 12, 31)
 	var ages := {}
 	for athlete in world.players:
 		ages[athlete] = athlete.age_on(previous_year_end)
-		AgeingModel.age_one_year(athlete, int(ages[athlete]), rng)
+		AgeingModel.age_one_year(athlete, int(ages[athlete]), rng, not trained)
 		# A3: brittleness rises with age at the athlete's own hidden rate (no shared roll).
 		InjuryModel.ensure(athlete, int(ages[athlete]))
 		if athlete.brittleness_changes.size() > MAX_BRITTLENESS_CHANGES_KEPT:

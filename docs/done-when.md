@@ -380,17 +380,13 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 ## Phase 5: athlete lifecycle
 
-### A2 · Training *(ask first)*
+### A2 · Training *(sim side built; decision 84)*
 
-You asked me to put many questions to you before any design, so this is a shape to argue with, not a criterion:
+**Built (sim side, 2026-12-12):** (a) a training plan per club and per player as data (shares of athletic, serve, reception, set, spike, block and team time adding up to 1); the assistant's default plan runs for every club, human or AI, untouched; (b) the human changes one with `TrainingPlanCommand` (to_dict/from_dict round trip, refusals with reasons); (c) weekly growth towards potential from training and game time replaces A1's yearly growth in a career, A1's decline and ages staying; a cohort on the default plan stays within 1.0 overall and 2.5 cm of jump of A1's curve at every age from 17 to 32; (d) two identical squads on different plans end a season measurably different (serve, jump); (e) a year of neglect starts atrophy towards half over the next year, and training again recovers most of it in half a year; (f) each player's physical peak has noise, saved, drawn from the id for old saves; (g) plans and training state survive a save, and the weeks are seeded (career seed, athlete, day); (h) national teams don't train long-term. The injury roll per session was A3's.
 
-- **Provisional done when:** two identical squads with different training end a season measurably different, an untouched plan costs nothing (the assistant runs it), and national teams don't train.
+**Left:** the training screen (deferred, decision 84: easy distribution of time); what counts as neglect (a placeholder: under 5 % of the time); the team share's familiarity (A2b).
 
-- **Likely pieces, each testable alone:** the weekly plan as a command; the assistant; skill growth by focus; physical work slowing decline from 28; load feeding A3; setter–hitter connection.
-
-- **Out, I'd suggest:** plays (A2b), youth squads (decision 16).
-
-- **To settle first:** Q11, and: does training change how fast a player reaches his potential, or the potential itself? Does growth move from the year end to weekly? Do facilities and coaches scale it? What does over-training do besides injury? Is connection per pair, and does it fade when one leaves?
+**Out:** plays (A2b), youth squads (decision 16).
 
 ### A2b · Play designer and familiarity
 
