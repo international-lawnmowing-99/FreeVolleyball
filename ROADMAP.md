@@ -55,7 +55,7 @@ international tournaments; matches are simulated first and *replayed* by the gra
   competitions on real-world calendars, ageing, intake and retirement, first versions of
   contracts, transfers, finances, AI managers and the job market, and a headless server with
   head-to-head logic. The title screen also offers a one-off game and a tournament mode (G0).
-- **Not yet:** training and form (A2; A3, ask first), niggles and in-match injuries (A3.1, A3b); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
+- **Not yet:** training and form (A2; A3, ask first), niggles (A3.1); national-team careers (G1); anything 3D (R4, R5, V0–V9); the replay viewer (R8–R16);
   shared worlds (N9 on). The title screen's Head-to-head plays a match against another manager on
   a server (N4), without R6.1's panels yet (N4.1).
 - **Speed:** a background rally takes about 4.3 ms on a 2-core machine, and a match day meets the
@@ -169,8 +169,7 @@ last (decisions 64, 90).
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
 *Now answered enough to build (decisions 81, 84):*
-2. **A3.1** niggles (A3's form waits on section 6), then **A3b** in-match injuries and
-   **E5**'s rest rotation.
+2. **A3.1** niggles (A3's form waits on section 6), then **E5**'s rest rotation.
 3. **A2** Training's sim side: a time budget per player, growth towards potential from training and
    match time, atrophy, an injury roll per session (decision 84). The training screen comes later.
 
@@ -276,8 +275,8 @@ Still open:
 | A2b | Play designer and familiarity (spec below). | todo | A2 | nice |
 | A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 | nice |
 | A3 | Form and injuries (spec below; injuries landed, form ask-first). | partial | — | **needed** |
-| A3.1 | Niggles: a player plays on at lower jump and speed and higher effective brittleness (decision 81). | todo | — | **needed** |
-| A3b | In-match injuries (spec below). | todo | A3 | **needed** |
+| A3.1 | Niggles: a player plays on at lower jump and speed and higher effective brittleness (decision 81); AI managers may take off a player whose niggle is getting worse (left from A3b). | todo | — | **needed** |
+| A3b.1 | The recent-load term (InjuryModel's `week`) in a detailed match's injury rolls: the match needs its day, and MatchRecipe must carry it to replay the same rolls. | todo | — | nice |
 | A5 | Long-term societal factors (spec below). | late | W2 | nice |
 
 **Phase 6: Economy and AI clubs**
@@ -416,17 +415,6 @@ something opponents erode:
   Niggles are A3.1 (decision 81): the player pushes through at lower jump and speed and higher
   effective brittleness. A physio shortening recovery is E3's.
 - **Done when:** to agree with the user (form).
-
-#### A3b · In-match injuries
-`todo` · needs A3 · decision 72 (a roll before each point for each athlete on court)
-- **Scope:** players can be injured during a rally, with A3's risk (brittleness, load, age, niggles) and a higher
-  chance on landings near the net (M6b) and on dives. A serious injury stops the rally, which is
-  replayed (17.1.1). The player leaves through M7d's chain, down to the team being incomplete and
-  losing the set or the match. AI managers may also take off a player whose niggle is getting
-  worse. The injury and its length carry on into A3's lifecycle. `MatchCommand.forced_removal`
-  is the test-only stand-in until then.
-- **Done when:** seeded matches show injuries at a plausible rate, and a seeded case runs the chain
-  all the way to an incomplete team.
 
 #### A5 · Long-term societal factors
 `late`

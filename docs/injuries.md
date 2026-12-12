@@ -1,7 +1,7 @@
 # Injuries and brittleness: the model and its numbers (A3, A3b)
 
 Designed 2026-12-09 from decisions 72 and 74. **Built 2026-12-12 (A3)** in `InjuryModel` and `Injuries`,
-except the rolls during a match (A3b). The rates and severities come from
+and the rolls during a match (A3b, the same day) in `MatchInjuries`. The rates and severities come from
 studies; the other numbers are design choices, marked as such. All are for P3 to tune.
 
 ## What the research says
@@ -105,6 +105,19 @@ brings training, A3 can roll once for each assumed session (five a week).
   A club keeps six available: an injury that would leave fewer is played through until others are back.
 - Measured over 400 squads (training only): 11.9 injuries a squad, split 6.53 / 2.59 / 1.93 / 0.62 / 0.27,
   12.3 days lost a player. Two matches a week settle at 1.19 times the risk and three at 1.39.
+
+## As built (A3b)
+
+- After each rally, one roll for each athlete who was on court, on the match's own generator (a match
+  nobody is hurt in is unchanged). The chance is the point's (brittleness, −1 counting as 50, and this
+  match's tiredness; not yet the recent load, A3b.1) times a weight from the rally: an average point's
+  chance is 35 % net landings (a spike within 2 m of the net, or a block), 25 % dives (a pass at half
+  the lunge or more) and 40 % the rest, each divided by its mean (0.126 and 0.054 a player a point).
+- 3 days out or more stops the rally, which is replayed (17.1.1); he goes off through M7d's chain with no
+  3-minute recovery, down to an incomplete team. A 1–2 day knock is played through.
+- The quick model rolls once a match for each of the six, `1 − (1 − p)^points`, with tiredness 0.25.
+- Measured: 4.45 per 1,000 player hours on court at brittleness 50; with the quick model's match rolls
+  a squad's season comes to 13.6 injuries (11.9 training, 1.8 matches).
 
 ## When A3 was planned
 

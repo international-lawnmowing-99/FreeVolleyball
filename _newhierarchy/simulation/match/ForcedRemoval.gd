@@ -1,9 +1,9 @@
 class_name ForcedRemoval
 extends RefCounted
 
-## A player forced off (M7d; rules 6.4, 15.7, 15.8, 17.1, 19.4): injured or ill (A3b
-## later), expelled or disqualified (P6 later). Until then a FORCED_REMOVAL command
-## stands in for both. The team goes down the rules' chain until one step works:
+## A player forced off (M7d; rules 6.4, 15.7, 15.8, 17.1, 19.4): injured (A3b's
+## MatchInjuries), ill, expelled or disqualified (P6). A FORCED_REMOVAL command
+## stands in for illness, and in tests. The team goes down the rules' chain until one step works:
 ##
 ## 1. A legal substitution within the set's limits and the re-entry rules (15.6).
 ## 2. An exceptional substitution (15.7, 15.8): any player not on court except the
@@ -71,7 +71,8 @@ static func apply(sim: MatchSimulation, slot: String, athlete: AthleteData, reas
 		result["player_in"] = MatchStatsRecorder.athlete_key(exceptional)
 		return result
 
-	if reason in ["injury", "illness"] and not match_data.recovery_used.has(key):
+	# A3b: an injury that keeps him out for days (MatchInjuries) doesn't pass in three minutes.
+	if reason in ["injury", "illness"] and not match_data.recovery_used.has(key) and not sim.injured_beyond_recovery.has(key):
 		match_data.recovery_used[key] = true
 		sim.condition_tracker.rest_everyone(RECOVERY_SECONDS)
 		result["outcome"] = "recovery"

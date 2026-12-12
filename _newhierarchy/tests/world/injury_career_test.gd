@@ -2,6 +2,7 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 
 ## A3: an injured player misses his club's matches, quick or detailed, and is back on the
 ## day; the year end's summary gives the reasons; the hidden ageing rate is in no view.
+## A3b: a match's injury (detailed or the quick model's) carries into the career.
 
 var _world: SimulationWorldState
 var _loop: CareerLoop
@@ -117,3 +118,51 @@ func test_the_rate_is_in_no_view() -> void:
 	for hidden in ["0.073", "0.07", "7.31", "ageing rate", "ageing_rate"]:
 		check_false(all.contains(hidden), "the ageing rate is in no view (%s)" % hidden)
 	view.free()
+
+func test_a_match_injury_keeps_him_out() -> void:
+	var club := _human()
+	var other: ClubData = _world.leagues_by_nation["VAT"][0].clubs[1]
+	var athlete: AthleteData = club.team.court_players[1]
+	var sim := MatchSimulation.new(club.team, other.team, 9, null, RulesProfile.for_gender(RulesProfile.Gender.MEN))
+	sim.record_detail = false
+	sim.play_point()
+	for copy in sim.team_a_match_data.court_players:
+		if copy.athlete_id == athlete.athlete_id:
+			copy.brittleness = 1.0e9  # the match's copy: certain to be hurt, badly
+	sim.play_point()
+	var found := Injuries.from_match(sim, club.id, other.id)
+	check_eq(found.size(), 1, "one injury in the match")
+	check_eq([str(found[0]["club"]), str(found[0]["athlete"])], [club.id, athlete.athlete_id], "his, at his club")
+	check_eq(athlete.injured_until, 0, "the match never touches the club's athlete")
+	var today := _loop.calendar.today
+	_loop._note_injuries("test-key", found)
+	_loop._apply_match_injuries({"key": "test-key", "home": club.id, "away": other.id, "sets": []}, today)
+	check_eq(athlete.injured_until, today + int(found[0]["days"]), "out for the match's days from the match day")
+	check_eq(athlete.injury, str(found[0]["injury"]), "with the match's injury")
+	check(club.team.unavailable.has(athlete), "out of the squad's matches")
+	check(_loop.inbox.any(func(item: Dictionary) -> bool: return str(item["text"]).contains("is injured in the match")), "news of it")
+	# A serious one (the doomed copy's is the worst) leaves lasting damage on return.
+	check_false(athlete.injury_damage.is_empty(), "a major injury's damage waits for his return")
+
+func test_the_quick_model_rolls_once_a_match() -> void:
+	var club: ClubData = _world.leagues_by_nation["ITA"][0].clubs[1]
+	var athlete: AthleteData = club.team.court_players[0]
+	var day := _loop.calendar.today
+	athlete.brittleness = 50.0
+	athlete.recent_load = 0.0
+	check_eq(MatchInjuries.match_chance(athlete, day, 0), 0.0, "no points, no risk")
+	var per_point := InjuryModel.BASE_PER_POINT * (1.0 + InjuryModel.MATCH_WEIGHT * MatchInjuries.QUICK_MATCH_TIREDNESS)
+	check(absf(MatchInjuries.match_chance(athlete, day, 180) - (1.0 - pow(1.0 - per_point, 180.0))) < 1e-12,
+		"1 - (1 - p)^points at the point's chance")
+	check(Injuries.quick_match(club, day, 180, 5) == Injuries.quick_match(club, day, 180, 5), "the same roll every time")
+	for player in club.team.court_players:
+		player.brittleness = 1.0e9
+	var found := Injuries.quick_match(club, day, 180, 5)
+	check_eq(found.size(), 6, "each of the six rolls")
+	# Through the career: a result with no detailed match noted rolls for both clubs' sixes.
+	var six := club.team.court_players.duplicate()
+	_loop._apply_match_injuries({"key": "quick-key", "home": club.id, "away": _human().id, "sets": [Vector2i(25, 20)]}, day)
+	for player in six:
+		check(Injuries.is_injured(player), "%s is injured" % player.last_name)
+	check(club.team.unavailable.size() >= 6 - (club.team.match_players.size() - Injuries.MIN_AVAILABLE),
+		"out of the lineup while six others are fit")

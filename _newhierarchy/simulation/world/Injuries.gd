@@ -12,8 +12,9 @@ extends RefCounted
 ## The injury is the athlete's own (AthleteData.injured_on/injured_until/injury), so it
 ## goes with him if he changes clubs and is saved with him. Each roll has its own stream,
 ## seeded by (career seed, athlete, day): no match's or the career's rolls move with it.
-## Match injuries (per point, and the quick model's per match) come with A3b; here matches
-## only add load (InjuryModel.add_match).
+## Matches add load (InjuryModel.add_match) and injuries of their own (A3b): a detailed
+## match's from its rolls per point (MatchInjuries, read with `from_match`), a quick-model
+## match's from one roll per athlete of the six (`quick_match`); `apply_match` starts them.
 
 ## Months without training (holidays: June and July).
 const BREAK_MONTHS: Array[int] = [6, 7]
@@ -81,10 +82,12 @@ static func day_start(world: SimulationWorldState, day: int, world_seed: int, pl
 
 ## `athlete` of `club` is injured on `day` for `days`: out from today, back on day + days.
 ## Returns {"athlete", "club", "injury", "days", "until"}.
-static func start(club: ClubData, athlete: AthleteData, day: int, days: int, rng: RandomNumberGenerator) -> Dictionary:
+## `injury_name` names it (a match's), or "" to draw one.
+static func start(club: ClubData, athlete: AthleteData, day: int, days: int, rng: RandomNumberGenerator,
+		injury_name: String = "") -> Dictionary:
 	athlete.injured_on = day
 	athlete.injured_until = day + days
-	athlete.injury = InjuryModel.injury_name(days, rng)
+	athlete.injury = injury_name if not injury_name.is_empty() else InjuryModel.injury_name(days, rng)
 	athlete.injury_damage = InjuryModel.lasting_damage(days, rng)
 	if club != null and club.team != null and _available(club.team) > MIN_AVAILABLE:
 		_sit_out(club.team, athlete)
@@ -112,13 +115,73 @@ static func finish(world: SimulationWorldState, club: ClubData, athlete: Athlete
 		_release(world, club.team, athlete)
 	return entry
 
-## A match of `team`'s has been played: its six played it whole (a first guess until per-point
-## shares are kept), the rest none; the load counts from `day`.
-static func after_match(team: TeamData, day: int) -> void:
+## A match of `team`'s has been played: its six (`six`, or its six now) played it whole (a
+## first guess until per-point shares are kept), the rest none; the load counts from `day`.
+static func after_match(team: TeamData, day: int, six: Array = []) -> void:
 	if team == null:
 		return
+	var played: Array = six if not six.is_empty() else team.court_players
 	for athlete in team.match_players:
-		InjuryModel.add_match(athlete, day, 1.0 if team.court_players.has(athlete) else 0.0)
+		InjuryModel.add_match(athlete, day, 1.0 if played.has(athlete) else 0.0)
+
+## Mixed into the career seed for a match's rolls and draws, so they are a stream apart
+## from the training sessions' (which a club playing that day doesn't roll anyway).
+const MATCH_STREAM := 0x5A3B1E
+
+## A detailed match's injuries (MatchSimulation.injuries) as [{"club", "athlete", "days",
+## "injury"}], with the clubs that played as `home` (slot a) and `away` (slot b), the worst
+## one each. Reads the match only, so it may run on the worker thread that played it.
+static func from_match(sim: MatchSimulation, home: String, away: String) -> Array[Dictionary]:
+	var worst := {}
+	for injury in sim.injuries:
+		var key := str(injury["athlete"])
+		if not worst.has(key) or int(injury["days"]) > int(worst[key]["days"]):
+			worst[key] = {"club": home if str(injury["team"]) == "a" else away, "athlete": key,
+				"days": int(injury["days"]), "injury": str(injury["injury"])}
+	var found: Array[Dictionary] = []
+	for key in worst:
+		found.append(worst[key])
+	return found
+
+## The quick model's injuries (no points to roll for): one roll a match for each of the six
+## of `club`, at MatchInjuries.match_chance for the match's `points`, on its own stream from
+## (career seed, athlete, day). Before the match's load is added. Same shape as from_match.
+static func quick_match(club: ClubData, day: int, points: int, world_seed: int) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if club == null or club.team == null:
+		return found
+	for athlete in club.team.court_players:
+		if is_injured(athlete):
+			continue
+		var chance := MatchInjuries.match_chance(athlete, day, points)
+		var roll := InjuryModel.roll_from(InjuryModel.roll_seed(world_seed ^ MATCH_STREAM, athlete.athlete_id.hash(), day))
+		var depth := InjuryModel.depth(roll, chance)
+		if depth >= 0.0:
+			found.append({"club": club.id, "athlete": athlete.athlete_id, "days": InjuryModel.days_out(depth), "injury": ""})
+	return found
+
+## A match's injuries (from_match's or quick_match's entries) start for `club`'s players on
+## `day`, the match day: out from today, as a session's. One already injured (playing
+## through it) keeps whichever ends later. Returns start's entries, with "in_match".
+static func apply_match(club: ClubData, entries: Array, day: int, world_seed: int) -> Array[Dictionary]:
+	var started: Array[Dictionary] = []
+	if club == null or club.team == null:
+		return started
+	for entry in entries:
+		if str(entry["club"]) != club.id:
+			continue
+		var athlete: AthleteData = null
+		for player in club.team.match_players:
+			if player.athlete_id == str(entry["athlete"]):
+				athlete = player
+		if athlete == null or (is_injured(athlete) and athlete.injured_until >= day + int(entry["days"])):
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = InjuryModel.roll_seed(world_seed ^ MATCH_STREAM, athlete.athlete_id.hash(), day + 1)
+		var report := start(club, athlete, day, int(entry["days"]), rng, str(entry.get("injury", "")))
+		report["in_match"] = true
+		started.append(report)
+	return started
 
 ## After loading a world: each injured player is unavailable to his club again (unless he
 ## was playing through it: then he is in the saved six or on the bench).

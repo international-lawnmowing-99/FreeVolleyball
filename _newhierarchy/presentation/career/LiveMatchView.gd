@@ -190,7 +190,7 @@ func next_rally() -> void:
 	player.timeline_grew()
 	player.controller.seek(from)
 	player.controller.play()
-	_status.text = ""
+	_status.text = _injury_text()
 	if sim.match_over:
 		_end()
 	elif sim.command_queue.at_set_break and coaching:
@@ -199,6 +199,19 @@ func next_rally() -> void:
 		auto.button_pressed = false
 		_status.text = "Set %d over. Choose the next set's six on the Lineup panel, or play on with last set's." % (sim.current_set_number() - 1)
 	refresh()
+
+## A3b: who was hurt in the last rally, or "".
+func _injury_text() -> String:
+	var lines: Array[String] = []
+	for injury in sim.last_point_injuries:
+		var data := sim.match_data_for_slot(str(injury["team"]))
+		var athlete := data.find_athlete(str(injury["athlete"]))
+		var days := int(injury["days"])
+		lines.append("%s is injured %s (%s, out for %d day%s)%s" % [
+			"%s %s" % [athlete.first_name, athlete.last_name] if athlete != null else str(injury["athlete"]),
+			str(injury["during"]), str(injury["injury"]), days, "" if days == 1 else "s",
+			": the rally is played again and he goes off." if bool(injury["serious"]) else ", and plays on."])
+	return "\n".join(lines)
 
 func call_timeout() -> void:
 	_send(MatchCommand.timeout(slot, "manager").to_dict(), "Timeout called for the next break.")

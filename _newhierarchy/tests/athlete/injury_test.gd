@@ -163,6 +163,7 @@ func test_seasons_match_the_table() -> void:
 	var first := GameDate.from_ymd(2026, 7, 1)
 	var last := GameDate.from_ymd(2027, 6, 30)
 	var injuries := 0
+	var match_injuries := 0
 	var bands := [0, 0, 0, 0, 0]
 	var days_lost := 0
 	var sessions := 0
@@ -176,20 +177,29 @@ func test_seasons_match_the_table() -> void:
 			days_lost += int(entry["days"])
 		if GameDate.weekday(day) == 6 and sessions > 10 and sessions < 200:
 			for club in world.clubs:
-				Injuries.after_match(club.team, day)
-	# The table's 13.7 a squad counts match injuries too (A3b); training alone is 88 % of it.
+				# A3b: the quick model's roll for the six, a four-set match of about 180 points.
+				var six := club.team.court_players.duplicate()
+				for entry in Injuries.apply_match(club, Injuries.quick_match(club, day, 180, 7), day, 7):
+					match_injuries += 1
+					bands[_band(int(entry["days"]))] += 1
+					days_lost += int(entry["days"])
+				Injuries.after_match(club.team, day, six)
+	# The table's 13.7 a squad counts match injuries too; training alone is 88 % of it.
 	var training_share := 1.95 * 440.0 / (1.95 * 440.0 + 4.5 * 25.0)
 	var per_squad := float(injuries) / squads
 	check(sessions >= 210 and sessions <= 225, "about 220 sessions, got %d" % sessions)
 	check(absf(per_squad / (13.7 * training_share) - 1.0) < 0.2,
-		"injuries per squad within 20 %% of %.1f, got %.2f" % [13.7 * training_share, per_squad])
+		"training injuries per squad within 20 %% of %.1f, got %.2f" % [13.7 * training_share, per_squad])
+	var all_per_squad := float(injuries + match_injuries) / squads
+	print("    A3b: %.2f injuries a squad (%.2f in training, %.2f in matches)" % [all_per_squad, per_squad, float(match_injuries) / squads])
+	check(absf(all_per_squad / 13.7 - 1.0) < 0.2, "with the matches' within 20 %% of 13.7, got %.2f" % all_per_squad)
 	var table := [7.4, 3.0, 2.4, 0.7, 0.3]
 	for b in range(5):
 		var model := float(bands[b]) / squads
-		check(absf(model / (table[b] * training_share) - 1.0) < 0.2,
-			"band %d within 20 %% of %.2f, got %.2f" % [b, table[b] * training_share, model])
+		check(absf(model / table[b] - 1.0) < 0.2,
+			"band %d within 20 %% of %.2f, got %.2f" % [b, table[b], model])
 	var per_player := float(days_lost) / (squads * 14)
-	check(absf(per_player / (12.0 * training_share) - 1.0) < 0.2,
-		"days lost per player within 20 %% of %.1f, got %.1f" % [12.0 * training_share, per_player])
+	check(absf(per_player / 12.0 - 1.0) < 0.2,
+		"days lost per player within 20 %% of 12, got %.1f" % per_player)
 	var per_thousand_hours := float(injuries) / (squads * 14 * sessions * 2.0) * 1000.0
 	check(absf(per_thousand_hours / 1.95 - 1.0) < 0.2, "training per 1,000 hours about 1.95, got %.2f" % per_thousand_hours)

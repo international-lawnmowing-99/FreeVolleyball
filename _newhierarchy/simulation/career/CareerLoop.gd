@@ -79,6 +79,8 @@ var _watched_lock := Mutex.new()
 ## noted when it is played (maybe on a worker thread, under _watched_lock) and applied with
 ## its result. A match played ahead and thrown away notes again when it is played for real.
 var _disqualified: Dictionary = {}
+## A3b: game key -> a detailed match's injuries (Injuries.from_match), until its result.
+var _match_injuries: Dictionary = {}
 ## P1: the match day being played rally by rally (begin_match_day's), kept for a save until
 ## finish_match_day; and a loaded save's half-played match (match_snapshot's), until
 ## resume_match_day rebuilds it.
@@ -242,8 +244,8 @@ func _injury_news(report: Dictionary) -> void:
 		if human_clubs.has(entry["club"]):
 			var athlete := find_athlete(str(entry["athlete"]))
 			var days := int(entry["days"])
-			_news("injury", "%s %s is injured (%s): out for %d day%s, back on %s." % [athlete.first_name, athlete.last_name,
-				entry["injury"], days, "" if days == 1 else "s", GameDate.describe(int(entry["until"]))],
+			_news("injury", "%s %s is injured%s (%s): out for %d day%s, back on %s." % [athlete.first_name, athlete.last_name,
+				" in the match" if entry.get("in_match", false) else "", entry["injury"], days, "" if days == 1 else "s", GameDate.describe(int(entry["until"]))],
 				{"club": entry["club"], "athlete": entry["athlete"], "until": entry["until"]})
 	for entry in report["ended"]:
 		if human_clubs.has(entry["club"]):
@@ -595,6 +597,7 @@ func finish_match_day(sim: MatchSimulation) -> void:
 	if not data.is_empty():
 		_keep_replay(str(data["key"]), sim)
 		_note_disqualified(str(data["key"]), Suspensions.disqualified(sim, str(data["home"]), str(data["away"])))
+		_note_injuries(str(data["key"]), Injuries.from_match(sim, str(data["home"]), str(data["away"])))
 	if live_match == sim:
 		live_match = null
 	saved_match = {}
@@ -646,6 +649,7 @@ func _play_for(year: int) -> Callable:
 ## watched it (their club's or a scouted club's), its counts wait for its result.
 func _on_played(home: String, away: String, game_key: String, sim: MatchSimulation) -> void:
 	_note_disqualified(game_key, Suspensions.disqualified(sim, home, away))
+	_note_injuries(game_key, Injuries.from_match(sim, home, away))
 	if human_clubs.has(home) or human_clubs.has(away):
 		_keep_replay(game_key, sim)
 	if not (_watches(home) or _watches(away)):
@@ -658,6 +662,42 @@ func _on_quick_result(home: String, away: String, game_key: String, result: Matc
 	if not (_watches(home) or _watches(away)):
 		return
 	_keep_watched(game_key, Scouting.lines_from(result))
+
+## A3b: a detailed match's injuries (Injuries.from_match), kept like its disqualifications
+## until its result applies them. Matches can finish on worker threads (P2), so this takes
+## the lock. A quick-model match notes none and rolls its own with the result.
+func _note_injuries(game_key: String, found: Array[Dictionary]) -> void:
+	_watched_lock.lock()
+	_match_injuries[game_key] = found
+	_watched_lock.unlock()
+
+## A3b: a match's injuries begin with its result: the detailed match's, or one roll for each
+## of the quick model's six. Before the match's load is added, which reads the sixes.
+func _apply_match_injuries(data: Dictionary, day: int) -> void:
+	_watched_lock.lock()
+	var detailed := _match_injuries.has(data["key"])
+	var noted: Array = _match_injuries.get(data["key"], [])
+	_match_injuries.erase(data["key"])
+	_watched_lock.unlock()
+	var clubs := {}
+	var started: Array = []
+	for club_id in [str(data["home"]), str(data["away"])]:
+		var club := _club(club_id)
+		if club == null or club.team == null:
+			continue
+		var entries: Array = noted
+		if not detailed:
+			var points := 0
+			for set_score in data["sets"]:
+				points += int(set_score.x) + int(set_score.y)
+			entries = Injuries.quick_match(club, day, points, career_seed)
+		var found := Injuries.apply_match(club, entries, day, career_seed)
+		if not found.is_empty():
+			clubs[club_id] = true
+			started.append_array(found)
+	if not clubs.is_empty():
+		_drop_played_ahead(clubs)
+		_injury_news({"started": started, "ended": []})
 
 ## The kept timeline of a human club's match (decision 56), or null.
 func replay(game_key: String) -> MatchTimeline:
@@ -923,10 +963,16 @@ func _managers_review_squads() -> void:
 
 func _on_result(data: Dictionary) -> void:
 	_apply_suspensions(data)
-	# A3: the match's load (before anyone's six changes for the next one).
+	# A3: the match's load (before anyone's six changes for the next one), after A3b's
+	# match injuries have been rolled (they read the load before it).
 	var day := int(data.get("day", current_day()))
-	Injuries.after_match(_club_team(str(data["home"])), day)
-	Injuries.after_match(_club_team(str(data["away"])), day)
+	var sixes := [_club_team(str(data["home"])), _club_team(str(data["away"]))]
+	var played: Array = []
+	for team in sixes:
+		played.append(team.court_players.duplicate() if team != null else [])
+	_apply_match_injuries(data, day)
+	for i in range(2):
+		Injuries.after_match(sixes[i], day, played[i])
 	_take_gate(data)
 	_watched_lock.lock()
 	var lines: Dictionary = _watched_lines.get(data["key"], {})

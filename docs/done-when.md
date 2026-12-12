@@ -427,21 +427,6 @@ The injury criteria (a)–(g) are built (CHANGELOG A3).
 
 **Form:** no criterion until you answer Q10. Also: is form visible? Does it move ratings or only choices? Does a bench player lose it? **Niggles:** Q9 (decision 81), as A3.1. **Out:** injuries during a rally (A3b), physios (E3), training beyond five assumed sessions a week (A2).
 
-### A3b · In-match injuries
-
-**Done when:** seeded matches show injuries at 3.6 to 5.4 per 1,000 player hours (the model's 4.5, within 20 %), and one seeded case runs to an incomplete team. Needs A3.
-
-|  | Piece | Test |
-| - | - | - |
-| a | A roll per athlete per point, on its own generator so uninjured matches are unchanged | `match/in_match_injury_test::no_injury_means_the_same_match` |
-| b | Landings near the net and dives carry more of the risk, with the total unchanged | `in_match_injury_test::net_landings_are_riskier`, `::the_total_rate_holds` (slow) |
-| c | A serious one stops the rally, which is replayed | `in_match_injury_test::the_rally_is_replayed` |
-| d | He leaves through M7d's chain, down to an incomplete team | `in_match_injury_test::the_chain_ends_in_an_incomplete_team` |
-| e | The length carries into the career | `injury_career_test::a_match_injury_keeps_him_out` |
-
-
-**Out:** medical timeouts beyond the rules, an AI protecting a niggle until Q9 is settled.
-
 ### A5 · Long-term societal factors *(late)*
 
 **Done when:** over 30 seeded years nations' intakes drift up and down slowly, and the world's total holds.

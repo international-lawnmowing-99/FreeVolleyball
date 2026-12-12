@@ -96,6 +96,11 @@ func describe(event: TimelineEvent) -> String:
 			return head + "REMOVAL %s: %s (%s) -> %s%s" % [_team(event.team), _name(removed[0] if not removed.is_empty() else ""),
 				str(event.details.get("removal", "")), str(event.details.get("outcome", "")),
 				(", %s on" % _name(event.details["player_in"])) if event.details.has("player_in") else ""]
+		"injury":
+			var days := int(event.details.get("days", 0))
+			return head + "INJURY %s: %s, %s (%s): out for %d day%s%s" % [_team(event.team), _name(event.details.get("athlete", "")),
+				str(event.details.get("injury", "")), str(event.details.get("during", "")), days, "" if days == 1 else "s",
+				"; the rally is played again" if bool(event.details.get("replayed", false)) else ", plays on"]
 		"sanction":
 			var member := str(event.details.get("member", ""))
 			return head + "SANCTION %s%s: %s -> %s (rule %s)" % [_team(event.team),

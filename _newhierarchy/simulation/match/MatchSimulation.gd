@@ -82,6 +82,29 @@ var _temper_rows: Dictionary = {}
 ## force them with a large value; 0 turns them off).
 var sanction_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var sanction_scale: float = 1.0
+## Injuries (A3b, MatchInjuries): a roll per athlete on court per point on their own generator,
+## seeded from the match's, so a match in which nobody is hurt is the same match.
+## `injury_scale` scales the chance (tests force injuries with a large value; 0 turns them off).
+var injury_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var injury_scale: float = 1.0
+## Every injury in the match, in order: {"type": "injury", "team", "athlete" (key), "days",
+## "injury" (its name), "during", "serious", "set", "before_rally", "score"}. The career reads
+## them for its lifecycle (Injuries.start).
+var injuries: Array[Dictionary] = []
+## The injuries of the last play_point(), for a screen to say.
+var last_point_injuries: Array[Dictionary] = []
+## The chances rolled so far (each scaled by `injury_scale`) and the points rolled for, so
+## a test can measure the rate without waiting for injuries.
+var injury_chance_total: float = 0.0
+var injury_rolls: int = 0
+## The net landings and dives counted in those rolls (MatchInjuries' means are measured
+## from them).
+var injury_net_landings: int = 0
+var injury_dives: int = 0
+## Athlete keys whose injury is too bad to recover from in three minutes (ForcedRemoval).
+var injured_beyond_recovery: Dictionary = {}
+## Minor injuries of the rally being played, recorded with it when it is committed.
+var _pending_minor_injuries: Array[Dictionary] = []
 ## Slots whose human manager isn't watching (G5: "continue" past their match): their AI
 ## assistant makes the between-rally and set-break calls, as for an AI team.
 var assisted_slots: Array[String] = []
@@ -143,6 +166,7 @@ func _init(_team_a:TeamData, _team_b:TeamData, _seed: int = -1, _workflow_log: S
 	else:
 		rng.randomize()
 	sanction_rng.seed = hash([rng.seed, "sanctions"])
+	injury_rng.seed = hash([rng.seed, "injuries"])
 
 	team_a_match_data = TeamMatchData.new(team_a)
 	team_a_match_data.team_slot = "a"
@@ -316,6 +340,7 @@ func answer_decision(answer: Dictionary) -> String:
 	return ""
 
 func _play_rally() -> Dictionary:
+	last_point_injuries.clear()
 	for slot in assisted_slots:
 		if not assisted_from.has(slot):
 			assisted_from[slot] = rally_number + 1
@@ -422,6 +447,13 @@ func _prepare_pending_rally() -> bool:
 		awaiting_decision = rally_result.awaiting_decision.duplicate(true)
 		return false
 	awaiting_decision = {}
+	if _roll_injuries(rally_result):
+		# A serious injury stopped the rally (17.1.1): it doesn't count, the player leaves
+		# through M7d's chain and the rally is played again after a new decision point.
+		for match_data in [team_a_match_data, team_b_match_data]:
+			match_data.decision_provider.rally_committed()
+		rally_number -= 1
+		return _prepare_pending_rally()
 	if rally_result.tracing:
 		_trace_before_rally(rally_result)
 	pending_rally_result = {
@@ -521,6 +553,12 @@ func _commit_pending_rally() -> Dictionary:
 	_echo("[Match] Current score: %s %d - %s %d" % [team_a.team_name, score.points[team_a], team_b.team_name, score.points[team_b]])
 	_echo("=============================")
 
+	for injury in _pending_minor_injuries:
+		injury["before_rally"] = rally_number + 1
+		injury["score"] = [int(score.points[team_a]), int(score.points[team_b])]
+		command_queue.events.append(injury)
+		timeline_recorder.record_decisions(self, [injury])
+	_pending_minor_injuries.clear()
 	_handle_score_event(score_event)
 
 	var point_result := {
@@ -535,6 +573,76 @@ func _commit_pending_rally() -> Dictionary:
 	}
 	pending_rally_result = {}
 	return point_result
+
+## A3b: the injury roll of each athlete on court for the rally just played (MatchInjuries),
+## on the injury generator only. A minor injury waits to be recorded with the rally; a
+## serious one stops it: recorded now, and the player is forced off. Returns whether the
+## rally was stopped.
+func _roll_injuries(rally: RallyState) -> bool:
+	_pending_minor_injuries.clear()
+	var exposure := MatchInjuries.exposure(rally)
+	var serious: Array[Dictionary] = []
+	for slot in ["a", "b"]:
+		var data := match_data_for_slot(slot)
+		var rows: Array = []
+		for athlete in data.court_players:
+			if athlete == null:
+				continue
+			var key := MatchStatsRecorder.athlete_key(athlete)
+			var did: Dictionary = exposure.get(key, {"net": 0, "dives": 0})
+			var chance := MatchInjuries.point_chance(athlete, condition_tracker.jump_capacity(athlete)) \
+				* MatchInjuries.weight(int(did["net"]), int(did["dives"])) * injury_scale
+			injury_chance_total += chance
+			injury_rolls += 1
+			injury_net_landings += int(did["net"])
+			injury_dives += int(did["dives"])
+			var roll := injury_rng.randf()
+			if rally.tracing:
+				rows.append(RallyTrace.player_row(rally, data.team, athlete, "%s (%d net landing%s, %d dive%s): %s" % [
+					RallyTrace.name_of(athlete), int(did["net"]), "" if int(did["net"]) == 1 else "s", int(did["dives"]),
+					"" if int(did["dives"]) == 1 else "s", "rolled %.3f against a chance of %.6f: %s" % [roll, chance,
+					"yes" if roll < chance else "no"]]))
+			var depth := InjuryModel.depth(roll, chance)
+			if depth < 0.0:
+				continue
+			var days := InjuryModel.days_out(depth)
+			var injury := {"type": "injury", "team": slot, "athlete": key, "days": days,
+				"injury": InjuryModel.injury_name(days, injury_rng),
+				"during": MatchInjuries.during(int(did["net"]), int(did["dives"]), injury_rng.randf()),
+				"serious": days >= MatchInjuries.SERIOUS_DAYS, "set": current_set_number(), "applied": true}
+			injuries.append(injury)
+			last_point_injuries.append(injury)
+			if injury["serious"]:
+				serious.append(injury)
+			else:
+				_pending_minor_injuries.append(injury)
+		if rally.tracing and not rows.is_empty():
+			RallyTrace.note_before_rally(rally, RallyTrace.CHECK, "between rallies", data.team, null, "is anyone hurt in this rally?", rows)
+	if serious.is_empty():
+		return false
+	_pending_minor_injuries.clear()  # the rally doesn't count; whoever was knocked plays on
+	last_decision_events.clear()
+	for injury in serious:
+		injury["before_rally"] = rally_number
+		injury["score"] = [int(score.points[team_a]), int(score.points[team_b])]
+		injury["replayed"] = true
+		command_queue.events.append(injury)
+	timeline_recorder.record_decisions(self, serious)
+	for injury in serious:
+		if match_over:
+			break
+		var slot := str(injury["team"])
+		var data := match_data_for_slot(slot)
+		var player := data.find_athlete(str(injury["athlete"]))
+		if player == null or not data.is_available(player):
+			continue
+		injured_beyond_recovery[str(injury["athlete"])] = true
+		command_queue.pending.append(MatchCommand.forced_removal(slot, str(injury["athlete"]), "injury"))
+		_apply_pending(slot, [MatchCommand.Type.FORCED_REMOVAL])
+	# Recorded before the rally it stopped, which is played again (the same number).
+	timeline_recorder.record_decisions(self, last_decision_events)
+	last_decision_events.clear()
+	return true
 
 ## The decision point before each rally (M7). At the start of a set both teams
 ## set their six and rotation; otherwise the team that lost the last point gets
