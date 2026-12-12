@@ -27,6 +27,9 @@ var team_names: Dictionary = {"a": "", "b": ""}
 ## "attack_line"}, or empty for the standard court (so standard timelines are unchanged).
 var court: Dictionary = {}
 var events: Array[TimelineEvent] = []
+## How to play the match again for the notes a save leaves out (MatchRecipe, R2c.1); {} for
+## a match not kept. Only kept matches carry one, so other timelines' hashes don't change.
+var recipe: Dictionary = {}
 
 func append(event: TimelineEvent) -> void:
 	events.append(event)
@@ -48,6 +51,8 @@ func to_dict() -> Dictionary:
 	var data := {"schema_version": schema_version, "team_names": team_names.duplicate(), "events": plain}
 	if not court.is_empty():
 		data["court"] = court.duplicate()
+	if not recipe.is_empty():
+		data["recipe"] = recipe.duplicate(true)
 	return data
 
 ## The timeline from to_dict(), or null for an unknown (newer) schema.
@@ -59,6 +64,7 @@ static func from_dict(data: Dictionary) -> MatchTimeline:
 	timeline.schema_version = version
 	timeline.team_names = (data.get("team_names", {}) as Dictionary).duplicate()
 	timeline.court = (data.get("court", {}) as Dictionary).duplicate()
+	timeline.recipe = (data.get("recipe", {}) as Dictionary).duplicate(true)
 	for event_data in data.get("events", []):
 		timeline.events.append(TimelineEvent.from_dict(event_data))
 	return timeline

@@ -43,15 +43,25 @@ var _groups: Array[Dictionary] = []
 ## Event index -> its messages, so a redraw doesn't write them again.
 var _messages: Dictionary = {}
 var _status: Label
+## A kept match without its notes plays again on a worker thread to get them back (R2c.1,
+## MatchRecipe): the task, what it found, and what the status line says meanwhile.
+var _rebuild_task: int = -1
+var _rebuild_result: Dictionary = {}
+var notes_status: String = ""
 var _mono: SystemFont
 var _follow: bool = true
 var _stale: bool = false
 
 func _init() -> void:
 	_build()
+	set_process(false)
 
 func set_timeline(timeline: MatchTimeline) -> void:
+	_wait_for_rebuild()
+	notes_status = ""
 	match_log.set_timeline(timeline)
+	if MatchRecipe.can_add_notes(timeline):
+		_start_rebuild(timeline)
 	_messages.clear()
 	_toggled.clear()
 	filter.muted["actor"].clear()
@@ -154,6 +164,8 @@ func _redraw_now() -> void:
 		# Asking for the height lays the text out now, so the scroll bar can take its old place.
 		output.get_content_height()
 		bar.value = scroll
+	if notes_status != "":
+		status.append(notes_status)
 	_status.text = ", ".join(status)
 
 func _messages_for(index: int) -> Array:
@@ -210,7 +222,42 @@ func _current_rally() -> int:
 	var events := match_log.timeline.events
 	return events[current_index].rally if current_index >= 0 and current_index < events.size() else -1
 
+func _start_rebuild(timeline: MatchTimeline) -> void:
+	notes_status = "playing the match again for its choices and rolls"
+	_rebuild_result = {}
+	_rebuild_task = WorkerThreadPool.add_task(func() -> void: _rebuild_result = MatchRecipe.rebuild(timeline),
+		false, "match log notes")
+	set_process(true)
+
+## Waits for the notes being rebuilt and shows them (tests, and a panel being replaced).
+func finish_rebuild() -> void:
+	if _rebuild_task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_rebuild_task)
+	_rebuild_task = -1
+	set_process(false)
+	if _rebuild_result.has("timeline"):
+		MatchRecipe.copy_notes(_rebuild_result["timeline"], match_log.timeline)
+		_messages.clear()
+		notes_status = ""
+	else:
+		notes_status = "no choices or rolls: %s" % str(_rebuild_result.get("problem", "the match couldn't be played again"))
+	_rebuild_result = {}
+	redraw()
+
+func _wait_for_rebuild() -> void:
+	if _rebuild_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_rebuild_task)
+		_rebuild_task = -1
+		_rebuild_result = {}
+
+func _process(_delta: float) -> void:
+	if _rebuild_task >= 0 and WorkerThreadPool.is_task_completed(_rebuild_task):
+		finish_rebuild()
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_wait_for_rebuild()
 	if what == NOTIFICATION_VISIBILITY_CHANGED and _stale and is_visible_in_tree():
 		_redraw_now.call_deferred()
 

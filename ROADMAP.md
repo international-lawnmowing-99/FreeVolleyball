@@ -390,7 +390,8 @@ something opponents erode:
 
 #### E1 · Contracts and free agency
 `partial` · landed: wages, contract ends, AI renewals, the human's Renew and Release (CHANGELOG E1)
-- **Left:** negotiation beyond the player's demand, promises (playing time), happiness, agents.
+- **Left:** players weigh offers from several clubs and take the best, and name their own asking
+  price (decision 89); negotiation beyond the player's demand, promises (playing time), happiness, agents.
   The first plan (the old `negotiate_contracts` stub, removed in P4.2): clubs' spending priorities
   against each athlete's goals, promises, wage demand and expected court time; happiness and the
   wish to re-sign from the offer's quality and whether promises were kept. Retirement

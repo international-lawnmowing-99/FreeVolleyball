@@ -30,23 +30,23 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 |  | Item | Question | I'd pick |
 | - | - | - | - |
-| Q1 | P6.1 | How many matches does a disqualification cost? | 1, or 3 for aggression by default, but vary slightly in different club leagues around the world, if competitions have published real-world rules, defer to those. |
-| Q2 | M11b.1 | Does a club have an interest in a national-team match when one of its own players, or a scouted club's, is in either squad? | Yes |
-| Q3 | W1.3 | In a career saved before this, do Great Britain's clubs and players stay? | Yes, only its competitions change |
-| Q4 | C5.1 | The Commonwealth Games have had only beach volleyball (docs/nation-data.md), and beach is out (decision 12). Drop them? | They appear after 2034. Add a message to the player at the start of that year saying that indoor volleyball has been included in the Commonwealth Games |
-| Q5 | C5.2 | Which qualifiers? The game's Olympic places already come from champions, the World Championship and the ranking, with none left over for one. | I don’t understand the question, please clarify |
-| Q6 | P2 | Does the 1 s budget hold when the manager clicks straight on, or after 2 s of reading? On which machine? | Straight on, on this machine |
-| Q7 | E4 | Do owners have stylistic goals? | No, only results, money and youth minutes |
-| Q8 | E6 | Are managers sacked mid-season? | Yes, at any time |
-| Q9 | A3 | Can a player play on with a niggle, and at what cost? | Yes: lower jump and speed, higher effective brittleness |
-| Q10 | A3 | Is form sine waves, recent results or both? | Suggest mathematical models that could be used, with a primary focus on verisimilitude |
-| Q11 | A2 | How much does the manager set, does an assistant cover it, and are sessions daily? | There is a time budget for training. Training can be athletic or skills and teamwork based. Players move asymptotically towards their potential with more training in specific areas. If they don’t train in a particular area for a while they suffer a patch of bad form, interacting with A3. When making the UI around this, focus of user ease of distributing time. Training inside of a team-based block also builds familiarity with plays (attack timing), and accumulates familiarity bonuses between players. |
-| Q12 | R16 | Does a replay file from another sim version play? | Yes, with a warning: the timeline is stored, not re-simulated.   This isn’t a concern until the first release, but if the engine is changed in a way that would affect the outcomes of rolls after release there should be a utility that exports full timelines so that they can be imported into the new version without losing any history. |
-| Q13 | N8.1 | How long is a rating period? | 7 days, as a server setting – I don’t fully get this, please elaborate |
-| Q14 | V3 | Where do new animation clips come from? | Openly licensed and GPL-compatible, or V3 waits. Can you build passable animations? |
-| Q15 | V | Does handedness affect the sim from day one? | Yes |
-| Q16 | P3 | What are the world-scale targets? | Don’t accept this yet. Elaborate on what is meant by: The table under P3 |
-| Q17 | R11 | What frame rate must multi-view hold, and on what machine? | 60 fps with four panes, on this machine |
+| Q1 | P6.1 | How many matches does a disqualification cost? | Decision 80: 1, or 3 for aggression; real rules where published; otherwise a random rule or judge per competition, drawn at world creation |
+| Q2 | M11b.1 | Does a club have an interest in a national-team match when one of its own players, or a scouted club's, is in either squad? | Yes (decision 81) |
+| Q3 | W1.3 | In a career saved before this, do Great Britain's clubs and players stay? | Yes, only its competitions change (decision 81) |
+| Q4 | C5.1 | The Commonwealth Games have had only beach volleyball (docs/nation-data.md), and beach is out (decision 12). Drop them? | Decision 82: indoor from 2034, every four years, with a message on 1 January 2034 |
+| Q5 | C5.2 | Which qualifiers? The game's Olympic places already come from champions, the World Championship and the ranking, with none left over for one. | Open: real practice explained 2026-12-11; awaiting a choice |
+| Q6 | P2 | Does the 1 s budget hold when the manager clicks straight on, or after 2 s of reading? On which machine? | Straight on, on this machine (decision 81) |
+| Q7 | E4 | Do owners have stylistic goals? | No, only results, money and youth minutes (decision 81) |
+| Q8 | E6 | Are managers sacked mid-season? | Decision 83: no, only at season end |
+| Q9 | A3 | Can a player play on with a niggle, and at what cost? | Yes: lower jump and speed, higher effective brittleness (decision 81) |
+| Q10 | A3 | Is form sine waves, recent results or both? | Open: regimes favoured; more options on skill execution proposed 2026-12-11 |
+| Q11 | A2 | How much does the manager set, does an assistant cover it, and are sessions daily? | Decision 84: a time budget per player; training replaces yearly growth; neglect over a year atrophies; automatic, no training scene; UI later. Open: what counts as neglect, the familiarity model |
+| Q12 | R16 | Does a replay file from another sim version play? | Yes, with a warning: the timeline is stored, not re-simulated. After release, engine changes that alter rolls come with a full-timeline export (decision 85) |
+| Q13 | N8.1 | How long is a rating period? | 7 days, as a server setting; revisit if problems show (decision 86) |
+| Q14 | V3 | Where do new animation clips come from? | Deferred until just before the first release (decision 87) |
+| Q15 | V | Does handedness affect the sim from day one? | Yes (decision 88): manager preferences for left-handed opposites and setters; no blocker or serve effects. Open: attack angles |
+| Q16 | P3 | What are the world-scale targets? | Real figures where they exist, guesses where not; unspent money carries over; players choose between offers (decision 89) |
+| Q17 | R11 | What frame rate must multi-view hold, and on what machine? | 60 fps with four panes, on this machine (decision 81) |
 
 
 ## Things I found that the roadmap has wrong
@@ -93,7 +93,7 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 
 ### C5.1 · The other multi-sport games
 
-**Done when:** the African, European, Pacific and Arab Games are played in their real years, with a podium in the news and history (Q4 drops the Commonwealth Games).
+**Done when:** the African, European, Pacific and Arab Games are played in their real years, with a podium in the news and history. Indoor volleyball joins the Commonwealth Games from 2034, announced to the manager on 1 January 2034 (decision 82).
 
 |  | Piece | Test |
 | - | - | - |
@@ -530,7 +530,7 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 ### E6 · Manager job market
 
-**Done when:** a human can apply for a job, hold a national team beside a club, and be sacked under the agreed rule (Q8).
+**Done when:** a human can apply for a job, hold a national team beside a club, and be sacked at season end under the agreed rule (decision 83).
 
 |  | Piece | Test |
 | - | - | - |

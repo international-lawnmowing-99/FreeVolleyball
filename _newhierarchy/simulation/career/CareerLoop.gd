@@ -554,8 +554,10 @@ func replay(game_key: String) -> MatchTimeline:
 	_watched_lock.unlock()
 	return MatchTimeline.from_dict(data) if not data.is_empty() else null
 
-## Matches can finish on worker threads (P2), so this takes the lock.
+## Matches can finish on worker threads (P2), so this takes the lock. The recipe (R2c.1) is
+## read before the result reaches the world, so it holds the squads as they started.
 func _keep_replay(game_key: String, sim: MatchSimulation) -> void:
+	sim.timeline.recipe = MatchRecipe.of(sim)
 	var data := sim.timeline.to_dict()
 	_watched_lock.lock()
 	replays[game_key] = data

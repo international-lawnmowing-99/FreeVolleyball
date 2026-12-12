@@ -187,3 +187,37 @@ here so they can be found.
 77. **The player editor uses MakeHuman targets as blend shapes** (G7, settles decision 69): option A in docs/athlete-models.md. Players can be edited only before a game is started.
 
 78. **A savefile editor comes after the first release** (G7.1).
+
+## Answered 2026-12-09: the match log of a saved match
+
+79. **Saved matches are played again for their notes** (R2c.1): a kept match stores its seed and starting state, not the match log's notes. The notes come back by playing the match again, and are shown only when every event comes out as recorded. After a change to the sim, an older match shows its log without the choices and rolls.
+
+## Answered 2026-12-11: questions in docs/done-when.md
+
+80. **Suspensions vary by league** (P6.1, Q1): a disqualification costs one match, or three for aggression, by default. A competition with published real-world rules uses those. For one without, world creation decides at random whether it has a fixed rule and how many matches it costs, or whether a slightly unpredictable disciplinary judge draws each penalty.
+
+81. **Answers agreed as proposed** (Q2, Q3, Q6, Q7, Q9, Q17): a club is interested in a national-team match when one of its own players, or a scouted club's, is in either squad (M11b.1). Great Britain's clubs and players stay in older saves; only its competitions change (W1.3). P2's 1 s budget holds when the manager clicks straight on, on the user's machine. Owners have no stylistic goals, only results, money and youth minutes (E4). A player can play on with a niggle, at lower jump and speed and higher effective brittleness (A3). Multi-view holds 60 fps with four panes on the user's machine (R11).
+
+82. **Indoor volleyball joins the Commonwealth Games in 2034** (C5.1, Q4): from 2034, every four years, with the home nations playing separately, a Pan American Games-sized field (pools then knockout) and no ranking points. On 1 January 2034 the manager gets a message that indoor volleyball is now in the Commonwealth Games. Membership comes from a sourced list in the nation data.
+
+83. **Managers are sacked only at season end** (E6, Q8; refines decision 75): no mid-season sackings.
+
+84. **Training** (A2, Q11; answers part of decision 52):
+    - The training time budget is per player, split between athletic work and skills and team work.
+    - Training and game time replace the yearly growth towards potential: players approach their potential asymptotically in the areas they train.
+    - Athletic training raises physical attributes too, with random noise in when each player reaches their physical peak.
+    - Neglect of an area for more than a year causes atrophy: exponential decay towards half the original level over a year, further limited by the age-related ceiling. Training again recovers it quickly, as the decay in reverse. What counts as neglect is still to define.
+    - Each session rolls for injury (decision 72).
+    - Team blocks build familiarity with plays (attack timing) and between players. National teams build it in their camps too.
+    - Training is set by the manager and then runs automatically: there is no training scene to attend. Watching drills may come in a later release, without any input from the manager. The play designer is where players are seen bouncing balls.
+    - The training UI needs testing and iteration and is deferred to a later phase; its aim is easy distribution of time.
+
+85. **Timelines can be exported across engine changes** (R16, Q12): not before the first release. After it, a change to the engine that alters roll outcomes comes with a utility that exports full timelines, so the new version can import them without losing history.
+
+86. **The ladder's rating period is 7 days** (N8.1, Q13), as a server setting. Revisit only if problems show.
+
+87. **Animations wait until just before the first release** (V3, Q14).
+
+88. **Handedness is in the sim from day one** (V, Q15): managers have a preference for a left-handed opposite, against it, or none. Setters' handedness gets a similar mix of manager preferences (some like a left-handed dump), though the game also means to show a right-handed setter dumping with the left hand by facing the other way. Blockers don't read left-handers worse, and serves don't mirror.
+
+89. **Clubs keep unspent money, without interest; players choose between offers** (E1, E3, P3; Q16): unspent funds carry over to the next season and earn nothing. Players receive offers from several clubs and take the best, and can name their own asking price. P3's world-scale targets use real figures where they exist and guesses only where none do.

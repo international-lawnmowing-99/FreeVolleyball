@@ -85,6 +85,9 @@ var sanction_scale: float = 1.0
 ## Slots whose human manager isn't watching (G5: "continue" past their match): their AI
 ## assistant makes the between-rally and set-break calls, as for an AI team.
 var assisted_slots: Array[String] = []
+## Slot -> the rally from which its assistant made the calls (R2c.1), so MatchRecipe can hand
+## over at the same point when it plays the match again. Only recorded; nothing reads it here.
+var assisted_from: Dictionary = {}
 ## Per team slot: {"minor": int, "delays": int, "improper": int, "members": {key: sanction}}.
 var sanction_records: Dictionary = {"a": {}, "b": {}}
 ## The member key a coach's sanctions are recorded under.
@@ -288,6 +291,11 @@ func set_decision_provider(slot: String, provider: DecisionProvider) -> void:
 
 ## Gives the pending decision its answer ({"choice": …}, see DecisionProvider). The rally
 ## is played again from its start on the next play_point(). Returns "" when accepted.
+## Whether a team's in-rally choices are answered from outside (M7b), so the match can't be
+## played again from its seed and commands alone (MatchRecipe).
+func has_decision_providers() -> bool:
+	return team_a_match_data.decision_provider.has_method("add_answer") or team_b_match_data.decision_provider.has_method("add_answer")
+
 func answer_decision(answer: Dictionary) -> String:
 	if awaiting_decision.is_empty():
 		return "no decision is pending"
@@ -298,6 +306,9 @@ func answer_decision(answer: Dictionary) -> String:
 	return ""
 
 func _play_rally() -> Dictionary:
+	for slot in assisted_slots:
+		if not assisted_from.has(slot):
+			assisted_from[slot] = rally_number + 1
 	if not _prepare_pending_rally() and not awaiting_decision.is_empty():
 		return {"type": "awaiting_decision", "request": awaiting_decision.duplicate(true), "point_winner": null,
 			"point_winner_name": "", "score_event": {"type": "point"}}

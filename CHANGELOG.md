@@ -80,7 +80,8 @@ was done, why, and how it measured at the time.
 | R2b | Revisit the 2D replay player | done | 2026-12-03 | Ball drawn at its ground position; the toucher gap traced to the planner and fixed in M12. |
 | R2b.1 | Team-mates on the same spot: measured | done | 2026-12-05 | `tools/replay/teammate_gaps.gd` measures it (fixed in R2b.2); a ball landing no longer puts its last sender in the other half. |
 | R2b.2 | Team-mates kept apart | done | 2026-12-05 | Off-ball players keep 1 m from each team-mate's goal; replay samples with two within 0.5 m fell from 35 % to 13 %. |
-| R2c | Match log beside the 2D court | done | 2026-12-09 | Every intention, read, rule check, roll, ball flight and movement as collapsible lines, muted by team, phase, type, player or result. Matches loaded from a save lack the choices and rolls. |
+| R2c | Match log beside the 2D court | done | 2026-12-09 | Every intention, read, rule check, roll, ball flight and movement as collapsible lines, muted by team, phase, type, player or result. A kept match gets them back by playing its recipe again (R2c.1). |
+| R2c.1 | Saved matches get their notes back | done | 2026-12-11 | A kept match carries its seed, rules, squads at the start and commands; the log plays it again on a worker thread for the choices and rolls, and refuses if any event comes out differently. |
 | R3 | Presentation adapter scaffold | done | 2026-12-02 → 2026-12-05 | `MatchPlaybackController`: pure `state_at(t)`, seeking, growing timelines; the debug scene (now `presentation/debug/`) shows rallies through it, and `CourtMiniMap` and the step-through view are gone. |
 | R6 | Live "watch" mode | done | 2026-12-03 | Live match day in the hub: rally by rally on the 2D court, between-rally calls, assistant cover. Open: R6.1. |
 
@@ -758,10 +759,21 @@ Points for a result and tie-breakers stay in the competition format (C2). *Done:
 
 **Summary.** Every intention, read, rule check, roll, ball flight and movement as collapsible lines, muted by team, phase, type, player or result.
 
+*Since:* R2c.1 (2026-12-11) gives a kept match its notes back by playing it again.
+
 **Landed.** The sim writes notes as it decides (`simulation/rally/RallyTrace.gd`, in `RallyState.trace`), only when `record_detail` is on: the serve plan and its draws, who takes the ball, the set options and their weights, the block plan, the attacker's spots, every roll, the rule checks, the players' condition, the bench's calls and where all twelve players are going. `MatchTimelineRecorder` puts them on the events as `TimelineEvent.trace` and `facts`, which are in memory only: saves, streams and hashes are unchanged, and a match loaded from a save shows what its events hold, without the choices and rolls. `presentation/text/MatchLog.gd` turns a timeline into messages and filters them; `presentation/match/MatchLogPanel.gd` is the terminal box, in `TimelinePlayer2D` (beside the court, or under it when narrower than 1,100 px), so the live match, the replay tool and the debug harness all have it. It shows nothing later than the clock. `print_match.gd -- --log` prints the same headless, and `view_match.gd -- --open-steps` opens every step. Tests: `tests/replay/match_log_test.gd`. The fingerprint probe is unchanged. `bench_match.gd`, one run each: detail 23.0 to 27.7 ms a rally, background 9.3 to 10.0.
 
 **Plan as written.** (User, 2026-12-09.) In the 2D view, say what happens at every decision point in a dedicated terminal-like box: phase, team, player, intention and execution with its roll, then the ball struck and every player's position and where they are moving to. Collapsible, with message types muted or unmuted by their common attributes, and everything the sim processes shown.
 
+
+### R2c.1 · Saved matches get their notes back
+*done · 2026-12-11*
+
+**Summary.** A kept match carries its seed, rules, squads at the start and commands; the log plays it again on a worker thread for the choices and rolls, and refuses if any event comes out differently.
+
+**Landed.** `simulation/replay/MatchRecipe.gd`: `of(sim)` is the match's seed, rules, hidden timeout effect, both squads, the command journal and the rally from which an assistant made a manager's calls (`MatchSimulation.assisted_from`, recorded only); `rebuild(timeline)` plays it again in detail and compares every event's type, team, player, cause, rally, set, score and time (`differs()`), giving the new timeline or the reason. A match with answers from outside to in-rally decisions (M7b) has no recipe. The squads are written by `simulation/model/PlainGraph.gd`, which turns any graph of Resources into plain data and back (every script variable and stored property, a shared object once), so it needs no list kept in step with `TeamData` and `AthleteData`. `MatchTimeline.recipe` is saved with the timeline only when set; `CareerLoop._keep_replay` sets it as each human club's match is kept, before its result reaches the world. `MatchLogPanel` plays a timeline's recipe on the `WorkerThreadPool` when its events have no notes, saying so on its status line, and says why when the match comes out differently. Tests: `tests/replay/match_recipe_test.gd`, with a career match through a real save. The match fingerprints are unchanged; the career probe's detailed match day changed only by the recipe (its hash without the recipes is the old one). One short match: recipe 60 KB (68 objects) beside a 1.5 MB timeline, written in 9 ms; a full match rebuilds in about 5 s.
+
+**Plan as written.** (User, 2026-12-09, decision 79.) Store the seed and starting state with saved matches and rebuild the log's notes from them, checking that the replay gives the same match.
 ### R3 · Presentation adapter scaffold
 *done · 2026-12-02 → 2026-12-05*
 
