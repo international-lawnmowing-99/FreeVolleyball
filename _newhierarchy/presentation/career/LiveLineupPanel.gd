@@ -6,8 +6,13 @@ extends VBoxContainer
 ## in their rotation spots (front row 4-3-2 at the net, back row 5-6-1 behind), the liberos
 ## with a swap when two are designated, the bench, and the opponent's rotation in one line.
 ##
-## It only reads the match (AGENTS.md rule 4). The one call it makes, the libero swap, is a
-## MatchCommand handed to `send` (a Callable taking the command's dictionary and the message
+## R6.2: between sets (and before the first), the next set's starting six in their rotation
+## spots, filled with the six that started the last set: pick anyone for a spot, rotate the
+## six, and "Start the set with these" calls SET_LINEUP. The command queue's own `validate()`
+## says straight away why a six would be refused. The libero swap works between sets too.
+##
+## It only reads the match (AGENTS.md rule 4). Its calls, the libero swap and the next set's
+## six, are MatchCommands handed to `send` (a Callable taking the command's dictionary and the message
 ## to show when it is accepted, returning "" or the reason it was refused).
 
 const TEXT := Color(0.9, 0.92, 0.95)
@@ -40,12 +45,22 @@ var absent: Array[String] = []
 var _absent: Label
 var _libero_choice: OptionButton
 var _swap: Button
+## R6.2: the next set's six. Court position (1–6) -> the OptionButton choosing who stands there.
+var next_choices: Dictionary = {}
+var _next_set: VBoxContainer
+var _next_title: Label
+var _next_grid: GridContainer
+var _next_verdict: Label
+var _use_lineup: Button
+## The match and set the editor was last filled for, so a refresh keeps the manager's picks.
+var _next_filled_for: String = ""
 
 func _init() -> void:
 	add_theme_constant_override("separation", 6)
 	_header = _label("", 15, TEXT)
 	_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_header)
+	_build_next_set()
 	add_child(_label("Net", 12, DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	_court = GridContainer.new()
 	_court.columns = 3
@@ -135,6 +150,146 @@ func refresh() -> void:
 	for i in range(other.court_players.size()):
 		names.append("P%d %s" % [i + 1, short_name(other.court_players[i])])
 	_opponent.text = "%s on court: %s" % [other.team.team_name, "  ".join(names)]
+	_refresh_next_set()
+
+func _build_next_set() -> void:
+	_next_set = VBoxContainer.new()
+	_next_set.add_theme_constant_override("separation", 6)
+	_next_set.visible = false
+	add_child(_next_set)
+	_next_title = _label("", 15, LiveMatchView.HIGHLIGHT)
+	_next_set.add_child(_next_title)
+	_next_set.add_child(_label("Net", 12, DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	_next_grid = GridContainer.new()
+	_next_grid.columns = 3
+	_next_grid.add_theme_constant_override("h_separation", 6)
+	_next_grid.add_theme_constant_override("v_separation", 6)
+	_next_set.add_child(_next_grid)
+	for position in COURT_LAYOUT:
+		var spot := VBoxContainer.new()
+		spot.add_child(_label("P%d%s" % [position, "  (serves first if you serve)" if position == 1 else ""], 12, DIM))
+		var choice := OptionButton.new()
+		choice.custom_minimum_size = Vector2(CARD_SIZE.x, 0)
+		choice.clip_text = true
+		choice.item_selected.connect(func(_index: int) -> void: _check_next_six())
+		spot.add_child(choice)
+		next_choices[position] = choice
+		_next_grid.add_child(spot)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_next_set.add_child(row)
+	var back := Button.new()
+	back.text = "Rotate back"
+	back.tooltip_text = "Everyone one spot back (P1 to P2, P6 to P1)"
+	back.pressed.connect(rotate_next_six.bind(-1))
+	row.add_child(back)
+	var forward := Button.new()
+	forward.text = "Rotate on"
+	forward.tooltip_text = "Everyone one spot on, as at a side-out (P2 to P1, P1 to P6)"
+	forward.pressed.connect(rotate_next_six.bind(1))
+	row.add_child(forward)
+	_use_lineup = Button.new()
+	_use_lineup.text = "Start the set with these"
+	_use_lineup.pressed.connect(use_next_six)
+	row.add_child(_use_lineup)
+	_next_verdict = _label("", 13, TEXT)
+	_next_verdict.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_next_set.add_child(_next_verdict)
+
+## Shows the editor between sets only, filled once a break (the six already called for the
+## set, else the six that started the last one), so a refresh keeps the manager's picks.
+func _refresh_next_set() -> void:
+	var between := sim.command_queue.at_set_break and not sim.match_over
+	_next_set.visible = between
+	if not between:
+		return
+	var set_number := sim.current_set_number()
+	var filled_for := "%d:%d" % [sim.get_instance_id(), set_number]
+	_next_title.text = "Starting six for set %d" % set_number
+	if filled_for == _next_filled_for:
+		_check_next_six()
+		return
+	_next_filled_for = filled_for
+	var data := sim.match_data_for_slot(slot)
+	var six: Array[String] = []
+	for athlete in sim.set_start_six(slot):
+		six.append(MatchStatsRecorder.athlete_key(athlete))
+	for command in sim.command_queue.pending:
+		if command.team_slot == slot and command.type == MatchCommand.Type.SET_LINEUP:
+			six = command.lineup.duplicate()
+	# Anyone who may stand in the six next set (a player expelled for a set may come back).
+	var squad := data.eligible_players(false)
+	for position in next_choices:
+		var choice: OptionButton = next_choices[position]
+		choice.clear()
+		for athlete in squad:
+			choice.add_item("%s · %s" % [short_name(athlete), role_name(data, athlete)])
+			choice.set_item_metadata(choice.item_count - 1, MatchStatsRecorder.athlete_key(athlete))
+		_select_key(choice, six[position - 1] if position - 1 < six.size() else "")
+	_check_next_six()
+
+## The six chosen, position 1 first, as athlete keys.
+func next_six() -> Array[String]:
+	var six: Array[String] = []
+	for position in range(1, 7):
+		var choice: OptionButton = next_choices[position]
+		six.append(str(choice.get_item_metadata(choice.selected)) if choice.selected >= 0 else "")
+	return six
+
+## Sets the six chosen (athlete keys, position 1 first).
+func choose_next_six(six: Array[String]) -> void:
+	for position in range(1, 7):
+		_select_key(next_choices[position], six[position - 1] if position - 1 < six.size() else "")
+	_check_next_six()
+
+## Moves everyone `steps` spots on (1: as at a side-out, P2 to P1) or back (-1).
+func rotate_next_six(steps: int) -> void:
+	var six := next_six()
+	var turned: Array[String] = []
+	for i in range(6):
+		turned.append(six[posmod(i + steps, 6)])
+	choose_next_six(turned)
+
+## Why the match would refuse the chosen six now, or "": the command queue's own check.
+func next_six_problem() -> String:
+	if sim == null:
+		return "no match"
+	return sim.command_queue.validate(sim, MatchCommand.set_lineup(slot, next_six()))
+
+## Calls the chosen six for the next set.
+func use_next_six() -> void:
+	if not send.is_valid():
+		return
+	var six := next_six()
+	var names := PackedStringArray()
+	var data := sim.match_data_for_slot(slot)
+	for i in range(6):
+		var athlete := data.find_athlete(six[i])
+		names.append("P%d %s" % [i + 1, short_name(athlete) if athlete != null else six[i]])
+	send.call(MatchCommand.set_lineup(slot, six, "manager").to_dict(),
+		"Set %d starts with %s." % [sim.current_set_number(), "  ".join(names)])
+	_check_next_six()
+
+func _check_next_six() -> void:
+	if sim == null:
+		return
+	var problem := next_six_problem()
+	_use_lineup.disabled = problem != ""
+	var called := sim.command_queue.pending.any(func(c: MatchCommand) -> bool:
+		return c.team_slot == slot and c.type == MatchCommand.Type.SET_LINEUP and c.lineup == next_six())
+	if problem != "":
+		_next_verdict.text = "Can't start with these: " + problem
+	elif called:
+		_next_verdict.text = "Called: the set starts with these six."
+	else:
+		_next_verdict.text = "Pick anyone for a spot, or rotate the six. Unless you call a new six, the last set's starting six start again."
+
+static func _select_key(choice: OptionButton, key: String) -> void:
+	choice.select(-1)
+	for i in range(choice.item_count):
+		if str(choice.get_item_metadata(i)) == key:
+			choice.select(i)
+			return
 
 ## P6.2: a bench card's note for a player removed in this match: "disqualified" (out for
 ## the match, and in a career suspended for later ones), "expelled" (out for this set) or

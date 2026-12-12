@@ -210,8 +210,10 @@ func _validate_lineup(match_data: TeamMatchData, command: MatchCommand) -> Strin
 			return "%s is listed twice" % key
 		if match_data.is_libero(athlete):
 			return "a libero can't be in the starting six"
-		if not match_data.is_available(athlete):
-			return "%s may not play now" % key
+		# R6.2: a lineup is only given between sets, and a player expelled for a set may
+		# play the next one (M7d), so only a removal for the match counts.
+		if match_data.out_for_match.has(MatchStatsRecorder.athlete_key(athlete)):
+			return "%s may not play again in this match" % key
 		seen[athlete] = true
 	return ""
 

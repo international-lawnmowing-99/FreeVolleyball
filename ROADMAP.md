@@ -47,7 +47,8 @@ international tournaments; matches are simulated first and *replayed* by the gra
   women's, a world size and seed, a nation and a club) and the career hub: inbox, squad with
   contracts and scouting, tactics with a system editor and a system per opponent, transfers within transfer windows,
   competitions (tables, brackets, rankings, champions), a live match day on the 2D court with
-  between-rally calls from lineup, substitution and tactics panels, season goals and sackings, saves and autosave.
+  between-rally calls from lineup, substitution and tactics panels (the next set's six between
+  sets, double substitutions in one call), season goals and sackings, saves and autosave.
 - **Underneath:** the detailed match engine (the full rally loop and FIVB rules, fatigue, pressure,
   perception, calibrated to elite men's bands), a quick model for leagues without a human manager
   (decision 39), a generated world of 222 nations, domestic seasons, club and international
@@ -164,29 +165,27 @@ last (decisions 64, 90).
 ### Needed for the first release
 
 *Now (nothing from the user, or only a "done when" to confirm in section 6):*
-1. **R6.2** The live screen between sets: choose the next set's six (a basic manager action); the
-   double substitution in one call can come with it.
-2. **E3** Income and costs, so club money makes sense over several seasons: sponsors (W4b's),
+1. **E3** Income and costs, so club money makes sense over several seasons: sponsors (W4b's),
    gate takings, coach salaries and stadium overheads. (Club-competition prize money and staff
    can follow; they are nice.)
-3. **G1** (part) Difficulty, and the start-of-career stadium and budget view (after 2). The
+2. **G1** (part) Difficulty, and the start-of-career stadium and budget view (after 1). The
    national-team modes are nice.
-4. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
+3. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
 *Now answered enough to build (decisions 81, 84):*
-5. **A3** injuries and niggles (form waits on section 6), then **A3b** in-match injuries and
+4. **A3** injuries and niggles (form waits on section 6), then **A3b** in-match injuries and
    **E5**'s rest rotation.
-6. **A2** Training's sim side: a time budget per player, growth towards potential from training and
+5. **A2** Training's sim side: a time budget per player, growth towards potential from training and
    match time, atrophy, an injury roll per session (decision 84). The training screen comes later.
 
 *Waiting on the user (section 6):*
-7. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+6. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
 
 *Last, before release* (decisions 64, 90):
-8. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
+7. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
    bands for the women's game (offered at new game, decision 8) and lower levels.
-9. **P9** The release build.
+8. **P9** The release build.
 
 ### Nice to have (after the first release, or sooner if there is time)
 
@@ -252,7 +251,7 @@ Still open:
 | - | - | - | - | - |
 | R4 | 3D court replay, ball only (spec below). | todo | — | nice |
 | R5 | 3D athletes (spec below). | late | R4 | nice |
-| R6.2 | The live screen between sets: choose the next set's six (SET_LINEUP already works), and a double substitution in one call (`multi_substitution`). | todo | — | **needed** |
+| R6.3 | Substitutions called during a set break are checked against the last set's ledger and court (before the libero leaves and the new six is in), though they apply at 0-0 of the next set; check them against the six the set will start with, or hold the Substitutions panel until the set starts. | todo | — | nice |
 | R7 | Retire legacy match logic (spec below). | late | R5 | nice |
 | R8–R16 | The replay viewer: seekable playback, cameras, POVs, multi-view, replay UI, overlays, "what they saw", auto director, sharing. | todo | R4 (specs: docs/replay-viewer.md §7) | nice |
 | V0–V9 | Animation: bench, modifier stack, contact planner, clips, dig, locomotion, gaze, motion signature, secondary motion, body proportions. | todo | R5 (specs: docs/animation.md §6) | nice |

@@ -9,6 +9,12 @@ extends VBoxContainer
 ## Legality is the match's own: each pairing is checked with the command queue's
 ## `validate()`, which only reads (the same check `submit_command` makes), so the panel and
 ## the sim can't disagree. The call is a MatchCommand handed to `send` (see LiveLineupPanel).
+##
+## R6.2: a double substitution in one call. "Add another pair" holds the chosen pair; the
+## next pair is then checked as part of one `multi_substitution` with the pairs held (each
+## swap legal after the ones before it), and "Substitute" calls them together. With two
+## pairs, "Swap their roles" gives each incoming player the other outgoing player's role
+## (the setter/opposite double substitution, in and back).
 
 const DIM := LiveLineupPanel.DIM
 const TEXT := LiveLineupPanel.TEXT
@@ -19,6 +25,10 @@ var send: Callable
 ## Athlete keys of the chosen pair ("" for none).
 var outgoing_key: String = ""
 var incoming_key: String = ""
+## R6.2: the pairs held for one call, each [out_key, in_key].
+var held: Array = []
+var swap_roles: CheckBox
+var _hold: Button
 var _left: Label
 var _court: GridContainer
 var _bench: GridContainer
@@ -53,13 +63,20 @@ func _init() -> void:
 	_substitute.tooltip_text = "The swap is made before the next rally"
 	_substitute.pressed.connect(substitute)
 	row.add_child(_substitute)
+	_hold = Button.new()
+	_hold.text = "Add another pair"
+	_hold.tooltip_text = "Hold this pair and pick the next: the pairs are made together, in one call"
+	_hold.pressed.connect(hold_pair)
+	row.add_child(_hold)
 	var cancel := Button.new()
 	cancel.text = "Clear"
-	cancel.pressed.connect(func() -> void:
-		outgoing_key = ""
-		incoming_key = ""
-		refresh())
+	cancel.pressed.connect(clear)
 	row.add_child(cancel)
+	swap_roles = CheckBox.new()
+	swap_roles.text = "Swap their roles (each comes on in the other one's role)"
+	swap_roles.tooltip_text = "The setter/opposite double substitution: the setter coming on takes the setter's role"
+	swap_roles.visible = false
+	add_child(swap_roles)
 	_pending = LiveLineupPanel._label("", 13, LiveMatchView.HIGHLIGHT)
 	_pending.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_pending)
@@ -67,8 +84,14 @@ func _init() -> void:
 func show_match(match_sim: MatchSimulation, team_slot: String) -> void:
 	sim = match_sim
 	slot = team_slot
+	clear()
+
+func clear() -> void:
 	outgoing_key = ""
 	incoming_key = ""
+	held.clear()
+	if swap_roles != null:
+		swap_roles.button_pressed = false
 	refresh()
 
 func refresh() -> void:
@@ -83,6 +106,9 @@ func refresh() -> void:
 	else:
 		_left.text = "%d substitutions left this set (%d made)" % [ledger.substitutions_left(), ledger.substitutions_used]
 	var called := pending_keys()
+	var held_problem := ""
+	if not held.is_empty():
+		held_problem = sim.command_queue.validate(sim, _command([]))
 	if data.find_athlete(outgoing_key) == null or not data.court_players.has(data.find_athlete(outgoing_key)):
 		outgoing_key = ""
 	if data.find_athlete(incoming_key) == null or not data.bench_players.has(data.find_athlete(incoming_key)):
@@ -123,14 +149,29 @@ func refresh() -> void:
 			refused.append("%s: %s" % [LiveLineupPanel.short_name(athlete), problem])
 		card.pressed.connect(choose_incoming.bind(key))
 		_bench.add_child(card)
-	if outgoing_key == "":
+	var held_text := ""
+	if not held.is_empty():
+		var pairs := PackedStringArray()
+		for pair in held:
+			pairs.append("%s off, %s on" % [_name(pair[0]), _name(pair[1])])
+		held_text = "Held for one call: %s.%s\n" % ["; ".join(pairs), (" " + held_problem) if held_problem != "" else ""]
+	if outgoing_key == "" and not held.is_empty():
+		_verdict.text = held_text + "Pick the next pair, or Substitute to call the pairs held."
+	elif outgoing_key == "":
 		_verdict.text = "Pick who comes off; the bench then shows who may come on for them."
 	elif incoming_key == "":
 		_verdict.text = "Green may come on for %s.%s" % [_name(outgoing_key),
 			("\nNot allowed: " + "; ".join(refused)) if not refused.is_empty() else ""]
 	else:
 		_verdict.text = "%s off, %s on." % [_name(outgoing_key), _name(incoming_key)] if verdict == "" else verdict
-	_substitute.disabled = sim.match_over or outgoing_key == "" or incoming_key == "" or verdict != ""
+	if outgoing_key != "" and not held.is_empty():
+		_verdict.text = held_text + _verdict.text
+	var pair_ready := outgoing_key != "" and incoming_key != "" and verdict == ""
+	_substitute.disabled = sim.match_over or held_problem != "" or not (pair_ready or (outgoing_key == "" and not held.is_empty()))
+	_hold.disabled = sim.match_over or not pair_ready
+	swap_roles.visible = held.size() + (1 if outgoing_key != "" else 0) == 2
+	var pairs_count := held.size() + (1 if outgoing_key != "" else 0)
+	_substitute.text = "Substitute" if pairs_count <= 1 else "Substitute both" if pairs_count == 2 else "Substitute all %d" % pairs_count
 	var lines := PackedStringArray()
 	for command in sim.command_queue.pending:
 		if command.team_slot == slot and command.type == MatchCommand.Type.SUBSTITUTION:
@@ -147,23 +188,63 @@ func choose_incoming(key: String) -> void:
 	incoming_key = "" if key == incoming_key else key
 	refresh()
 
-## Calls the chosen substitution for the next rally.
+## Calls the chosen substitution (with any pairs held, in one call) for the next rally.
 func substitute() -> void:
-	if outgoing_key == "" or incoming_key == "" or not send.is_valid():
+	if not send.is_valid():
 		return
-	var command := MatchCommand.substitution(slot, outgoing_key, incoming_key, MatchCommand.KEEP_OUTGOING_SLOT, "manager")
-	var problem: String = send.call(command.to_dict(), "Substitution made for the next rally: %s off, %s on." % [_name(outgoing_key), _name(incoming_key)])
+	var pairs := held.duplicate()
+	if outgoing_key != "" and incoming_key != "":
+		pairs.append([outgoing_key, incoming_key])
+	if pairs.is_empty():
+		return
+	var lines := PackedStringArray()
+	for pair in pairs:
+		lines.append("%s off, %s on" % [_name(pair[0]), _name(pair[1])])
+	var command := _command([] if outgoing_key == "" or incoming_key == "" else [outgoing_key, incoming_key])
+	var problem: String = send.call(command.to_dict(), "%s for the next rally: %s." % [
+		"Substitution made" if pairs.size() == 1 else "Double substitution made" if pairs.size() == 2 else "Substitutions made",
+		"; ".join(lines)])
 	if problem == "":
-		outgoing_key = ""
-		incoming_key = ""
+		clear()
+	else:
+		refresh()
+
+## Holds the chosen pair for one call with the next.
+func hold_pair() -> void:
+	if outgoing_key == "" or incoming_key == "" or legality(outgoing_key, incoming_key) != "":
+		return
+	held.append([outgoing_key, incoming_key])
+	outgoing_key = ""
+	incoming_key = ""
 	refresh()
 
-## Why `in_key` may not replace `out_key` now, or "": the match's own check, plus a player
-## already in a substitution called for the next rally.
+## The call for the pairs held plus `extra` ([out_key, in_key], or empty), as one command.
+## With exactly two pairs and "Swap their roles", each incoming player takes the role the
+## other outgoing player had; otherwise each keeps the outgoing player's.
+func _command(extra: Array) -> MatchCommand:
+	var pairs := held.duplicate()
+	if not extra.is_empty():
+		pairs.append(extra)
+	var command := MatchCommand.multi_substitution(slot, "manager")
+	var data := sim.match_data_for_slot(slot)
+	var swapping := pairs.size() == 2 and swap_roles != null and swap_roles.button_pressed
+	for i in range(pairs.size()):
+		var role_slot := MatchCommand.KEEP_OUTGOING_SLOT
+		if swapping:
+			var other := data.find_athlete(str(pairs[1 - i][0]))
+			role_slot = int(data.role_slots.get(other, MatchCommand.KEEP_OUTGOING_SLOT)) if other != null else role_slot
+		command.add_pair(str(pairs[i][0]), str(pairs[i][1]), role_slot)
+	return command
+
+## Why `in_key` may not replace `out_key` now, or "": the match's own check (with the pairs
+## held, as one call), plus a player already in a substitution called or held.
 func legality(out_key: String, in_key: String, called: Dictionary = pending_keys()) -> String:
 	if called.has(in_key):
 		return "%s is already in a substitution called for the next rally" % _name(in_key)
-	return sim.command_queue.validate(sim, MatchCommand.substitution(slot, out_key, in_key))
+	for pair in held:
+		if pair[1] == in_key:
+			return "%s is already coming on in this call" % _name(in_key)
+	return sim.command_queue.validate(sim, _command([out_key, in_key]))
 
 ## Why `athlete` can't be taken off now, or "" if some bench player may replace them.
 func can_come_off(athlete: AthleteData, called: Dictionary = pending_keys()) -> String:
@@ -175,6 +256,9 @@ func can_come_off(athlete: AthleteData, called: Dictionary = pending_keys()) -> 
 	var key := MatchStatsRecorder.athlete_key(athlete)
 	if called.has(key):
 		return "already in a substitution called for the next rally"
+	for pair in held:
+		if pair[0] == key:
+			return "already coming off in this call"
 	var first_problem := "nobody on the bench"
 	for other in data.bench_players:
 		if data.is_libero(other):

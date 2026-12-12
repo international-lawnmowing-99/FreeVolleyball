@@ -18,6 +18,10 @@ extends VBoxContainer
 ## manager's calls as plain MatchCommand data (AGENTS.md rules 4 and 5). The panels only read
 ## the match and hand their calls to `_send`.
 ##
+## R6.2: between sets the Lineup panel takes the next set's six and rotation (SET_LINEUP),
+## and the Substitutions panel calls a double substitution in one go; "Auto" pauses when a
+## set ends so there is time to.
+##
 ## G0: `watch()` shows a match outside a career (the one-off game, a tournament): the calls go
 ## to the match as MatchCommands for the player's side, or, watching neutral, there are none.
 
@@ -189,6 +193,11 @@ func next_rally() -> void:
 	_status.text = ""
 	if sim.match_over:
 		_end()
+	elif sim.command_queue.at_set_break and coaching:
+		# R6.2: a set has just ended. "Auto" stops here, so the manager can choose the next
+		# set's six (and libero) before it starts.
+		auto.button_pressed = false
+		_status.text = "Set %d over. Choose the next set's six on the Lineup panel, or play on with last set's." % (sim.current_set_number() - 1)
 	refresh()
 
 func call_timeout() -> void:

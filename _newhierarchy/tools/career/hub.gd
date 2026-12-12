@@ -12,6 +12,8 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --panel=subs --screenshot=/tmp/subs.png  # R6.1 panels:
 ##       lineup (the default), subs (a player picked to come off) or tactics (--page=N: its Nth page)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=1 --set-break --panel=next --screenshot=/tmp/next.png  # R6.2:
+##       at the end of a set, the next set's six rotated on and called; --panel=double: one pair held, a second chosen
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=70 --stats-set=2 --screenshot=/tmp/stats.png  # set 2's box score (M9.1)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --screenshot=/tmp/systems.png  # the system editor (G4)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --formation --screenshot=/tmp/formation.png  # positions (G4.2)
@@ -32,6 +34,8 @@ var _live := -1
 ## --panel=lineup|subs|tactics (with --live): the side panel to show (R6.1). With subs, the
 ## first player on court who may come off is picked, so the bench shows who may replace them.
 var _panel := ""
+## --set-break (with --live): after the N rallies, play on until a set has just ended (R6.2).
+var _set_break := false
 ## --stats-set=N (with --live or --watch): show the box score filtered to set N (M9.1; 0 for All).
 var _stats_set := -1
 ## --systems: open the Tactics tab's system editor (G4).
@@ -67,6 +71,8 @@ func _initialize() -> void:
 			_watch = true
 		elif arg.begins_with("--live="):
 			_live = int(arg.trim_prefix("--live="))
+		elif arg == "--set-break":
+			_set_break = true
 		elif arg.begins_with("--panel="):
 			_panel = arg.trim_prefix("--panel=")
 		elif arg.begins_with("--stats-set="):
@@ -145,6 +151,8 @@ func _initialize() -> void:
 		hub.watch_live()
 		for _i in range(_live):
 			hub.live.next_rally()
+		while _set_break and not hub.live.sim.match_over and not hub.live.sim.command_queue.at_set_break:
+			hub.live.next_rally()
 		hub.live.player.controller.pause()
 		hub.live.player.controller.seek(hub.live.player.controller.end_time() - 1.0)
 		hub.live.player.refresh()
@@ -181,6 +189,29 @@ func _open_panel(live: LiveMatchView) -> void:
 			for athlete in data.court_players:
 				if live.substitutions.can_come_off(athlete) == "":
 					live.substitutions.choose_outgoing(MatchStatsRecorder.athlete_key(athlete))
+					break
+		"next":
+			# R6.2: the next set's six, rotated one spot on and called.
+			live.open_panel("Lineup")
+			live.lineup.rotate_next_six(1)
+			live.lineup.use_next_six()
+		"double":
+			# R6.2: one legal pair held, then a second player picked to come off.
+			live.open_panel("Substitutions")
+			var data := live.sim.match_data_for_slot(live.slot)
+			var subs := live.substitutions
+			for athlete in data.court_players:
+				var out_key := MatchStatsRecorder.athlete_key(athlete)
+				if subs.held.is_empty() and subs.can_come_off(athlete) == "":
+					subs.choose_outgoing(out_key)
+					for other in data.bench_players:
+						var in_key := MatchStatsRecorder.athlete_key(other)
+						if not data.is_libero(other) and subs.legality(out_key, in_key) == "":
+							subs.choose_incoming(in_key)
+							subs.hold_pair()
+							break
+				elif not subs.held.is_empty() and subs.can_come_off(athlete) == "":
+					subs.choose_outgoing(out_key)
 					break
 		"tactics":
 			live.open_panel("Tactics")

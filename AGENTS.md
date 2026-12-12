@@ -252,6 +252,10 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --screenshot=/tmp/live.png
 # its side panels (R6.1): lineup, subs (a player picked to come off) or tactics (--page=N for its Nth page)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --panel=subs --screenshot=/tmp/subs.png
+# between sets (R6.2): play on to a set's end, then the next set's six rotated and called; or a
+# double substitution with one pair held (mid-set)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=1 --set-break --panel=next --screenshot=/tmp/next.png
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --panel=double --screenshot=/tmp/double.png
 
 # the live screen's box score filtered to one set (M9.1; --stats-set=0 for All)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=70 --stats-set=2 --screenshot=/tmp/stats.png

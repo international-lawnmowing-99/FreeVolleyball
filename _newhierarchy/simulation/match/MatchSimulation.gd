@@ -235,6 +235,16 @@ func points_for_slot(slot: String) -> int:
 func current_set_number() -> int:
 	return score.previous_set_scores.size() + 1
 
+## R6.2: the six (position 1 first) that started the current set, or the six on court
+## before the first set: what the next set starts with unless the manager gives a new
+## lineup. Read only, for the live screen.
+func set_start_six(slot: String) -> Array[AthleteData]:
+	var six: Array[AthleteData] = []
+	six.assign(_set_start_six[slot])
+	if six.is_empty():
+		six = match_data_for_slot(slot).court_players.duplicate()
+	return six
+
 ## True in the deciding set (the fifth of a best of 5, the third of a best of 3). The
 ## name predates F8's RulesProfile.
 func is_fifth_set() -> bool:
