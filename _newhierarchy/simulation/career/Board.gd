@@ -56,7 +56,9 @@ static func strength(team: TeamData) -> float:
 ## The board's verdict on a season: {"confidence" (new, 0..1), "change", "sacked", "met"
 ## (the goal, SeasonGoals.met), "text"}.
 ## `finish` is [tier, rank, league size]; `moved` is "promoted", "relegated" or "".
-static func judge(confidence: float, expectation: Dictionary, finish: Array, moved: String, balance: float) -> Dictionary:
+## `sack_below` is the board's patience (G1's difficulty for a human manager).
+static func judge(confidence: float, expectation: Dictionary, finish: Array, moved: String, balance: float,
+		sack_below: float = SACK_BELOW) -> Dictionary:
 	var change := 0.0
 	var reasons: PackedStringArray = []
 	if moved == "promoted":
@@ -81,7 +83,7 @@ static func judge(confidence: float, expectation: Dictionary, finish: Array, mov
 		reasons.append("the debt")
 	var after := clampf(confidence + change, 0.0, 1.0)
 	var met := not expectation.is_empty() and not finish.is_empty() and SeasonGoals.met(expectation, int(finish[1]))
-	return {"confidence": after, "change": change, "sacked": after < SACK_BELOW, "met": met,
+	return {"confidence": after, "change": change, "sacked": after < sack_below, "met": met,
 		"text": "The board's confidence is %d %% (%s%d) after %s." % [roundi(after * 100.0), "+" if change >= 0.0 else "",
 			roundi(change * 100.0), ", ".join(reasons) if not reasons.is_empty() else "a quiet season"]}
 

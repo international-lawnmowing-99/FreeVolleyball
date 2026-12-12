@@ -65,7 +65,7 @@ static func board_review(loop: CareerLoop, outcomes: Dictionary, year: int) -> v
 		if expectation.is_empty() or not finishes.has(club.id):
 			continue
 		var verdict := Board.judge(float(loop.board_confidence.get(club.id, Board.START_CONFIDENCE)), expectation,
-			finishes[club.id], str(moved.get(club.id, "")), club.balance)
+			finishes[club.id], str(moved.get(club.id, "")), club.balance, loop.sack_below(club.id))
 		loop.board_confidence[club.id] = verdict["confidence"]
 		var manager := loop._manager_for(club.id)
 		if manager != null:

@@ -178,7 +178,7 @@ func _drop_mode_screens() -> void:
 func show_new_career() -> void:
 	var start := NewCareerScreen.new()
 	start.threaded = true
-	start.started.connect(open_career)
+	start.started.connect(show_career_start)
 	start.cancelled.connect(show_title)
 	_show(start)
 
@@ -218,6 +218,13 @@ func open_save(name: String) -> bool:
 		return false
 	open_career(loaded["loop"], str(loaded["club"]))
 	return true
+
+## G1 (d): a new career's club, stadium, money and board goal, before the hub.
+func show_career_start(loop: CareerLoop, club_id: String) -> void:
+	var page := CareerStartView.new()
+	page.continued.connect(func() -> void: open_career(loop, club_id))
+	_show(page)
+	page.show_start(loop, club_id)
 
 ## Shows the hub on a career.
 func open_career(loop: CareerLoop, club_id: String) -> void:

@@ -263,6 +263,8 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 # the game's own screens (G1): the title screen, or the new-career screen after generating
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
+# the start page after it (G1): the stadium, money, budget, sponsor and board goal, on Hard
+xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=start --nations=ITA,VAT --screenshot=/tmp/start.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=settings --screenshot=/tmp/settings.png
 # the game modes (G0): the one-off game's picker and its match live, a tournament set up and finished
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=one_off --screenshot=/tmp/one_off.png

@@ -27,6 +27,8 @@ var seed_value: int = 0
 var _gender: OptionButton
 ## G3's option: every player's ratings visible (off: scouting).
 var _all_visible: CheckBox
+## G1 (e): Easy, Normal or Hard (Difficulty.Level as the item ids).
+var _difficulty: OptionButton
 var _size: OptionButton
 var _seed: SpinBox
 var _generate: Button
@@ -86,6 +88,13 @@ func _init() -> void:
 	_nation.custom_minimum_size = Vector2(320, 0)
 	_nation.item_selected.connect(func(_index: int) -> void: _show_clubs())
 	pick_row.add_child(_nation)
+	pick_row.add_child(_label("Difficulty", 16, DIM))
+	_difficulty = OptionButton.new()
+	for level in [Difficulty.Level.EASY, Difficulty.Level.NORMAL, Difficulty.Level.HARD]:
+		_difficulty.add_item(Difficulty.name_of(level), level)
+	_difficulty.select(_difficulty.get_item_index(Difficulty.Level.NORMAL))
+	_difficulty.tooltip_text = "Your club's starting money and how patient the board is with you. Matches play the same."
+	pick_row.add_child(_difficulty)
 	_clubs = Tree.new()
 	_clubs.columns = 4
 	_clubs.hide_root = true
@@ -191,6 +200,10 @@ static func squad_strength(club: ClubData) -> float:
 	var best: Array = ratings.slice(0, 12)
 	return best.reduce(func(sum: float, value: float) -> float: return sum + value, 0.0) / maxf(best.size(), 1.0)
 
+## Selects a difficulty (Difficulty.Level; tests and quick starts).
+func choose_difficulty(level: int) -> void:
+	_difficulty.select(_difficulty.get_item_index(level))
+
 ## Selects a club by id (tests and quick starts).
 func choose(club_id: String) -> bool:
 	var club: ClubData = null
@@ -222,6 +235,7 @@ func start() -> void:
 	var loop := CareerLoop.new()
 	loop.detailed_human_leagues = true
 	loop.scouting.ratings_visible = _all_visible.button_pressed
+	loop.difficulty = _difficulty.get_selected_id()
 	if not threaded:
 		loop.start(world, [club_id], START_YEAR, seed_value)
 		started.emit(loop, club_id)

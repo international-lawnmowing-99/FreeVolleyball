@@ -53,6 +53,9 @@ var job_offers_required: bool = false
 ## G3: what the human manager knows of other clubs' players (counted in watched matches),
 ## and whether every rating is visible anyway.
 var scouting := Scouting.new()
+## G1 (e): the career's difficulty (Difficulty.Level), set before `start`: the human club's
+## starting money and the board's patience with the human manager. Never read by a match.
+var difficulty: int = Difficulty.Level.NORMAL
 ## P1.1, decision 56: the timelines of the human clubs' own matches played in detail, game key
 ## -> MatchTimeline.to_dict(), kept in the save for replays. Other matches aren't kept: a
 ## replay of one is played again from its seed and inputs while the sim version is current.
@@ -105,16 +108,31 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 		world.club_circuit = ClubCircuit.new()
 	# E1/E3: every squad player on a contract, every club with its starting balance.
 	Economy.ensure_contracts(world, year, _rng, true)
+	_apply_start_money(year)
 	# E3: every club's stadium and sponsor, made from the world's data.
 	Stadium.ensure(world)
 	Sponsors.ensure(world)
 	_start_season(year)
 
+## G1 (e): the human clubs' starting balance scaled by the difficulty (Normal leaves it).
+func _apply_start_money(year: int) -> void:
+	var share := Difficulty.start_money(difficulty)
+	if share == 1.0:
+		return
+	for club_id in human_clubs:
+		var club := _club(str(club_id))
+		if club != null:
+			Ledger.open(club, snappedf(club.balance * share, 1000.0), year)
+
+## The board's sacking threshold for `club_id`'s manager: the difficulty's for a human club.
+func sack_below(club_id: String) -> float:
+	return Difficulty.sack_below(difficulty) if human_clubs.has(club_id) else Board.SACK_BELOW
+
 ## Plain data for a save (P1): the calendar with every event still to come, the inbox,
 ## what has been revealed, and the loop's own random state.
 func to_dict() -> Dictionary:
 	_join_presimulation(true)
-	return {"calendar": calendar.to_dict(), "inbox": inbox.duplicate(true), "human_clubs": human_clubs.duplicate(),
+	var data := {"calendar": calendar.to_dict(), "inbox": inbox.duplicate(true), "human_clubs": human_clubs.duplicate(),
 		"season_year": season_year, "career_seed": career_seed, "detailed_human_leagues": detailed_human_leagues, "hold_match_days": hold_match_days,
 		"rng_state": _rng.state, "rng_seed": _rng.seed, "start_day": _start_day, "season": season.to_dict(),
 		"previous_outcomes": _previous_outcomes.duplicate(true), "command_journal": command_journal.duplicate(true),
@@ -124,6 +142,10 @@ func to_dict() -> Dictionary:
 		"job_offers_required": job_offers_required, "scouting": scouting.to_dict(), "replays": replays.duplicate(true),
 		"pending_bids": pending_bids.duplicate(true), "next_bid": _next_bid,
 		"live_match": match_snapshot(live_match) if live_match != null else saved_match.duplicate(true)}
+	# G1 (e): only a career that isn't Normal says so; a save without it is Normal.
+	if difficulty != Difficulty.Level.NORMAL:
+		data["difficulty"] = difficulty
+	return data
 
 ## The loop from `data` (to_dict's) over a loaded `career_world`.
 static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> CareerLoop:
@@ -152,6 +174,7 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 	loop.job_offers = (data.get("job_offers", []) as Array).duplicate()
 	loop.job_offers_required = bool(data.get("job_offers_required", false))
 	loop.scouting = Scouting.from_dict(data.get("scouting", {}))
+	loop.difficulty = Difficulty.from_value(data.get("difficulty", Difficulty.Level.NORMAL))
 	loop._sync_scouted_clubs()
 	loop.saved_match = (data.get("live_match", {}) as Dictionary).duplicate(true)
 	if loop.human_manager_id == "" and not loop.human_clubs.is_empty():

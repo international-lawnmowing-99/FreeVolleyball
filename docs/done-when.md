@@ -551,8 +551,7 @@ Rows a, b, c, e and h are built (CHANGELOG E3, 2026-12-12); what is left:
 | a | National-team only: call-ups, lineup, tactics and live matches | `presentation/game_test::a_national_career_plays_a_year` (slow) |
 | b | The human's national matches are played in detail, the rest with the quick model | `world/national_career_test::only_the_humans_matches_are_detailed` |
 | c | The two combined modes (needs E6d) | `national_career_test::offered_waits_for_performance`, `::assigned_starts_with_both` |
-| d | The start shows the stadium and budget and takes the first split (needs E3) | `game_test::the_start_shows_the_budget` |
-| e | Difficulty, as settings that never touch a match's rolls | `game_test::difficulty_changes_money_and_patience_only` |
+| d | The start takes the first budget split (needs E3 g; the stadium and budget view landed, CHANGELOG G1) | `game_test::the_start_takes_the_first_split` |
 
 
 **Out:** training setup (A2), a tutorial, custom clubs.

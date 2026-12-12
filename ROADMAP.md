@@ -165,24 +165,22 @@ last (decisions 64, 90).
 ### Needed for the first release
 
 *Now (nothing from the user, or only a "done when" to confirm in section 6):*
-1. **G1** (part) Difficulty, and the start-of-career stadium and budget view (E3's stadiums and
-   ledger are in). The national-team modes are nice.
-2. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
+1. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
 *Now answered enough to build (decisions 81, 84):*
-3. **A3** injuries and niggles (form waits on section 6), then **A3b** in-match injuries and
+2. **A3** injuries and niggles (form waits on section 6), then **A3b** in-match injuries and
    **E5**'s rest rotation.
-4. **A2** Training's sim side: a time budget per player, growth towards potential from training and
+3. **A2** Training's sim side: a time budget per player, growth towards potential from training and
    match time, atrophy, an injury roll per session (decision 84). The training screen comes later.
 
 *Waiting on the user (section 6):*
-5. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+4. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
 
 *Last, before release* (decisions 64, 90):
-6. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
+5. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
    bands for the women's game (offered at new game, decision 8) and lower levels.
-7. **P9** The release build.
+6. **P9** The release build.
 
 ### Nice to have (after the first release, or sooner if there is time)
 
@@ -296,7 +294,7 @@ Still open:
 
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
-| G1 | Career start (spec below). | partial | E6 for national-team modes | **needed** (difficulty, budget view) |
+| G1 | Career start (spec below). | partial | E6 for national-team modes; E3 g for the first split | nice (national-team modes) |
 | G4.2.1 | The rest of the tactical positions: edit the attack, block and defence targets per lane (and the receive formation per system), wired into the sim the way the setter target is, so the editor's preview and the rally agree; today only the preview reads them, so they stay uneditable. | todo | — | nice |
 | G4.5 | AI systems per opponent beyond the league: orders for cup and club-competition opponents and for national teams, planned again after the winter window and injuries (today once a season, for league opponents, G4.4). | todo | — | nice |
 | G7 | Player editor (spec below). | todo | — | nice |
@@ -514,8 +512,8 @@ seat upgrades out (CHANGELOG E3)
 `partial` · landed: the club game from `GameMain` (CHANGELOG G1)
 - **Left:** the national-team game modes (club and national team offered on performance, national
   team assigned automatically, national team only; they need E6's national-team jobs, and the play
-  policy must then cover national teams, decision 39); difficulty; showing the stadium and budget
-  and setting up training and budget allocation at the start (E3, A2).
+  policy must then cover national teams, decision 39); the first budget split at the start, on
+  the start page (needs E3 g); setting up training at the start (A2).
 - **Done when:** to agree.
 
 #### G7 · Player editor

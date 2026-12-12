@@ -67,3 +67,87 @@ func test_continue_runs_off_the_main_thread() -> void:
 	check(loop.current_day() > day, "having moved the career on")
 	check_false(hub._continue.disabled, "and continue is back")
 	hub.free()
+
+## G1 (d): after the new-career screen, a page with the club's stadium, money, budget, wage
+## room, sponsor and the board's goal, then the hub.
+func test_the_start_shows_the_budget() -> void:
+	var game := GameMain.new()
+	game.show_new_career()
+	var start: NewCareerScreen = game.screen
+	start.threaded = false
+	start.nation_ids.assign(["VAT"])
+	start._seed.value = 43
+	start._size.select(0)
+	start.generate_now()
+	var club: ClubData = start.world.leagues_by_nation["VAT"][0].clubs[0]
+	check(start.choose(club.id), "the club can be chosen")
+	start.start()
+	check(game.screen is CareerStartView, "the start page comes before the hub")
+	var page: CareerStartView = game.screen
+	var loop := page.loop
+	check(club.stadium_capacity > 0, "the club has a stadium")
+	check_eq(page.value_of("Stadium"), "%d seats" % club.stadium_capacity, "its capacity")
+	check_eq(page.value_of("In the bank"), Economy.money(club.balance), "the money in the bank")
+	check(page.value_of("Budget").begins_with(Economy.money(club.budget)), "the budget")
+	check(page.value_of("Wages").contains(Economy.money(maxf(Economy.wage_room(club), 0.0))), "the wage room")
+	check(page.value_of("Sponsor").begins_with(str(club.sponsor["name"])), "the sponsor")
+	check_eq(page.value_of("The board's goal"), str(loop.expectations[club.id]["text"]), "the board's goal")
+	check_eq(page.value_of("Difficulty"), "Normal", "and the difficulty")
+	page.continued.emit()
+	check(game.hub != null and game.hub.loop == loop and game.screen == game.hub, "then the hub")
+	game.free()
+
+## G1 (e): difficulty moves the human club's starting money and the board's patience, and
+## nothing else: every other club, and the same seeded match, come out the same.
+func test_difficulty_changes_money_and_patience_only() -> void:
+	var balances := {}
+	var results := {}
+	var others := {}
+	var loops := {}
+	for level in [Difficulty.Level.EASY, Difficulty.Level.NORMAL, Difficulty.Level.HARD]:
+		var world := NewCareerScreen.make_world(44, RulesProfile.Gender.MEN, ["VAT"] as Array[String])
+		var club: ClubData = world.leagues_by_nation["VAT"][0].clubs[0]
+		var loop := CareerLoop.new()
+		loop.difficulty = level
+		loop.start(world, [club.id], 2026, 44)
+		loops[level] = loop
+		balances[level] = club.balance
+		others[level] = world.clubs.filter(func(c: ClubData) -> bool: return c.id != club.id).map(
+			func(c: ClubData) -> float: return c.balance)
+		loop.advance_to_match_day()
+		var sim := loop.begin_match_day(false)
+		sim.record_detail = false
+		var rallies: Array = []
+		while not sim.match_over and rallies.size() < 400:
+			var point: Dictionary = sim.play_point()
+			rallies.append([point.get("point_winner_name", ""), point.get("rally_time", 0.0)])
+		results[level] = rallies
+	check(not (results[Difficulty.Level.NORMAL] as Array).is_empty(), "a match was played")
+	var normal := Difficulty.Level.NORMAL
+	check(float(balances[Difficulty.Level.EASY]) > float(balances[normal]), "more money on Easy")
+	check(float(balances[Difficulty.Level.HARD]) < float(balances[normal]), "less on Hard")
+	check_eq(others[Difficulty.Level.EASY], others[normal], "other clubs' money the same on Easy")
+	check_eq(others[Difficulty.Level.HARD], others[normal], "and on Hard")
+	var club_id: String = (loops[normal] as CareerLoop).human_clubs[0]
+	check((loops[Difficulty.Level.EASY] as CareerLoop).sack_below(club_id) < (loops[normal] as CareerLoop).sack_below(club_id),
+		"a more patient board on Easy")
+	check((loops[Difficulty.Level.HARD] as CareerLoop).sack_below(club_id) > (loops[normal] as CareerLoop).sack_below(club_id),
+		"a less patient one on Hard")
+	check_eq((loops[normal] as CareerLoop).sack_below(club_id), Board.SACK_BELOW, "Normal as before")
+	var other_id: String = (loops[normal] as CareerLoop).world.clubs.filter(func(c: ClubData) -> bool: return c.id != club_id)[0].id
+	check_eq((loops[Difficulty.Level.HARD] as CareerLoop).sack_below(other_id), Board.SACK_BELOW, "AI managers' boards unchanged")
+	var verdict_easy := Board.judge(Board.START_CONFIDENCE, {}, [], "relegated", 1.0, (loops[Difficulty.Level.EASY] as CareerLoop).sack_below(club_id))
+	var verdict_normal := Board.judge(Board.START_CONFIDENCE, {}, [], "relegated", 1.0, (loops[normal] as CareerLoop).sack_below(club_id))
+	check(verdict_normal["sacked"] and not verdict_easy["sacked"], "the same season sacks on Normal, not on Easy")
+	check_eq(results[Difficulty.Level.EASY], results[normal], "the same match on Easy")
+	check_eq(results[Difficulty.Level.HARD], results[normal], "and on Hard")
+	var hard: CareerLoop = loops[Difficulty.Level.HARD]
+	var copy := CareerLoop.from_dict(hard.world, hard.to_dict())
+	check_eq(copy.difficulty, Difficulty.Level.HARD, "the difficulty saves")
+	check_eq(CareerLoop.from_dict(hard.world, _without(hard.to_dict(), "difficulty")).difficulty, normal,
+		"an older save is Normal")
+
+static func _without(data: Dictionary, key: String) -> Dictionary:
+	var copy := data.duplicate()
+	copy.erase(key)
+	return copy

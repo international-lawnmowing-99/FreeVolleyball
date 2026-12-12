@@ -4,6 +4,8 @@ extends SceneTree
 ##
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
+## G1 (d): the page after the new-career screen (the last nation's strongest club, Hard):
+##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=start --nations=ITA,VAT --screenshot=/tmp/start.png
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=settings --screenshot=/tmp/settings.png
 ## G0's modes: the one-off game's screen, a one-off match 8 rallies in, a tournament's setup,
 ## and a tournament played to its end:
@@ -35,6 +37,16 @@ func _initialize() -> void:
 			var start: NewCareerScreen = game.screen
 			start.nation_ids.assign(nations)
 			start.generate_now(), CONNECT_DEFERRED)
+	elif which == "start":
+		game.ready.connect(func() -> void:
+			game.show_new_career()
+			var start: NewCareerScreen = game.screen
+			start.threaded = false
+			start.nation_ids.assign(nations)
+			start.generate_now()
+			start.choose(start.world.leagues_by_nation[nations[-1]][0].clubs[0].id)
+			start.choose_difficulty(Difficulty.Level.HARD)
+			start.start(), CONNECT_DEFERRED)
 	elif which == "settings":
 		game.ready.connect(func() -> void: game.show_settings(), CONNECT_DEFERRED)
 	elif which in ["one_off", "one_off_live"]:
