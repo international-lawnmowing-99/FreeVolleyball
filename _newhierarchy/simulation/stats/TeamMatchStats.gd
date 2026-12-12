@@ -7,6 +7,34 @@ extends Resource
 ## The point breakdown is recorded per rally, independently of the player
 ## lines, so a test can check the players add up to it.
 
+## Every count on this line, for the per-set lines (M9.1): a set's line is the totals
+## less the totals at the set's start. A new count field goes here too (set_lines_test checks).
+const COUNT_FIELDS: Array[StringName] = [
+	&"points_won",
+	&"serve_rallies",
+	&"break_points",
+	&"receive_rallies",
+	&"side_outs",
+	&"points_from_kills",
+	&"points_from_aces",
+	&"points_from_blocks",
+	&"points_from_opponent_errors",
+	&"points_from_penalties",
+	&"points_unattributed",
+	&"timeouts",
+	&"substitutions",
+	&"sanction_warnings",
+	&"sanction_penalties",
+	&"expulsions",
+	&"disqualifications",
+	&"timeout_pre_receive_rallies",
+	&"timeout_pre_side_outs",
+	&"timeout_next_receive_rallies",
+	&"timeout_next_side_outs",
+	&"run_no_timeout_receive_rallies",
+	&"run_no_timeout_side_outs",
+]
+
 @export var team_slot: String = ""
 @export var team_name: String = ""
 

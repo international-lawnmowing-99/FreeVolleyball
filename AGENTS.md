@@ -15,7 +15,7 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
 | Path | What it is |
 |---|---|
 | `_newhierarchy/simulation/` | The new simulation. All new game logic goes here. |
-| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); the career screens (`career/`, G2+), which read the world and only ask the career loop to act; and the sim's debug harness (`debug/`, R3). |
+| `_newhierarchy/presentation/` | Anything that draws or prints a replay from a `MatchTimeline`: the playback clock (R3), the text printer (R1b) and the 2D timeline player (R2); the career screens (`career/`, G2+), which read the world and only ask the career loop to act; the head-to-head client (`multiplayer/`, N4), which holds only what a server sends; and the sim's debug harness (`debug/`, R3). |
 | `_newhierarchy/server/` | The dedicated server (N1+): message layer, rooms, loopback clients. Drives the sim through commands and decision answers only. |
 | `_newhierarchy/tools/` | Headless dev tools that drive the sim and print (e.g. the M10 calibration harness, A1 ageing curves). Not sim code. |
 | `_newhierarchy/tests/` | Headless tests and the runner. |
@@ -208,10 +208,28 @@ godot --headless -s res://_newhierarchy/tools/world/save_world.gd -- --scale=0.1
 # between two loopback clients
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910
 godot --headless -s res://_newhierarchy/server/server_main.gd -- --seed=7
+# serve wss:// with a PEM certificate and key (N2.1; or a reverse proxy, docs/protocol.md §1)
+godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --tls-cert=cert.pem --tls-key=key.pem
+# rating periods of a week for the ranked ladder (N8.1; or --rating-period-hours=N; default: by hand)
+godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --rating-period-days=7
+# keep accounts, the ladder and bans in a folder of your choice (N8.2; default user://server/;
+# a damaged file there stops the server rather than being overwritten, docs/protocol.md §6)
+godot --headless -s res://_newhierarchy/server/server_main.gd -- --listen=8910 --data-dir=/srv/freevolleyball
+# a word list for free text (N14.1): one word per line in wordfilter.txt in that folder, read at
+# start; none means no filtering (docs/protocol.md §5)
 
 # export the server and run it (N1.1; export_presets.cfg is local, with Data/*.txt in every preset)
 godot --headless --export-release "Linux Server" ../FreeVolleyballServer.x86_64
 ../FreeVolleyballServer.x86_64 --headless -- --listen=8910
+# the small server export (N1.2): only the files the server reaches, no models, textures or
+# fonts (a 1.7 MB pack). It never changes export_presets.cfg (moves it aside and back). A .pck
+# needs no export templates; any other name exports a binary, which needs the Linux templates
+tools/server/build_server.sh ../FreeVolleyballServer.pck
+godot --headless --main-pack ../FreeVolleyballServer.pck -- --listen=8910
+tools/server/build_server.sh ../FreeVolleyballServer.x86_64
+# the files it carries, and how each is reached (ServerFiles; a "Blender path" error while
+# exporting comes from the editor's import scan and doesn't matter)
+godot --headless -s res://_newhierarchy/tools/server/server_preset.gd -- --list
 
 # rebuild GDP, ISO codes and culture in Data/nations.json from their inputs (W1.1, docs/nation-data.md)
 python3 tools/nation_data/build_nations.py
@@ -222,12 +240,21 @@ godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
 # the Tactics tab's system editor (G4)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --systems --screenshot=/tmp/systems.png
+# the system editor's Positions tab: a serving formation that screens, a refused overlap, the warning (G4.2)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --systems --formation --screenshot=/tmp/formation.png
 # the Tactics tab with a system kept for an opponent (G4.3)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --opponents --screenshot=/tmp/opponents.png
 # the Transfers tab after loaning a player out (E2 loans)
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --loan --screenshot=/tmp/loans.png
+# the Squad tab with a suspended player (P6.2); with --stops=1 --live=8, the live lineup panel
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --suspend --screenshot=/tmp/suspended.png
 # the match day watched live (R6), 8 rallies in
 xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --screenshot=/tmp/live.png
+# its side panels (R6.1): lineup, subs (a player picked to come off) or tactics (--page=N for its Nth page)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=8 --panel=subs --screenshot=/tmp/subs.png
+
+# the live screen's box score filtered to one set (M9.1; --stats-set=0 for All)
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --live=70 --stats-set=2 --screenshot=/tmp/stats.png
 
 # the game's own screens (G1): the title screen, or the new-career screen after generating
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
@@ -236,6 +263,14 @@ xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=setti
 # the game modes (G0): the one-off game's picker and its match live, a tournament set up and finished
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=one_off --screenshot=/tmp/one_off.png
 xvfb-run -a godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=tournament_done --screenshot=/tmp/tournament_done.png
+
+# the head-to-head client (N4) with a server and a bot opponent in the same process: the lobby,
+# a made match's code, the match 6 rallies in, or the result screen
+xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=lobby --screenshot=/tmp/h2h_lobby.png
+xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=match --rallies=6 --screenshot=/tmp/h2h_match.png
+xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=result --screenshot=/tmp/h2h_result.png
+# two game windows against a local server: run the server with --listen=8910, then the game twice
+# (Head-to-head, ws://127.0.0.1:8910; one makes a match, the other joins with its code)
 
 # the sim's debug harness (R3) after a few points, for a screenshot
 xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png

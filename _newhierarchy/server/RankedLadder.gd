@@ -6,7 +6,8 @@ extends RefCounted
 ## widens the longer someone waits, and blocked pairs are never matched, N3), the ranked
 ## rules every ranked match uses, and a leaderboard of established players.
 ##
-## Plain data throughout, saved with `to_dict()`. Times are passed in (seconds).
+## Plain data throughout, saved with `to_dict()`. Times are passed in (seconds, on whatever
+## clock the caller keeps: the server's tick() clock), never read from the system.
 
 ## Ranked matches: points-budget squads (N7) on the full FIVB format, at full speed.
 const RANKED_RULES := {"budget": 1800.0, "squad_min": 12, "squad_max": 12, "format": "fivb", "speed": "full",
@@ -27,6 +28,16 @@ var players: Dictionary = {}
 var period_results: Array = []
 ## Queue: account -> seconds when they joined.
 var queue: Dictionary = {}
+## How long a rating period is, in seconds (N8.1, a server setting: `--rating-period-days=` or
+## `--rating-period-hours=`). 0, the default, means periods close only when `close_period()`
+## is called, as before N8.1; otherwise `advance()` closes each period when its time is up.
+var period_length: float = 0.0
+## When the current period started, on the caller's clock; -1 until periods are timed.
+var period_start: float = -1.0
+## Longest and shortest period a server may set: an hour, so a period can hold a few games,
+## and a year.
+const MIN_PERIOD := 3600.0
+const MAX_PERIOD := 365.0 * 24.0 * 3600.0
 
 func player(account: String) -> Dictionary:
 	if not players.has(account):
@@ -36,7 +47,11 @@ func player(account: String) -> Dictionary:
 		players[account] = fresh
 	return players[account]
 
-func record(winner: String, loser: String) -> void:
+## Records a ranked result for the current period. With `now`, any periods that have
+## ended first close, so the result counts in the period it was played in.
+func record(winner: String, loser: String, now: float = -1.0) -> void:
+	if now >= 0.0:
+		advance(now)
 	player(winner)
 	player(loser)
 	period_results.append({"winner": winner, "loser": loser})
@@ -64,6 +79,43 @@ func close_period() -> void:
 		entry["games"] = int(entry["games"]) + (games[account] as Array).size()
 		entry["wins"] = int(entry["wins"]) + wins
 	period_results.clear()
+
+## Times periods of `seconds` from now on (or, if periods are already timed, from the current
+## period's start, so a shorter length can end it at once). 0 goes back to closing them by hand.
+## Returns "" or why the length was refused (the ladder is unchanged then).
+func set_period_length(seconds: float, now: float) -> String:
+	var error := period_length_error(seconds)
+	if error != "":
+		return error
+	period_length = seconds
+	if seconds == 0.0:
+		period_start = -1.0
+	elif period_start < 0.0:
+		period_start = now
+	return ""
+
+## "" if a period of `seconds` is allowed (0, or MIN_PERIOD to MAX_PERIOD), else why not.
+static func period_length_error(seconds: float) -> String:
+	if is_nan(seconds) or (seconds != 0.0 and (seconds < MIN_PERIOD or seconds > MAX_PERIOD)):
+		return "a rating period must be between 1 hour and 365 days"
+	return ""
+
+## Closes every period that has ended by `now`, one at a time (so a quiet stretch of several
+## periods makes idle players that much less sure). Returns how many closed. Does nothing while
+## periods are closed by hand. A clock that went backwards (a restarted server whose clock
+## starts again) restarts the current period at `now` rather than closing anything.
+func advance(now: float) -> int:
+	if period_length <= 0.0:
+		return 0
+	if period_start < 0.0 or now < period_start:
+		period_start = now
+		return 0
+	var closed := 0
+	while now >= period_start + period_length:
+		close_period()
+		period_start += period_length
+		closed += 1
+	return closed
 
 func join_queue(account: String, now: float) -> void:
 	player(account)
@@ -121,11 +173,18 @@ func leaderboard(limit: int = 100) -> Array:
 	return rows.slice(0, limit)
 
 func to_dict() -> Dictionary:
-	return {"players": players.duplicate(true), "period_results": period_results.duplicate(true), "queue": queue.duplicate()}
+	return {"players": players.duplicate(true), "period_results": period_results.duplicate(true), "queue": queue.duplicate(),
+		"period_length": period_length, "period_start": period_start}
 
 static func from_dict(data: Dictionary) -> RankedLadder:
 	var ladder := RankedLadder.new()
 	ladder.players = (data.get("players", {}) as Dictionary).duplicate(true)
+	# JSON (ServerStore, N8.2) reads every number back as a float; counts stay whole.
+	for account in ladder.players:
+		for count in ["games", "wins"]:
+			ladder.players[account][count] = int(ladder.players[account].get(count, 0))
 	ladder.period_results = (data.get("period_results", []) as Array).duplicate(true)
 	ladder.queue = (data.get("queue", {}) as Dictionary).duplicate()
+	ladder.period_length = float(data.get("period_length", 0.0))
+	ladder.period_start = float(data.get("period_start", -1.0))
 	return ladder

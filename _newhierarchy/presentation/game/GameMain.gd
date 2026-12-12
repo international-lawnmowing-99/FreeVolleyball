@@ -2,8 +2,8 @@ class_name GameMain
 extends Control
 
 ## The game (G1): the title screen (new career, continue the latest save, load a save,
-## the one-off game and the tournament mode (G0), settings, quit), the new-career screen, and
-## the career hub once a career is running. The hub's
+## the one-off game and the tournament mode (G0), head-to-head on a server (N4), settings,
+## quit), the new-career screen, and the career hub once a career is running. The hub's
 ## Save button writes the career (CareerSaves) and Menu comes back here.
 
 const BACKGROUND := Color(0.07, 0.08, 0.1)
@@ -53,6 +53,7 @@ func show_title() -> void:
 	_button("New career", show_new_career, column)
 	_button("One-off game", show_one_off, column)
 	_button("Tournament", show_tournament, column)
+	_button("Head-to-head", show_head_to_head, column)
 	var load := _button("Load career", show_load, column)
 	load.disabled = saves.is_empty()
 	_button("Settings", show_settings, column)
@@ -132,6 +133,12 @@ func show_tournament() -> void:
 			_drop_mode_screens()
 			show_title())
 	_show(tournament)
+
+## N4: a match against another manager on a server.
+func show_head_to_head() -> void:
+	var head_to_head := HeadToHeadScreen.new()
+	head_to_head.cancelled.connect(show_title)
+	_show(head_to_head)
 
 ## G0: a match outside a career, live, with a way back (`back`; a match left before the end
 ## is finished by the assistant where a tournament needs its result).

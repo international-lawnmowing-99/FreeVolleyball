@@ -6,6 +6,29 @@ extends Resource
 ## Only raw counts are stored, so lines from many matches can be summed with
 ## add() and the rates worked out afterwards (M10 calibration relies on this).
 
+## Every count on this line, for the per-set lines (M9.1): a set's line is the totals
+## less the totals at the set's start. A new count field goes here too (set_lines_test checks).
+const COUNT_FIELDS: Array[StringName] = [
+	&"serve_attempts",
+	&"aces",
+	&"service_errors",
+	&"reception_attempts",
+	&"reception_perfect",
+	&"reception_good",
+	&"reception_poor",
+	&"reception_errors",
+	&"attack_attempts",
+	&"kills",
+	&"attack_errors",
+	&"attacks_blocked",
+	&"set_assists",
+	&"setting_errors",
+	&"block_solos",
+	&"block_assists",
+	&"blocking_errors",
+	&"digs",
+]
+
 @export var athlete_id: String = ""
 @export var player_name: String = ""
 ## "a" or "b": which side of the MatchResult this player played for.

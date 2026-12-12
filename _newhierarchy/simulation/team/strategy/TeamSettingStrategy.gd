@@ -4,7 +4,7 @@ class_name TeamSettingStrategy
 ## The second ball: who sets, where they release to, and how much the team likes
 ## setting each attacker.
 ##
-## Reads `preferred_setter_system`, `fixed_setter_position`, `reception_target_local`
+## Reads `preferred_setter_system`, `fixed_setter_position`, `setter_target_local()` (the system's setter target, G4.2)
 ## and the `prefer_*_sets` weights from `TeamStrategy`. Who sets comes from each
 ## player's resolved `set_priority` (`RoleResolver.setter_for`, M5e).
 
@@ -40,7 +40,7 @@ func setter_rotation_position(team_match_data: TeamMatchData) -> int:
 ## The spot the setter releases to. It sits at the reception target, shaded towards
 ## the side the setter comes from so they arrive facing the left-side attacker.
 func setter_window_local(team_match_data: TeamMatchData, athlete: AthleteData) -> Vector3:
-	var window: Vector3 = team_strategy.reception_target_local
+	var window: Vector3 = team_strategy.setter_target_local()
 	var setter_rotation: int = setter_rotation_position(team_match_data)
 	var z_bias: float = 0.0
 	if setter_rotation in [1, 2, 6]:
@@ -51,7 +51,7 @@ func setter_window_local(team_match_data: TeamMatchData, athlete: AthleteData) -
 		z_bias = -0.25
 	else:
 		z_bias = 0.25
-	return Vector3(window.x, 0.0, z_bias)
+	return Vector3(window.x, 0.0, window.z + z_bias)
 
 ## Multiplier on how often the setter picks this attacker, from the manager's
 ## front/back-court and middle/pin preferences. Never below 0.05, so nobody is

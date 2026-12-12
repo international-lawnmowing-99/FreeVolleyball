@@ -92,7 +92,15 @@ func attack_role_bucket(athlete: AthleteData, team_match_data: TeamMatchData = n
 	return BACK_BUCKETS.get(lane, "back_middle")
 
 func attack_transition_local(athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
-	return ATTACK_TRANSITION_BY_ROLE.get(attack_role_bucket(athlete, team_match_data), ATTACK_TRANSITION_BY_ROLE["back_middle"])
+	# P2: kept with the role behaviours it follows from (TeamMatchData.kept_answer).
+	var kept: Variant = team_match_data.kept_answer(athlete, TeamMatchData.KeptAnswer.ATTACK_TRANSITION) \
+		if team_match_data != null else null
+	if kept != null:
+		return kept
+	var spot: Vector3 = ATTACK_TRANSITION_BY_ROLE.get(attack_role_bucket(athlete, team_match_data), ATTACK_TRANSITION_BY_ROLE["back_middle"])
+	if team_match_data != null:
+		team_match_data.keep_answer(athlete, TeamMatchData.KeptAnswer.ATTACK_TRANSITION, spot)
+	return spot
 
 func attack_contact_local(athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
 	return ATTACK_CONTACT_BY_ROLE.get(attack_role_bucket(athlete, team_match_data), ATTACK_CONTACT_BY_ROLE["back_middle"])
@@ -158,6 +166,17 @@ func attack_cover_local(athlete: AthleteData, team_side: float, chosen_option: D
 func _cover_role_bucket(athlete: AthleteData, team_match_data: TeamMatchData = null) -> String:
 	if athlete == null:
 		return "back_middle"
+	# P2: kept with the role behaviours it follows from (TeamMatchData.kept_answer).
+	var kept: Variant = team_match_data.kept_answer(athlete, TeamMatchData.KeptAnswer.COVER_BUCKET) \
+		if team_match_data != null else null
+	if kept != null:
+		return kept
+	var bucket := _cover_role_bucket_now(athlete, team_match_data)
+	if team_match_data != null:
+		team_match_data.keep_answer(athlete, TeamMatchData.KeptAnswer.COVER_BUCKET, bucket)
+	return bucket
+
+func _cover_role_bucket_now(athlete: AthleteData, team_match_data: TeamMatchData) -> String:
 	var instructions := RoleResolver.behaviours_for(team_match_data, athlete)
 	var row := "front_" if instructions.is_front_row else "back_"
 	var slot := int(instructions.cover_slot)

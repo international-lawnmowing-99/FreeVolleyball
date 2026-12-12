@@ -152,7 +152,7 @@ func test_match_day_play_and_watch() -> void:
 	hub.play_and_watch()
 	check(hub.last_match != null and hub.last_match.match_over, "the match is played in full")
 	check(hub._replay != null and hub._replay.get_parent().get_parent() == hub._tabs, "and opened in the Match tab to watch")
-	var teams := hub._box_score.get_root().get_children()
+	var teams := hub._box_score.table.get_root().get_children()
 	check_eq(teams.size(), 2, "with a box score for both teams")
 	var result := hub.last_match.build_match_result()
 	check(teams[0].get_text(0).contains(str(result.team("a").points_won)), "showing their points (%s)" % teams[0].get_text(0))
@@ -236,14 +236,12 @@ func test_a_match_day_can_be_watched_live() -> void:
 		"the manager's timeout was taken")
 	check_false(hub._live_button.visible, "no second way into the match while it is live")
 	hub.live._stats.button_pressed = true
-	check(hub.live.box_score.visible and hub.live.box_score.get_root() != null, "the box score so far, mid-match")
+	check(hub.live.box_score.visible and hub.live.box_score.table.get_root() != null, "the box score so far, mid-match")
 	hub.live._stats.button_pressed = false
-	hub.live._tactic.select(0)
-	hub.live._show_tactic()
-	hub.live._tactic_value.value = 1.6
-	hub.live.change_tactic()
+	var key := "block_commit_tendency"
+	hub.live.tactics.set_slider(key, 1.6)
+	hub.live.tactics.apply_page("Block")
 	hub.live.next_rally()
-	var key := str(hub.live._tactic.get_item_metadata(0))
 	check(is_equal_approx(float(hub.live.sim.match_data_for_slot(hub.live.slot).strategy.get(key)), 1.6), "a tactic changed for the match")
 	check(not is_equal_approx(float(club.team.team_strategy.get(key)), 1.6), "but not the club's saved tactics")
 	hub.continue_career()

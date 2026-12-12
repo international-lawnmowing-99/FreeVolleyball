@@ -58,7 +58,9 @@ var contract_style: String = "short"
 var ambition: float = 0.5
 
 ## Fields a per-manager view leaves out of other managers (seam 5): the hidden ones.
-const HIDDEN_FIELDS := ["temperament", "ambition"]
+## Standing orders are hidden too (seam 5: other managers' orders and tactics), among them
+## the AI's systems kept per opponent (G4.4), which are its tactical intentions.
+const HIDDEN_FIELDS := ["temperament", "ambition", "standing_orders"]
 
 ## Seam 7: what the AI assistant does for them when they aren't there, as plain data.
 var standing_orders: Dictionary = {}
@@ -108,14 +110,22 @@ func choose_system(team: TeamData, candidates: Dictionary = {}) -> String:
 		return preferred_system
 	if candidates.is_empty():
 		candidates = candidate_systems()
+	var fits := system_fits(team, candidates)
+	var other := "five_one" if preferred_system == "six_two" else "six_two"
+	return other if float(fits[other]) > float(fits[preferred_system]) * (1.0 + SYSTEM_PREFERENCE) else preferred_system
+
+## How well `team`'s squad fits each of `candidates` (candidate_systems()'s shape): the
+## total fit of its best lineup for that system (RoleFit), by system id.
+static func system_fits(team: TeamData, candidates: Dictionary = {}) -> Dictionary:
+	if candidates.is_empty():
+		candidates = candidate_systems()
 	var athlete_scores: Array[Dictionary] = []
 	for athlete in team.match_players:
 		athlete_scores.append(RoleFit.scores(athlete))
 	var fits := {}
 	for system_id in candidates:
 		fits[system_id] = RoleFit.best_total(athlete_scores, candidates[system_id])
-	var other := "five_one" if preferred_system == "six_two" else "six_two"
-	return other if float(fits[other]) > float(fits[preferred_system]) * (1.0 + SYSTEM_PREFERENCE) else preferred_system
+	return fits
 
 ## The systems choose_system weighs, by id, as each slot's role demands
 ## (RoleFit.slot_demands): worked out once, they serve every choice of a year end (P2).
@@ -235,8 +245,113 @@ func set_system_against(opponent_id: String, system_id: String) -> void:
 	else:
 		standing_orders[OPPONENT_SYSTEMS] = orders
 
-## Starts a job on `day`; `team_key` is a club id or "national:<nation>".
+# --- G4.4: an AI manager's system per opponent ------------------------------------------
+## How much better (in rating points) one side's measure must be for an AI manager to keep
+## the other system against an opponent: the mean block of the opponent's three best
+## blockers against the mean spike of the manager's own three best attackers. First guesses
+## (decision 64).
+const OPPONENT_BLOCK_EDGE := 5.0
+## The other system must fit the manager's squad at least this share as well as their usual
+## one (system_fits) before they keep it for anyone: the squad has to be able to play it.
+const OPPONENT_FIT_TOLERANCE := 0.02
+
+## The mean of `team`'s three best `field` ratings ("block", "spike") in the squad.
+static func top_three(team: TeamData, field: String) -> float:
+	var values: Array[float] = []
+	for athlete in team.match_players:
+		values.append(float(athlete.get(field)))
+	if values.is_empty():
+		return 0.0
+	values.sort()
+	values.reverse()
+	var count := mini(3, values.size())
+	var total := 0.0
+	for i in range(count):
+		total += values[i]
+	return total / float(count)
+
+## The system an AI manager who usually plays `usual` keeps against a block of `their_block`
+## with an attack of `own_attack` (both top_three). Against a block clearly better than the
+## attack, a 5-1 manager keeps the 6-2, which always has three hitters in the front row;
+## against a block clearly weaker, a 6-2 manager keeps the 5-1, with their best setter on
+## court all match. Anything closer, the usual system.
+static func opponent_system_choice(usual: String, own_attack: float, their_block: float) -> String:
+	if usual == "five_one" and their_block - own_attack >= OPPONENT_BLOCK_EDGE:
+		return "six_two"
+	if usual == "six_two" and own_attack - their_block >= OPPONENT_BLOCK_EDGE:
+		return "five_one"
+	return usual
+
+## G4.4: an AI manager plans the system they keep against each of `opponent_blocks` (club id
+## -> the opponent's top_three block), for `team` playing `usual` (choose_system's answer),
+## and keeps it in the same standing order as a human manager's (OPPONENT_SYSTEMS). The
+## orders are planned afresh each time (the squads have changed), so earlier ones go. A
+## human manager's orders are their own and are never touched. Deterministic: it reads only
+## the squads, so no dice.
+func plan_opponent_systems(team: TeamData, usual: String, opponent_blocks: Dictionary, candidates: Dictionary = {}) -> void:
+	if is_human:
+		return
+	standing_orders.erase(OPPONENT_SYSTEMS)
+	if not ["five_one", "six_two"].has(usual) or team.match_players.size() < 6:
+		return
+	var other := "five_one" if usual == "six_two" else "six_two"
+	var fits := system_fits(team, candidates)
+	if float(fits[other]) < float(fits[usual]) * (1.0 - OPPONENT_FIT_TOLERANCE):
+		return
+	var attack := top_three(team, "spike")
+	var ids: Array = opponent_blocks.keys()
+	ids.sort()
+	for opponent_id in ids:
+		var choice := opponent_system_choice(usual, attack, float(opponent_blocks[opponent_id]))
+		if choice != usual:
+			set_system_against(str(opponent_id), choice)
+
+## The team `club_id` sends out against `opponent_id` (G4.4): `team` itself, unless its AI
+## manager keeps another system for that opponent, when a match-only copy set up for it
+## (that system and the best six for it). The copy shares the athletes, which the match
+## copies again, and writes nothing on the club's team or on them, so matches played
+## together on worker threads (P2) stay apart. A human club's team is set up by the career
+## itself (CareerLoop._apply_manager, G4.3), so it is always given back as it is.
+static func team_for_match(world: SimulationWorldState, club_id: String, opponent_id: String, team: TeamData) -> TeamData:
+	if team == null or team.is_human or world == null:
+		return team
+	var manager_id := str(world.manager_of.get(club_id, ""))
+	if manager_id == "":
+		return team
+	for manager in world.managers:
+		if manager.id == manager_id:
+			return manager.team_against(team, opponent_id)
+	return team
+
+## `team` as this (AI) manager plays it against `opponent_id`; see team_for_match.
+func team_against(team: TeamData, opponent_id: String) -> TeamData:
+	var system_id := system_against(opponent_id)
+	if is_human or system_id == "" or not has_system(system_id):
+		return team
+	var view := TeamData.new()
+	view.team_name = team.team_name
+	view.is_human = team.is_human
+	view.match_players = team.match_players
+	view.unavailable = team.unavailable
+	view.rotations_elapsed = team.rotations_elapsed
+	view.team_lineup_weight_profile = team.team_lineup_weight_profile
+	view.team_strategy = TeamMatchData.copy_strategy(team.team_strategy, view)
+	play_system(view, system_id)
+	var available: Array[AthleteData] = team.match_players
+	if not team.unavailable.is_empty():
+		available = team.match_players.filter(func(a: AthleteData) -> bool: return not team.unavailable.has(a))
+	# Not TeamData.select_starting_lineup(): that numbers the shared athletes' rotation spots.
+	view.court_players = view.team_strategy.select_starting_lineup(available)
+	for athlete in available:
+		if not view.court_players.has(athlete):
+			view.bench_players.append(athlete)
+	return view
+
+## Starts a job on `day`; `team_key` is a club id or "national:<nation>". An AI manager's
+## systems kept per opponent were planned for their old squad, so they go (G4.4).
 func take_job(team_key: String, role: String, day: int) -> void:
+	if not is_human:
+		standing_orders.erase(OPPONENT_SYSTEMS)
 	for job in history:
 		if int(job["to_day"]) < 0 and str(job["role"]) == role:
 			job["to_day"] = day

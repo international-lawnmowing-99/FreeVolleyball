@@ -136,9 +136,25 @@ func _apply(athlete: AthleteData, pressure: float, momentum: float) -> void:
 ## JUMP_FIELDS, TOUCH_FIELDS and SKILL_FIELDS), since setting a property by name was most of
 ## the cost. With no pressure and no momentum every skill factor is exactly 1, so that
 ## step is skipped.
+##
+## P2: the ratings follow only from the fresh ones, the load, the athlete's stamina and
+## game read (which the match never changes), the pressure and the momentum, and nothing
+## else writes them during a match. So when the load, pressure and momentum are those of
+## the last write to this very athlete, the write would give the same numbers and is
+## skipped: the bench before every rally (after the fatigue-only pass), and anyone resting
+## at no load.
 func _apply_entry(athlete: AthleteData, entry: Dictionary, pressure: float, momentum: float) -> void:
+	var load := float(entry["load"])
+	if athlete == entry["athlete"]:
+		var written: Variant = entry.get("written")
+		if written != null and (written as PackedFloat64Array)[0] == load \
+				and (written as PackedFloat64Array)[1] == pressure and (written as PackedFloat64Array)[2] == momentum:
+			return
+		entry["written"] = PackedFloat64Array([load, pressure, momentum])
+	else:
+		entry.erase("written")
 	var base: Dictionary = entry["base"]
-	var capacity := JumpDecayModel.jump_capacity(float(entry["load"]), athlete.stamina)
+	var capacity := JumpDecayModel.jump_capacity(load, athlete.stamina)
 	var jump_factor := JumpDecayModel.skill_factor(capacity, JumpDecayModel.JUMP_SKILL_SHARE)
 	var touch_factor := JumpDecayModel.skill_factor(capacity, JumpDecayModel.TOUCH_SKILL_SHARE)
 	# Jump heights scale with the jump itself; jumping skills with a share of it.

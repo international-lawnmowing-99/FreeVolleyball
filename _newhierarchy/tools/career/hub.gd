@@ -10,9 +10,14 @@ extends SceneTree
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=40 --tab=3 --page=4 --screenshot=/tmp/circuits.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --watch --screenshot=/tmp/match.png  # match day, watched
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --panel=subs --screenshot=/tmp/subs.png  # R6.1 panels:
+##       lineup (the default), subs (a player picked to come off) or tactics (--page=N: its Nth page)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=70 --stats-set=2 --screenshot=/tmp/stats.png  # set 2's box score (M9.1)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --screenshot=/tmp/systems.png  # the system editor (G4)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --systems --formation --screenshot=/tmp/formation.png  # positions (G4.2)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --opponents --screenshot=/tmp/opponents.png  # a system kept for an opponent (G4.3)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --loan --screenshot=/tmp/loans.png  # a player loaned out (E2)
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --suspend --screenshot=/tmp/suspended.png  # a suspended player (P6.2)
 
 var _screenshot := ""
 var _frames := 0
@@ -24,13 +29,24 @@ var _until_bid := false
 var _watch := false
 ## --live=N: watch the match day live and play N rallies before the screenshot.
 var _live := -1
+## --panel=lineup|subs|tactics (with --live): the side panel to show (R6.1). With subs, the
+## first player on court who may come off is picked, so the bench shows who may replace them.
+var _panel := ""
+## --stats-set=N (with --live or --watch): show the box score filtered to set N (M9.1; 0 for All).
+var _stats_set := -1
 ## --systems: open the Tactics tab's system editor (G4).
 var _systems := false
+## --formation (with --systems): edit the 5-1's serving formation into one that screens, try
+## an illegal move and press Check, on the editor's Positions tab (G4.2).
+var _formation := false
 ## --opponents: keep the 6-2 for the first opponent in the Tactics tab's list and show the tab (G4.3).
 var _opponents := false
 ## --loan: loan the club's most promising spare player out, with an option to buy, and show
 ## the Transfers tab's own squad (E2 loans).
 var _loan := false
+## --suspend: suspend the club's best bench player for its league's next match, as a
+## disqualification would (P6.1), and show the Squad tab (P6.2); with --live, the live screen.
+var _suspend := false
 
 func _initialize() -> void:
 	var settings := WorldGenerationSettings.new()
@@ -51,14 +67,22 @@ func _initialize() -> void:
 			_watch = true
 		elif arg.begins_with("--live="):
 			_live = int(arg.trim_prefix("--live="))
+		elif arg.begins_with("--panel="):
+			_panel = arg.trim_prefix("--panel=")
+		elif arg.begins_with("--stats-set="):
+			_stats_set = int(arg.trim_prefix("--stats-set="))
 		elif arg == "--systems":
 			_systems = true
+		elif arg == "--formation":
+			_formation = true
 		elif arg == "--opponents":
 			_opponents = true
 		elif arg.begins_with("--page="):
 			_page = int(arg.trim_prefix("--page="))
 		elif arg == "--loan":
 			_loan = true
+		elif arg == "--suspend":
+			_suspend = true
 		elif arg == "--until-bid":
 			_until_bid = true
 		elif arg.begins_with("--tab="):
@@ -93,6 +117,22 @@ func _initialize() -> void:
 		var option := snappedf(Economy.value(athlete, loop.season_year) * 1.5, 1000.0)
 		print("loan out: ", loop.submit({"type": "loan_out", "club": club_id, "athlete": athlete.athlete_id,
 			"fee": Loans.fee_for(athlete, loop.season_year, true), "option": option}))
+	if _suspend:
+		var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]
+		var bench: Array = club.team.bench_players.duplicate()
+		bench.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
+		var league: LeagueData = null
+		for leagues in world.leagues_by_nation.values():
+			for candidate in leagues:
+				if (candidate as LeagueData).clubs.has(club):
+					league = candidate
+		# A test hook: what CareerLoop._apply_suspensions does after a disqualification.
+		loop._join_presimulation(true)
+		Suspensions.after_match(world, league.id, [], [{"club": club_id, "athlete": (bench[0] as AthleteData).athlete_id}])
+		loop.season.presimulated.clear()
+		loop._presim_own = {}
+		if _live < 0:
+			_tab = 1
 	root.size = Vector2i(1280, 820)
 	root.title = "FreeVolleyball: career hub"
 	var hub := CareerHub.new()
@@ -108,6 +148,10 @@ func _initialize() -> void:
 		hub.live.player.controller.pause()
 		hub.live.player.controller.seek(hub.live.player.controller.end_time() - 1.0)
 		hub.live.player.refresh()
+		_open_panel(hub.live)
+		if _stats_set >= 0:
+			hub.live._stats.button_pressed = true
+			hub.live.box_score.select_set(_stats_set)
 	elif _loan:
 		hub._tabs.current_tab = hub._transfers.get_index()
 		hub._transfers._scope.select(2)
@@ -119,10 +163,43 @@ func _initialize() -> void:
 	elif _systems:
 		hub._tabs.current_tab = 2
 		hub._tactics.open_editor.call_deferred()
+		if _formation:
+			_edit_formation.bind(hub).call_deferred()
 	elif _watch:
 		hub.play_and_watch()
 		hub._replay.controller.seek(40.0)
 		hub._replay.refresh()
+		if _stats_set >= 0:
+			hub._box_score.select_set(_stats_set)
+
+## R6.1: the live screen's side panel named by --panel.
+func _open_panel(live: LiveMatchView) -> void:
+	match _panel:
+		"subs":
+			live.open_panel("Substitutions")
+			var data := live.sim.match_data_for_slot(live.slot)
+			for athlete in data.court_players:
+				if live.substitutions.can_come_off(athlete) == "":
+					live.substitutions.choose_outgoing(MatchStatsRecorder.athlete_key(athlete))
+					break
+		"tactics":
+			live.open_panel("Tactics")
+			live.tactics.pages.current_tab = maxi(_page, 0)
+		_:
+			live.open_panel("Lineup")
+
+## G4.2: two players grouped in front of the server in rotation 1 (they screen an underarm
+## serve), then a move out of rotation order, refused, and the editor's check.
+func _edit_formation(hub: CareerHub) -> void:
+	var editor: Node = hub._tactics.editor
+	editor._on_default_system_selected(1)
+	editor._edit_selected()
+	editor.editor_tabs.current_tab = editor.POSITIONS_TAB
+	editor._set_rotation(1)
+	editor._try_edit(SystemPositionEdit.serving_spot(1, 2, Vector3(8.6, 0.0, -3.0)))
+	editor._try_edit(SystemPositionEdit.serving_spot(1, 6, Vector3(8.6, 0.0, -2.5)))
+	editor._check_system()
+	editor._try_edit(SystemPositionEdit.serving_spot(1, 3, Vector3(8.8, 0.0, 0.0)))
 
 func _process(_delta: float) -> bool:
 	if _screenshot.is_empty():

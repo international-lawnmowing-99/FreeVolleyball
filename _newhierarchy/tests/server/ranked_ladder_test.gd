@@ -64,3 +64,120 @@ func test_matchmaking_pairs_close_ratings_and_widens_with_waiting() -> void:
 		pair.sort()
 		check_eq(pair, ["e", "far"], "for those two")
 	check_eq(RankedLadder.RANKED_RULES["squad_min"], 12, "ranked rules are data")
+
+# --- Rating periods (N8.1) ----------------------------------------------------------
+
+const DAY := 86400.0
+
+## A ladder with a, b and c, timed or by hand.
+func _period_ladder(length: float) -> RankedLadder:
+	var ladder := RankedLadder.new()
+	for account in ["a", "b", "c"]:
+		ladder.player(account)
+	check_eq(ladder.set_period_length(length, 0.0), "", "a %.0f s period is allowed" % length)
+	return ladder
+
+func _ratings(ladder: RankedLadder) -> Array:
+	return ["a", "b", "c"].map(func(account: String) -> Array:
+		var entry: Dictionary = ladder.players[account]
+		return [snappedf(float(entry["rating"]), 0.0001), snappedf(float(entry["deviation"]), 0.0001), int(entry["games"])])
+
+func test_default_closes_periods_only_by_hand() -> void:
+	var ladder := RankedLadder.new()
+	check_eq(ladder.period_length, 0.0, "by default periods aren't timed")
+	ladder.record("a", "b", 10.0 * DAY)
+	check_eq(ladder.advance(400.0 * DAY), 0, "advancing the clock closes nothing")
+	check_eq(ladder.period_results.size(), 1, "the result waits for close_period()")
+	var by_hand := RankedLadder.new()
+	by_hand.record("a", "b")
+	ladder.close_period()
+	by_hand.close_period()
+	check_eq(ladder.players, by_hand.players, "and rates exactly as before N8.1")
+
+func test_periods_of_different_lengths_close_at_their_boundaries() -> void:
+	# The same results at the same times: a beats b early on day 0, b beats c on day 1
+	# (exactly at its start), a beats c late on day 2; the clock then runs to day 4.
+	var played := [[0.25 * DAY, "a", "b"], [1.0 * DAY, "b", "c"], [2.9 * DAY, "a", "c"]]
+	var daily := _period_ladder(DAY)
+	var two_day := _period_ladder(2.0 * DAY)
+	for game in played:
+		daily.record(game[1], game[2], game[0])
+		two_day.record(game[1], game[2], game[0])
+	# Recording a result first closes the periods that have ended.
+	check_eq([daily.period_start, daily.period_results.size()], [2.0 * DAY, 1],
+		"daily: days 0 and 1 closed when day 2's game came (day 1's game at its very start); day 2's waits")
+	check_eq([two_day.period_start, two_day.period_results.size()], [2.0 * DAY, 1],
+		"two days: days 0-1 closed when day 2's game came")
+	check_eq(daily.advance(3.0 * DAY), 1, "day 2's period ends at the start of day 3")
+	check_eq(daily.advance(4.0 * DAY), 1, "and day 3 at day 4, empty")
+	check_eq(two_day.advance(3.9 * DAY), 0, "two days: the second period (days 2-3) is still open")
+	check_eq(two_day.advance(4.0 * DAY), 1, "and closes at day 4")
+	# The same periods closed by hand give the same ratings.
+	var daily_by_hand := _period_ladder(0.0)
+	daily_by_hand.record("a", "b")
+	daily_by_hand.close_period()
+	daily_by_hand.record("b", "c")
+	daily_by_hand.close_period()
+	daily_by_hand.record("a", "c")
+	daily_by_hand.close_period()
+	daily_by_hand.close_period()
+	var two_day_by_hand := _period_ladder(0.0)
+	two_day_by_hand.record("a", "b")
+	two_day_by_hand.record("b", "c")
+	two_day_by_hand.close_period()
+	two_day_by_hand.record("a", "c")
+	two_day_by_hand.close_period()
+	check_eq(_ratings(daily), _ratings(daily_by_hand), "daily periods rate as four periods by hand")
+	check_eq(_ratings(two_day), _ratings(two_day_by_hand), "two-day periods rate as two periods by hand")
+	check(_ratings(daily) != _ratings(two_day), "and the two lengths give different ratings")
+	# The first daily period by itself: a and b, both new, one game each.
+	var a_after := Glicko2.update(Glicko2.new_player(), [{"rating": 1500.0, "deviation": 350.0, "score": 1.0}])
+	var first_day := _period_ladder(DAY)
+	first_day.record("a", "b", 0.25 * DAY)
+	first_day.advance(DAY)
+	check(absf(float(first_day.players["a"]["rating"]) - float(a_after["rating"])) < 0.0001
+		and float(a_after["rating"]) > 1600.0, "a's first day is Glicko-2's one-win period (%.2f)" % float(a_after["rating"]))
+
+func test_period_settings_are_checked_and_saved() -> void:
+	var ladder := RankedLadder.new()
+	check(ladder.set_period_length(1800.0, 0.0) != "", "half an hour is too short")
+	check(ladder.set_period_length(400.0 * DAY, 0.0) != "", "400 days is too long")
+	check_eq(ladder.period_length, 0.0, "a refused length changes nothing")
+	check_eq(ladder.set_period_length(7.0 * DAY, 50.0), "", "a week is fine")
+	ladder.record("a", "b", 60.0)
+	var loaded := RankedLadder.from_dict(ladder.to_dict())
+	check_eq([loaded.period_length, loaded.period_start], [7.0 * DAY, 50.0], "the length and the period's start are saved")
+	check_eq(loaded.advance(50.0 + 7.0 * DAY), 1, "and the loaded ladder closes the period on time")
+	var old_save := ladder.to_dict()
+	old_save.erase("period_length")
+	old_save.erase("period_start")
+	check_eq(RankedLadder.from_dict(old_save).period_length, 0.0, "a ladder saved before N8.1 closes periods by hand")
+	check_eq(loaded.advance(10.0), 0, "a clock that went back (a restart) closes nothing")
+	check_eq(loaded.period_start, 10.0, "and starts the period again")
+
+func test_the_server_setting_reaches_the_ladder() -> void:
+	var server := RoomManager.new(Callable())
+	server.ladder = RankedLadder.new()
+	server.tick(5.0)
+	check_eq(server.ladder.period_length, 0.0, "without the setting the ladder closes periods by hand")
+	server.rating_period = 2.0 * 3600.0
+	server.tick(10.0)
+	check_eq([server.ladder.period_length, server.ladder.period_start], [7200.0, 10.0], "the setting times the ladder's periods")
+	server.ladder.record("a", "b", 20.0)
+	server.tick(7209.0)
+	check_eq(server.ladder.period_results.size(), 1, "not yet")
+	server.tick(7210.0)
+	check(server.ladder.period_results.is_empty() and int(server.ladder.players["a"]["games"]) == 1, "the period closes on tick()'s clock")
+
+func test_rating_period_arguments() -> void:
+	var parse := func(args: Array) -> Dictionary: return ServerNode.rating_period_from_args(PackedStringArray(args))
+	check_eq(parse.call(["--listen=8910"]), {"seconds": 0.0, "error": ""}, "not given: 0, the ladder's own")
+	check_eq(parse.call(["--rating-period-days=7"])["seconds"], 7.0 * DAY, "days")
+	check_eq(parse.call(["--rating-period-hours=6"])["seconds"], 6.0 * 3600.0, "hours")
+	check_eq(parse.call(["--rating-period-days=365"])["error"], "", "a year is the longest")
+	for bad in [["--rating-period-days=0"], ["--rating-period-days=-3"], ["--rating-period-days=week"],
+			["--rating-period-days=1.5"], ["--rating-period-days="], ["--rating-period-days=366"],
+			["--rating-period-hours=9000"], ["--rating-period-days=1", "--rating-period-hours=2"],
+			["--rating-period=7"], ["--rating-period-weeks=1"]]:
+		var result: Dictionary = parse.call(bad)
+		check(str(result["error"]) != "" and float(result["seconds"]) == 0.0, "%s is refused (%s)" % [bad, result["error"]])

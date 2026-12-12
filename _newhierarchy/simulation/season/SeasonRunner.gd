@@ -81,13 +81,17 @@ func _promote_and_relegate(world: SimulationWorldState, leagues: Array, tables: 
 			club.tier = tier
 			league.clubs.append(club)
 
-## Every match in full detail, with match-local seeds (docs/technical-notes.md §1).
+## Every match in full detail, with match-local seeds (docs/technical-notes.md §1). Each AI
+## club plays the system its manager keeps for the opponent, if any (G4.4).
 static func detailed_play(world: SimulationWorldState, season_seed: int, on_played: Callable = Callable()) -> Callable:
 	var teams := {}
 	for club in world.clubs:
 		teams[club.id] = club.team
 	var rules: RulesProfile = RulesProfile.for_gender(world.generation_settings.gender if world.generation_settings != null else RulesProfile.Gender.MEN)
-	return CompetitionRunner.simulated_play(teams, rules, season_seed, on_played)
+	# G4.4: an AI manager's system kept for the opponent, read when each match is played.
+	var team_for := func(club_id: String, opponent_id: String, team: TeamData) -> TeamData:
+		return ManagerData.team_for_match(world, club_id, opponent_id, team)
+	return CompetitionRunner.simulated_play(teams, rules, season_seed, on_played, team_for)
 
 ## The quick model (M11) for every match: seeded per game, deterministic.
 ## M11b: a match of a club in `watched` (club id -> true, read when each match is played)

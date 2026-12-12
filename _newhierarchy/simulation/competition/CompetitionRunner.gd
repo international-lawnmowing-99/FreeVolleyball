@@ -51,10 +51,19 @@ static func run(format: CompetitionFormat, teams: Array, play: Callable) -> Dict
 ## the format's RulesProfile.
 ## `on_played` (optional) is called with (home, away, game key, the MatchSimulation) once
 ## each match ends, possibly on a worker thread (G3's scouting counts touches with it).
-static func simulated_play(teams_by_id: Dictionary, rules: RulesProfile, competition_seed: int, on_played: Callable = Callable()) -> Callable:
+## `team_for` (club id, opponent id, team) -> TeamData, if given, says which team a club sends
+## out against that opponent (G4.4: an AI manager's system kept for them,
+## ManagerData.team_for_match); it may be called on a worker thread.
+static func simulated_play(teams_by_id: Dictionary, rules: RulesProfile, competition_seed: int, on_played: Callable = Callable(),
+		team_for: Callable = Callable()) -> Callable:
 	return func(home: String, away: String, game_key: String) -> Array:
 		var match_seed := absi(hash("%d|%s" % [competition_seed, game_key])) % 2147483647
-		var sim := MatchSimulation.new(teams_by_id[home], teams_by_id[away], match_seed, null, rules)
+		var home_team: TeamData = teams_by_id[home]
+		var away_team: TeamData = teams_by_id[away]
+		if team_for.is_valid():
+			home_team = team_for.call(home, away, home_team)
+			away_team = team_for.call(away, home, away_team)
+		var sim := MatchSimulation.new(home_team, away_team, match_seed, null, rules)
 		sim.record_detail = false  # nobody watches a background match (P2)
 		sim.play_match()
 		if on_played.is_valid():

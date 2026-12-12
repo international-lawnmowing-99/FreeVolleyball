@@ -156,7 +156,7 @@ static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_conta
 	var origin: Vector3 = ctx.last_pass_target
 	var time: float = ctx.time_to_set_contact
 	var lunge_of := func(athlete: AthleteData) -> float:
-		var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
+		var key: String = match_data.keys_for(athlete)[1]
 		var position: Vector3 = (ctx.player_tracking_states[key] as PlayerTrack).position if ctx.player_tracking_states.has(key) \
 			else match_data.get_phase_position_for_player(athlete, "receive", side)
 		var distance := Vector2(position.x - origin.x, position.z - origin.z).length()
@@ -217,7 +217,7 @@ static func _hitters_in_time(ctx: RallyState, options: Array[Dictionary], rows: 
 		if attacker == null or contact == Vector3.ZERO or strategy == null:
 			in_time.append(option)
 			continue
-		var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(attacker)]
+		var key: String = match_data.keys_for(attacker)[1]
 		var position: Vector3 = (ctx.player_tracking_states[key] as PlayerTrack).position if ctx.player_tracking_states.has(key) \
 			else match_data.get_phase_position_for_player(attacker, "receive", side)
 		var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, side)
@@ -240,6 +240,9 @@ static func _hitters_in_time(ctx: RallyState, options: Array[Dictionary], rows: 
 		in_time.append(least_late)
 	return in_time
 
+## P2: writes into the options rather than copies of them: they are the ones
+## evaluate_attacking_options has just made for assess_set_phase, its only caller, and
+## nothing else holds them.
 static func _refine_set_options_for_pass(options: Array[Dictionary]) -> Array[Dictionary]:
 	if options.is_empty():
 		return options
@@ -248,7 +251,7 @@ static func _refine_set_options_for_pass(options: Array[Dictionary]) -> Array[Di
 	var back_row_penalty: float = 1.0
 	var refined: Array[Dictionary] = []
 	for option_variant in options:
-		var option: Dictionary = option_variant.duplicate(true)
+		var option: Dictionary = option_variant
 		var difficulty: float = float(option.get("set_difficulty", 1.0))
 		var is_back_row: bool = str(option.get("court_bucket", "")) == "back"
 		if difficulty > difficulty_limit and refined.size() >= 2:

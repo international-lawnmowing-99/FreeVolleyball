@@ -238,6 +238,17 @@ static func slot_for(team_match_data: TeamMatchData, athlete: AthleteData) -> in
 		_assign_slots(team_match_data)
 	return int(team_match_data.role_slots.get(athlete, -1))
 
+## G4.2: the system rotation the team stands in (slot 0 in court position r), from any
+## court player with a slot; 0 if none has one.
+static func team_rotation(team_match_data: TeamMatchData) -> int:
+	if team_match_data == null:
+		return 0
+	for athlete in team_match_data.court_players:
+		var slot := slot_for(team_match_data, athlete)
+		if slot >= 0:
+			return TeamSystem.rotation_for(slot, int(clamp(athlete.rotation_position, 1, 6)))
+	return 0
+
 ## Whether the athlete is a designated libero in this match (M6 designates them).
 static func is_libero(team_match_data: TeamMatchData, athlete: AthleteData) -> bool:
 	return team_match_data != null and team_match_data.liberos.has(athlete)
@@ -301,6 +312,18 @@ static func _best_free_slot(system: TeamSystem, athlete: AthleteData, taken: Dic
 ## "outside" for a pin, "other" otherwise. Set-distribution preferences
 ## (`prefer_middle_sets`, `prefer_outside_sets`) and stats group attackers by it.
 static func attack_kind(team_match_data: TeamMatchData, athlete: AthleteData) -> String:
+	# P2: kept with the role behaviours (TeamMatchData.kept_answer): the set assessment asks
+	# for every option, and finding the role went through the slot and system each time.
+	var kept: Variant = team_match_data.kept_answer(athlete, TeamMatchData.KeptAnswer.ATTACK_KIND) \
+		if team_match_data != null else null
+	if kept != null:
+		return kept
+	var kind := _attack_kind_now(team_match_data, athlete)
+	if team_match_data != null:
+		team_match_data.keep_answer(athlete, TeamMatchData.KeptAnswer.ATTACK_KIND, kind)
+	return kind
+
+static func _attack_kind_now(team_match_data: TeamMatchData, athlete: AthleteData) -> String:
 	if athlete == null or is_libero(team_match_data, athlete):
 		return "other"
 	var lane := int(role_of(team_match_data, athlete).front_attack_lane)

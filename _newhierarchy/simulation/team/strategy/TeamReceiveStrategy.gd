@@ -79,7 +79,7 @@ static func zone_for(local: Vector3) -> int:
 
 ## Where the team aims its pass, in world space.
 func reception_target_for_side(team_side: float) -> Vector3:
-	return CourtGeometry.to_world(team_strategy.reception_target_local, team_side)
+	return CourtGeometry.to_world(team_strategy.setter_target_local(), team_side)
 
 ## A player's spot in the receive formation, chosen by where the setter is.
 func receive_layout_local(team_match_data: TeamMatchData, athlete: AthleteData) -> Vector3:

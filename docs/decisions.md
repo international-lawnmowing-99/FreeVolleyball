@@ -221,3 +221,7 @@ here so they can be found.
 88. **Handedness is in the sim from day one** (V, Q15): managers have a preference for a left-handed opposite, against it, or none. Setters' handedness gets a similar mix of manager preferences (some like a left-handed dump), though the game also means to show a right-handed setter dumping with the left hand by facing the other way. Blockers don't read left-handers worse, and serves don't mirror.
 
 89. **Clubs keep unspent money, without interest; players choose between offers** (E1, E3, P3; Q16): unspent funds carry over to the next season and earn nothing. Players receive offers from several clubs and take the best, and can name their own asking price. P3's world-scale targets use real figures where they exist and guesses only where none do.
+
+## Answered 2026-12-11: optimisation
+
+90. **Optimisation waits until the end** (P2, P2b; extends decision 64): no more speed work, the native engine (P2b) included, until the features are in. P2's remaining work and P2b join balance and calibration in the last stretch before polish. Decision 63's budget still stands as the target then.

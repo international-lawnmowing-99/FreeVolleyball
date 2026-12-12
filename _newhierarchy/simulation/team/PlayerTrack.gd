@@ -5,43 +5,45 @@ extends RefCounted
 ## (PlayerMovementPlanner). P2: typed fields rather than a dictionary of string keys, since
 ## the planner reads and writes them for every player at every contact. Snapshots and the
 ## replay read the same fields (TeamMatchData.build_phase_context, the timeline's opening).
+## Fields that start at their type's default (empty, zero, false, null) have no initialiser:
+## the planner makes about 24 tracks a rally, and each initialiser runs for every one (P2).
 
-var team_name: String = ""
-var team_side: float = 0.0
-var player_key: String = ""
-var athlete_key: String = ""
-var team_slot: String = ""
-var player_name: String = ""
-var position: Vector3 = Vector3.ZERO
-var goal_position: Vector3 = Vector3.ZERO
-var start_position: Vector3 = Vector3.ZERO
-var phase: String = ""
-var movement_state: String = ""
-var movement_intent: String = ""
+var team_name: String
+var team_side: float
+var player_key: String
+var athlete_key: String
+var team_slot: String
+var player_name: String
+var position: Vector3
+var goal_position: Vector3
+var start_position: Vector3
+var phase: String
+var movement_state: String
+var movement_intent: String
 ## "ground" or "runup_jump_recover".
 var plan_type: String = "ground"
-var plan_start_time: float = 0.0
-var expected_arrival_time: float = 0.0
+var plan_start_time: float
+var expected_arrival_time: float
 var movement_complete: bool = true
-var time_remaining: float = 0.0
-var distance_to_goal: float = 0.0
-var is_airborne: bool = false
+var time_remaining: float
+var distance_to_goal: float
+var is_airborne: bool
 ## Set by a ground plan ("shuffle", "run", …; "set" for no move); empty until the first.
-var footwork: String = ""
+var footwork: String
 ## The last jump's timing and height. A later ground plan leaves them as they were.
 var takeoff_time: float = -1.0
 var contact_time: float = -1.0
 var landing_time: float = -1.0
-var jump_height: float = 0.0
+var jump_height: float
 ## The replay's labelled steps of the current plan (empty unless recording paths).
 var substeps: Array = []
 ## Waypoints [time, x, y, z] of the current plan (M12 change 3); empty unless recording.
 ## Never changed once made, so snapshots share it.
 var path: Array = []
 ## Whether the planner records paths and substeps for the replay (detail mode).
-var record_path: bool = false
+var record_path: bool
 ## The court the rally is on (F8.1): the planner keeps every goal in its free zone.
-var court: CourtGeometry = null
+var court: CourtGeometry
 
 ## An independent copy (the rally's opening snapshot keeps one per player).
 func copy() -> PlayerTrack:

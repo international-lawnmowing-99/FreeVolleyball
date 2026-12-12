@@ -1,10 +1,15 @@
 extends CanvasLayer
-var consoleLine = preload("res://Scenes/MatchScene/MatchUI/ConsoleLine.tscn")
+## Loaded on the first line rather than preloaded, so the dedicated server (which never writes
+## to this console) doesn't need the line's font (N1.2, ServerFiles.NOT_LOADED).
+const CONSOLE_LINE_PATH := "res://Scenes/MatchScene/MatchUI/ConsoleLine.tscn"
+var consoleLine: PackedScene
 
 @export var MAXLINES = 36
 var existingLines:Array
 func AddNewLine(text:String, colour:Color = Color.WHITE):
 	print(text)
+	if consoleLine == null:
+		consoleLine = load(CONSOLE_LINE_PATH)
 	var lineOfSuspiciousPowder = consoleLine.instantiate()
 	existingLines.append(lineOfSuspiciousPowder)
 	lineOfSuspiciousPowder.position = Vector2(50,841)

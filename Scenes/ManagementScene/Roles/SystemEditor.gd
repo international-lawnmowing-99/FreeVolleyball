@@ -51,6 +51,16 @@ const TEMPLATE_CHOICES := [
 	["Libero", RoleTemplates.LIBERO_ID],
 ]
 
+## G4.2: the Positions tab: the serving formation of the selected rotation and the setter
+## target. Each change is a `SystemPositionEdit` the sim checks before it touches the draft.
+const POSITIONS_TAB := 3
+var formation_court: FormationCourt
+var formation_rotation: OptionButton
+## {court position: {"x": SpinBox, "z": SpinBox, "reset": Button, "who": Label}}
+var formation_rows := {}
+var setter_target_x: SpinBox
+var setter_target_z: SpinBox
+
 @onready var saved_system_list: ItemList = $Margin/Root/Content/Library/SavedSystems
 @onready var default_system_list: ItemList = $Margin/Root/Content/Library/DefaultSystems
 @onready var system_name: LineEdit = $Margin/Root/Content/Editor/SystemName
@@ -118,6 +128,7 @@ func _ready() -> void:
 	role_mode_toggle.tooltip_text = "On: changes apply to the player's role in every rotation. Off: changes apply to this rotation only."
 	role_mode_toggle.toggled.connect(_on_role_mode_toggled)
 	$Margin/Root/Content/Editor/Tabs/PlayerRoles/RotationBar.add_child(role_mode_toggle)
+	_build_positions_tab()
 	editor_tabs.tab_changed.connect(_on_tab_changed)
 	saved_system_list.item_selected.connect(_on_saved_system_selected)
 	default_system_list.item_selected.connect(_on_default_system_selected)
@@ -138,6 +149,8 @@ func _ready() -> void:
 func _on_tab_changed(tab_index: int) -> void:
 	if tab_index == 2:
 		call_deferred("_refresh_rotation")
+	elif tab_index == POSITIONS_TAB:
+		_refresh_positions()
 
 func configure_for_team(new_team: TeamData, new_career: SavedCareer = null) -> void:
 	team = new_team
@@ -189,7 +202,7 @@ func open_for_team(new_team: TeamData, new_career: SavedCareer = null) -> void:
 	show()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not visible or not editor_tabs or editor_tabs.current_tab != 2:
+	if not visible or not editor_tabs or not (editor_tabs.current_tab in [2, POSITIONS_TAB]):
 		return
 	if event.is_pressed() and event.keycode in [KEY_LEFT, KEY_A]:
 		_set_rotation(selected_rotation - 1 if selected_rotation > 1 else 6)
@@ -341,6 +354,7 @@ func _set_editing(enabled: bool) -> void:
 	check_button.disabled = not enabled
 	if role_mode_toggle != null:
 		role_mode_toggle.disabled = not enabled
+	_refresh_positions()
 	$Margin/Root/Content/Editor/Tabs/PlayerRoles/RotationBar.mouse_filter = Control.MOUSE_FILTER_IGNORE if not enabled else Control.MOUSE_FILTER_STOP
 	_refresh_constraints()
 	_refresh_phase_constraints()
@@ -379,6 +393,7 @@ func _refresh_controls_from_system(system: TeamSystem) -> void:
 		control.set_block_signals(false)
 	_refresh_constraints()
 	_refresh_phase_constraints()
+	_refresh_positions()
 
 func _write_controls_to_draft() -> void:
 	if draft == null:
@@ -597,6 +612,7 @@ func _set_rotation(new_rotation: int) -> void:
 	_refresh_rotation()
 
 func _refresh_rotation() -> void:
+	_refresh_positions()
 	for index in range(rotation_buttons.size()):
 		rotation_buttons[index].button_pressed = index + 1 == selected_rotation
 	for index in range(role_cards.size()):
@@ -604,3 +620,166 @@ func _refresh_rotation() -> void:
 		var normalized: Vector2 = ROTATION_POSITIONS[physical]
 		var court := role_cards[index].get_parent()
 		role_cards[index].position = Vector2(normalized.x * court.size.x - role_cards[index].size.x * 0.5, normalized.y * court.size.y - role_cards[index].size.y * 0.5)
+
+## G4.2: the Positions tab. Built here rather than in the scene, as a working placeholder
+## (decision 2): a rotation choice, a plan of the court and a row of numbers per player.
+func _build_positions_tab() -> void:
+	var tab := VBoxContainer.new()
+	tab.name = "Positions"
+	editor_tabs.add_child(tab)
+	var heading := Label.new()
+	heading.text = "Positions"
+	heading.add_theme_font_size_override("font_size", 22)
+	tab.add_child(heading)
+	var explanation := Label.new()
+	explanation.text = "Serving formation: where your players stand as your server hits, in metres from the net and across the court (+ is your left). They must stay in rotation order (rule 7.4); the server stands behind the end line. Check warns about a formation that screens the serve (rule 12.5)."
+	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tab.add_child(explanation)
+	var bar := HBoxContainer.new()
+	tab.add_child(bar)
+	var rotation_label := Label.new()
+	rotation_label.text = "Rotation"
+	bar.add_child(rotation_label)
+	formation_rotation = OptionButton.new()
+	formation_rotation.name = "FormationRotation"
+	for rotation in range(1, 7):
+		formation_rotation.add_item("Rotation %d" % rotation)
+	formation_rotation.item_selected.connect(func(index: int) -> void: _set_rotation(index + 1))
+	bar.add_child(formation_rotation)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tab.add_child(body)
+	formation_court = FormationCourt.new()
+	formation_court.custom_minimum_size = Vector2(300, 330)
+	body.add_child(formation_court)
+	var grid := GridContainer.new()
+	grid.name = "FormationGrid"
+	grid.columns = 4
+	body.add_child(grid)
+	for title in ["Player", "From net (m)", "Across (m)", ""]:
+		var label := Label.new()
+		label.text = title
+		grid.add_child(label)
+	for position in TeamSystem.SERVING_POSITIONS:
+		var who := Label.new()
+		grid.add_child(who)
+		var x := _spot_spin(TeamSystem.SERVING_SPOT_LIMITS.position.x, TeamSystem.SERVING_SPOT_LIMITS.end.x)
+		x.value_changed.connect(_on_serving_spot_changed.bind(position))
+		grid.add_child(x)
+		var z := _spot_spin(TeamSystem.SERVING_SPOT_LIMITS.position.y, TeamSystem.SERVING_SPOT_LIMITS.end.y)
+		z.value_changed.connect(_on_serving_spot_changed.bind(position))
+		grid.add_child(z)
+		var reset := Button.new()
+		reset.text = "Default"
+		reset.tooltip_text = "Put this player back on the usual spot for the serve."
+		reset.pressed.connect(_on_serving_spot_reset.bind(position))
+		grid.add_child(reset)
+		formation_rows[position] = {"x": x, "z": z, "reset": reset, "who": who}
+	var target_label := Label.new()
+	target_label.text = "Setter target (all rotations)"
+	target_label.tooltip_text = "Where the setter sets from, and the team passes to."
+	grid.add_child(target_label)
+	setter_target_x = _spot_spin(TeamSystem.SETTER_TARGET_LIMITS.position.x, TeamSystem.SETTER_TARGET_LIMITS.end.x)
+	setter_target_x.value_changed.connect(_on_setter_target_changed)
+	grid.add_child(setter_target_x)
+	setter_target_z = _spot_spin(TeamSystem.SETTER_TARGET_LIMITS.position.y, TeamSystem.SETTER_TARGET_LIMITS.end.y)
+	setter_target_z.value_changed.connect(_on_setter_target_changed)
+	grid.add_child(setter_target_z)
+	grid.add_child(Control.new())
+
+func _spot_spin(low: float, high: float) -> SpinBox:
+	var spin := SpinBox.new()
+	spin.min_value = low
+	spin.max_value = high
+	# 0.05 m: every default spot is a whole number of steps, so showing it changes nothing.
+	spin.step = 0.05
+	spin.custom_minimum_size = Vector2(110, 0)
+	return spin
+
+## Shows the shown system's formation for the selected rotation and the setter target.
+func _refresh_positions() -> void:
+	if formation_court == null:
+		return
+	var system: TeamSystem = draft if draft != null else selected_system
+	formation_rotation.set_block_signals(true)
+	formation_rotation.select(selected_rotation - 1)
+	formation_rotation.set_block_signals(false)
+	for position in formation_rows:
+		var row: Dictionary = formation_rows[position]
+		var spot := system.serving_spot(selected_rotation, position) if system != null else TeamSystem.default_serving_spot(position)
+		var moved := system != null and not spot.is_equal_approx(TeamSystem.default_serving_spot(position))
+		row["who"].text = "%d: %s%s" % [position, TeamSystem.slot_name(posmod(position - selected_rotation, 6)), " *" if moved else ""]
+		for axis in ["x", "z"]:
+			var spin: SpinBox = row[axis]
+			spin.set_block_signals(true)
+			spin.value = spot.x if axis == "x" else spot.z
+			spin.editable = editing and draft != null
+			spin.set_block_signals(false)
+		row["reset"].disabled = not editing or draft == null or not moved
+	var target := system.setter_target() if system != null else RoleTacticalSystem.new().setter_target
+	for spin in [setter_target_x, setter_target_z]:
+		spin.set_block_signals(true)
+		spin.value = target.x if spin == setter_target_x else target.z
+		spin.editable = editing and draft != null
+		spin.set_block_signals(false)
+	formation_court.show_formation(system, selected_rotation)
+
+func _on_serving_spot_changed(_value: float, position: int) -> void:
+	var row: Dictionary = formation_rows[position]
+	_try_edit(SystemPositionEdit.serving_spot(selected_rotation, position, Vector3(row["x"].value, 0.0, row["z"].value)))
+
+func _on_serving_spot_reset(position: int) -> void:
+	_try_edit(SystemPositionEdit.reset_serving_spot(selected_rotation, position))
+
+func _on_setter_target_changed(_value: float) -> void:
+	_try_edit(SystemPositionEdit.setter_target(Vector3(setter_target_x.value, 0.0, setter_target_z.value)))
+
+## Applies an edit to the draft if the sim allows it; otherwise says why and shows the
+## draft as it was.
+func _try_edit(edit: SystemPositionEdit) -> String:
+	if draft == null:
+		return "no draft"
+	var problem := edit.apply_to(draft)
+	status.text = "Not allowed: %s." % problem if problem != "" else "Positions changed. Save to keep them."
+	_refresh_positions()
+	return problem
+
+## A plan of one half court for the Positions tab: the net at the top, the team's left on
+## the left, each serving-formation spot and the server.
+class FormationCourt extends Control:
+	var spots := {}
+	var shown_rotation := 1
+	var server := Vector3.ZERO
+
+	func show_formation(system: TeamSystem, at_rotation: int) -> void:
+		shown_rotation = at_rotation
+		spots = system.serving_spots(at_rotation) if system != null else {}
+		var anchor: Vector3 = CourtCoordinateSystem.ROTATION_ANCHORS[1]
+		server = Vector3(9.9, 0.0, clampf(anchor.z, -3.6, 3.6))
+		queue_redraw()
+
+	func _to_screen(spot: Vector3, area: Rect2) -> Vector2:
+		return area.position + Vector2((4.5 - spot.z) / 9.0 * area.size.x, spot.x / 10.5 * area.size.y)
+
+	func _draw() -> void:
+		# Metres to pixels the same both ways: 9 m across, 10.5 m from the net (the server).
+		var pixels := minf((size.x - 20.0) / 9.0, (size.y - 20.0) / 10.5)
+		var area := Rect2(Vector2(10, 10), Vector2(9.0, 10.5) * pixels)
+		var court := Rect2(area.position, Vector2(area.size.x, area.size.y * 9.0 / 10.5))
+		draw_rect(court, Color("195b3a"), true)
+		draw_rect(court, Color("dcebe2"), false, 2.0)
+		draw_line(court.position, Vector2(court.end.x, court.position.y), Color.WHITE, 4.0)
+		var attack_y := area.position.y + 3.0 / 10.5 * area.size.y
+		draw_line(Vector2(court.position.x, attack_y), Vector2(court.end.x, attack_y), Color(1, 1, 1, 0.55), 1.5)
+		var font := ThemeDB.fallback_font
+		draw_string(font, court.position + Vector2(6, 18), "NET", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		for position in spots:
+			var point := _to_screen(spots[position], area)
+			var front := CourtCoordinateSystem.is_front_court(int(position))
+			draw_circle(point, 9.0, Color("ffd36c") if front else Color("8ecae6"))
+			draw_string(font, point + Vector2(-14, 24), "%d %s" % [position, char(65 + posmod(int(position) - shown_rotation, 6))],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		var serve_point := _to_screen(server, area)
+		draw_circle(serve_point, 9.0, Color("f28482"))
+		draw_string(font, serve_point + Vector2(12, 4), "1 %s serves" % char(65 + posmod(1 - shown_rotation, 6)),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)

@@ -57,8 +57,50 @@ var behaviour_cache: Variant = null
 ## change writes the strategy in place.
 var resolved_behaviours: Dictionary = {}
 var resolved_positions: Dictionary = {}
-## What they depend on (a copy, compared by value) -> [behaviours, positions].
+## P2: other answers worked out from those alone (kept_answer): athlete -> KeptAnswer ->
+## value.
+var resolved_answers: Dictionary = {}
+## P2: the defensive positioning plan before the threats move it
+## (SetPlayAnalysis.build_defensive_positioning_plan), by court side. It follows from the
+## kept behaviours and positions alone, so it is kept with them; the set assessment builds
+## one at nearly every second ball.
+var resolved_plans: Dictionary = {}
+## What they depend on (a copy, compared by value) -> [behaviours, positions, answers, plans].
 var _resolved_by_state: Dictionary = {}
+## The answers kept with the behaviours (kept_answer): the attack strategy's waiting spot
+## (TeamAttackStrategy.attack_transition_local) and cover job (_cover_role_bucket), the
+## block strategy's back-court spot (TeamBlockStrategy.backcourt_defence_local), and the
+## kind of attacker the role makes a player (RoleResolver.attack_kind).
+enum KeptAnswer { ATTACK_TRANSITION, COVER_BUCKET, BACKCOURT_DEFENCE, ATTACK_KIND }
+## P2: athlete -> [stats key, "first last", rotation spot -> track keys] (labels_for,
+## keys_for), for the movement planner's tracks, the set assessment and the engine's
+## tracked-position lookups, which were formatting them for every player they asked about.
+## None changes during a match.
+var track_labels: Dictionary = {}
+
+## The athlete's labels for the match (track_labels): [stats key, "first last", {spot: keys}].
+func labels_for(athlete: AthleteData) -> Array:
+	var labels: Variant = track_labels.get(athlete)
+	if labels == null:
+		labels = [MatchStatsRecorder.athlete_key(athlete), "%s %s" % [athlete.first_name, athlete.last_name], {}]
+		track_labels[athlete] = labels
+	return labels
+
+## The athlete's player key (player_key_for_athlete) and tracking key ("team::player key", as
+## RallyState.player_tracking_states is keyed) at their rotation spot now. P2: the set
+## assessment and the engine's reach checks formatted these for every player they asked about.
+func keys_for(athlete: AthleteData) -> PackedStringArray:
+	var by_spot: Dictionary = labels_for(athlete)[2]
+	var keys: Variant = by_spot.get(athlete.rotation_position)
+	if keys == null:
+		var player_key: String = player_key_for_athlete(athlete)
+		keys = PackedStringArray([player_key, tracking_key_of(team, player_key)])
+		by_spot[athlete.rotation_position] = keys
+	return keys
+
+## The tracking key for a player key: the team's name, then the player key.
+static func tracking_key_of(of_team: TeamData, player_key: String) -> String:
+	return "%s::%s" % [of_team.team_name if of_team != null else "UnknownTeam", player_key]
 
 ## Picks the kept behaviours and positions for the team's state now (new, empty ones for a
 ## state not seen since the last command). Slots are assigned first, as the rally's first
@@ -75,15 +117,40 @@ func refresh_resolved_behaviours() -> void:
 		team.active_system if team != null else null]
 	var kept: Variant = _resolved_by_state.get(state)
 	if kept == null:
-		kept = [{}, {}]
+		kept = [{}, {}, {}, {}]
 		_resolved_by_state[state] = kept
 	resolved_behaviours = kept[0]
 	resolved_positions = kept[1]
+	resolved_answers = kept[2]
+	resolved_plans = kept[3]
 
 func forget_resolved_behaviours() -> void:
 	_resolved_by_state.clear()
 	resolved_behaviours = {}
 	resolved_positions = {}
+	resolved_answers = {}
+	resolved_plans = {}
+
+## P2: an answer kept with the behaviours (KeptAnswer), or null when it isn't known yet or
+## no rally is being played. Only for answers that follow from the athlete's rotation
+## spot, slot and role, their behaviours with no situation and constant tables, which
+## change only when the kept behaviours do; the movement planner and the set assessment
+## ask for them for nearly every player at every contact.
+func kept_answer(athlete: AthleteData, answer: KeptAnswer) -> Variant:
+	if behaviour_cache == null or athlete == null:
+		return null
+	var by_answer: Variant = resolved_answers.get(athlete)
+	return null if by_answer == null else (by_answer as Dictionary).get(answer)
+
+## Keeps an answer worked out during a rally (see kept_answer); does nothing outside one.
+func keep_answer(athlete: AthleteData, answer: KeptAnswer, value: Variant) -> void:
+	if behaviour_cache == null or athlete == null:
+		return
+	var by_answer: Variant = resolved_answers.get(athlete)
+	if by_answer == null:
+		by_answer = {}
+		resolved_answers[athlete] = by_answer
+	by_answer[answer] = value
 ## Match-local role state (M5c). Which system slot each court athlete plays, kept by
 ## `RoleResolver` (a substitute inherits the free slot of their role), and the match's
 ## own role exceptions: between-rally tactic changes such as "our setter now blocks
@@ -342,8 +409,10 @@ func build_phase_context(
 ) -> Dictionary:
 	var players: Array[Dictionary] = []
 	for athlete in court_players:
-		var player_key: String = player_key_for_athlete(athlete)
-		var tracking_key: String = "%s::%s" % [team.team_name, player_key]
+		# P2: the keys kept for the match rather than formatted for every snapshot.
+		var keys: PackedStringArray = keys_for(athlete) if athlete != null else PackedStringArray(["", "%s::" % team.team_name])
+		var player_key: String = keys[0]
+		var tracking_key: String = keys[1]
 		var movement_state: PlayerTrack = movement_states.get(tracking_key)
 		# Only work out the formation spot when the movement planner has no position (P2:
 		# as a get() default it was computed for every player of every snapshot).

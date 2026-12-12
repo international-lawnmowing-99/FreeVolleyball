@@ -69,6 +69,15 @@ static func after_match(world: SimulationWorldState, competition: String, clubs:
 static func is_suspended(world: SimulationWorldState, athlete: AthleteData) -> bool:
 	return world.suspensions.any(func(entry: Dictionary) -> bool: return entry["athlete"] == athlete.athlete_id)
 
+## The suspensions `athlete` still has to serve (one per competition), for the screens to
+## read (P6.2): copies, so a screen can't change them.
+static func of(world: SimulationWorldState, athlete: AthleteData) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for entry in world.suspensions:
+		if entry["athlete"] == athlete.athlete_id:
+			found.append((entry as Dictionary).duplicate())
+	return found
+
 ## Drops the suspensions of a player who left his club (sold, released or loaned out;
 ## Registrations.forget calls it).
 static func forget(world: SimulationWorldState, athlete: AthleteData) -> void:

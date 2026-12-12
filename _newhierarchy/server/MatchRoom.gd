@@ -28,7 +28,19 @@ var _sent_events: Dictionary = {}
 ## seated client is ready, or when the clock runs out, whichever is first; a timeout stops
 ## the clock for its length.
 var decision_clock: float = 0.0
+## N4: a room whose managers watch every rally on a client (a room a client made with a
+## decision clock). Its clock waits until both seats are filled, starts only once a rally has
+## been played out (not while a seat's in-rally answer is awaited), and adds the rally's own
+## length to the window, so a manager watching the rally at normal speed still has the whole
+## clock afterwards. Each time it starts or a timeout stops it, the seats get a `clock`
+## message with the seconds left.
+var watched: bool = false
 var _clock_started: float = -1.0
+## Watched rooms: the first timeline event of the rally being played, and since when a
+## pending in-rally answer has been awaited (one that never comes is retried after the
+## clock's length, as the plain clock retries by playing on).
+var _rally_from: int = 0
+var _awaited_since: float = -1.0
 var _clock_extra: float = 0.0
 var _ready: Dictionary = {}
 var _answered: Dictionary = {}
@@ -115,6 +127,8 @@ func ready(client: String, now: float) -> Array:
 func tick(now: float) -> Array:
 	if decision_clock <= 0.0 or sim.match_over:
 		return []
+	if watched:
+		return _tick_watched(now)
 	if _clock_started < 0.0:
 		_clock_started = now
 	var everyone_ready := true
@@ -127,6 +141,68 @@ func tick(now: float) -> Array:
 	_clock_started = -1.0
 	var out := advance()
 	_clock_started = now
+	return out
+
+## The watched room's clock (see `watched`).
+func _tick_watched(now: float) -> Array:
+	if seats["a"] == "" or seats["b"] == "":
+		return []
+	if not sim.awaiting_decision.is_empty():
+		# Mid-rally: the between-rally clock hasn't started.
+		if _awaited_since < 0.0:
+			_awaited_since = now
+		elif now - _awaited_since >= decision_clock:
+			_awaited_since = -1.0
+			return advance()
+		return []
+	_awaited_since = -1.0
+	var out: Array = []
+	if _clock_started < 0.0:
+		_clock_started = now
+		_clock_extra += watching_time(_rally_from)
+		out.append_array(clock_messages(now))
+	var everyone_ready := true
+	for client in _clients():
+		everyone_ready = everyone_ready and _ready.has(client)
+	if not everyone_ready and now - _clock_started < decision_clock + _clock_extra:
+		return out
+	_ready.clear()
+	_clock_extra = 0.0
+	_clock_started = -1.0
+	_rally_from = sim.timeline.size()
+	out.append_array(advance())
+	return out
+
+## How long the events from `from` on take to watch at normal speed: from the first new
+## rally's start (the timeline's pause between rallies is skipped, as clients skip it) to the
+## last event.
+func watching_time(from: int) -> float:
+	var events := sim.timeline.events
+	if from >= events.size():
+		return 0.0
+	var start := events[from].time
+	for i in range(from, events.size()):
+		if events[i].type == "rally_start":
+			start = events[i].time
+			break
+	return maxf(0.0, events.back().time - start)
+
+## Seconds left on the decision clock at `now` (the whole clock when it hasn't started).
+func clock_left(now: float) -> float:
+	if decision_clock <= 0.0:
+		return 0.0
+	if _clock_started < 0.0:
+		return decision_clock + _clock_extra
+	return maxf(0.0, decision_clock + _clock_extra - (now - _clock_started))
+
+## A `clock` message to each present seat: the seconds left before the next rally.
+func clock_messages(now: float) -> Array:
+	var out: Array = []
+	if decision_clock <= 0.0 or sim.match_over:
+		return out
+	for client in _clients():
+		out.append([client, ServerMessages.make("clock", {"room": code, "left": clock_left(now),
+			"rally": sim.rally_number})])
 	return out
 
 ## A timeout called between rallies pauses the clock for its length.
@@ -159,8 +235,10 @@ func advance() -> Array:
 		played += 1
 	if sim.match_over:
 		var sets := [int(sim.score.sets_won[sim.team_a]), int(sim.score.sets_won[sim.team_b])]
+		# The box score for the result screen (N4), as plain data.
+		var result := sim.build_match_result().to_dict()
 		for client in _clients():
-			out.append([client, ServerMessages.make("match_end", {"room": code, "sets": sets})])
+			out.append([client, ServerMessages.make("match_end", {"room": code, "sets": sets, "result": result})])
 	return out
 
 ## Sends each present client the timeline events they don't have yet.

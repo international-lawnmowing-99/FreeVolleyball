@@ -13,10 +13,26 @@ const SLOW_TESTS := [
 
 const NAMES: Array[String] = ["Ana", "Bea", "Cleo", "Dani"]
 const RALLIES := 200
-## Several seeded matches, pooled: spike errors and overpasses each happen in under 1% of
-## rallies, so a single match (about 200 rallies at most) can miss them by chance whenever
-## anything upstream (lineups, M5h) reshuffles it.
-const SEEDS: Array[int] = [21, 22, 23]
+## Seeded matches, pooled, from FIRST_SEED on. Spike errors (an attack into the net or
+## outside the antennae; an attack that lands out is "landing/out") come in about 0.3 % of
+## rallies (M2.1 measured 0.2-0.3 % of attacks from M10b to now, with attack errors of all
+## kinds inside their M10b band), so a fixed three matches saw none about one time in five
+## that anything upstream reshuffled them (A1.1's teenage heights did). So the pool plays at
+## least MIN_MATCHES and then more, one at a time, until every outcome in MAIN_OUTCOMES and
+## an overpass in play have shown up, up to MAX_MATCHES: at about half a spike error a
+## match, missing one in fifteen matches is about a one-in-1,500 chance.
+const FIRST_SEED := 21
+const MIN_MATCHES := 3
+const MAX_MATCHES := 15
+const MAIN_OUTCOMES: Array[String] = [
+	"serve/in_play", "serve/fault",
+	"receive/perfect", "receive/playable",
+	"set/perfect", "set/imperfect_own_side",
+	"spike/in_play", "spike/error",
+	"block/no_touch", "block/deflection", "block/reflection", "block/kill_block",
+	"dig/playable", "dig/not_reached",
+	"landing/in", "landing/out",
+]
 
 var _played: Dictionary = {}
 
@@ -32,17 +48,10 @@ func test_only_the_last_event_of_a_rally_is_terminal() -> void:
 	check_eq(played.bad_terminal, 0, "a rally must end on its one terminal event")
 
 func test_main_outcomes_all_occur() -> void:
-	var seen: Dictionary = _seeded_rallies().seen
-	for key in [
-		"serve/in_play", "serve/fault",
-		"receive/perfect", "receive/playable",
-		"set/perfect", "set/imperfect_own_side",
-		"spike/in_play", "spike/error",
-		"block/no_touch", "block/deflection", "block/reflection", "block/kill_block",
-		"dig/playable", "dig/not_reached",
-		"landing/in", "landing/out",
-	]:
-		check(seen.has(key), "never saw %s in %d matches: %s" % [key, SEEDS.size(), str(seen.keys())])
+	var played := _seeded_rallies()
+	var seen: Dictionary = played.seen
+	for key in MAIN_OUTCOMES:
+		check(seen.has(key), "never saw %s in %d matches: %s" % [key, played.matches, str(seen.keys())])
 
 func test_ball_over_the_net_is_played_by_the_other_team() -> void:
 	var played := _seeded_rallies()
@@ -124,8 +133,10 @@ func test_overpass_out_on_reception_is_an_ace() -> void:
 
 func _seeded_rallies() -> Dictionary:
 	if _played.is_empty():
-		for seed_value in SEEDS:
-			var played := _play(seed_value, RALLIES)
+		var matches := 0
+		while matches < MIN_MATCHES or (matches < MAX_MATCHES and not _pool_complete()):
+			var played := _play(FIRST_SEED + matches, RALLIES)
+			matches += 1
 			if _played.is_empty():
 				_played = played
 				continue
@@ -133,7 +144,17 @@ func _seeded_rallies() -> Dictionary:
 			_played.disallowed.append_array(played.disallowed)
 			for key in ["events", "bad_terminal", "over_net_checked", "over_net_wrong"]:
 				_played[key] += played[key]
+		_played["matches"] = matches
 	return _played
+
+## Whether the pool so far has every main outcome and an overpass in play to check.
+func _pool_complete() -> bool:
+	if _played.is_empty() or int(_played.over_net_checked) == 0:
+		return false
+	for key in MAIN_OUTCOMES:
+		if not _played.seen.has(key):
+			return false
+	return true
 
 func _play(seed_value: int, rally_count: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -183,10 +204,11 @@ func _play(seed_value: int, rally_count: int) -> Dictionary:
 				over_net_checked += 1
 				var next: TimelineEvent = events[index + 1]
 				var same_team: bool = next.team == event.team
-				# The other team plays it (a dig) or leaves it to land.
-				if next.type == "dig" and same_team:
-					over_net_wrong += 1
-				elif not next.type in ["dig", "landing"]:
+				# The other team plays it (a dig, or an attack on it: M3), reaches over the
+				# net for it too early (a fault: M6b, rule 13.3.1), or leaves it to land.
+				if next.type == "landing":
+					pass
+				elif same_team or not next.type in ["dig", "spike", "fault"]:
 					over_net_wrong += 1
 	return {
 		"seen": seen,

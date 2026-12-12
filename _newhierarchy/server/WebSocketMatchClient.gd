@@ -4,7 +4,12 @@ extends RefCounted
 ## A headless client over WebSocket (N2), for tests and bots: it says hello (with its
 ## session token when reconnecting, and how many events it already has), keeps only its
 ## own view (the timeline it was sent), and answers decisions with the AI's choice unless
-## `answer_with` is set. Call `poll()` often.
+## `answer_with` is set. Call `poll()` often. For a `wss://` url, `tls_options` is the client's
+## TLSOptions (null means TLSOptions.client(): the system's trusted certificates).
+
+## Every message from the server, after the client has kept what it keeps (N4: the game's
+## head-to-head screens follow the rest, such as logins, the clock and the result).
+signal message_received(message: Dictionary)
 
 var url: String
 var token: String = ""
@@ -16,6 +21,7 @@ var welcomed: bool = false
 var errors: Array[String] = []
 var answers_sent: int = 0
 var answer_with: Callable
+var tls_options: TLSOptions = null
 var _peer: WebSocketPeer
 var _pending: Array = []
 
@@ -26,7 +32,7 @@ func connect_to_server() -> Error:
 	_peer = WebSocketPeer.new()
 	_peer.inbound_buffer_size = ServerMessages.MAX_BYTES * 4
 	welcomed = false
-	return _peer.connect_to_url(url)
+	return _peer.connect_to_url(url, tls_options)
 
 func disconnect_from_server() -> void:
 	if _peer != null:
@@ -67,6 +73,10 @@ func poll() -> void:
 		_handle(ServerMessages.decode(_peer.get_packet()))
 
 func _handle(message: Dictionary) -> void:
+	_handle_own(message)
+	message_received.emit(message)
+
+func _handle_own(message: Dictionary) -> void:
 	match str(message.get("type", "")):
 		"welcome":
 			token = str(message.get("token", token))

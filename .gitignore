@@ -4,6 +4,7 @@
 .import/
 export.cfg
 export_presets.cfg
+export_presets.cfg.build_server_backup
 .godot/
 
 # Mono-specific ignores

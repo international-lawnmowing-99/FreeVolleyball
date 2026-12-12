@@ -203,6 +203,13 @@ func _builtin(name: String) -> TeamSystem:
 		_builtin_systems[name] = RoleTemplates.six_two_system() if name == "six_two" else RoleTemplates.five_one_system()
 	return _builtin_systems[name]
 
+## G4.2: the spot the setter sets from and the team passes to, team-relative: the playing
+## system's setter target (a tactical position the system editor can move). Its default
+## is `reception_target_local`'s, so a system nobody edited plays as before.
+func setter_target_local() -> Vector3:
+	var system := playing_system()
+	return system.tactical_positions.setter_target if system.tactical_positions != null else reception_target_local
+
 ## The six players on court: from the match data when there is one (it rotates), else
 ## the team's own court list.
 func players_for(team_match_data: TeamMatchData) -> Array[AthleteData]:
@@ -232,7 +239,7 @@ func phase_local_target(
 		"serve_hit":
 			if is_highlighted:
 				return serve_strategy.server_local(athlete)
-			return serve_strategy.serve_hit_local(athlete)
+			return serve_strategy.serve_hit_local(athlete, team_match_data)
 		"receive":
 			return receive_strategy.receive_layout_local(team_match_data, athlete)
 		"set":

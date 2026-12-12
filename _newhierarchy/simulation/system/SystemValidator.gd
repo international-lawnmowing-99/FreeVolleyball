@@ -57,24 +57,29 @@ static func validate(system: TeamSystem) -> Array[Dictionary]:
 	return findings
 
 ## Warns when the system's serving formation would screen the server from a standard
-## 5-1 reception in any rotation (M6c, rule 12.5): stand-ins of average height serve a
-## standing float at the middle of the court, from where each rotation puts the server.
+## 5-1 reception in any rotation (M6c, rule 12.5): stand-ins of average height serve at
+## the middle of the court, from where each rotation puts the server, a standing float
+## and (G4.2) an underarm serve. Struck low, the underarm is the serve a standing group
+## can hide, so it is the one an edited serving formation gets warned about.
+const SCREENING_SERVES := [["float", 18.0], ["underarm", 10.5]]
+
 static func _check_screening(system: TeamSystem, findings: Array[Dictionary]) -> void:
 	var servers := RoleLineupValidator.stand_in_team(system)
 	var receivers := RoleLineupValidator.stand_in_team(RoleTemplates.five_one_system())
 	var serving_side := -1.0
 	for rotation in range(1, 7):
 		var server := servers.get_server()
-		var origin := CourtGeometry.to_world(servers.strategy.serve_strategy.server_local(server), serving_side)
-		origin.y = ServeAttempt.contact_height_for(server, "float")
-		var target := CourtGeometry.to_world(Vector3(5.0, 0.0, 0.0), -serving_side)
-		var velocity := ServeAttempt.intended_velocity(origin, target, 18.0, 0.5, 1.0)
 		var screened := false
-		for _receive_rotation in range(6):
-			var players := Screening.line_up(servers, serving_side, receivers, -serving_side)
-			if bool(Screening.check(origin, velocity, 1.0, players["screeners"], players["receivers"])["screened"]):
-				screened = true
-			receivers.rotate_on_sideout()
+		for serve in SCREENING_SERVES:
+			var origin := CourtGeometry.to_world(servers.strategy.serve_strategy.server_local(server), serving_side)
+			origin.y = ServeAttempt.contact_height_for(server, serve[0])
+			var target := CourtGeometry.to_world(Vector3(5.0, 0.0, 0.0), -serving_side)
+			var velocity := ServeAttempt.intended_velocity(origin, target, serve[1], 0.5, 1.0)
+			for _receive_rotation in range(6):
+				var players := Screening.line_up(servers, serving_side, receivers, -serving_side)
+				if bool(Screening.check(origin, velocity, 1.0, players["screeners"], players["receivers"])["screened"]):
+					screened = true
+				receivers.rotate_on_sideout()
 		if screened:
 			findings.append(_finding(rotation, "Serve", "The serving formation stands grouped across the receivers' view of the serve: the referee would call screening (rule 12.5)."))
 		servers.rotate_on_sideout()

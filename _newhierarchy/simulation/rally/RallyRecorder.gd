@@ -97,7 +97,11 @@ static func record_ball_touch(engine: RallyEngine, ctx: RallyState, outcome: Att
 	if ctx.tracing:
 		for athlete in ctx.tracking_by_athlete:
 			before[athlete] = (ctx.tracking_by_athlete[athlete] as PlayerTrack).position
-	PlayerMovementPlanner.advance_phase(ctx, phase, source_team, target_team, outcome, ctx.ball_time)
+	# P2: the ball on the floor ends the rally, and in a background match nothing reads where
+	# the players went after it (the timeline reads the line-up at the serve; the replay, the
+	# step view and the trace, which do, are detail only), so that last move isn't planned.
+	if phase != "landing" or engine.record_detail or ctx.tracing:
+		PlayerMovementPlanner.advance_phase(ctx, phase, source_team, target_team, outcome, ctx.ball_time)
 	if ctx.tracing:
 		RallyTrace.movement(ctx, phase, [source_team, target_team], before, window_start)
 	outcome.metadata["ball_snapshot"] = _serialise_ball_snapshot(snapshot)

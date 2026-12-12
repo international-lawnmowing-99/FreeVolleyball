@@ -5,9 +5,14 @@ extends VBoxContainer
 ## and the skills a manager reads, the starting six marked; selecting a player shows their
 ## profile. Shows only what a manager may know about their own players: hidden traits
 ## (temperament, potential) stay hidden (seam 5). Each player's contract (E1) shows too,
-## with Renew (at their wage demand, for the seasons chosen) and Release.
+## with Renew (at their wage demand, for the seasons chosen) and Release. A suspended player
+## (P6.1) is marked ⊘ with the matches he still misses and why (P6.2).
 
 const VISIBLE_SKILLS: Array[StringName] = [&"serve", &"reception", &"set", &"spike", &"block"]
+## P6.2: a suspended player's mark in the list (beside ● for the six and ✈ for national
+## duty) and the colour of his row.
+const SUSPENDED_MARK := "⊘"
+const SUSPENDED_COLOUR := Color(0.95, 0.45, 0.4)
 
 var _list: Tree
 var _profile: Label
@@ -39,7 +44,7 @@ func _init() -> void:
 	for i in range(titles.size()):
 		_list.set_column_title(i, titles[i])
 		_list.set_column_expand(i, i == 1)
-		_list.set_column_custom_minimum_width(i, [28, 240, 50, 170, 70, 55, 55, 55, 55, 55, 80, 80][i])
+		_list.set_column_custom_minimum_width(i, [34, 240, 50, 170, 70, 55, 55, 55, 55, 55, 80, 80][i])
 	_list.item_selected.connect(_on_selected)
 	add_child(_list)
 	var lineup_row := HBoxContainer.new()
@@ -120,7 +125,12 @@ func show_team(team: TeamData, day: int) -> void:
 	for athlete in players:
 		var row := _list.create_item(root)
 		var away := loop != null and NationalDuty.is_away(loop.world, athlete)
-		row.set_text(0, "●" if team.court_players.has(athlete) else ("✈" if away else ""))
+		var suspension := suspension_note(loop, athlete)
+		row.set_text(0, "●" if team.court_players.has(athlete) else (SUSPENDED_MARK if suspension != "" else ("✈" if away else "")))
+		if suspension != "":
+			row.set_tooltip_text(0, suspension.left(1).to_upper() + suspension.substr(1))
+			for column in range(_list.columns):
+				row.set_custom_color(column, SUSPENDED_COLOUR)
 		row.set_text(1, "%s %s" % [athlete.first_name, athlete.last_name])
 		row.set_text(2, str(athlete.age_on(day)))
 		row.set_text(3, best_role(athlete))
@@ -134,13 +144,18 @@ func show_team(team: TeamData, day: int) -> void:
 	var away_line := away_text(loop.world, team) if loop != null else ""
 	if away_line != "":
 		_profile.text += "\n" + away_line
+	var suspended_line := suspended_text(loop, team)
+	if suspended_line != "":
+		_profile.text += "\n" + suspended_line
 	var system := team.team_strategy.playing_system()
 	for slot in range(6):
 		_slot_labels[slot].text = system.role_for_slot(slot).display_name
 		var choice := _slot_choices[slot]
 		choice.clear()
 		for athlete in team.match_players:
-			choice.add_item("%s %s" % [athlete.first_name.left(1) + ".", athlete.last_name])
+			# A suspended player stays choosable: the lineup command refuses him and says why.
+			choice.add_item("%s %s%s" % [athlete.first_name.left(1) + ".", athlete.last_name,
+				" (suspended)" if suspension_note(loop, athlete) != "" else ""])
 			choice.set_item_metadata(choice.item_count - 1, athlete.athlete_id)
 		if slot < team.court_players.size():
 			choice.select(team.match_players.find(team.court_players[slot]))
@@ -174,6 +189,49 @@ static func away_text(world: SimulationWorldState, team: TeamData) -> String:
 			lines.append("%s %s (%s, until %s)" % [athlete.first_name.left(1) + ".", athlete.last_name,
 				InternationalCircuit.title_of(str(duty["competition"])), GameDate.describe(int(duty["until"]))])
 	return "" if lines.is_empty() else "✈ Away on national duty: " + "; ".join(lines) + "."
+
+## P6.2: why and for how long the athlete is suspended ("suspended for the league's next
+## match, after a disqualification"), or "" when he isn't (or there is no career).
+static func suspension_note(career: CareerLoop, athlete: AthleteData) -> String:
+	var detail := suspension_detail(career, athlete)
+	return "" if detail == "" else "suspended for " + detail
+
+## "the league's next match, after a disqualification", or "".
+static func suspension_detail(career: CareerLoop, athlete: AthleteData) -> String:
+	if career == null:
+		return ""
+	var parts: Array[String] = []
+	for entry in Suspensions.of(career.world, athlete):
+		var matches := int(entry["matches"])
+		parts.append("the %s's next %s" % [competition_kind(career, str(entry["competition"])),
+			"match" if matches == 1 else "%d matches" % matches])
+	if parts.is_empty():
+		return ""
+	return "%s, after a disqualification" % " and ".join(parts)
+
+## "league", "cup", … for a competition of this season (as the suspension news says it).
+static func competition_kind(career: CareerLoop, competition: String) -> String:
+	var info: Dictionary = career.season.info.get(competition, {}) if career.season != null else {}
+	return str(info.get("kind", competition))
+
+## P6.2: the team's suspended players (⊘ in the list) and why, or "".
+static func suspended_text(career: CareerLoop, team: TeamData) -> String:
+	var lines: Array[String] = []
+	for athlete in team.match_players:
+		var detail := suspension_detail(career, athlete)
+		if detail != "":
+			lines.append("%s %s (%s)" % [athlete.first_name.left(1) + ".", athlete.last_name, detail])
+	return "" if lines.is_empty() else SUSPENDED_MARK + " Suspended: " + "; ".join(lines) + "."
+
+## P6.2: the team's suspended players' short names, for the live screen's lineup panel.
+static func suspended_names(career: CareerLoop, team: TeamData) -> Array[String]:
+	var names: Array[String] = []
+	if career == null:
+		return names
+	for athlete in team.match_players:
+		if Suspensions.is_suspended(career.world, athlete):
+			names.append("%s. %s" % [athlete.first_name.left(1), athlete.last_name])
+	return names
 
 ## The lineup chosen in the slot boxes, as the career command.
 func lineup_command() -> Dictionary:
@@ -228,6 +286,9 @@ func _on_selected() -> void:
 	if item != null and item.get_metadata(0) is AthleteData:
 		selected = item.get_metadata(0)
 		_profile.text = profile_text(selected, _day) + "\n" + contract_text(selected)
+		var suspension := suspension_note(loop, selected)
+		if suspension != "":
+			_profile.text += "\n%s %s." % [SUSPENDED_MARK, suspension.left(1).to_upper() + suspension.substr(1)]
 
 ## "2027/28" for the season starting in `year`; "-" for none.
 static func season_label(year: int) -> String:

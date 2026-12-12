@@ -376,8 +376,9 @@ func _apply_first_servers(sim: MatchSimulation, data: Dictionary) -> void:
 ## The match day's MatchSimulation before any command: its seed comes from the career and
 ## the match's key, so it is the same match every time it is made.
 func _match_day_sim(data: Dictionary, watching: bool) -> MatchSimulation:
-	var home := _club_team(data["home"])
-	var away := _club_team(data["away"])
+	# G4.4: the AI side plays the system its manager keeps for this opponent, if any.
+	var home := ManagerData.team_for_match(world, str(data["home"]), str(data["away"]), _club_team(data["home"]))
+	var away := ManagerData.team_for_match(world, str(data["away"]), str(data["home"]), _club_team(data["away"]))
 	var season_seed := hash([career_seed, "season", season_year])
 	var match_seed := absi(hash("%d|%s" % [season_seed, data["key"]])) % 2147483647
 	var sim := MatchSimulation.new(home, away, match_seed, null, RulesProfile.for_gender(world.gender))
@@ -768,7 +769,9 @@ func _on_club_competition(event: Dictionary, _calendar: Calendar) -> void:
 		{"competition": entry["id"], "year": year})
 
 ## Before each season the AI managers set their teams up again for the squads they now
-## have (E5's system choice); human managers keep the tactics they set.
+## have (E5's system choice), and a club's manager plans the system they keep against each
+## club of its league (G4.4, ManagerData.plan_opponent_systems); human managers keep the
+## tactics they set.
 func _managers_review_squads() -> void:
 	var by_id := {}
 	for manager in world.managers:
@@ -786,8 +789,26 @@ func _managers_review_squads() -> void:
 	# afresh for each of a standard world's 1,600 teams took 7 s at the year's end; on the
 	# WorkerThreadPool the choices didn't run any faster).
 	var candidates := ManagerData.candidate_systems()
+	# G4.4: each club's league opponents and their block, for the orders per opponent.
+	var league_of := {}
+	var blocks := {}
+	for nation_id in world.leagues_by_nation:
+		for league in world.leagues_by_nation[nation_id]:
+			for club in league.clubs:
+				league_of[club.team] = league
+				blocks[club.id] = ManagerData.top_three(club.team, "block")
 	for pair in pairs:
-		(pair[0] as ManagerData).apply_to(pair[1] as TeamData, (pair[0] as ManagerData).choose_system(pair[1] as TeamData, candidates))
+		var manager: ManagerData = pair[0]
+		var team: TeamData = pair[1]
+		var system_id := manager.choose_system(team, candidates)
+		manager.apply_to(team, system_id)
+		if not league_of.has(team):
+			continue
+		var opponents := {}
+		for club in (league_of[team] as LeagueData).clubs:
+			if club.team != team:
+				opponents[club.id] = blocks[club.id]
+		manager.plan_opponent_systems(team, system_id, opponents, candidates)
 
 func _on_result(data: Dictionary) -> void:
 	_apply_suspensions(data)

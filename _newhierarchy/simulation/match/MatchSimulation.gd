@@ -770,7 +770,7 @@ func _award_penalty_point(slot: String) -> void:
 		run_slot = slot
 		run_length = 1
 	last_point_winner_slot = slot
-	stats_recorder.record_penalty_point(slot)
+	stats_recorder.record_penalty_point(slot, current_set_number())
 	var score_event: Dictionary = score.award_point(winner)
 	timeline_recorder.record_penalty_point(self, slot, score_event)
 	_handle_score_event(score_event)

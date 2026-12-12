@@ -867,7 +867,7 @@ func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: Athl
 	if match_data == null or athlete == null:
 		return 0.0
 	var side: float = ctx.court_side_for(match_data.team)
-	var key: String = "%s::%s" % [match_data.team.team_name, match_data.player_key_for_athlete(athlete)]
+	var key: String = match_data.keys_for(athlete)[1]
 	var position: Vector3
 	if not from_formation and ctx.player_tracking_states.has(key):
 		position = (ctx.player_tracking_states[key] as PlayerTrack).position

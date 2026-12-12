@@ -44,7 +44,7 @@ static func evaluate_attacking_options(
 
 		options.append({
 			"attacker": attacker,
-			"attacker_name": _athlete_name(attacker),
+			"attacker_name": _name_in(team_match_data, attacker),
 			"contact_position": contact_position,
 			"set_velocity": velocity,
 			"set_speed": velocity.length(),
@@ -104,11 +104,48 @@ static func build_defensive_positioning_plan(
 
 	if options.is_empty():
 		return {}
+	# P2: during a rally the plan follows from the team's kept behaviours and phase positions
+	# alone, so it is kept with them (TeamMatchData.resolved_plans) and each caller gets its
+	# own copy to move (ThreatModel.apply_to_plan).
+	if defending_match_data.behaviour_cache == null:
+		return _new_defensive_positioning_plan(team_side, defending_match_data)
+	var kept: Variant = defending_match_data.resolved_plans.get(team_side)
+	if kept == null:
+		kept = _new_defensive_positioning_plan(team_side, defending_match_data)
+		defending_match_data.resolved_plans[team_side] = kept
+	return _copy_positioning_plan(kept)
 
-	var block_commit: float = 1.0
-	if defending_strategy != null:
-		block_commit = defending_strategy.block_commit_tendency
+## A copy of a positioning plan to change freely: each blocker's and defender's entry
+## copied once, and each lane listing the copies of the blockers it listed (the lanes and
+## "blockers" share their entries, and apply_to_plan relies on that).
+static func _copy_positioning_plan(plan: Dictionary) -> Dictionary:
+	var source_blockers: Array = plan["blockers"]
+	var blockers: Array[Dictionary] = []
+	for entry: Dictionary in source_blockers:
+		blockers.append(entry.duplicate())
+	var backcourt: Array[Dictionary] = []
+	for entry: Dictionary in plan["backcourt"]:
+		backcourt.append(entry.duplicate())
+	var lanes: Dictionary = {}
+	var source_lanes: Dictionary = plan["lane_assignments"]
+	for lane in source_lanes:
+		# duplicate() keeps the array's type; then each entry becomes its copy.
+		var entries: Array = (source_lanes[lane] as Array).duplicate()
+		for i in range(entries.size()):
+			var index := -1
+			for j in range(source_blockers.size()):
+				if is_same(source_blockers[j], entries[i]):
+					index = j
+					break
+			entries[i] = blockers[index] if index >= 0 else (entries[i] as Dictionary).duplicate()
+		lanes[lane] = entries
+	return {
+		"blockers": blockers,
+		"backcourt": backcourt,
+		"lane_assignments": lanes
+	}
 
+static func _new_defensive_positioning_plan(team_side: float, defending_match_data: TeamMatchData) -> Dictionary:
 	var blocker_positions: Array[Dictionary] = []
 	var backcourt_positions: Array[Dictionary] = []
 	var sorted_front_row: Array[Dictionary] = []
@@ -121,7 +158,7 @@ static func build_defensive_positioning_plan(
 			var role_pull: float = 1.0 if TeamBlockStrategy.shifts(athlete, defending_match_data) else 0.72
 			var assignment: Dictionary = {
 				"athlete": athlete,
-				"athlete_name": _athlete_name(athlete),
+				"athlete_name": _name_in(defending_match_data, athlete),
 				"base_position": base_position,
 				"block_role_pull": role_pull
 			}
@@ -131,7 +168,7 @@ static func build_defensive_positioning_plan(
 		else:
 			backcourt_positions.append({
 				"athlete": athlete,
-				"athlete_name": _athlete_name(athlete),
+				"athlete_name": _name_in(defending_match_data, athlete),
 				"base_position": base_position,
 			})
 
@@ -151,17 +188,35 @@ static func build_defensive_positioning_plan(
 		"lane_assignments": lane_assignments
 	}
 
+## The blocker who reacts to this attack: of those who can reach it
+## (identify_reachable_blockers), the best block rating for how far along the net they are.
+## P2: the same choice as scoring identify_reachable_blockers' list, without copying each
+## blocker's plan as that does (the copies' extra facts aren't read here).
 static func choose_reacting_blocker(positioning_plan: Dictionary, actual_option: Dictionary) -> AthleteData:
-	var reachable_blockers: Array[Dictionary] = identify_reachable_blockers(positioning_plan, actual_option)
-	if reachable_blockers.is_empty():
+	if positioning_plan.is_empty() or actual_option.is_empty():
 		return null
-
 	var target_position: Vector3 = actual_option.get("contact_position", Vector3.ZERO)
+	var target_z: float = target_position.z
+	var set_time: float = float(actual_option.get("set_time", 1.0))
+	var attacker: AthleteData = actual_option.get("attacker", null)
+	var attack_lane: String = str(actual_option.get("attack_lane", "middle"))
+	var lane_assignments: Dictionary = positioning_plan.get("lane_assignments", {})
+	var prioritised_blockers: Array = lane_assignments.get(attack_lane, [])
+	if prioritised_blockers.is_empty():
+		prioritised_blockers = positioning_plan.get("blockers", [])
+
 	var best: AthleteData = null
 	var best_score: float = -INF
-	for blocker_plan in reachable_blockers:
+	for blocker_plan_variant in prioritised_blockers:
+		var blocker_plan: Dictionary = blocker_plan_variant
 		var athlete: AthleteData = blocker_plan.get("athlete")
 		if athlete == null:
+			continue
+		# Whether they reach it, as identify_reachable_blockers judges it.
+		var reach_from: Vector3 = blocker_plan.get("start_position", blocker_plan.get("base_position", Vector3.ZERO))
+		var committed_to = blocker_plan.get("committed_to", null)
+		var committed_elsewhere: bool = committed_to != null and committed_to != attacker
+		if absf(target_z - reach_from.z) > ThreatModel.lateral_reach(athlete, set_time, committed_elsewhere):
 			continue
 		var start_position: Vector3 = blocker_plan.get("start_position", Vector3.ZERO)
 		var fit: float = clamp(1.4 - abs(start_position.z - target_position.z) * 0.22, 0.55, 1.4)
@@ -310,9 +365,23 @@ static func _slowest_speed(start_pos: Vector3, target: Vector3) -> float:
 		return -1.0
 	var low := MIN_BINARY_SEARCH_SPEED
 	var high := MAX_SET_VELOCITY
+	if xz_dist <= 0.001:
+		for _i in range(BINARY_SEARCH_STEPS):
+			var mid: float = (low + high) * 0.5
+			if not _parabola_exists_over(xz_dist, y_dist, mid):
+				low = mid
+				continue
+			high = mid
+		return high
+	# P2: _parabola_exists_over's test written out, with the parts that don't depend on the
+	# speed worked out once (the same products in the same order, so the same bits): a call
+	# per step was most of the search's cost.
+	var g: float = GRAVITY
+	var g_xz_xz: float = g * xz_dist * xz_dist
+	var two_y: float = 2.0 * y_dist
 	for _i in range(BINARY_SEARCH_STEPS):
 		var mid: float = (low + high) * 0.5
-		if not _parabola_exists_over(xz_dist, y_dist, mid):
+		if not (pow(mid, 4) - g * (g_xz_xz + two_y * mid * mid) >= 0.0):
 			low = mid
 			continue
 		high = mid
@@ -433,7 +502,8 @@ static func _compact_blocker_group(candidates: Array) -> Array[Dictionary]:
 		var athlete: AthleteData = candidate.get("athlete")
 		if athlete == null:
 			continue
-		var athlete_name := _athlete_name(athlete)
+		# The name the plan already holds (the same text), not formatted again (P2).
+		var athlete_name: String = candidate["athlete_name"] if candidate.has("athlete_name") else _athlete_name(athlete)
 		if unique_by_name.has(athlete_name):
 			continue
 		unique_by_name[athlete_name] = true
@@ -461,3 +531,10 @@ static func _athlete_name(athlete: AthleteData) -> String:
 	if athlete == null:
 		return ""
 	return "%s %s" % [athlete.first_name, athlete.last_name]
+
+## The same name as _athlete_name, kept for the match (TeamMatchData.labels_for, P2): the
+## set assessment named every hitter and defender at every second ball.
+static func _name_in(team_match_data: TeamMatchData, athlete: AthleteData) -> String:
+	if athlete == null:
+		return ""
+	return team_match_data.labels_for(athlete)[1]
