@@ -42,7 +42,8 @@ static func create(world: SimulationWorldState) -> WorldSaveData:
 	for club in world.clubs:
 		clubs.append({"id": club.id, "name": club.name, "nation_id": club.nation_id, "tier": club.tier,
 			"reputation": club.reputation, "budget": club.budget, "facilities": club.facilities, "balance": club.balance,
-			"team": add_team.call(club.team)})
+			"stadium_capacity": club.stadium_capacity, "sponsor": club.sponsor.duplicate(true), "form": club.form.duplicate(),
+			"ledger": Ledger.to_dict(club), "team": add_team.call(club.team)})
 	var leagues: Array = []
 	for league in world.leagues:
 		leagues.append({"id": league.id, "nation_id": league.nation_id, "tier": league.tier,
@@ -110,6 +111,10 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 		club.budget = float(entry["budget"])
 		club.facilities = float(entry["facilities"])
 		club.balance = float(entry.get("balance", 0.0))
+		club.stadium_capacity = int(entry.get("stadium_capacity", 0))
+		club.sponsor = (entry.get("sponsor", {}) as Dictionary).duplicate(true)
+		club.form = (entry.get("form", []) as Array).map(func(result: Variant) -> int: return int(result))
+		Ledger.from_dict(club, entry.get("ledger", {}))
 		club.team = save.teams[int(entry["team"])]
 		world.clubs.append(club)
 		clubs_by_id[club.id] = club

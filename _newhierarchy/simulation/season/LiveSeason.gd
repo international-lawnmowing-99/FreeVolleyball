@@ -175,6 +175,7 @@ func _schedule_next(id: String) -> void:
 	for fixture in fixtures:
 		var data: Dictionary = fixture.duplicate()
 		data["competition"] = id
+		data["day"] = day
 		var stop: bool = human_clubs.has(fixture["home"]) or human_clubs.has(fixture["away"])
 		_calendar.schedule(day, EVENT_KIND, data, [Calendar.FLAG_MATCHES], stop)
 

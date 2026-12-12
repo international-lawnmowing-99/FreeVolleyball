@@ -7,9 +7,12 @@ extends RefCounted
 ##   more for each point above (less below), less while young, a little less past 30.
 ##   Fitted so the median club in a generated world spends WAGE_SHARE of its budget on a
 ##   full squad. Contracts run one to three seasons.
-## - **Money (E3):** a club's budget is its yearly income; at each season end the income,
-##   plus prize money for its league finish, comes in and the wage bill goes out, into its
-##   balance. A club starts with START_BALANCE_SHARE of its budget in the bank, for fees.
+## - **Money (E3):** a club's budget is its yearly income (the board's and broadcasters' part
+##   and the sponsor's, Sponsors); at each season end it comes in with prize money for the
+##   league finish, and the wages, the coach's salary and the stadium's overheads go out
+##   (settle_accounts); gate takings come in after each home match (Stadium). Every change
+##   goes through the club's Ledger. A club starts with START_BALANCE_SHARE of its budget
+##   in the bank, for fees.
 ## - **Contracts at the season end:** an AI club keeps a player whose contract ends if they
 ##   are still in its best squad and it can afford them; the human club keeps the ones its
 ##   manager has renewed; everyone else leaves as a free agent.
@@ -42,6 +45,27 @@ const REPUTATION_GAP_ACCEPTED := 0.12
 const RELEASE_SHARE := 0.5
 ## Squads below this get the assistant's emergency signings at the season end.
 const MIN_SQUAD := 10
+## E3: the manager's salary, as a share of the club's budget (a first guess).
+const COACH_WAGE_SHARE := 0.05
+
+## E3: the season's accounts at its end, each through the ledger: the board's and
+## broadcasters' share of the budget (all of it but the sponsor's part), the sponsor's deal
+## and any bonus, league prize money; wages, the coach's salary and the stadium's overheads.
+## (Gate takings came in match by match.) Returns the news line.
+static func settle_accounts(world: SimulationWorldState, club: ClubData, finish: Array) -> String:
+	var before := Ledger.totals(club)
+	Ledger.post(club, Ledger.INCOME, club.budget - Sponsors.base(club))
+	Sponsors.settle(club, finish)
+	Ledger.post(club, Ledger.PRIZE, prize_money(club, finish))
+	Ledger.post(club, Ledger.WAGES, -wage_bill(club))
+	Ledger.post(club, Ledger.COACH, -snappedf(club.budget * COACH_WAGE_SHARE, 100.0))
+	Ledger.post(club, Ledger.OVERHEADS, -Stadium.overheads(world, club))
+	var after := Ledger.totals(club)
+	var change := func(reason: String) -> float: return float(after.get(reason, 0.0)) - float(before.get(reason, 0.0))
+	return "Season accounts: income %s, sponsor %s, prize money %s, gate takings %s; wages %s, coach %s, stadium %s; balance %s." % [
+		money(change.call(Ledger.INCOME)), money(change.call(Ledger.SPONSOR) + change.call(Ledger.SPONSOR_BONUS)),
+		money(change.call(Ledger.PRIZE)), money(float(after.get(Ledger.GATE, 0.0))), money(-change.call(Ledger.WAGES)),
+		money(-change.call(Ledger.COACH)), money(-change.call(Ledger.OVERHEADS)), money(club.balance)]
 
 static func wage_demand(athlete: AthleteData, year: int) -> float:
 	var age := athlete.age_on(GameDate.from_ymd(year, 7, 1))
@@ -87,7 +111,7 @@ static func ensure_contracts(world: SimulationWorldState, year: int, rng: Random
 			var needed := wage_bill(club) / (WAGE_SHARE * (1.0 - START_WAGE_ROOM))
 			if needed > club.budget:
 				club.budget = snappedf(needed, 1000.0)
-			club.balance = snappedf(club.budget * START_BALANCE_SHARE, 1000.0)
+			Ledger.open(club, snappedf(club.budget * START_BALANCE_SHARE, 1000.0), year)
 	for athlete in world.free_agent_players:
 		athlete.wage = 0.0
 		athlete.contract_until = 0
@@ -155,8 +179,7 @@ static func buy(world: SimulationWorldState, club: ClubData, athlete: AthleteDat
 	seller.team.match_players.erase(athlete)
 	Registrations.forget(world, athlete)
 	_after_leaving(seller)
-	seller.balance += fee
-	club.balance -= fee
+	Ledger.transfer(club, seller, fee, "%s %s" % [athlete.first_name, athlete.last_name])
 	_join(club, athlete, wage, year + clampi(seasons, 1, 3) - 1)
 	return ""
 
@@ -180,7 +203,7 @@ static func release(world: SimulationWorldState, club: ClubData, athlete: Athlet
 	if Loans.on_loan(world, athlete):
 		return "%s is here on loan until the season's end" % athlete.last_name
 	var left := maxi(athlete.contract_until - year + 1, 0)
-	club.balance -= athlete.wage * left * RELEASE_SHARE
+	Ledger.post(club, Ledger.RELEASE, -athlete.wage * left * RELEASE_SHARE, athlete.last_name)
 	club.team.match_players.erase(athlete)
 	Registrations.forget(world, athlete)
 	_after_leaving(club)
@@ -200,11 +223,7 @@ static func season_end(world: SimulationWorldState, year: int, finishes: Diction
 	for club in world.clubs:
 		var lines: Array = []
 		var lean := lean_of(managers, club.id)
-		var prize := prize_money(club, finishes.get(club.id, []))
-		var wages := wage_bill(club)
-		club.balance += club.budget + prize - wages
-		lines.append("Season accounts: income %s, prize money %s, wages %s; balance %s." % [money(club.budget), money(prize),
-			money(wages), money(club.balance)])
+		lines.append(settle_accounts(world, club, finishes.get(club.id, [])))
 		var leaving: Array = []
 		var kept: Array = []
 		var best := club.team.match_players.duplicate()
@@ -467,14 +486,13 @@ static func ai_transfers(world: SimulationWorldState, year: int, human_clubs: Ar
 			# The moves are made by hand rather than through release() and buy(), so the
 			# lineups are picked once per club at the end instead of at every move (P2).
 			if full:
-				buyer.balance -= worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE
+				Ledger.post(buyer, Ledger.RELEASE, -worst.wage * maxi(worst.contract_until - year + 1, 0) * RELEASE_SHARE, worst.last_name)
 				buyer.team.match_players.erase(worst)
 				worst.wage = 0.0
 				worst.contract_until = 0
 				world.free_agent_players.append(worst)
 			seller.team.match_players.erase(athlete)
-			seller.balance += fee
-			buyer.balance -= fee
+			Ledger.transfer(buyer, seller, fee, athlete.last_name)
 			athlete.wage = wage
 			athlete.contract_until = year + contract_seasons(lean, rng) - 1
 			buyer.team.match_players.append(athlete)
@@ -582,7 +600,7 @@ static func make_room(world: SimulationWorldState, club: ClubData, year: int) ->
 	if Loans.squad_places(world, club) < squad_size:
 		return
 	var worst := _weakest(club, world)
-	club.balance -= room_cost(world, club, year)
+	Ledger.post(club, Ledger.RELEASE, -room_cost(world, club, year), worst.last_name)
 	club.team.match_players.erase(worst)
 	worst.wage = 0.0
 	worst.contract_until = 0

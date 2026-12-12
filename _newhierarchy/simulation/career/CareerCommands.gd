@@ -23,7 +23,7 @@ const PLAYBOOK_SIZE := 20
 
 ## Commands given for a club, which the manager must run.
 const CLUB_COMMANDS := ["tactics", "lineup", "sign", "buy", "renew", "release", "match_plan", "save_system",
-	"delete_system", "opponent_system", "scout", "loan_out", "loan_in", "exercise_option"]
+	"delete_system", "opponent_system", "scout", "loan_out", "loan_in", "exercise_option", "upgrade_stadium"]
 
 ## Applies `command` ({"type", …}) and writes it in the journal. Returns "" or why not.
 static func submit(loop: CareerLoop, command: Dictionary) -> String:
@@ -59,7 +59,28 @@ static func _apply(loop: CareerLoop, type: String, command: Dictionary, club_id:
 			return _loan(loop, command, club_id)
 		"take_job":
 			return _take_job(loop, club_id)
+		"upgrade_stadium":
+			return _upgrade_stadium(loop, command, club_id)
 	return "unknown command"
+
+## E3: adds `seats` to the club's stadium and pays for them (Stadium.upgrade).
+static func upgrade_stadium(club_id: String, seats: int) -> Dictionary:
+	return {"type": "upgrade_stadium", "club": club_id, "seats": seats}
+
+static func upgrade_stadium_from_dict(data: Dictionary) -> Dictionary:
+	return upgrade_stadium(str(data.get("club", "")), int(data.get("seats", 0)))
+
+static func _upgrade_stadium(loop: CareerLoop, command: Dictionary, club_id: String) -> String:
+	var club := loop._club(club_id)
+	if club == null:
+		return "no such club"
+	if not (command.get("seats") is int or command.get("seats") is float):
+		return "how many seats?"
+	var seats := int(command["seats"])
+	var problem := Stadium.upgrade(loop.world, club, seats)
+	if problem == "":
+		loop._news("finance", "%s add %d seats: the stadium now holds %d." % [club.name, seats, club.stadium_capacity], {"club": club_id})
+	return problem
 
 static func _tactics(loop: CareerLoop, command: Dictionary, club_id: String) -> String:
 	var values: Dictionary = command.get("values", {})

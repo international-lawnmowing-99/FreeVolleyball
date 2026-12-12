@@ -28,6 +28,8 @@ var _squad: SquadView
 var _competitions: CompetitionsView
 var _transfers: TransfersView
 var _money: Label
+## E3: the season's ledger by reason, the stadium and the sponsor.
+var _ledger: Label
 ## E6: the board's target and confidence, and any job offers (a button each).
 var _board: Label
 var _offers: HBoxContainer
@@ -76,6 +78,9 @@ func _init() -> void:
 	column.add_child(_next)
 	_money = _label("", 14, DIM)
 	column.add_child(_money)
+	_ledger = _label("", 13, DIM)
+	_ledger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_ledger)
 	_board = _label("", 14, DIM)
 	column.add_child(_board)
 	_offers = HBoxContainer.new()
@@ -289,6 +294,8 @@ func refresh() -> void:
 	if club != null:
 		_money.text = "Balance %s   ·   wages %s a year (room for %s more)   ·   budget %s a year" % [Economy.money(club.balance),
 			Economy.money(Economy.wage_bill(club)), Economy.money(maxf(Economy.wage_room(club), 0.0)), Economy.money(club.budget)]
+		_ledger.text = ledger_text(club)
+	_ledger.visible = club != null
 	var waiting := loop.match_day()
 	var watching_live := _live_in_progress()
 	_watch.visible = not waiting.is_empty() and not watching_live
@@ -432,6 +439,16 @@ func _panel(title: String, content: Control, stretch: float) -> Control:
 	column.add_child(scroll)
 	box.add_child(column)
 	return box
+
+## E3: "This season: In: …; Out: …" and the stadium and sponsor, read from the club.
+static func ledger_text(club: ClubData) -> String:
+	var sides := Ledger.describe(club)
+	var text := "This season · %s   ·   %s" % [sides[0], sides[1]]
+	if club.stadium_capacity > 0:
+		text += "\nStadium %d seats   ·   sponsor %s, %s a season, %s more if they %s" % [club.stadium_capacity,
+			str(club.sponsor.get("name", Sponsors.FALLBACK_NAME)), Economy.money(Sponsors.base(club)), Economy.money(Sponsors.bonus(club)),
+			Sponsors.describe_clause(club)]
+	return text
 
 static func _label(text: String, font_size: int, colour: Color) -> Label:
 	var label := Label.new()

@@ -171,8 +171,7 @@ static func start(world: SimulationWorldState, parent: ClubData, borrower: ClubD
 	parent.team.bench_players.erase(athlete)
 	Registrations.forget(world, athlete)
 	borrower.team.match_players.append(athlete)
-	parent.balance += fee
-	borrower.balance -= fee
+	Ledger.transfer(borrower, parent, fee, "loan of %s" % athlete.last_name)
 	var loan := {"athlete": athlete.athlete_id, "parent": parent.id, "borrower": borrower.id, "fee": fee,
 		"option": snappedf(option, 1000.0), "season": year}
 	world.loans.append(loan)
@@ -194,8 +193,7 @@ static func exercise(world: SimulationWorldState, athlete_id: String, year: int)
 	var price := float(loan["option"])
 	if price > borrower.balance:
 		return "not enough money (%s in the bank)" % Economy.money(borrower.balance)
-	borrower.balance -= price
-	parent.balance += price
+	Ledger.transfer(borrower, parent, price, "option on %s" % athlete_id)
 	world.loans.erase(loan)
 	var athlete := _athlete(borrower, athlete_id)
 	if athlete != null:

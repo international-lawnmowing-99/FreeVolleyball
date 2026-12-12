@@ -165,34 +165,31 @@ last (decisions 64, 90).
 ### Needed for the first release
 
 *Now (nothing from the user, or only a "done when" to confirm in section 6):*
-1. **E3** Income and costs, so club money makes sense over several seasons: sponsors (W4b's),
-   gate takings, coach salaries and stadium overheads. (Club-competition prize money and staff
-   can follow; they are nice.)
-2. **G1** (part) Difficulty, and the start-of-career stadium and budget view (after 1). The
-   national-team modes are nice.
-3. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
+1. **G1** (part) Difficulty, and the start-of-career stadium and budget view (E3's stadiums and
+   ledger are in). The national-team modes are nice.
+2. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
 *Now answered enough to build (decisions 81, 84):*
-4. **A3** injuries and niggles (form waits on section 6), then **A3b** in-match injuries and
+3. **A3** injuries and niggles (form waits on section 6), then **A3b** in-match injuries and
    **E5**'s rest rotation.
-5. **A2** Training's sim side: a time budget per player, growth towards potential from training and
+4. **A2** Training's sim side: a time budget per player, growth towards potential from training and
    match time, atrophy, an injury roll per session (decision 84). The training screen comes later.
 
 *Waiting on the user (section 6):*
-6. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+5. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
 
 *Last, before release* (decisions 64, 90):
-7. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
+6. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
    bands for the women's game (offered at new game, decision 8) and lower levels.
-8. **P9** The release build.
+7. **P9** The release build.
 
 ### Nice to have (after the first release, or sooner if there is time)
 
 Roughly in order of value to a season's play:
 1. **The manager game, deeper:** E4 managers' stylistic preferences; E1 negotiation, promises and
    happiness; E2 naturalisation, AI late registrations and real roster rules; E3 club-competition
-   prize money and staff; E5 match preparation and season planning; E6 national-team jobs, then
+   prize money, staff, the budget split and Finances tab; E5 match preparation and season planning; E6 national-team jobs, then
    G1's national-team modes; G4.5 AI systems per opponent beyond the league.
 2. **Multiplayer, more:** N4.1 the panels on the head-to-head client; N7.1 the team-builder; N4.2's
    ranked queue; N1.3 the small server binary; then N5, N6, N9–N13, N15, N16.
@@ -263,7 +260,7 @@ Still open:
 | W1.2 | Regional name lists: `name_region` is the continent and names are one global list. | todo | name data | nice |
 | W3.1 | Club names and cities (no data yet); promotion places beyond the default of 2. | todo | data | **needed** (names) |
 | W4b.1 | The backers: shelved (decision 69). | idea | — | nice |
-| W4b.2 | The elephant stadium upgrade easter egg. | todo | E3's stadiums | nice |
+| W4b.2 | The elephant stadium upgrade easter egg. | todo | your condition (E3's stadiums are in) | nice |
 
 **Phase 4: Calendar and competitions**
 
@@ -290,7 +287,7 @@ Still open:
 | - | - | - | - | - |
 | E1 | Contracts and free agency (spec below). | partial | — | nice |
 | E2 | Transfers (spec below). | partial | — | nice |
-| E3 | Finances (spec below). | partial | — | **needed** (income and costs) |
+| E3 | Finances (spec below). | partial | — | nice (the first-release part is in) |
 | E4 | Managers as entities (spec below). | partial | — | nice |
 | E5 | AI manager decisions (spec below). | partial | A3 for rest rotation | **needed** (rest rotation only) |
 | E6 | Manager job market (spec below). | partial | — | nice |
@@ -468,17 +465,20 @@ something opponents erode:
 - **Done when:** to agree.
 
 #### E3 · Finances
-`partial` · landed: club balances, budget and league prize money in, wages out (CHANGELOG E3)
+`partial` · landed: club balances; a ledger of every balance change by reason; budget, sponsors
+with clauses, league prize money and gate takings in; wages, coach salaries, stadium overheads and
+seat upgrades out (CHANGELOG E3)
 - **Left:**
-  - *Income:* sponsors (W4b's are in the world, unused), possibly with performance or composition
-    clauses (Venus Packaging is the default); gate takings from stadium size, form, style of play,
-    star popularity, local economy (PPP), weekday and whether it's a final; concession prices;
-    prize money for the club competitions (C4).
-  - *Costs:* coach salary, stadium overheads and upgrades, facilities spending.
+  - *Income:* prize money for the club competitions (C4), and their home matches' gates; style of
+    play in gate takings; concession prices.
+  - *Costs:* facilities spending; an upgrade button (the `upgrade_stadium` command exists).
   - *Staff:* physio, assistant coaches, fitness coach, scouts (G3's two scouts are a placeholder).
-  - The club's budget split between training, facilities, staff, scouting and operations.
+  - The club's budget split between training, facilities, staff, scouting and operations, as a
+    command, and a Finances tab.
   - Board expectations beyond E6's league target.
-- **Done when:** to agree.
+- **Done when** (proposed, docs/done-when.md E3, built rows a, b, c, e, h moved out):
+  `ledger_test::a_continental_run_pays` (d); `staff_test::scouts_set_how_many_clubs_are_followed`,
+  `::a_physio_shortens_absence` (f, after A3); `career_hub_test::the_budget_split_is_a_command` (g).
 
 #### E4 · Managers as entities
 `partial` · landed: `ManagerData` for every club and national team (CHANGELOG E4)

@@ -500,16 +500,13 @@ You asked me to put many questions to you before any design, so this is a shape 
 
 **Done when:** a manager can see where every dollar of a season came from and went, and can change it by splitting the budget. It is five chunks' worth; I'd split the row to match.
 
+Rows a, b, c, e and h are built (CHANGELOG E3, 2026-12-12); what is left:
+
 |  | Piece | Test |
 | - | - | - |
-| a | A ledger: every change to a balance is an entry with a reason | `economy/ledger_test::the_entries_add_up_to_the_balance` |
-| b | Stadiums and gate takings | `economy/stadium_test::form_stars_and_finals_fill_seats`, `::never_over_capacity` |
-| c | Sponsors, with clauses; Venus Packaging by default | `economy/sponsor_test::a_clause_pays_only_when_met` |
 | d | Club-competition prize money | `ledger_test::a_continental_run_pays` |
-| e | Coach wages, overheads and stadium upgrades | `stadium_test::an_upgrade_costs_and_adds_seats` |
 | f | Staff: physio, coaches, scouts (replacing G3's fixed two) | `economy/staff_test::scouts_set_how_many_clubs_are_followed`, `::a_physio_shortens_absence` (after A3) |
 | g | The budget split as a command, and a Finances tab | `career_hub_test::the_budget_split_is_a_command` |
-| h | The world stays solvent | `ledger_test::ten_seasons_without_mass_bankruptcy` (slow) |
 
 
 **Out:** loans from banks, ownership changes, naming rights, concession prices per item, board goals (E6).

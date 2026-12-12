@@ -105,6 +105,9 @@ func start(career_world: SimulationWorldState, human_club_ids: Array, year: int,
 		world.club_circuit = ClubCircuit.new()
 	# E1/E3: every squad player on a contract, every club with its starting balance.
 	Economy.ensure_contracts(world, year, _rng, true)
+	# E3: every club's stadium and sponsor, made from the world's data.
+	Stadium.ensure(world)
+	Sponsors.ensure(world)
 	_start_season(year)
 
 ## Plain data for a save (P1): the calendar with every event still to come, the inbox,
@@ -158,6 +161,9 @@ static func from_dict(career_world: SimulationWorldState, data: Dictionary) -> C
 		loop._club_names[club.id] = club.name
 	loop.calendar = Calendar.from_dict(data["calendar"])
 	loop._listen()
+	# E3: a save from before stadiums and sponsors gets them now.
+	Stadium.ensure(career_world)
+	Sponsors.ensure(career_world)
 	loop.season = LiveSeason.from_dict(data["season"], career_world, loop.calendar, loop._play_for(loop.season_year), false)
 	loop.season.on_result = loop._on_result
 	loop.season.parallel = loop.parallel_rounds
@@ -498,6 +504,9 @@ func finish_match_day(sim: MatchSimulation) -> void:
 
 func _start_season(year: int) -> void:
 	season_year = year
+	# E3: the season just ended is kept as a summary and a new ledger opens.
+	for club in world.clubs:
+		Ledger.begin_season(club, year)
 	_managers_review_squads()
 	season = LiveSeason.new()
 	season.on_result = _on_result
@@ -812,6 +821,7 @@ func _managers_review_squads() -> void:
 
 func _on_result(data: Dictionary) -> void:
 	_apply_suspensions(data)
+	_take_gate(data)
 	_watched_lock.lock()
 	var lines: Dictionary = _watched_lines.get(data["key"], {})
 	_watched_lines.erase(data["key"])
@@ -838,6 +848,27 @@ func _on_result(data: Dictionary) -> void:
 	var away_sets := sets.size() - home_sets
 	_news("result", "%s %d-%d %s (%s, %s)" % [_name(data["home"]), home_sets, away_sets, _name(data["away"]),
 		data["competition"], data["round"]], {"competition": data["competition"], "home": data["home"], "away": data["away"]})
+
+## E3: the home club's gate takings for a domestic match just played (money moves between
+## matches, never inside one), then both clubs' form. A cup's Final Four and a league's
+## play-offs count as finals.
+func _take_gate(data: Dictionary) -> void:
+	var home := _club(str(data["home"]))
+	var away := _club(str(data["away"]))
+	if home == null or away == null:
+		return
+	var details: Dictionary = season.info.get(str(data["competition"]), {})
+	var day := int(data.get("day", current_day()))
+	var is_final := SeasonSchedule.is_cup_finals_weekend(season_year, day) if str(details.get("kind", "")) == "cup" \
+		else int(data.get("stage", 0)) > 0
+	var gate := Stadium.gate(world, home, away, day, is_final)
+	Ledger.post(home, Ledger.GATE, float(gate["takings"]), "%d against %s" % [int(gate["attendance"]), away.name])
+	var home_sets := 0
+	for set_score in data["sets"]:
+		home_sets += 1 if set_score.x > set_score.y else 0
+	var home_won: bool = home_sets * 2 > (data["sets"] as Array).size()
+	Stadium.record_result(home, home_won)
+	Stadium.record_result(away, not home_won)
 
 func _on_season_end(event: Dictionary, _calendar: Calendar) -> void:
 	var outcomes := season.finish()
