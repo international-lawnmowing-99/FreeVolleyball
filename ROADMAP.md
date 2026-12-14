@@ -263,7 +263,6 @@ Still open:
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | A3 | nice |
-| C5.1.1 | Indoor volleyball joins the Commonwealth Games only from 2034 (today from 2026), with a message to the manager on 1 January 2034 (decision 82). | todo | — | nice |
 | C5.4.2 | Rest after a summer of national duty. | todo | A3 | nice |
 
 **Phase 5: Athlete lifecycle**

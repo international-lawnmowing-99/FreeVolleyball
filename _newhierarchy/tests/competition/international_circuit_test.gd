@@ -30,19 +30,17 @@ func before_each() -> void:
 func test_the_cycle_of_years() -> void:
 	check(InternationalCircuit.is_olympic_year(2028) and InternationalCircuit.is_olympic_year(2024), "Olympics every four years")
 	check(not InternationalCircuit.is_olympic_year(2026), "not in between")
-	var olympic_year := _ids(2028)
-	var qualifiers := olympic_year.slice(0, 5)
-	qualifiers.sort()
-	check_eq(qualifiers, ["olympic_qualifier_AVC", "olympic_qualifier_CAVB", "olympic_qualifier_CEV",
-		"olympic_qualifier_CSV", "olympic_qualifier_NORCECA"], "an Olympic year: the continental Olympic qualifiers first (C5.2)")
-	check_eq(olympic_year.slice(5), ["vnl", "olympics", "continental_AVC", "continental_CEV", "continental_NORCECA",
+	# LA28's route: no Olympic qualifiers (C5.2's are off).
+	check_eq(_ids(2028), ["vnl", "olympics", "continental_AVC", "continental_CEV", "continental_NORCECA",
 		"continental_CAVB", "continental_CSV"], "then the VNL, Olympics, continental championships")
 	check_eq(_ids(2027), ["vnl", "european_games", "arab_games", "pacific_games", "pan_american_games",
-		"african_games", "world_championship"],
-		"the year before: VNL, the European, Arab, Pacific, Pan American and African Games, the World Championship")
-	check_eq(_ids(2026), ["vnl", "commonwealth_games", "continental_AVC", "continental_CEV", "continental_NORCECA",
+		"continental_qualifier_CEV", "african_games", "world_championship"],
+		"the year before: VNL, the European, Arab, Pacific and Pan American Games, Europe's championship qualifier, the African Games, the World Championship")
+	check_eq(_ids(2026), ["vnl", "continental_AVC", "continental_CEV", "continental_NORCECA",
 		"continental_CAVB", "continental_CSV", "asian_games"],
-		"two years before: the Commonwealth Games, continental championships, then the Asian Games")
+		"two years before: continental championships, then the Asian Games (no Commonwealth volleyball before 2034)")
+	check(_ids(2034).has("commonwealth_games"), "the Commonwealth Games from 2034 (decision 82)")
+	check_false(_ids(2030).has("commonwealth_games"), "not in 2030")
 	check_eq(GameDate.to_ymd(int(InternationalCircuit.competitions_in(2026)[0]["start_day"])), {"year": 2026, "month": 6, "day": 10},
 		"the VNL from 10 June")
 	check_eq(GameDate.to_ymd(int(InternationalCircuit.competition_in(2028, "olympics")["start_day"])), {"year": 2028, "month": 7, "day": 15},
@@ -175,16 +173,22 @@ func test_seasons_play_out_and_the_vnl_moves() -> void:
 		for competition in InternationalCircuit.competitions_in(year):
 			var entry: Dictionary = circuit.history.get("%d|%s" % [year, competition["id"]], {})
 			# C5.1: the Pacific Games have no nation in this world, so they aren't played.
-			if circuit._ranked_nations(_world).filter(func(id: String) -> bool:
-					return InternationalCircuit._eligible(_world, competition, id)).size() < 2:
+			# Europe's championship qualifier, when the twelve that go straight in are all there are.
+			var members := circuit._ranked_nations(_world).filter(func(id: String) -> bool:
+					return InternationalCircuit._eligible(_world, competition, id)).size()
+			if str(competition["kind"]) == "continental_qualification":
+				members -= int(InternationalCircuit.CONTINENTAL_QUALIFIERS[competition["confederation"]]["direct"])
+			if members < 2:
 				check(entry.is_empty(), "%d %s: no members, not played" % [year, competition["id"]])
 				continue
 			check(not entry.is_empty() and str(entry["champion"]) != "", "%d %s has a champion" % [year, competition["id"]])
-	# The 2028 Olympics took the 2028 Olympic qualifiers' winners (C5.2) and the 2027 podium.
+			if str(competition["kind"]) == "continental_qualification":
+				check(not (entry["qualified"] as Array).is_empty(), "%d %s: some qualify" % [year, competition["id"]])
+	# The 2028 Olympics took the 2026 continental champions (LA28's route) and the 2027 podium.
 	var olympians: Array = circuit.history["2028|olympics"]["entrants"]
 	for confederation in NationCatalogue.CONFEDERATIONS:
-		var winner := circuit.champion_of(2028, "olympic_qualifier_%s" % confederation)
-		check(winner != "" and olympians.has(winner), "%s's qualifier winner at the Olympics" % confederation)
+		var champion := circuit.champion_of(2026, "continental_%s" % confederation)
+		check(champion != "" and olympians.has(champion), "%s's 2026 champion at the Olympics" % confederation)
 	for team in circuit.top_of(2027, "world_championship", 3):
 		check(olympians.has(team), "%s from the World Championship podium" % team)
 	# VNL: 2028's last place is out, and the best-ranked outsider is in.
@@ -359,7 +363,8 @@ func test_the_other_multi_sport_games_play_out() -> void:
 	_world.international_circuit = null
 
 func _games(id: String) -> Dictionary:
-	for year in [2026, 2027]:
+	# The Commonwealth Games have volleyball only from 2034 (decision 82).
+	for year in [2026, 2027, 2034]:
 		for competition in InternationalCircuit.competitions_in(year):
 			if competition["id"] == id:
 				return competition

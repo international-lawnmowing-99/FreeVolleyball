@@ -34,7 +34,7 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 | Q2 | M11b.1 | Does a club have an interest in a national-team match when one of its own players, or a scouted club's, is in either squad? | Yes (decision 81) |
 | Q3 | W1.3 | In a career saved before this, do Great Britain's clubs and players stay? | Yes, only its competitions change (decision 81) |
 | Q4 | C5.1 | The Commonwealth Games have had only beach volleyball (docs/nation-data.md), and beach is out (decision 12). Drop them? | Decision 82: indoor from 2034, every four years, with a message on 1 January 2034 |
-| Q5 | C5.2 | Which qualifiers? The game's Olympic places already come from champions, the World Championship and the ranking, with none left over for one. | Open: C5.2 already plays continental Olympic qualifiers (Tokyo style, landed 2026-12-10); the user chose continental-championship qualifiers (c) on 2026-12-13 |
+| Q5 | C5.2 | Which qualifiers? The game's Olympic places already come from champions, the World Championship and the ranking, with none left over for one. | Decision 95: continental-championship qualifiers (C5.6); the Olympic qualifiers are off |
 | Q6 | P2 | Does the 1 s budget hold when the manager clicks straight on, or after 2 s of reading? On which machine? | Straight on, on this machine (decision 81) |
 | Q7 | E4 | Do owners have stylistic goals? | No, only results, money and youth minutes (decision 81) |
 | Q8 | E6 | Are managers sacked mid-season? | Decision 83: no, only at season end |

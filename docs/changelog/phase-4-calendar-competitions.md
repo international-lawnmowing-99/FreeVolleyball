@@ -92,6 +92,8 @@ Changelog entries for this phase, moved from `CHANGELOG.md` (which is now the in
 
 *Since:* C5.1 (2026-12-10) adds the African Games and the other multi-sport games.
 
+*Since:* C5.6 (2026-12-14): the Olympics' continental places go to the continental champions of two years before again (LA28's real route); the January Olympic qualifiers are off, and Europe plays a championship qualifier in August of odd years.
+
 *Since:* C5.2 (2026-12-10): the Olympics' continental places go to the winners of continental Olympic qualifiers in January, not to the continental champions of two years before (who still take them when no qualifier was played).
 
 **Landed.** C5.4, call-ups, 2026-12-06 (decision 66). Before each national-team competition every entrant calls up its squad afresh from all its players (`simulation/competition/NationalCallUps.gd`, picking by role as `WorldGenerator.select_national_team` does), keeping the team's identity; until now squads were chosen only at the year end. Players aged 29 or more among a nation's best 30 may decline: at 29, 10 % for the VNL, 15 % for a multi-sport games, 5 % for a continental championship, 2 % for the World Championship and none for the Olympics, rising each year older (to at most 60 %); first guesses for the balance pass. Whoever declined isn't in that competition's second team either (`InternationalCircuit.declined_now`), and the history entry keeps who declined (`"declined"`). The manager hears which of their players were called up (first or second team) and who declined. No national-team competition overlaps the club season (the clash report finds none for 2026–2028), so the rule that a called-up player misses his club's matches (decision 66) has nothing to apply to yet (C5.4.1, since done for the January Olympic qualifiers of C5.2); rest after a summer of national duty waits for A3's fatigue (C5.4.2). Tests: `tests/competition/international_circuit_test.gd` (call-ups and declines; the determinism test now restores the squads between runs), `tests/world/call_up_news_test.gd`.
@@ -132,6 +134,8 @@ All give no ranking points (`multi_sport`, decision 55) and use the multi-sport 
 
 **Plan as written.** The other multi-sport games: African, European, Pacific, Arab and Commonwealth Games (C5's plan: "Multi-sport games: African, Asian, European, Pan American, Pacific, Arab and Commonwealth Games").
 
+*Since:* C5.1.1 (2026-12-14): the Commonwealth Games have volleyball only from 2034 (decision 82).
+
 <a id="c5-2"></a>
 ### C5.2 · Continental Olympic qualifiers
 *done · 2026-12-10*
@@ -151,6 +155,8 @@ All give no ranking points (`multi_sport`, decision 55) and use the multi-sport 
 `competitions_in()` lists them in Olympic years (ids `olympic_qualifier_<confederation>`, kind `olympic_qualification`, which `WorldRanking` already weighed at 35). Entrants are the confederation's best-ranked nations not already at the Olympics (`olympic_qualified_before()`: the host and the previous year's World Championship top three; a home nation among them keeps all four home, W1.3), seeded by ranking; a qualifier is hosted by one of its entrants (the best-ranked 40 %). The Olympic host is now drawn when the year's first qualifier is played and kept in `olympic_hosts` (saved; a save from before has none and draws it at the Olympics, as before). The Olympics' `entrants()` take each confederation's qualifier winner, or its continental champion from two years before when no qualifier was played (a save from before, or too few teams). `CompetitionFormat.olympic_qualifier()` gives the shape (no bronze match). Call-ups decline at 3 % at 29, plus 2 % a year (a first guess between a continental championship and the VNL). `CalendarClashes.span_of()` reads the days from `OLYMPIC_QUALIFIERS`; the clash report for 2027 now finds 18 national-team clashes, all in the qualifiers (league matches on 9 January 2028), which C5.4.1 deals with. `InternationalCircuit.title_of()` names competitions for the news and the Competitions page ("CEV Olympic Qualifier"); `competition_in(year, id)` replaces lookups by position. Results for an Olympic year differ from before for the same seed (the qualifiers draw hosts before the VNL). `tools/world/run_international.gd -- --years=4` plays 2028 with twelve competitions in about 3 s. Tests: `tests/competition/qualifiers_test.gd` (the calendar has them; the qualified stay home; winners go through, the host kept, a save keeps it), `tests/calendar/calendar_clashes_test.gd` (qualifiers show as national-team clashes), `tests/competition/international_circuit_test.gd` and `great_britain_test.gd` (the cycle and the Olympics with qualifiers).
 
 **Plan as written.** Qualification tournaments, such as the continental Olympic qualifiers; done when places left open for a qualifier are filled by its result and not by ranking (docs/done-when.md: the calendar has them, winners go through, the qualified stay home, overlaps with the club season are found). Out: club absences (C5.4.1), zonal pre-qualifiers.
+
+*Since:* 2026-12-14 (decision 95): off. `InternationalCircuit.olympic_qualifiers` (a static flag, false) keeps them out of `competitions_in`; all their code stays for a future qualification cycle, and their tests turn the flag on. The Olympics take the continental champions of two years before again, as LA28 really does.
 
 <a id="c5-3"></a>
 ### C5.3 · The real VNL's weekly pools
@@ -184,6 +190,8 @@ All give no ranking points (`multi_sport`, decision 55) and use the multi-sport 
 
 **Plan as written.** A called-up player misses his club's matches during the event (decision 66), once a calendar puts a national-team event in the club season. Done when a player on national duty is missing from his club's matches on those dates, quick and detailed, and back on the next (docs/done-when.md: unavailable for the event's span; a refusal keeps him at the club; a club short of six keeps the latest call-ups; the news and Squad tab say who is away and until when).
 
+*Since:* 2026-12-14: inactive but kept. With C5.2's January Olympic qualifiers off, no national-team competition falls in the club season (the clash report finds none for 2027–2028), so nobody is taken from his club. Its tests turn the qualifiers on.
+
 <a id="c5-5"></a>
 ### C5.5 · Second teams at the Pan American Games
 *done · 2026-12-05 · decision 54*
@@ -193,6 +201,26 @@ All give no ranking points (`multi_sport`, decision 55) and use the multi-sport 
 **Landed.** `InternationalCircuit.play_competition()` checks each multi-sport games against the year's VNL (`CalendarClashes.span_of`): when they overlap (the Pan American Games from 24 July against the VNL to early August, the year before an Olympics), each VNL member enters as "<nation>/B" (`SECOND_TEAM_SUFFIX`) with `second_team()`: chosen like the national team (`WorldGenerator.select_national_team`) from the nation's players outside the national squad, best first, or the national team itself if there aren't six. The Asian Games (late September) don't overlap and keep national teams. `quick_play()` builds second teams on first use (locked, since round robins may play on threads), and the history keeps the "/B" ids, so the clash report no longer sees the VNL members in both; the Competitions page shows them as "BRA B". Tests: `tests/competition/international_circuit_test.gd`.
 
 **Plan as written.** The Pan American Games overlap the VNL the year before an Olympics: send a second team, skip one, or move a date (the user chose a second team).
+
+<a id="c5-1-1"></a>
+### C5.1.1 · Commonwealth volleyball from 2034
+*done · 2026-12-14 · decision 82*
+
+**Summary.** Indoor volleyball is at the Commonwealth Games from 2034, every four years, and the manager hears of it on 1 January 2034.
+
+**Landed.** `InternationalCircuit.COMMONWEALTH_VOLLEYBALL_FROM` (2034) and `_games_has_volleyball()` keep the Commonwealth Games out of `competitions_in` before then (they were in from 2026). `CareerLoop._on_day_start` sends an "international" news item on 1 January 2034. Tests: `tests/competition/championship_qualifier_test.gd` (`test_commonwealth_volleyball_from_2034`, `test_the_manager_hears_on_new_year_2034`); `international_circuit_test.gd`'s cycle and multi-sport tests look for the games in 2034.
+
+**Plan as written.** Indoor volleyball joins the Commonwealth Games only from 2034 (today from 2026), with a message to the manager on 1 January 2034 (decision 82).
+
+<a id="c5-6"></a>
+### C5.6 · Continental championship qualifiers
+*done · 2026-12-14 · decision 95*
+
+**Summary.** Europe's championship qualifier, as EuroVolley 2026's: in August of the year before the championship, seven pools of three home and away, the winners and five best runners-up joining twelve that go straight in. Replaces C5.2's Olympic qualifiers.
+
+**Landed.** `InternationalCircuit.CONTINENTAL_QUALIFIERS` (Europe only) puts `continental_qualifier_CEV` in odd years from 13 August (the real one ran in windows from August 2024 to 13–17 August 2025; played whole here on the last window's first day, a 5-day span in `CalendarClashes.SPANS`). Twelve go straight in (`_continental_direct()`: the previous edition's top twelve, or the best ranked in a new world); the next 21 play. `CompetitionFormat.championship_qualifier()` gives pools of three, a double round robin, the pool winners and best runners-up through (`best_count`), shrinking for a small world. The qualifier's history entry keeps `"direct"` and `"qualified"` (saved), and the championship's entrants are its host, the direct, the qualified, then the ranking to 24. Ranking weight 17.5 (`continental_qualification`, the last FIVB table with a line for it); call-ups decline at 8 % at 29, plus 3 % a year (a first guess); the news says who went through. Other confederations' championships still fill by ranking (Asia's 2026 entrants were confirmed by the AVC rather than played for). The clash report finds no national-team clash for 2027 or 2028. Results for odd years differ from before for the same seed. Tests: `tests/competition/championship_qualifier_test.gd` (calendar, format, who goes straight in, who reaches the championship, a save keeps them); `international_circuit_test.gd` (the cycle and a played run).
+
+**Plan as written.** The user chose qualifiers for the continental championships over Olympic qualifiers (decision 95): replace C5.2's January Olympic qualifiers, keeping them and C5.4.1 present but inactive for a future qualification cycle. Players staying with their clubs is preferred.
 
 <a id="c6"></a>
 ### C6 · Rankings

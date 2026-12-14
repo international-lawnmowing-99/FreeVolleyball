@@ -21,6 +21,9 @@ const DECLINE_CHANCE := {
 	"olympics": [0.0, 0.005],
 	# C5.2: an Olympic place is at stake, but in mid-season: a first guess between the two.
 	"olympic_qualification": [0.03, 0.02],
+	# A qualifier in August: a stronger nation's veterans skip it more often than the
+	# championship itself (first guess).
+	"continental_qualification": [0.08, 0.03],
 }
 const DECLINE_CAP := 0.6
 ## Only the best few of a nation's players are asked (the ones who could make the squad).

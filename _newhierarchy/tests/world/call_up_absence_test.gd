@@ -8,6 +8,7 @@ var _world: SimulationWorldState
 var _loop: CareerLoop
 
 func before_each() -> void:
+	InternationalCircuit.olympic_qualifiers = true
 	_world = NewCareerScreen.make_world(5, RulesProfile.Gender.MEN, ["ITA", "FRA", "VAT"] as Array[String], 0.3)
 	_loop = CareerLoop.new()
 	_loop.detailed_human_leagues = false
@@ -92,3 +93,8 @@ func _club_starter() -> Dictionary:
 			if national != null and national.match_players.has(athlete):
 				return {"club": club, "athlete": athlete, "nation": athlete.nationality_id}
 	return {}
+
+## The continental Olympic qualifiers are off by default (LA28 has none); these tests keep
+## C5.2 and C5.4.1 working for a cycle that brings them back.
+func after_each() -> void:
+	InternationalCircuit.olympic_qualifiers = false

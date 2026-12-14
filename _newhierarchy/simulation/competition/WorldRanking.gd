@@ -39,6 +39,8 @@ const MATCH_WEIGHTS := {
 	"nations_league": 40.0,
 	"continental_championship": 40.0,
 	"olympic_qualification": 35.0,
+	# The last table with a line for continental championship qualifiers (before 2025).
+	"continental_qualification": 17.5,
 	"continental_event": 30.0,
 	"zonal_event": 20.0,
 	"multi_sport": 0.0,

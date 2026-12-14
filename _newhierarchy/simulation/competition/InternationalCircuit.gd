@@ -15,15 +15,20 @@ extends RefCounted
 ##   (it takes the eighth place). The last is replaced by the highest-ranked nation not
 ##   in it.
 ## - **Olympic Games** every four years (OLYMPIC_YEAR_ANCHOR, +4, …), from mid-July (LA28:
-##   15–30 July): the host, the winner of each continental Olympic qualifier (C5.2; the
-##   continental champion from two years before when no qualifier was played), the top three
+##   15–30 July): the host, each continental champion from two years before, the top three
 ##   of the previous year's World Championship not already in, then the top three of the
-##   ranking, twelve in all.
-## - **Continental Olympic qualifiers** (C5.2, OLYMPIC_QUALIFIERS) in January of an Olympic
-##   year, in the club season, as for Tokyo 2020: one per confederation, its best-ranked
-##   nations not already qualified (the Olympic host, drawn when the first qualifier is
-##   played, and the World Championship's top three), the winner taking the confederation's
-##   Olympic place.
+##   ranking, twelve in all: LA28's real route (FIVB, 11 December 2025), which has no indoor
+##   Olympic qualifiers.
+## - **Continental Olympic qualifiers** (C5.2, OLYMPIC_QUALIFIERS) are kept but not played
+##   (`olympic_qualifiers`, off; user 2026-12-14): a past route (Tokyo 2020's, in January of
+##   an Olympic year, in the club season) for a future qualification cycle that brings them
+##   back. When on, each confederation's winner takes its Olympic place instead of its
+##   continental champion, and C5.4.1 takes its called-up players out of their clubs.
+## - **Continental championship qualifiers** (CONTINENTAL_QUALIFIERS) in August of the year
+##   before a continental championship, as the real ones are: Europe's only for now
+##   (EuroVolley 2026's: pools of three, home and away, the winners and best runners-up
+##   joining the nations that go straight in). They fall between club seasons, so nobody
+##   misses club matches for them.
 ## - **Continental championships** in even years, in late August and September, each with
 ##   its own size and shape (CONTINENTAL, from the 2026 men's editions): Europe 24 in four
 ##   pools of six with a round of 16; Asia 12; Africa 16, seeded in pools and all into a
@@ -122,6 +127,26 @@ const OLYMPIC_QUALIFIERS := {
 	"CSV": {"start": Vector2i(1, 10), "days": 3, "size": 4, "pools": 1, "advance": 0},
 }
 const OLYMPIC_QUALIFIER_PREFIX := "olympic_qualifier_"
+## Whether the continental Olympic qualifiers (C5.2) are played. Off: LA28's route has none
+## (user 2026-12-14). Kept so a future qualification cycle can bring them back; tests of C5.2
+## and C5.4.1 turn it on and back off.
+static var olympic_qualifiers := false
+## Continental championship qualifiers, played in August of the year before the championship
+## (so between club seasons). Europe's follows EuroVolley 2026's (CEV; Wikipedia's "2026 Men's
+## European Volleyball Championship qualification"): seven pools of three, a double round
+## robin played in windows from August 2024 to its last matches on 13–17 August 2025, the
+## seven winners and five best runners-up joining twelve nations that go straight in (the
+## hosts and the best of the previous edition; here the previous edition's top twelve, or the
+## best ranked when there was none). Played whole on the last window's first day here. Other
+## confederations fill their championships by ranking, as before (Asia's 2026 entrants were
+## also confirmed by the AVC, not played for).
+const CONTINENTAL_QUALIFIERS := {
+	"CEV": {"start": Vector2i(8, 13), "days": 5, "pools": 7, "pool_size": 3, "best_runners_up": 5,
+		"direct": 12},
+}
+const CONTINENTAL_QUALIFIER_PREFIX := "continental_qualifier_"
+## C5.1.1 (decision 82): indoor volleyball joins the Commonwealth Games in this year.
+const COMMONWEALTH_VOLLEYBALL_FROM := 2034
 ## C5.1: memberships that aren't a confederation, as nation ids in Data/nations.json (nations
 ## the data lacks, such as Jersey, Niue or Wallis and Futuna, are left out).
 ## The Commonwealth's members and the home nations and territories that send their own teams
@@ -198,7 +223,7 @@ static func competitions_in(year: int) -> Array[Dictionary]:
 		VNL_START_OLYMPIC if is_olympic_year(year) else VNL_START)]
 	if is_olympic_year(year):
 		list.append(_competition("olympics", "olympics", year, OLYMPICS_START))
-		for confederation in NationCatalogue.CONFEDERATIONS:
+		for confederation in NationCatalogue.CONFEDERATIONS if olympic_qualifiers else []:
 			var qualifier := _competition(OLYMPIC_QUALIFIER_PREFIX + confederation, "olympic_qualification", year,
 				OLYMPIC_QUALIFIERS[confederation]["start"])
 			qualifier["confederation"] = confederation
@@ -209,11 +234,17 @@ static func competitions_in(year: int) -> Array[Dictionary]:
 				CONTINENTAL[confederation]["start"])
 			entry["confederation"] = confederation
 			list.append(entry)
+	if has_continental_championships(year + 1):
+		for confederation in CONTINENTAL_QUALIFIERS:
+			var qualifier := _competition(CONTINENTAL_QUALIFIER_PREFIX + confederation, "continental_qualification", year,
+				CONTINENTAL_QUALIFIERS[confederation]["start"])
+			qualifier["confederation"] = confederation
+			list.append(qualifier)
 	if has_world_championship(year):
 		list.append(_competition("world_championship", "world_championship", year, WORLD_CHAMPIONSHIP_START))
 	for id in MULTI_SPORT:
 		var games: Dictionary = MULTI_SPORT[id]
-		if posmod(year - OLYMPIC_YEAR_ANCHOR, 4) == 4 - int(games["before"]):
+		if posmod(year - OLYMPIC_YEAR_ANCHOR, 4) == 4 - int(games["before"]) and _games_has_volleyball(id, year):
 			var entry := _competition(id, "multi_sport", year, games["start"])
 			entry["confederations"] = (games["confederations"] as Array).duplicate()
 			list.append(entry)
@@ -229,6 +260,11 @@ static func competitions_in(year: int) -> Array[Dictionary]:
 	for pair in indexed:
 		sorted.append(pair[0])
 	return sorted
+
+## C5.1.1 (decision 82): whether a multi-sport games has indoor volleyball in `year`. The
+## Commonwealth Games have never had it; in the game it joins them in 2034.
+static func _games_has_volleyball(id: String, year: int) -> bool:
+	return id != "commonwealth_games" or year >= COMMONWEALTH_VOLLEYBALL_FROM
 
 ## `year`'s competition `id` (from competitions_in), or {} if there is none that year.
 static func competition_in(year: int, id: String) -> Dictionary:
@@ -250,6 +286,8 @@ static func title_of(id: String) -> String:
 		return str(MULTI_SPORT[id]["name"])
 	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
 		return "%s Olympic Qualifier" % id.trim_prefix(OLYMPIC_QUALIFIER_PREFIX)
+	if id.begins_with(CONTINENTAL_QUALIFIER_PREFIX):
+		return "%s Championship Qualifier" % id.trim_prefix(CONTINENTAL_QUALIFIER_PREFIX)
 	if id.begins_with("continental_"):
 		return "%s Championship" % id.trim_prefix("continental_")
 	return id.capitalize()
@@ -367,10 +405,11 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 		return _vnl_finish(world, state, play, rng)
 	var host := ""
 	var teams: Array[String] = []
-	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
-		# C5.2: the Olympic host is known before the qualifiers, which leave it out; a
+	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX) or id.begins_with(CONTINENTAL_QUALIFIER_PREFIX):
+		# C5.2: the Olympic host is known before the qualifiers, which leave it out. A
 		# qualifier is hosted by one of its entrants, as in the real tournaments.
-		olympic_host(world, year, rng)
+		if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
+			olympic_host(world, year, rng)
 		teams = entrants(world, competition, year)
 		if teams.size() < 2:
 			return {}
@@ -403,6 +442,12 @@ func play_competition(world: SimulationWorldState, year: int, competition: Dicti
 	var entry := {"year": year, "id": id, "entrants": teams, "host": host, "ranking": outcome["ranking"],
 		"champion": outcome["champion"], "start_day": competition["start_day"],
 		"stages": CompetitionSummary.compact(outcome), "declined": declined}
+	if id.begins_with(CONTINENTAL_QUALIFIER_PREFIX):
+		# Who went straight in, as it stood when the qualifier was played.
+		entry["direct"] = _continental_direct(world, competition, year + 1)
+		entry["qualified"] = (outcome["stages"][0]["through"] as Array).duplicate()
+		# Pools only, so no final: the best pool winner heads it, for pages that name one.
+		entry["champion"] = str((outcome["ranking"] as Array)[0])
 	history["%d|%s" % [year, id]] = entry
 	return entry
 
@@ -568,7 +613,26 @@ func entrants(world: SimulationWorldState, competition: Dictionary, year: int, h
 				for team in top_of(year - 1, "continental_%s" % confederation, 3):
 					_add(chosen, team, ranked)
 			_fill(chosen, ranked, WORLD_CHAMPIONSHIP_SIZE)
-		var qualifier when qualifier.begins_with(OLYMPIC_QUALIFIER_PREFIX):
+		var qualifier when qualifier.begins_with(CONTINENTAL_QUALIFIER_PREFIX):
+			# The confederation's best-ranked nations after those going straight in.
+			var direct := _continental_direct(world, competition, year + 1)
+			var shape := _shape(competition)
+			var members := ranked.filter(func(id: String) -> bool:
+				return _eligible(world, competition, id) and not direct.has(id))
+			_fill(chosen, members, int(shape["pools"]) * int(shape["pool_size"]))
+		var championship when championship.begins_with("continental_") \
+				and history.has("%d|%s%s" % [year - 1, CONTINENTAL_QUALIFIER_PREFIX, competition.get("confederation", "")]):
+			# The host, those who went straight in, then the qualifier's pool winners and best
+			# runners-up, then the ranking if places are left (a small world).
+			var qualifier: Dictionary = history["%d|%s%s" % [year - 1, CONTINENTAL_QUALIFIER_PREFIX, competition["confederation"]]]
+			var members := ranked.filter(func(id: String) -> bool: return _eligible(world, competition, id))
+			_add(chosen, host, members)
+			for team in qualifier.get("direct", []):
+				_add(chosen, str(team), members)
+			for team in qualifier.get("qualified", []):
+				_add(chosen, str(team), members)
+			_fill(chosen, members, _shape(competition).get("size", members.size()))
+		var olympic_qualifier when olympic_qualifier.begins_with(OLYMPIC_QUALIFIER_PREFIX):
 			# C5.2: the confederation's best-ranked nations not already at the Olympics.
 			var qualified := olympic_qualified_before(year)
 			var members := ranked.filter(func(id: String) -> bool:
@@ -653,6 +717,19 @@ func olympic_qualified_before(year: int) -> Dictionary:
 			for nation_id in HOME_NATIONS:
 				qualified[nation_id] = true
 	return qualified
+
+## The nations that go straight into `confederation`'s championship of `year` without
+## playing its qualifier: the previous edition's top `direct`, or the confederation's best
+## ranked when there was none (a new world).
+func _continental_direct(world: SimulationWorldState, qualifier: Dictionary, year: int) -> Array[String]:
+	var confederation := str(qualifier["confederation"])
+	var count := int(CONTINENTAL_QUALIFIERS[confederation]["direct"])
+	var members := _ranked_nations(world).filter(func(id: String) -> bool: return _eligible(world, qualifier, id))
+	var direct: Array[String] = []
+	for team in top_of(year - 2, "continental_%s" % confederation, count):
+		_add(direct, str(team), members)
+	_fill(direct, members, count)
+	return direct
 
 func champion_of(year: int, id: String) -> String:
 	return str(history.get("%d|%s" % [year, id], {}).get("champion", ""))
@@ -888,6 +965,9 @@ static func _format_for(competition: Dictionary, teams: int, gender: RulesProfil
 			return CompetitionFormat.world_championship(gender)
 	var shape := _shape(competition)
 	var id := str(competition["id"])
+	if id.begins_with(CONTINENTAL_QUALIFIER_PREFIX):
+		return CompetitionFormat.championship_qualifier(id, title_of(id), teams, int(shape["pools"]),
+			int(shape["best_runners_up"]), gender)
 	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
 		return CompetitionFormat.olympic_qualifier(id, title_of(id), teams, int(shape["pools"]), gender)
 	var name: String = str(MULTI_SPORT[id]["name"]) if MULTI_SPORT.has(id) else "Continental Championship"
@@ -899,6 +979,8 @@ static func _shape(competition: Dictionary) -> Dictionary:
 	var id := str(competition["id"])
 	if MULTI_SPORT.has(id):
 		return MULTI_SPORT[id]
+	if id.begins_with(CONTINENTAL_QUALIFIER_PREFIX):
+		return CONTINENTAL_QUALIFIERS.get(id.trim_prefix(CONTINENTAL_QUALIFIER_PREFIX), {})
 	if id.begins_with(OLYMPIC_QUALIFIER_PREFIX):
 		return OLYMPIC_QUALIFIERS.get(id.trim_prefix(OLYMPIC_QUALIFIER_PREFIX), {})
 	return CONTINENTAL.get(str(competition.get("confederation", "")), {})

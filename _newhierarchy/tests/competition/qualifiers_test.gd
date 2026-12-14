@@ -16,6 +16,7 @@ const NATIONS: Array[String] = [
 var _world: SimulationWorldState
 
 func before_each() -> void:
+	InternationalCircuit.olympic_qualifiers = true
 	if _world == null:
 		_world = SimulationWorldState.new()
 		_world.generation_settings = WorldGenerationSettings.new()
@@ -107,3 +108,8 @@ func test_winners_go_through() -> void:
 	var loaded := InternationalCircuit.from_dict(circuit.to_dict())
 	check_eq(loaded.olympic_hosts, circuit.olympic_hosts, "the host survives a save")
 	check(InternationalCircuit.from_dict({}).olympic_hosts.is_empty(), "a save from before has none")
+
+## The continental Olympic qualifiers are off by default (LA28 has none); these tests keep
+## C5.2 and C5.4.1 working for a cycle that brings them back.
+func after_each() -> void:
+	InternationalCircuit.olympic_qualifiers = false

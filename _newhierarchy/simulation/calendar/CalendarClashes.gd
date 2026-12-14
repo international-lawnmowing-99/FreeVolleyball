@@ -41,9 +41,11 @@ extends RefCounted
 ## - C5.1: Commonwealth Games 11 days (Glasgow 2026, 23 July – 2 August), Arab Games 11
 ##   (Algeria 2023, 5–15 July), Pacific Games 12 (Apia 2019's volleyball), European Games 15
 ##   (Baku 2015's volleyball, 13–27 June), African Games 11 (Rabat 2019's volleyball).
-## - C5.2: the continental Olympic qualifiers, in January of an Olympic year, take their days
-##   from InternationalCircuit.OLYMPIC_QUALIFIERS (3 to 6, Tokyo 2020's); they are the first
-##   national-team competitions in the club season.
+## - C5.2: the continental Olympic qualifiers (played only when
+##   InternationalCircuit.olympic_qualifiers is on), in January of an Olympic year, take their
+##   days from InternationalCircuit.OLYMPIC_QUALIFIERS (3 to 6, Tokyo 2020's); they are the
+##   only national-team competitions in the club season.
+## - Europe's championship qualifier: its last window, 5 days in mid-August.
 const SPANS := {
 	"club_world_championship": 6,
 	"club_CSV": 5,
@@ -66,6 +68,8 @@ const SPANS := {
 	"pacific_games": 12,
 	"european_games": 15,
 	"african_games": 11,
+	# EuroVolley 2026's qualifier: its last window, 13–17 August 2025.
+	"continental_qualifier_CEV": 5,
 }
 ## Competitions whose day (ClubCircuit's "start_day") is their last day, not their first.
 const ENDS_ON_DAY := ["club_CSV", "club_CAVB", "club_AVC", "club_CEV"]

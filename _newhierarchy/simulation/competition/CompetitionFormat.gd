@@ -137,6 +137,22 @@ static func olympic_qualifier(id: String, name: String, teams: int, pools: int,
 	single.stages = [{"type": "round_robin", "double": false, "advance": 0}]
 	return single
 
+## A continental championship qualifier: pools of three, home and away (a double round
+## robin), the pool winners and the `best_runners_up` best second places through, as for
+## EuroVolley 2026. No knockout: the pools stage's "through" are the qualified. Pools shrink
+## to fit fewer teams (a small world), at least three to a pool. 14 on the score sheet.
+static func championship_qualifier(id: String, name: String, teams: int, pools: int, best_runners_up: int,
+		gender: RulesProfile.Gender = RulesProfile.Gender.MEN) -> CompetitionFormat:
+	var format := CompetitionFormat.new()
+	format.id = id
+	format.display_name = name
+	format.rules_profile = RulesProfile.fivb_senior_event(gender)
+	format.rules_profile.profile_id = id
+	var pool_count := clampi(pools, 1, maxi(teams / 3, 1))
+	format.stages = [{"type": "pools", "pools": pool_count, "double": true, "advance_per_pool": 1,
+		"best_count": clampi(best_runners_up, 0, pool_count - 1), "best_of_rank": 2}]
+	return format
+
 ## A continental championship for `teams` teams (C5): pools of four, the top two of each
 ## to a single-match knockout (byes for the best seeds when the number isn't a power of
 ## two), and a bronze-medal match. One pool of four goes straight to semi-finals.

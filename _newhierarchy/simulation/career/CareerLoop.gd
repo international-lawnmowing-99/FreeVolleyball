@@ -245,6 +245,10 @@ func _on_day_start(day: int, day_calendar: Calendar) -> void:
 		_drop_played_ahead(report["clubs"])
 	_injury_news(report)
 	_plan_rests(day, day_calendar)
+	# C5.1.1 (decision 82): the manager hears when volleyball joins the Commonwealth Games.
+	if day == GameDate.from_ymd(InternationalCircuit.COMMONWEALTH_VOLLEYBALL_FROM, 1, 1):
+		_news("international", "Indoor volleyball has been added to the Commonwealth Games, from this year's Games on.",
+			{"year": InternationalCircuit.COMMONWEALTH_VOLLEYBALL_FROM})
 
 ## E5/A3.2: before its match, an AI club's manager rests tired and niggled starters as
 ## RestRotation's rule says, by their rest_policy and how much the match matters
@@ -902,8 +906,12 @@ func _on_international(event: Dictionary, _calendar: Calendar) -> void:
 		# A VNL played in weeks told of its call-ups in its first week.
 		if str(competition.get("part", "")) != "finals":
 			_call_up_news(entry, circuit)
-		_news("international", "%s %d: %s win, ahead of %s." % [InternationalCircuit.title_of(str(entry["id"])), year, entry["champion"],
-			", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
+		if entry.has("qualified"):
+			_news("international", "%s %d: through to the championship: %s." % [InternationalCircuit.title_of(str(entry["id"])),
+				year, ", ".join(entry["qualified"])], {"competition": entry["id"], "year": year})
+		else:
+			_news("international", "%s %d: %s win, ahead of %s." % [InternationalCircuit.title_of(str(entry["id"])), year, entry["champion"],
+				", ".join((entry["ranking"] as Array).slice(1, 3))], {"competition": entry["id"], "year": year})
 	# C5.4.1 (decision 66): in the club season, the squads' players miss their clubs' matches.
 	if not entry.is_empty():
 		_send_on_national_duty(entry, competition)

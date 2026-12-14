@@ -61,6 +61,7 @@ func test_a_vnl_clashes_only_in_its_weeks() -> void:
 ## C5.2: the continental Olympic qualifiers in January are in the club season, so the clubs of
 ## the players called up have league matches during them.
 func test_qualifiers_show_as_national_team_clashes() -> void:
+	InternationalCircuit.olympic_qualifiers = true
 	var circuit := InternationalCircuit.new()
 	circuit.olympic_hosts["2028"] = "BRA"
 	_world.international_circuit = circuit
@@ -195,3 +196,8 @@ func test_club_competitions_pause_leagues_and_cups() -> void:
 	var saved := LiveSeason.new()
 	saved.paused = LiveSeason._spans_from_data(LiveSeason._spans_to_data(season.paused))
 	check_eq(saved.paused, season.paused, "the pauses survive the save")
+
+## The continental Olympic qualifiers are off by default (LA28 has none); these tests keep
+## C5.2 and C5.4.1 working for a cycle that brings them back.
+func after_each() -> void:
+	InternationalCircuit.olympic_qualifiers = false

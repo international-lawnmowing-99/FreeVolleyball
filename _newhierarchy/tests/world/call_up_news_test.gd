@@ -34,6 +34,7 @@ func test_the_manager_hears_of_call_ups() -> void:
 ## C5.4.1: the manager hears who is away on national duty in the season and until when, and
 ## sees it on the Squad tab; a lineup with him in it is refused; he is news again when back.
 func test_the_club_is_told_the_dates() -> void:
+	InternationalCircuit.olympic_qualifiers = true
 	var world := NewCareerScreen.make_world(5, RulesProfile.Gender.MEN, ["ITA", "FRA", "VAT"] as Array[String], 0.3)
 	# The club with most of a national squad's players.
 	var best: ClubData = null
@@ -78,3 +79,8 @@ func test_the_club_is_told_the_dates() -> void:
 	check(world.national_duty.is_empty(), "everyone is back after the qualifier")
 	check(loop.inbox.slice(before).any(func(item: Dictionary) -> bool: return str(item["text"]).begins_with("Back from national duty")),
 		"and the manager hears it")
+
+## The continental Olympic qualifiers are off by default (LA28 has none); these tests keep
+## C5.2 and C5.4.1 working for a cycle that brings them back.
+func after_each() -> void:
+	InternationalCircuit.olympic_qualifiers = false
