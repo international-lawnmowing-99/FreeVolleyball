@@ -236,6 +236,7 @@ Still open:
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — | nice |
+| M13 | Handedness: 13 % of athletes left-handed, a left-handed attacker's bonus from Loffing et al. 2012, and managers' preferences for left-handed opposites and setters, which don't change strength (decision 91). Changes every seeded match. | todo | — | nice |
 
 **Phase 2: Replay and presentation**
 
@@ -262,6 +263,7 @@ Still open:
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
 | C2.2 | The Olympic injury 13th (a squad rule). | todo | A3 | nice |
+| C5.1.1 | Indoor volleyball joins the Commonwealth Games only from 2034 (today from 2026), with a message to the manager on 1 January 2034 (decision 82). | todo | — | nice |
 | C5.4.2 | Rest after a summer of national duty. | todo | A3 | nice |
 
 **Phase 5: Athlete lifecycle**

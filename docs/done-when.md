@@ -34,17 +34,17 @@ Written 2026-12-09. **A proposal: nothing here is agreed or built.** It covers a
 | Q2 | M11b.1 | Does a club have an interest in a national-team match when one of its own players, or a scouted club's, is in either squad? | Yes (decision 81) |
 | Q3 | W1.3 | In a career saved before this, do Great Britain's clubs and players stay? | Yes, only its competitions change (decision 81) |
 | Q4 | C5.1 | The Commonwealth Games have had only beach volleyball (docs/nation-data.md), and beach is out (decision 12). Drop them? | Decision 82: indoor from 2034, every four years, with a message on 1 January 2034 |
-| Q5 | C5.2 | Which qualifiers? The game's Olympic places already come from champions, the World Championship and the ranking, with none left over for one. | Open: real practice explained 2026-12-11; awaiting a choice |
+| Q5 | C5.2 | Which qualifiers? The game's Olympic places already come from champions, the World Championship and the ranking, with none left over for one. | Open: C5.2 already plays continental Olympic qualifiers (Tokyo style, landed 2026-12-10); the user chose continental-championship qualifiers (c) on 2026-12-13 |
 | Q6 | P2 | Does the 1 s budget hold when the manager clicks straight on, or after 2 s of reading? On which machine? | Straight on, on this machine (decision 81) |
 | Q7 | E4 | Do owners have stylistic goals? | No, only results, money and youth minutes (decision 81) |
 | Q8 | E6 | Are managers sacked mid-season? | Decision 83: no, only at season end |
 | Q9 | A3 | Can a player play on with a niggle, and at what cost? | Yes: lower jump and speed, higher effective brittleness (decision 81) |
-| Q10 | A3 | Is form sine waves, recent results or both? | Open: regimes favoured; more options on skill execution proposed 2026-12-11 |
-| Q11 | A2 | How much does the manager set, does an assistant cover it, and are sessions daily? | Decision 84: a time budget per player; training replaces yearly growth; neglect over a year atrophies; automatic, no training scene; UI later. Open: what counts as neglect, the familiarity model |
+| Q10 | A3 | Is form sine waves, recent results or both? | Decision 92: no form model until after the first milestone release; nerves are a separate system |
+| Q11 | A2 | How much does the manager set, does an assistant cover it, and are sessions daily? | Decisions 84, 93 and 94: a time budget per player; neglect atrophies after a year (τ 4 months) and recovers (τ 3 months); a familiarity bonus of at most about 5 % |
 | Q12 | R16 | Does a replay file from another sim version play? | Yes, with a warning: the timeline is stored, not re-simulated. After release, engine changes that alter rolls come with a full-timeline export (decision 85) |
 | Q13 | N8.1 | How long is a rating period? | 7 days, as a server setting; revisit if problems show (decision 86) |
 | Q14 | V3 | Where do new animation clips come from? | Deferred until just before the first release (decision 87) |
-| Q15 | V | Does handedness affect the sim from day one? | Yes (decision 88): manager preferences for left-handed opposites and setters; no blocker or serve effects. Open: attack angles |
+| Q15 | V | Does handedness affect the sim from day one? | Decisions 88 and 91: 13 % left-handed; a left-handed attacker's bonus from Loffing et al. 2012; side and managers' preferences make no difference to strength |
 | Q16 | P3 | What are the world-scale targets? | Real figures where they exist, guesses where not; unspent money carries over; players choose between offers (decision 89) |
 | Q17 | R11 | What frame rate must multi-view hold, and on what machine? | 60 fps with four panes, on this machine (decision 81) |
 
