@@ -13,14 +13,35 @@ extends RefCounted
 ##   without emitting events (views re-sample state_at()).
 ## - Look: state_at(t) is a pure function of the timeline and t (docs/replay-viewer.md §2), so seeking
 ##   and playing give the same picture at the same time.
+##
+## Dead ball: the match clock keeps the real gaps between rallies (15 s, a timeout's 30 s, a
+## set break), which are nothing to watch. Playing, the clock spends at most
+## `dead_ball_hold` seconds of match time in such a gap and then jumps to DEAD_BALL_LEAD
+## before its end (so the server's run-up, planned before the rally's clock starts, still
+## shows); seeking and state_at() still use the full clock.
 
 signal event_reached(event: TimelineEvent)
 signal time_changed(time: float)
+
+## Events after which nothing moves until the next event: a rally's end and everything
+## between rallies and sets. The gap after one of them is dead ball.
+const DEAD_BALL_AFTER := {
+	"point": true, "coin_toss": true, "lineup": true, "side_switch": true, "set_end": true, "match_end": true,
+	"timeout": true, "substitution": true, "tactic_change": true, "libero_change": true,
+	"libero_replacement": true, "set_lineup": true, "forced_removal": true, "injury": true,
+	"incomplete_set": true, "incomplete_match": true, "default": true, "sanction": true,
+	"technical_timeout": true,
+}
 
 var timeline: MatchTimeline
 var time: float = 0.0
 var speed: float = 1.0
 var playing: bool = false
+## Seconds of match time shown of a dead-ball gap before playing jumps to its end; negative
+## plays the whole gap.
+var dead_ball_hold: float = 1.5
+## Seconds of a dead-ball gap's end still played after the jump.
+const DEAD_BALL_LEAD: float = 1.5
 ## Index of the first event not yet passed (time > clock, or not yet reached).
 var _next_index: int = 0
 
@@ -42,12 +63,24 @@ func advance(delta: float) -> void:
 		return
 	var target := time + delta * speed
 	if speed > 0.0:
-		target = minf(target, maxf(end_time(), time))
-		while _next_index < timeline.events.size() and timeline.events[_next_index].time <= target:
-			var event: TimelineEvent = timeline.events[_next_index]
-			_next_index += 1
-			time = event.time
-			event_reached.emit(event)
+		var end := maxf(end_time(), time)
+		target = minf(target, end)
+		while true:
+			while _next_index < timeline.events.size() and timeline.events[_next_index].time <= target:
+				var event: TimelineEvent = timeline.events[_next_index]
+				_next_index += 1
+				time = event.time
+				event_reached.emit(event)
+			# A dead-ball gap shown for long enough: on to its end, carrying the rest of
+			# this step past it.
+			if dead_ball_hold < 0.0 or _next_index <= 0 or _next_index >= timeline.events.size():
+				break
+			var last: TimelineEvent = timeline.events[_next_index - 1]
+			var held_until: float = last.time + dead_ball_hold
+			var resume: float = timeline.events[_next_index].time - DEAD_BALL_LEAD
+			if not DEAD_BALL_AFTER.has(last.type) or target <= held_until or resume <= held_until:
+				break
+			target = minf(resume + (target - held_until), end)
 		time = target
 		if _next_index >= timeline.events.size():
 			playing = false

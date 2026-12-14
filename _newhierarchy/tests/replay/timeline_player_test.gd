@@ -118,6 +118,8 @@ func test_player_steps_jumps_and_scrubs() -> void:
 	check(is_equal_approx(player.scrubber.value, controller.time), "and follows the clock")
 	player.set_speed_index(4)
 	check_eq(controller.speed, TimelinePlayer2D.SPEEDS[4], "speed choice")
+	# The whole clock, dead ball included (MatchPlaybackController cuts that short).
+	controller.dead_ball_hold = -1.0
 	player.play_pause()
 	check(controller.playing, "plays")
 	player._process(1.0)

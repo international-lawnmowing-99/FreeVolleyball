@@ -237,6 +237,7 @@ Still open:
 | - | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — | nice |
 | M13 | Handedness: 13 % of athletes left-handed, a left-handed attacker's bonus from Loffing et al. 2012, and managers' preferences for left-handed opposites and setters, which don't change strength (decision 91). Changes every seeded match. | todo | — | nice |
+| M14.1 | Attack lanes overlap: the middle's quick and the back-row pipe both use the centre lane (z = 0), so their approaches run through each other, and the quick's contact is on the setter's spot. Give each attack its own lane relative to the setter (a quick in front of or behind them, the pipe off-centre) and check the depths (AGENTS.md "Known geometry issues"). | todo | — | nice |
 
 **Phase 2: Replay and presentation**
 

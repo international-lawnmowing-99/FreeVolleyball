@@ -75,6 +75,7 @@ was done, why, and how it measured at the time.
 | [M11b.1](docs/changelog/phase-1-match-engine.md#m11b-1) | Box scores for scouted national-team matches | done | 2026-12-10 | A national-team match gets a box score when a watched club (the human's or a scouted one) has a player in either squad, none otherwise (decision 71). |
 | [M11b.2](docs/changelog/phase-1-match-engine.md#m11b-2) | Setting errors in quick box scores | done | 2026-12-05 | The quick story draws setting errors from the setter's rating and the ball's quality, close to the detailed engine's rates. |
 | [M12](docs/changelog/phase-1-match-engine.md#m12) | Player movement: learn from the legacy code | done | 2026-12-03 | `MovementModel` shared by planner and engine; every toucher is at the ball; planned paths in the timeline (docs/movement-review.md). |
+| [M14](docs/changelog/phase-1-match-engine.md#m14) | Decoy runs, momentum and the dead ball | done | 2026-12-14 | Every hitter runs their own approach (a committed quick middle jumps as a decoy); plans carry momentum and wait for landing, in the planner and the engine's reach alike; replays show 1.5 s of dead ball. Open: M14.1. |
 
 ### Phase 2: Replay and presentation
 

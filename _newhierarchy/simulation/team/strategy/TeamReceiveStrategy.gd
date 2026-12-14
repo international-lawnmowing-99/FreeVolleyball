@@ -122,7 +122,9 @@ func receive_transition_local(
 
 	var attack := team_strategy.attack_strategy
 	var transition := attack.attack_transition_local(athlete, team_match_data)
-	if not chosen_option.is_empty():
+	# Only the chosen hitter heads for the chosen set's run-up (M14: everyone else used to,
+	# and they all met there).
+	if not chosen_option.is_empty() and chosen_option.get("attacker", null) == athlete:
 		var contact_local := CourtGeometry.to_team_relative(chosen_option.get("contact_position", Vector3.ZERO), team_side)
 		var runup_start := attack.attack_runup_start_local(contact_local, athlete, team_match_data)
 		var approach_time := attack.attack_approach_time(transition, runup_start, athlete)

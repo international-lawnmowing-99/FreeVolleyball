@@ -108,7 +108,9 @@ func test_the_passer_recovers_from_where_they_played_it() -> void:
 			if str(player["athlete"]) != receive.actor:
 				continue
 			checked += 1
-			check_eq(str(player["intent"]), "transition_after_pass", "the passer is recovering, not chasing the pass")
+			# M14: a passer who is a hitter goes into their own approach instead.
+			check(str(player["intent"]) in ["transition_after_pass", "attack_runup_start", "arrive_at_contact"],
+				"the passer is recovering or approaching, not chasing the pass: %s" % player["intent"])
 			var position: Vector3 = player["position"]
 			var moved := Vector2(position.x - contact.x, position.z - contact.z).length()
 			check(moved <= 10.0 * float(receive.ball["duration"]) + 0.01,

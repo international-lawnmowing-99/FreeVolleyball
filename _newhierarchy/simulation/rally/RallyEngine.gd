@@ -869,13 +869,33 @@ func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: Athl
 	var side: float = ctx.court_side_for(match_data.team)
 	var key: String = match_data.keys_for(athlete)[1]
 	var position: Vector3
+	var track: PlayerTrack = null
 	if not from_formation and ctx.player_tracking_states.has(key):
-		position = (ctx.player_tracking_states[key] as PlayerTrack).position
+		track = ctx.player_tracking_states[key]
+		position = track.position
 	else:
 		position = match_data.get_phase_position_for_player(athlete, "receive", side)
 	var player_local: Vector3 = CourtGeometry.to_team_relative(position, side)
 	var ball_local: Vector3 = CourtGeometry.to_team_relative(ctx.ball_position, side)
-	return Vector2(player_local.x, player_local.z).distance_to(Vector2(ball_local.x, ball_local.z))
+	var distance: float = Vector2(player_local.x, player_local.z).distance_to(Vector2(ball_local.x, ball_local.z))
+	if track == null:
+		return distance
+	# M14: a player still in the air, or running another way, reaches less far than one
+	# standing ready (MovementModel.reach_moving, the rules the planner moves them by); the
+	# difference counts as distance, so the reach model and the replay agree.
+	var motion: Array = PlayerMovementPlanner.motion_at(track, ctx.movement_time)
+	var velocity: Vector3 = motion[0]
+	var busy: float = motion[1]
+	var speed: float = velocity.length()
+	if speed < MovementModel.STANDING_SPEED and busy <= 0.0:
+		return distance
+	var read_time: float = float(ctx.incoming_flight.get("read_time", PassAttempt.AMPLE_READ_TIME))
+	var readability: float = float(ctx.incoming_flight.get("readability", 1.0))
+	var to_ball := Vector3(ctx.ball_position.x - position.x, 0.0, ctx.ball_position.z - position.z)
+	var along: float = velocity.dot(to_ball.normalized()) if to_ball.length() > 0.001 else 0.0
+	var shortfall: float = MovementModel.reach_in(athlete, read_time, readability) \
+		- MovementModel.reach_moving(athlete, read_time, readability, speed, along, busy)
+	return maxf(distance + shortfall, 0.0)
 
 ## Asks the team's DecisionProvider (M7b). The AI's choice is worked out first, always, so
 ## the random numbers drawn never depend on who decides. Returns the choice to use; a

@@ -44,6 +44,14 @@ var path: Array = []
 var record_path: bool
 ## The court the rally is on (F8.1): the planner keeps every goal in its free zone.
 var court: CourtGeometry
+## M14: where the current plan has the player at any time from its start on (it holds its
+## last point after), so the next plan can carry on from it through a reaction, a jump or a
+## slide to a stop. Not valid while the player stands still with no plan yet.
+var motion: Callable
+## The plan before the current ground plan, and whether the player stood still at its
+## end: what the R2b.2 spreading needs to plan a nudged goal again from the same start.
+var prior_motion: Callable
+var prior_still: bool
 
 ## An independent copy (the rally's opening snapshot keeps one per player).
 func copy() -> PlayerTrack:
@@ -76,4 +84,7 @@ func copy() -> PlayerTrack:
 	other.path = path.duplicate(true)
 	other.record_path = record_path
 	other.court = court
+	other.motion = motion
+	other.prior_motion = prior_motion
+	other.prior_still = prior_still
 	return other

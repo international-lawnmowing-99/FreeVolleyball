@@ -239,3 +239,8 @@ here so they can be found.
 ## Answered 2026-12-14: qualification
 
 95. **Qualifiers are for continental championships, not the Olympics** (C5.2, C5.6, Q5): the Olympics follow LA28's real route (host, the continental champions of two years before, the World Championship's top three, three by ranking), with no Olympic qualifiers. C5.2's January Olympic qualifiers are kept but switched off, and C5.4.1's club absences stay in the code, inactive, for a future qualification cycle that needs them. Players staying with their clubs is preferred. Qualifiers are played for the continental championships, as Europe's real one is.
+
+## Answered 2026-12-14: off-ball movement
+
+96. **Every hitter runs their approach, and movement has momentum** (M14): hitters the set isn't for start their attack runs anyway, each to their own target area. Turning round to cover isn't instant: a player has momentum to overcome, and one who has jumped stays on their trajectory until they land. The movement model covers this in general, for the replay and for the engine's predictions of what a player can reach in time.
+

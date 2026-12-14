@@ -59,10 +59,14 @@ func test_attacker_goes_straight_to_the_runup_when_the_set_comes_quickly() -> vo
 	var outside := F.at(tmd, 2)
 	var contact_world := CourtGeometry.to_world(Vector3(1.0, 0.0, 4.0), 1.0)
 	var transition := team_data.team_strategy.attack_strategy.attack_transition_local(outside)
-	var slow := receive.receive_transition_local(tmd, outside, 1.0, Vector3.ZERO, {"contact_position": contact_world, "set_time": 9.0})
+	var slow := receive.receive_transition_local(tmd, outside, 1.0, Vector3.ZERO, {"contact_position": contact_world, "set_time": 9.0, "attacker": outside})
 	check_eq(slow, transition, "slow set: wait at the attack spot")
-	var quick := receive.receive_transition_local(tmd, outside, 1.0, Vector3.ZERO, {"contact_position": contact_world, "set_time": 0.1})
+	var quick := receive.receive_transition_local(tmd, outside, 1.0, Vector3.ZERO, {"contact_position": contact_world, "set_time": 0.1, "attacker": outside})
 	check_eq(quick, team_data.team_strategy.attack_strategy.attack_runup_start_local(Vector3(1.0, 0.0, 4.0), outside))
+	# M14: a quick set for someone else doesn't send them to its run-up.
+	var other := F.at(tmd, 3)
+	var for_other := receive.receive_transition_local(tmd, other, 1.0, Vector3.ZERO, {"contact_position": contact_world, "set_time": 0.1, "attacker": outside})
+	check_eq(for_other, team_data.team_strategy.attack_strategy.attack_transition_local(other), "someone else's quick set: their own spot")
 
 func test_receive_formation_depends_on_the_setter_rotation() -> void:
 	var outside := F.at(tmd, 2)

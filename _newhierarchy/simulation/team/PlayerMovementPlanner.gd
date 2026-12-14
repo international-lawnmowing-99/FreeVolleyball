@@ -44,6 +44,8 @@ const PHASE_KINDS := {
 const NO_WINDOW: float = -1.0e9
 ## Seconds between the waypoints of a recorded path.
 const PATH_STEP: float = 0.15
+## M14: seconds over which a plan's speed at a moment is measured.
+const VELOCITY_SAMPLE: float = 0.05
 
 ## The player's path through the window from `from_time` to `to_time`, as waypoints
 ## [time, x, y, z] every PATH_STEP and at the end, for the replay to follow (M12 change 3).
@@ -70,6 +72,9 @@ static func place_at_contact(ctx: RallyState, athlete: AthleteData, contact: Vec
 	if state == null:
 		return false
 	state.position = Vector3(contact.x, 0.0, contact.z)
+	# M14: they played it standing there; the next plan sets off from it.
+	state.motion = Callable()
+	state.movement_complete = true
 	return true
 
 static func advance_phase(
@@ -212,6 +217,8 @@ static func _spread_team_goals(team_match_data: TeamMatchData, states: Array[Pla
 		var new_goal := CourtGeometry.to_world(best, team_side)
 		var athlete: AthleteData = team_match_data.court_players[index]
 		state.position = state.start_position
+		state.motion = state.prior_motion
+		state.movement_complete = state.prior_still
 		_apply_ground_plan(state, athlete, new_goal, state.phase, state.movement_state,
 			state.movement_intent, start_time, end_time)
 		claimed.append(new_goal)
@@ -321,6 +328,14 @@ static func _plan_receive_phase(
 		var incoming: Dictionary = outcome.metadata.get("incoming_ball", {})
 		var contact: Vector3 = VectorData.from_dict(incoming.get("position", {}), state.position)
 		state.position = Vector3(contact.x, 0.0, contact.z)
+		state.motion = Callable()
+		state.movement_complete = true
+		# M14: a passer who is a hitter goes into their own approach.
+		var passer_option: Dictionary = _own_option(ctx, athlete)
+		if _approaches(passer_option):
+			_approach_plan(state, athlete, team_match_data, team_side, passer_option["contact_position"],
+				end_time + float(passer_option.get("set_time", 0.0)), "receive", start_time, end_time)
+			return
 		var recovery: Vector3 = _receive_transition_target(team_match_data, athlete, team_side, ctx.last_pass_target,
 			ctx.chosen_set_option)
 		_apply_ground_plan(state, athlete, recovery, "receive", "recover_from_pass", "transition_after_pass", start_time, end_time)
@@ -334,12 +349,13 @@ static func _plan_receive_phase(
 			_apply_ground_plan(state, athlete, Vector3(pass_target.x, 0.0, pass_target.z), "receive", "chase_second_ball",
 				"free_ball_over" if bool(ctx.second_ball.get("free_ball", false)) else "set_the_ball", start_time, end_time)
 			return
-		var hitter_contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
-		if athlete == ctx.chosen_set_option.get("attacker", null) and hitter_contact != Vector3.ZERO:
-			# The chosen hitter's approach may start before the set (M12): planned backwards
-			# from the hit, which comes a set's flight after this window ends.
-			_approach_plan(state, athlete, team_match_data, team_side, hitter_contact,
-				end_time + float(ctx.chosen_set_option.get("set_time", 0.0)), "receive", start_time, end_time)
+		# Every hitter with a set option gets ready for it (M14: not only the one the setter
+		# will choose, which nobody on court knows yet). The approach may start before the
+		# set (M12): planned backwards from the hit, a set's flight after this window ends.
+		var own_option: Dictionary = _own_option(ctx, athlete)
+		if _approaches(own_option):
+			_approach_plan(state, athlete, team_match_data, team_side, own_option["contact_position"],
+				end_time + float(own_option.get("set_time", 0.0)), "receive", start_time, end_time)
 			return
 		# P2: worked out only for the players who go there (not the second ball's or the hitter's).
 		var transition_target: Vector3 = _receive_transition_target(team_match_data, athlete, team_side,
@@ -374,6 +390,42 @@ static func _approach_plan(state: PlayerTrack, athlete: AthleteData, team_match_
 		geometry["landing_position"], geometry["landing_position"], geometry["jump_height"], phase, "attack_approach",
 		"arrive_at_contact", runup_begins, end_time, start_time)
 
+## M14: the hitter's own set option this rally (one per hitter), or {}.
+static func _own_option(ctx: RallyState, athlete: AthleteData) -> Dictionary:
+	for option in ctx.set_options:
+		if option.get("attacker", null) == athlete:
+			return option
+	return {}
+
+static func _approaches(option: Dictionary) -> bool:
+	return not option.is_empty() and option.get("contact_position", Vector3.ZERO) != Vector3.ZERO
+
+## M14: a hitter the set isn't for, while it flies. Their approach is timed to their own
+## option, as if the set were theirs. Off the ground before they can read the set (a quick
+## middle), they jump as a decoy and cover once down; still on their feet, they carry on
+## through their reaction, then pull up (MovementModel's braking) and go to cover.
+static func _decoy_plan(state: PlayerTrack, athlete: AthleteData, team_match_data: TeamMatchData, team_side: float,
+		option: Dictionary, cover_target: Vector3, start_time: float, end_time: float) -> void:
+	var contact_position: Vector3 = option["contact_position"]
+	var contact_time: float = start_time + float(option.get("set_time", 0.0))
+	var geometry: Dictionary = _build_attack_geometry(state.position, contact_position, team_side, athlete, team_match_data)
+	var runup_time: float = MovementModel.cover_time(athlete, (geometry["runup_start"] as Vector3).distance_to(geometry["takeoff_position"]))
+	var peak_time: float = sqrt(maxf(2.0 * GRAVITY * maxf(float(geometry["jump_height"]), 0.01), 0.0)) / GRAVITY
+	var takeoff_time: float = contact_time - peak_time
+	var runup_begins: float = takeoff_time - runup_time
+	var reads_set: float = start_time + MovementModel.reaction_time(athlete)
+	if takeoff_time <= reads_set:
+		_apply_jump_recovery_plan(state, athlete, geometry["runup_start"], geometry["takeoff_position"],
+			geometry["contact_position"], geometry["landing_position"], cover_target, geometry["jump_height"], "set",
+			"decoy_approach", "decoy_then_cover", runup_begins, end_time, start_time)
+		return
+	if runup_begins < reads_set:
+		# On the run-up when they see the set go elsewhere: that is what they carry on with.
+		var standing_at: Vector3 = state.position
+		_approach_plan(state, athlete, team_match_data, team_side, contact_position, contact_time, "set", start_time, end_time)
+		state.position = standing_at
+	_apply_ground_plan(state, athlete, cover_target, "set", "off_ball_adjust", "cover_for_attack", start_time, end_time)
+
 static func _plan_set_phase(
 	ctx: RallyState,
 	team_match_data: TeamMatchData,
@@ -401,6 +453,10 @@ static func _plan_set_phase(
 			return
 
 		var transition_target: Vector3 = _attack_cover_target(team_match_data, athlete, team_side, ctx.chosen_set_option)
+		var own_option: Dictionary = _own_option(ctx, athlete)
+		if _approaches(own_option):
+			_decoy_plan(state, athlete, team_match_data, team_side, own_option, transition_target, start_time, end_time)
+			return
 		_apply_ground_plan(state, athlete, transition_target, "set", "off_ball_adjust", "cover_for_attack", start_time, end_time)
 		return
 
@@ -538,33 +594,90 @@ static func _apply_ground_plan(
 	# planned, like a hitter's way to the approach), then shuffles (a short move, facing the
 	# ball) or turns and runs, accelerating to their top speed; they get there early if they
 	# can, and wait.
+	# M14: through the reaction they carry on with their last plan, and a player in the air
+	# comes down first (MovementModel). A player still moving brakes or carries on.
 	if state.court != null:
 		# F8.1: no goal outside the court's free zone (unchanged when it is inside).
 		target_position = state.court.keep_in_free_zone(target_position)
 	var start_position: Vector3 = state.position
-	var distance: float = start_position.distance_to(target_position)
-	var reaction: float = 0.0
+	var prior: Callable = state.motion
+	state.prior_motion = prior
+	state.prior_still = state.movement_complete
+	# When they can start this plan: after their reaction, and after landing from a jump
+	# already taken off for. A run-up they can still stop is given up, and its jump with it.
+	var reaction: float = MovementModel.reaction_time(athlete) if react else 0.0
+	var handover: float = start_time + reaction
+	if state.landing_time > start_time:
+		if state.takeoff_time <= handover:
+			handover = maxf(handover, state.landing_time + MovementModel.LANDING_RECOVERY)
+		else:
+			state.takeoff_time = -1.0
+			state.contact_time = -1.0
+			state.landing_time = -1.0
+	# Where they are at the handover and how fast they are going. A player whose last plan
+	# had them standing at its end by now carries nothing on (P2: the usual case, worked out
+	# without asking the plan).
+	var still: bool = not prior.is_valid() or (state.movement_complete and state.landing_time <= start_time)
+	var from: Vector3 = Vector3(start_position.x, 0.0, start_position.z)
+	var velocity := Vector3.ZERO
+	if not still:
+		var there: Vector3 = prior.call(handover)
+		var before: Vector3 = prior.call(handover - VELOCITY_SAMPLE)
+		from = Vector3(there.x, 0.0, there.z)
+		velocity = Vector3(there.x - before.x, 0.0, there.z - before.z) / VELOCITY_SAMPLE
+	var distance: float = from.distance_to(target_position)
+	var speed: float = velocity.length()
+	# The move after the handover: from standing; carrying the speed on; or braking to a
+	# stop (sliding on to `stop_at`) and then from standing.
+	var carries: bool = false
+	var brake_time: float = 0.0
+	var braking := Vector3.ZERO
+	var stop_at: Vector3 = from
+	if speed >= MovementModel.STANDING_SPEED:
+		var along: float = velocity.dot((target_position - from) / distance) if distance > 0.001 else 0.0
+		if MovementModel.carries_on(speed, along):
+			carries = true
+			speed = along
+		else:
+			brake_time = MovementModel.braking_time(speed)
+			braking = -velocity / speed * MovementModel.ACCELERATION
+			stop_at = _keep_on_own_side(state, from + velocity / speed * MovementModel.braking_distance(speed))
+	var rest_distance: float = stop_at.distance_to(target_position)
 	var shuffles: bool = true
 	var travel_time: float = 0.0
-	var end_position: Vector3 = target_position
-	# P2: a player already on their goal (often: the same spot asked for again) has no move
-	# to work out; they stand there, as the movement model would leave them.
-	if distance != 0.0:
-		# P2: the reaction, cover time, footwork and distance covered in one go.
-		var move: PackedFloat64Array = MovementModel.ground_move(athlete, distance, maxf(end_time - start_time, 0.0), react)
-		reaction = move[0]
-		travel_time = move[1]
-		shuffles = move[3] != 0.0
-		end_position = start_position.move_toward(target_position, move[2])
-	var expected_arrival_time: float = start_time + travel_time
-	state.footwork = ("shuffle" if shuffles else "run") if distance > 0.001 else "set"
+	if carries:
+		shuffles = false
+		travel_time = MovementModel.carried_time(athlete, speed, distance)
+	elif rest_distance > 0.001:
+		shuffles = MovementModel.footwork(athlete, rest_distance) == "shuffle"
+		travel_time = brake_time + MovementModel.cover_time(athlete, rest_distance)
+	elif brake_time > 0.0:
+		travel_time = brake_time
+	var expected_arrival_time: float = handover + travel_time
+	var moves: bool = start_position.distance_to(target_position) > 0.001 or not still
+	var at: Callable
+	if not moves:
+		at = func(_time: float) -> Vector3:
+			return target_position
+	else:
+		var carried_speed: float = speed
+		at = func(time: float) -> Vector3:
+			if time <= handover:
+				return prior.call(time) if not still else from
+			var elapsed: float = time - handover
+			if carries:
+				return from.move_toward(target_position, MovementModel.carried_after(athlete, carried_speed, distance, elapsed))
+			if elapsed < brake_time:
+				return _keep_on_own_side(state, from + velocity * elapsed + braking * (0.5 * elapsed * elapsed))
+			return stop_at.move_toward(target_position, MovementModel.covered_with(athlete, rest_distance, elapsed - brake_time, shuffles))
+	var end_position: Vector3 = at.call(end_time) if moves else target_position
+	state.footwork = ("shuffle" if shuffles else "run") if moves else "set"
 	if state.record_path:
-		_record_path(state, func(time: float) -> Vector3:
-			return start_position.move_toward(target_position, MovementModel.covered_after(athlete, distance, time - start_time - reaction)),
-			start_time, end_time)
+		_record_path(state, at, start_time, end_time)
 	else:
 		state.path = []
 
+	state.motion = at if moves else Callable()
 	state.start_position = start_position
 	state.position = end_position
 	state.goal_position = target_position
@@ -574,10 +687,10 @@ static func _apply_ground_plan(
 	state.plan_type = "ground"
 	state.plan_start_time = start_time
 	state.expected_arrival_time = expected_arrival_time
-	state.movement_complete = distance <= 0.001 or end_time >= expected_arrival_time
+	state.movement_complete = not moves or end_time >= expected_arrival_time
 	state.time_remaining = max(expected_arrival_time - end_time, 0.0)
 	state.distance_to_goal = end_position.distance_to(target_position)
-	state.is_airborne = false
+	state.is_airborne = end_position.y > 0.001
 	# P2: only the replay reads the substeps, so a background rally skips them.
 	if state.record_path:
 		state.substeps = [
@@ -594,6 +707,27 @@ static func _apply_ground_plan(
 		]
 	else:
 		state.substeps = []
+
+## M14: how the player is moving at `time`, for the engine's reach (MovementModel.reach_moving):
+## [their ground velocity, seconds until they can change course after landing (0 on the
+## ground)]. A player with no plan running stands.
+static func motion_at(state: PlayerTrack, time: float) -> Array:
+	var busy: float = 0.0
+	if state.landing_time > time and state.takeoff_time <= time:
+		busy = state.landing_time + MovementModel.LANDING_RECOVERY - time
+	if not state.motion.is_valid() or (state.movement_complete and busy <= 0.0):
+		return [Vector3.ZERO, busy]
+	var there: Vector3 = state.motion.call(time)
+	var before: Vector3 = state.motion.call(time - VELOCITY_SAMPLE)
+	return [Vector3(there.x - before.x, 0.0, there.z - before.z) / VELOCITY_SAMPLE, busy]
+
+## M14: a slide to a stop ends on the player's own side of the net and in the free zone.
+static func _keep_on_own_side(state: PlayerTrack, point: Vector3) -> Vector3:
+	if state.team_side != 0.0 and point.x * state.team_side < NET_BUFFER:
+		point.x = state.team_side * NET_BUFFER
+	if state.court != null:
+		point = state.court.keep_in_free_zone(point)
+	return point
 
 static func _apply_jump_recovery_plan(
 	state: PlayerTrack,
@@ -649,6 +783,7 @@ static func _apply_jump_recovery_plan(
 	var is_airborne: bool = current_time > takeoff_time and current_time <= landing_time
 	_record_path(state, at, start_time if window_start == NO_WINDOW else window_start, end_time)
 
+	state.motion = at
 	state.start_position = start_position
 	state.position = current_position
 	state.goal_position = recovery_position

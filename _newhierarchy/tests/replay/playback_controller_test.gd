@@ -41,7 +41,7 @@ func test_seeking_and_playing_agree() -> void:
 	while played.playing and guard < 100000:
 		played.advance(0.37)
 		guard += 1
-		if guard % 25 == 0:
+		if guard % 5 == 0:
 			samples[played.time] = var_to_str(played.state_at(played.time))
 	check(samples.size() > 5, "sampled while playing")
 	var sought := MatchPlaybackController.new(_timeline)
@@ -92,6 +92,32 @@ func test_a_growing_timeline() -> void:
 		controller.playing = true
 		controller.advance(1000.0)
 	check_eq(seen.size(), _timeline.size(), "events appended while playing are all reached")
+
+## The 15 s between rallies is dead ball: playing shows its start and the lead-in to the
+## next serve, not the whole gap.
+func test_dead_ball_is_cut_short() -> void:
+	var controller := MatchPlaybackController.new(_timeline)
+	var point: TimelineEvent = _timeline.of_type("point")[0]
+	var index := _timeline.events.find(point)
+	var next: TimelineEvent = _timeline.events[index + 1]
+	check(next.time - point.time > 10.0, "the clock keeps the real gap")
+	controller.seek_to_event(index)
+	controller.play()
+	var played := 0.0
+	while controller.current_index() <= index and played < 60.0:
+		controller.advance(0.1)
+		played += 0.1
+	var shown := controller.dead_ball_hold + MatchPlaybackController.DEAD_BALL_LEAD
+	check(played <= shown + 0.2, "the gap plays in about %.1f s, not %.1f s (took %.1f s)" % [shown, next.time - point.time, played])
+	var whole := MatchPlaybackController.new(_timeline)
+	whole.dead_ball_hold = -1.0
+	whole.seek_to_event(index)
+	whole.play()
+	played = 0.0
+	while whole.current_index() <= index and played < 60.0:
+		whole.advance(0.1)
+		played += 0.1
+	check(played >= next.time - point.time - 0.2, "with no hold the whole gap plays")
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()
