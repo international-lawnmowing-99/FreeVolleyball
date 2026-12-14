@@ -395,5 +395,26 @@ Changelog entries for this phase, moved from `CHANGELOG.md` (which is now the in
 - Tests: `momentum_test` (new), `playback_controller_test` (the dead ball), `receive_strategy_test` (someone else's quick set). Every quick and slow test passes; `calibration_bands_test` holds. Every seeded match changes.
 - Measured with `tools/replay/teammate_gaps.gd -- --matches=2 --seed=7` (team-mates within 0.5 m): after a reception, 30.4 % of samples before and 19.8 % after; over all samples, 17.2 % before and 10.8 % after. After a set the share rose from 16.6 % to 23.9 %. The decoy runs show that the middle's quick and the back-row pipe share the centre lane, and that the quick's contact is on the setter's spot (M14.1).
 
+*Since:* M14.1 gave the quick and the pipe their own lanes; after a set the share is now 11.9 %.
+
 **Plan as written.** Players who don't attack shouldn't bunch: they start their attack runs even when they aren't the chosen hitter, with defined target areas, and adjust to each other. Turning round to cover isn't instant: players have momentum to overcome, and one who has jumped stays on their trajectory until they land. The long wait after points (about 15 s) should go.
+
+<a id="m14-1"></a>
+### M14.1 · Lanes for the quick and the pipe
+*done · 2026-12-14*
+
+**Summary.** The quick is hit in front of the setter's target and the pipe a lane apart, both following the setter's target; blocks are played by a blocker who reaches the ball.
+
+**Landed.**
+- *Lanes* (`TeamAttackStrategy.centre_lane_z`): the middle's quick is hit `QUICK_FROM_SETTER` (1.0 m) in front of the setter's target, towards position 4, and the pipe `PIPE_FROM_QUICK` (1.6 m) on the other side of the quick's lane. With the default target (1.7 m off the net, centre) that is z = +1.0 for the quick and −0.6 for the pipe, where both were 0. Contact spots, transition spots and run-ups follow, and so does a setter target moved in the system editor. The other lanes are unchanged.
+- *The block follows the attack*: the reacting blocker shuffles along the net towards the attack before jumping, as far as `ThreatModel.lateral_reach` lets them, which is what the engine already counted on (`PlayerMovementPlanner._reacting_block_spot`). Once the ball is hit, they aim at where it crosses the net.
+- *An older engine bug*: when no blocker could reach the planned attack, `_resolve_block` named a fallback blocker. The block was then judged on whoever reached the ball's real crossing point, but credited to the fallback, up to 5 m away. `BlockAttempt` now hands the block to the best-placed blocker who reaches it, and the planner jumps that player. This changes who is credited with blocks in the box score.
+- The setter's target itself is unchanged. Moving it to about 1 m off the net and right of centre is still under AGENTS.md "Known geometry issues": it broke previews, setting-window and seeded tests, and is a balance change of its own.
+- Tests: `attack_strategy_test::test_the_quick_and_the_pipe_have_their_own_lanes` (new); `attack_roles_test` reads the quick's lane; `match_commands_test`'s set-break lineup no longer picks a libero by chance. Every quick and slow test passes; `calibration_bands_test` holds. Every seeded match changes.
+- Measured over 2 matches, seed 7:
+  - Team-mates within 0.5 m (`teammate_gaps`): 11.9 % of samples after a set (23.9 % at M14), 13.8 % after a reception (19.8 %).
+  - Blocks that touched with the blocker more than 1.5 m from the ball: 3 of 130 (17 of 120 before M14.1).
+  - Still high after a dig: 26.9 % (27 % before M14).
+
+**Plan as written.** Attack lanes overlap: the middle's quick and the back-row pipe both use the centre lane (z = 0), so their approaches run through each other, and the quick's contact is on the setter's spot. Give each attack its own lane relative to the setter (a quick in front of or behind them, the pipe off-centre) and check the depths (AGENTS.md "Known geometry issues").
 

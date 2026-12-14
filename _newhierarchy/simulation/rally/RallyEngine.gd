@@ -761,6 +761,11 @@ func _resolve_block(ctx:RallyState) -> RallyState:
 	var attempt := BlockAttempt.new(blocker, ctx, rng)
 
 	var outcome := attempt.resolve()
+	# The blocker who played it (BlockAttempt may hand it to one who reached the ball), so
+	# the planner jumps them.
+	if outcome.actor != null:
+		blocker = outcome.actor
+		ctx.chosen_blocker = blocker
 	if RallyFaults.block_rule_fault(self, ctx, blocker, outcome):
 		return ctx
 	_apply_outcome(ctx, outcome)

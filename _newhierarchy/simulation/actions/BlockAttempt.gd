@@ -56,8 +56,16 @@ func resolve() -> BlockOutcome:
 
 	# How square the best-placed blocker got (M3b): time to spare means square hands.
 	var best_squareness: float = 0.0
+	var best_placed: AthleteData = null
 	for blocker_plan in available_blocker_plans:
-		best_squareness = maxf(best_squareness, float(blocker_plan.get("squareness", 0.0)))
+		var plan_squareness: float = float(blocker_plan.get("squareness", 0.0))
+		if best_placed == null or plan_squareness > best_squareness:
+			best_placed = blocker_plan.get("athlete")
+		best_squareness = maxf(best_squareness, plan_squareness)
+	# M14.1: the block is played by a blocker who reaches the ball, not one named for an
+	# attack nobody could reach (whose hands are lanes away from where it crosses the net).
+	if best_placed != null and not available_blockers.has(actor):
+		actor = best_placed
 	var block_alignment: float = lerpf(0.72, 1.2, best_squareness) if not available_blocker_plans.is_empty() else 1.0
 
 	if ctx.tracing:

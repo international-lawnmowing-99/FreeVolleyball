@@ -460,7 +460,7 @@ static func _plan_set_phase(
 		_apply_ground_plan(state, athlete, transition_target, "set", "off_ball_adjust", "cover_for_attack", start_time, end_time)
 		return
 
-	var blocker_target: Vector3 = _block_plan_target(ctx, athlete, team_match_data, team_side)
+	var blocker_target: Vector3 = _reacting_block_spot(ctx, athlete, team_match_data, team_side)
 	var state_name: String = "block_read" if athlete.rotation_position >= 2 and athlete.rotation_position <= 4 else "backcourt_shift"
 	var intent: String = "close_attack_lane" if athlete.rotation_position >= 2 and athlete.rotation_position <= 4 else "dig_read"
 	_apply_ground_plan(state, athlete, blocker_target, "set", state_name, intent, start_time, end_time)
@@ -507,7 +507,7 @@ static func _plan_attack_phase(
 		_apply_ground_plan(state, athlete, cover_target, "attack", "attack_cover", "cover_recycled_ball", start_time, end_time)
 		return
 
-	var blocker_target: Vector3 = _block_plan_target(ctx, athlete, team_match_data, team_side)
+	var blocker_target: Vector3 = _reacting_block_spot(ctx, athlete, team_match_data, team_side, true)
 	var state_name: String = "block_closing" if athlete.rotation_position >= 2 and athlete.rotation_position <= 4 else "backcourt_read"
 	_apply_ground_plan(state, athlete, blocker_target, "attack", state_name, "react_to_attack_lane", start_time, end_time)
 
@@ -523,7 +523,7 @@ static func _plan_block_phase(
 	is_source_team: bool
 ) -> void:
 	if is_source_team and athlete == ctx.chosen_blocker:
-		var jump_anchor: Vector3 = _block_plan_target(ctx, athlete, team_match_data, team_side)
+		var jump_anchor: Vector3 = _reacting_block_spot(ctx, athlete, team_match_data, team_side, true)
 		# The blocker's hands go up at the net on their own side, in line with the hit (the
 		# attacker's contact point is on the other side, so it can't be the blocker's).
 		var attack_contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3(jump_anchor.x, max(athlete.block_height, 2.4), jump_anchor.z))
@@ -984,6 +984,32 @@ static func _block_plan_target(ctx: RallyState, athlete: AthleteData, team_match
 		if backcourt_plan.get("athlete") == athlete:
 			return backcourt_plan.get("target_position", team_match_data.get_phase_position_for_player(athlete, "block", team_side))
 	return team_match_data.get_phase_position_for_player(athlete, "block", team_side)
+
+## M14.1: the blocker who reacts to the attack shuffles along the net towards it (where the
+## hit crosses the net, once it is hit) as far as
+## the set's flight lets them (ThreatModel.lateral_reach's move, which the engine counts
+## on), and jumps there; every other player keeps their block plan's spot.
+static func _reacting_block_spot(ctx: RallyState, athlete: AthleteData, team_match_data: TeamMatchData, team_side: float,
+		hit: bool = false) -> Vector3:
+	var spot: Vector3 = _block_plan_target(ctx, athlete, team_match_data, team_side)
+	if athlete != ctx.chosen_blocker or ctx.chosen_set_option.is_empty():
+		return spot
+	var attack: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
+	if attack == Vector3.ZERO:
+		return spot
+	# Once the ball is hit, where it crosses the net (the block's own check reads it there).
+	if hit and ctx.attack_flight.has("block_point"):
+		attack = ctx.attack_flight["block_point"]
+	var committed_to = null
+	for blocker_plan in ctx.defensive_positioning_plan.get("blockers", []):
+		if blocker_plan.get("athlete") == athlete:
+			committed_to = blocker_plan.get("committed_to", null)
+	var committed_elsewhere: bool = committed_to != null and committed_to != ctx.chosen_set_option.get("attacker", null)
+	var reaction: float = MovementModel.reaction_time(athlete) + (ThreatModel.COMMIT_DELAY if committed_elsewhere else 0.0)
+	var move_time: float = maxf(float(ctx.chosen_set_option.get("set_time", 0.0)) - reaction - ThreatModel.BLOCK_JUMP_TIME, 0.0)
+	var shuffle: float = MovementModel.shuffle_distance_in(athlete, move_time)
+	spot.z = move_toward(spot.z, attack.z, shuffle)
+	return spot
 
 static func _ensure_tracking_state(ctx: RallyState, team_match_data: TeamMatchData, athlete: AthleteData, team_side: float) -> PlayerTrack:
 	var known: PlayerTrack = ctx.tracking_by_athlete.get(athlete)

@@ -205,8 +205,9 @@ func test_human_lineup_at_set_break() -> void:
 	var data := sim.match_data_for_slot("b")
 	var squad: Array[AthleteData] = data.court_players + data.bench_players
 	var six: Array[String] = []
-	for i in range(6):
-		six.append(MatchStatsRecorder.athlete_key(squad[squad.size() - 1 - i]))
+	for i in range(squad.size() - 1, -1, -1):
+		if six.size() < 6 and not data.is_libero(squad[i]):
+			six.append(MatchStatsRecorder.athlete_key(squad[i]))
 	check_eq(sim.submit_command(MatchCommand.set_lineup("b", six)), "", "lineup accepted between sets")
 	sim.play_point()
 	check_eq(sim.command_queue.ledger("b").starters, six, "the new six start set 2")

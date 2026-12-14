@@ -82,3 +82,17 @@ func test_cover_mirrors_between_sides() -> void:
 		attack.attack_cover_local(player, -1.0, {"contact_position": CourtGeometry.to_world(contact_local, -1.0)}),
 		attack.attack_cover_local(player, 1.0, {"contact_position": CourtGeometry.to_world(contact_local, 1.0)})
 	)
+
+## M14.1: the quick is hit in front of the setter's target, not on it, and the pipe runs a
+## lane of its own, so the two approaches don't cross; both follow the setter's target.
+func test_the_quick_and_the_pipe_have_their_own_lanes() -> void:
+	var setter_z: float = team_data.team_strategy.setter_target_local().z
+	var quick: Vector3 = _contact(F.MB, 3)
+	var pipe: Vector3 = _contact(F.OH, 6)
+	check(quick.z - setter_z >= 0.9, "the quick is in front of the setter: %.2f against %.2f" % [quick.z, setter_z])
+	check(absf(quick.z - pipe.z) >= 1.5, "the pipe's lane is apart from the quick's: %.2f and %.2f" % [quick.z, pipe.z])
+	var placed := F.place(F.MB, 3)
+	var runup: Vector3 = attack.attack_runup_start_local(quick, placed.athlete, placed.match_data)
+	check(is_equal_approx(runup.z, quick.z), "the middle runs up in their lane")
+	team_data.team_strategy.playing_system().set_setter_target(Vector3(1.2, 0.0, -1.0))
+	check(is_equal_approx(attack.centre_lane_z("middle"), 0.0), "a quick in front of a moved setter")

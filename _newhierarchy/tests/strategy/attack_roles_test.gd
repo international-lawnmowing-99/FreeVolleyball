@@ -58,7 +58,9 @@ func test_attack_spot_follows_the_resolved_lane() -> void:
 	check(CourtGeometry.to_team_relative(_option_for(outside).contact_position, 1.0).z < -1.2, "right side")
 	_change(2, {"front_attack_lane": Role.Lane.MIDDLE})
 	var option := _option_for(outside)
-	check(absf(CourtGeometry.to_team_relative(option.contact_position, 1.0).z) < 0.01, "middle")
+	# M14.1: the middle lane is the quick's, in front of the setter.
+	var quick_z: float = float(strategy.attack_strategy.centre_lane_z("middle"))
+	check(absf(CourtGeometry.to_team_relative(option.contact_position, 1.0).z - quick_z) < 0.01, "middle")
 	check_eq(option.attack_lane, "middle")
 
 func test_back_row_middle_attacks_from_behind_the_three_metre_line() -> void:

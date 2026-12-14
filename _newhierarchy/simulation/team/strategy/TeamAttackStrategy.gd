@@ -41,6 +41,14 @@ const ATTACK_COVER_OFFSETS := {
 	"back_right": Vector3(5.1, 0.0, -1.45)
 }
 
+## M14.1: the centre lanes follow the setter. A quick is hit in front of the setter's target
+## (towards position 4) by QUICK_FROM_SETTER along the net, and the pipe PIPE_FROM_QUICK on
+## the other side of the quick's lane (behind the setter, deep), so the middle's and the pipe
+## hitter's approaches run apart and the quick isn't hit on the setter's spot. The tables above keep the other lanes; their
+## centre entries are only the fallback with no setter target.
+const QUICK_FROM_SETTER: float = 1.0
+const PIPE_FROM_QUICK: float = 1.6
+
 const FRONT_BUCKETS := {
 	PlayerRoleDefinition.Lane.LEFT: "outside_left",
 	PlayerRoleDefinition.Lane.MIDDLE: "middle",
@@ -97,13 +105,27 @@ func attack_transition_local(athlete: AthleteData, team_match_data: TeamMatchDat
 		if team_match_data != null else null
 	if kept != null:
 		return kept
-	var spot: Vector3 = ATTACK_TRANSITION_BY_ROLE.get(attack_role_bucket(athlete, team_match_data), ATTACK_TRANSITION_BY_ROLE["back_middle"])
+	var bucket := attack_role_bucket(athlete, team_match_data)
+	var spot: Vector3 = _in_lane(bucket, ATTACK_TRANSITION_BY_ROLE.get(bucket, ATTACK_TRANSITION_BY_ROLE["back_middle"]))
 	if team_match_data != null:
 		team_match_data.keep_answer(athlete, TeamMatchData.KeptAnswer.ATTACK_TRANSITION, spot)
 	return spot
 
 func attack_contact_local(athlete: AthleteData, team_match_data: TeamMatchData = null) -> Vector3:
-	return ATTACK_CONTACT_BY_ROLE.get(attack_role_bucket(athlete, team_match_data), ATTACK_CONTACT_BY_ROLE["back_middle"])
+	var bucket := attack_role_bucket(athlete, team_match_data)
+	return _in_lane(bucket, ATTACK_CONTACT_BY_ROLE.get(bucket, ATTACK_CONTACT_BY_ROLE["back_middle"]))
+
+## The quick's and the pipe's lane across the court (team-relative z), from the setter's
+## target (M14.1); null for any other job.
+func centre_lane_z(bucket: String) -> Variant:
+	if team_strategy == null or (bucket != "middle" and bucket != "back_middle"):
+		return null
+	var quick_z: float = team_strategy.setter_target_local().z + QUICK_FROM_SETTER
+	return quick_z if bucket == "middle" else quick_z - PIPE_FROM_QUICK
+
+func _in_lane(bucket: String, spot: Vector3) -> Vector3:
+	var lane: Variant = centre_lane_z(bucket)
+	return spot if lane == null else Vector3(spot.x, spot.y, clampf(float(lane), -4.15, 4.15))
 
 ## Where a player waits during the attack when they are not the hitter: at least
 ## 3.7 m off the net in the front row and 6.3 m in the back row, pulled towards the
