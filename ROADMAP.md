@@ -16,8 +16,8 @@ What has landed is in `CHANGELOG.md`; answered design questions are in `docs/dec
   suspensions, tournament-specific squad rules) can wait. Section 5 is ordered by this.
 - **IDs:** the letter is the phase. A letter suffix (M2b) is a sibling chunk planned with the
   original; a `.N` suffix (M3.1) is a follow-up split off a chunk that has landed.
-- **Earlier work:** read the summary at the top of `CHANGELOG.md` (it ends at `## Entries`), then
-  only the entry you need (`grep -n '^### M3 ' CHANGELOG.md`). Don't read the whole changelog.
+- **Earlier work:** read the summary rows in `CHANGELOG.md` (the index), then only the entry you
+  need (`grep -n '^### M3 ' docs/changelog/*.md`). Don't read an entry file whole.
 - **When a chunk lands,** follow "Landing a chunk" in `AGENTS.md`: the chunk leaves this file and
   gets a changelog entry, and anything left over becomes a new row here.
 - **Specs live in one place.** Most open specs are in section 7. The not-yet-started multiplayer
@@ -586,7 +586,8 @@ seat upgrades out (CHANGELOG E3)
 
 | File | What it holds |
 | - | - |
-| `CHANGELOG.md` | Every chunk that has landed: a one-line summary each, then the full entries. |
+| `CHANGELOG.md` | Every chunk that has landed: a one-line summary each, linking to its full entry in `docs/changelog/` (one file per phase). |
+| `docs/code-map.md` | Where the code is: an area guide, then every script with its class and first doc line (generated). |
 | `docs/decisions.md` | Every answered design question, numbered (decisions 1–90). |
 | `docs/nation-data.md` | Where GDP and volleyball culture come from, the formula, and when Great Britain plays. |
 | `docs/athlete-models.md` | Options for customisable 3D athletes and the recommendation (G7). |

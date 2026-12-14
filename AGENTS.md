@@ -4,9 +4,12 @@ A volleyball manager game in **Godot 4.7, GDScript**. Read `ROADMAP.md` first: i
 game's scope, the architecture rules, what to do next and every open chunk (F1, M2, R1, …).
 
 - **Design decisions** are numbered in `docs/decisions.md`. Don't reopen one without asking.
-- **What has landed** is in `CHANGELOG.md`. Read only its summary
-  (`sed -n '1,/^## Entries/p' CHANGELOG.md`), then only the entries you need
-  (`grep -n '^### M3 ' CHANGELOG.md` and read to the next `### `). Never read the whole changelog.
+- **Finding code:** start with `docs/code-map.md` ("Where to look", then grep its list of every
+  script) instead of searching widely.
+- **What has landed** is in `CHANGELOG.md`, the index: one summary row per chunk, linking to its
+  entry in `docs/changelog/phase-N-*.md`. Read only the rows you need, then only the entries you
+  need (`grep -n '^### M3 ' docs/changelog/*.md` and read to the next `### `). Never read an
+  entry file whole.
 - **Design documents** for later phases and background are in `docs/` (multiplayer, animation,
   replay viewer, timeouts, technical notes, legacy inventory); `ROADMAP.md` section 9 lists them.
 
@@ -290,7 +293,16 @@ godot --headless -s res://_newhierarchy/tools/athlete/ageing_curves.gd -- --coho
 
 # refresh the global class cache after adding or renaming a class_name, then check for import errors
 godot --headless --editor --quit
+
+# regenerate docs/code-map.md's script list (-- --check: print what is stale, write nothing)
+godot --headless -s res://_newhierarchy/tools/docs/code_map.gd
+# check CHANGELOG.md's summary rows against docs/changelog/ (-- --fix rewrites the row links)
+godot --headless -s res://_newhierarchy/tools/docs/changelog_index.gd
 ```
+
+- **Screenshots:** take few. Only when a screen's layout actually changes, one per changed
+  screen, at deviceScaleFactor 1 (or the tool's default size). None for logic-only changes or to
+  re-confirm.
 
 - **Which tests to run:** the quick run is enough before a commit. Add the slow tests of what you
   changed by name (`-- career_loop`, `-- calibration_bands` after a balance change); you don't need
@@ -334,17 +346,22 @@ godot --headless --editor --quit
 
 ### Landing a chunk
 
-`ROADMAP.md` holds only open work; `CHANGELOG.md` holds what landed. This is the default for every
+`ROADMAP.md` holds only open work; `CHANGELOG.md` (the index) and `docs/changelog/` hold what
+landed. This is the default for every
 chunk, follow-up and partial piece:
 
-1. **Changelog entry.** Add (or, for a partial chunk, extend) the chunk's entry in `CHANGELOG.md`,
-   under its phase: a `### <ID> · <title>` heading, a status line (`*done · <date>*` or
+1. **Changelog entry.** Add (or, for a partial chunk, extend) the chunk's entry in its phase's
+   `docs/changelog/phase-N-*.md` (the ID's letter is the phase): an `<a id="m2-1"></a>` line (the
+   ID in lower case, dots as dashes), then a `### <ID> · <title>` heading, a status line (`*done · <date>*` or
    `*partial (what is left is in ROADMAP.md) · <date>*`), a one-line **Summary.**, then a
    **Landed.** paragraph (what changed and where, the tests, any numbers measured) and the
    **Plan as written.** (the spec it was built from). A later piece of a partial chunk adds its
    own dated **Landed.** paragraph to the same entry.
-2. **Summary row.** Add or update the chunk's row in the summary table at the top of
-   `CHANGELOG.md`. The summary line says what is true *now*; "Open:" names any follow-up IDs.
+2. **Summary row.** Add or update the chunk's row in its phase's table in `CHANGELOG.md`, its ID
+   linking to the entry. The summary line says what is true *now*; "Open:" names any follow-up
+   IDs. Then run the changelog index command ("Running things"; `-- --fix` fixes the links).
+   Run the code map command whenever scripts are added, renamed or moved, or a script's top doc
+   line changes (the quick tests fail until both are in step).
 3. **Roadmap.** Delete a finished chunk's board row and spec from `ROADMAP.md`. For a partial
    chunk, cut its spec down to what is left. Everything the work leaves undone becomes a follow-up
    row on the board (`<ID>.N`, the next free number) or stays on the partial spec's **Left** list:
