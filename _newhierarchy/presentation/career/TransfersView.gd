@@ -49,7 +49,6 @@ var _loan: Button
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 8)
 	_money = Label.new()
 	add_child(_money)
 	_bids = VBoxContainer.new()
@@ -57,7 +56,6 @@ func _init() -> void:
 	_loans = VBoxContainer.new()
 	add_child(_loans)
 	var filters := HBoxContainer.new()
-	filters.add_theme_constant_override("separation", 10)
 	add_child(filters)
 	_scope = OptionButton.new()
 	_scope.add_item("Free agents")
@@ -78,7 +76,7 @@ func _init() -> void:
 	_max_wage = _spin(0, 5000000, 200000, 5000)
 	filters.add_child(_max_wage)
 	var search := Button.new()
-	search.text = "Search"
+	search.text = tr("Search")
 	search.pressed.connect(refresh)
 	filters.add_child(search)
 	_list = Tree.new()
@@ -94,22 +92,20 @@ func _init() -> void:
 	_list.item_selected.connect(_on_selected)
 	add_child(_list)
 	var scouting := HBoxContainer.new()
-	scouting.add_theme_constant_override("separation", 10)
 	add_child(scouting)
 	_scouts = _text("")
 	scouting.add_child(_scouts)
 	_scout = Button.new()
-	_scout.text = "Scout their club"
+	_scout.text = tr("Scout their club")
 	_scout.disabled = true
-	_scout.tooltip_text = "Your scouts watch every match of the selected player's club and count every touch"
+	_scout.tooltip_text = tr("Your scouts watch every match of the selected player's club and count every touch")
 	_scout.pressed.connect(toggle_scouting)
 	scouting.add_child(_scout)
 	_all_visible = CheckBox.new()
-	_all_visible.text = "Show every player's ratings"
+	_all_visible.text = tr("Show every player's ratings")
 	_all_visible.toggled.connect(set_all_visible)
 	scouting.add_child(_all_visible)
 	var offer := HBoxContainer.new()
-	offer.add_theme_constant_override("separation", 10)
 	add_child(offer)
 	offer.add_child(_text("Wage a year"))
 	_wage = _spin(0, 5000000, 0, 1000)
@@ -123,7 +119,7 @@ func _init() -> void:
 	_seasons.select(1)
 	offer.add_child(_seasons)
 	_act = Button.new()
-	_act.text = "Make the offer"
+	_act.text = tr("Make the offer")
 	_act.disabled = true
 	_act.pressed.connect(make_offer)
 	offer.add_child(_act)
@@ -137,7 +133,7 @@ func _init() -> void:
 	_option.value_changed.connect(func(_v: float) -> void: _suggest_loan_fee())
 	offer.add_child(_option)
 	_loan = Button.new()
-	_loan.text = "Loan"
+	_loan.text = tr("Loan")
 	_loan.disabled = true
 	_loan.pressed.connect(make_loan)
 	offer.add_child(_loan)
@@ -185,8 +181,8 @@ func refresh() -> void:
 	var squad_size: int = loop.world.generation_settings.squad_size if loop.world.generation_settings != null else 14
 	var away := Loans.loans_of(loop.world, club_id, true).size()
 	_money.text = "Balance %s   |   wages %s a year of %s allowed (%s room)   |   squad %d of %d" % [
-		Economy.money(club.balance), Economy.money(Economy.wage_bill(club)), Economy.money(club.budget * Economy.WAGE_SHARE),
-		Economy.money(maxf(Economy.wage_room(club), 0.0)), Loans.squad_places(loop.world, club), squad_size] \
+		Fmt.money(club.balance), Fmt.money(Economy.wage_bill(club)), Fmt.money(club.budget * Economy.WAGE_SHARE),
+		Fmt.money(maxf(Economy.wage_room(club), 0.0)), Loans.squad_places(loop.world, club), squad_size] \
 		+ (" (%d out on loan)" % away if away > 0 else "") + "\n" + loop.transfer_window_text(club_id)
 	_refresh_bids()
 	_refresh_loans()
@@ -209,8 +205,8 @@ func refresh() -> void:
 		row.set_text(7, "%.2f" % view["block_reach"])
 		row.set_text(8, "%.0f" % view["ratings"]["overall"] if view.has("ratings") else "?")
 		row.set_text(9, str(view["scouted"].get("matches", 0)))
-		row.set_text(10, Economy.money(Economy.wage_demand(athlete, year)))
-		row.set_text(11, Economy.money(asking_fee(athlete)))
+		row.set_text(10, Fmt.money(Economy.wage_demand(athlete, year)))
+		row.set_text(11, Fmt.money(asking_fee(athlete)))
 		row.set_text(12, SquadView.season_label(athlete.contract_until))
 		row.set_metadata(0, athlete)
 	_refresh_scouting()
@@ -224,7 +220,7 @@ func _refresh_bids() -> void:
 	if bids.is_empty():
 		return
 	var title := Label.new()
-	title.text = "Bids, loan requests and loan offers"
+	title.text = tr("Bids, loan requests and loan offers")
 	_bids.add_child(title)
 	for bid in bids:
 		var row := HBoxContainer.new()
@@ -237,14 +233,14 @@ func _refresh_bids() -> void:
 		var who := "%s %s" % [athlete.first_name if athlete != null else "?", athlete.last_name if athlete != null else str(bid["athlete"])]
 		if str(bid.get("kind", "transfer")) == "loan_offer":
 			line.text = "%s: offer you %s on loan for the season, fee %s%s (you pay the wage, %s), until %s" % [buyer, who,
-				Economy.money(float(bid["fee"])), Loans.option_text(float(bid.get("option", 0.0))), Economy.money(float(bid["wage"])),
-				GameDate.describe(int(bid["closes"]))]
+				Fmt.money(float(bid["fee"])), Loans.option_text(float(bid.get("option", 0.0))), Fmt.money(float(bid["wage"])),
+				Fmt.date_long(int(bid["closes"]))]
 		elif str(bid.get("kind", "transfer")) == "loan":
 			line.text = "%s: to borrow %s for the season, fee %s%s (they pay the wage), until %s" % [buyer, who,
-				Economy.money(float(bid["fee"])), Loans.option_text(float(bid.get("option", 0.0))), GameDate.describe(int(bid["closes"]))]
+				Fmt.money(float(bid["fee"])), Loans.option_text(float(bid.get("option", 0.0))), Fmt.date_long(int(bid["closes"]))]
 		else:
-			line.text = "%s: %s for %s (wage %s), until %s" % [buyer, Economy.money(float(bid["fee"])), who,
-				Economy.money(float(bid["wage"])), GameDate.describe(int(bid["closes"]))]
+			line.text = "%s: %s for %s (wage %s), until %s" % [buyer, Fmt.money(float(bid["fee"])), who,
+				Fmt.money(float(bid["wage"])), Fmt.date_long(int(bid["closes"]))]
 		row.add_child(line)
 		for answer in [["Accept", "accept_bid"], ["Reject", "reject_bid"]]:
 			var button := Button.new()
@@ -293,7 +289,7 @@ func select(athlete: AthleteData) -> void:
 		_refresh_scouting()
 		return
 	_status.text = "%s: %s wants %s a year%s.\n%s" % [athlete.last_name, SquadView.best_role(athlete),
-		Economy.money(_wage.value), "" if free else ", and the club asks %s" % Economy.money(_fee.value),
+		Fmt.money(_wage.value), "" if free else ", and the club asks %s" % Fmt.money(_fee.value),
 		scouting_text(loop.athlete_view(athlete, club_id))]
 	_refresh_scouting()
 
@@ -352,7 +348,7 @@ func _refresh_loans() -> void:
 	if out.is_empty() and into.is_empty():
 		return
 	var title := Label.new()
-	title.text = "Loans until the season's end"
+	title.text = tr("Loans until the season's end")
 	_loans.add_child(title)
 	for loan in out + into:
 		var athlete := _loan_athlete(loan)
@@ -365,7 +361,7 @@ func _refresh_loans() -> void:
 		row.add_child(line)
 		if not away and float(loan["option"]) > 0.0:
 			var buy := Button.new()
-			buy.text = "Buy for %s" % Economy.money(float(loan["option"]))
+			buy.text = "Buy for %s" % Fmt.money(float(loan["option"]))
 			buy.pressed.connect(exercise_option.bind(str(loan["athlete"])))
 			row.add_child(buy)
 		_loans.add_child(row)

@@ -518,7 +518,7 @@ Rules:
 
 ### 7.5 Iconography
 
-One icon set, outlined, 1.5 px stroke at 20 px: Phosphor or Lucide (both MIT), imported as SVG
+One icon set, outlined, 1.5 px stroke at 20 px: Lucide (ISC; Phosphor, MIT, was the alternative), imported as SVG
 at 16, 20 and 24. Icons never stand alone except in the navigation rail's collapsed state and
 the scorebug, and always have an accessible name and a tooltip. Volleyball-specific icons
 (rotation, libero, timeout, serve) are drawn to the same grid and stroke.
@@ -784,7 +784,7 @@ survive a save and a restart. Leaving mid-match and returning resumes at the sam
   its states (section 7.6) are all reachable from a test.
 - Layout classes (section 4.3) come from one place (`UiLayout.layout_class()`), with a signal
   when the class changes; screens switch layouts on it, not on raw sizes.
-- Strings via `tr()`, formats via `Fmt`, icons via `Icons.get("injured")`, glyphs via
+- Strings via `tr()`, formats via `Fmt`, icons via `Icons.icon("injured")`, glyphs via
   `InputGlyphs` (which tracks the last device).
 
 ### 11.3 The gallery

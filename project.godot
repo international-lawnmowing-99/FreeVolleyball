@@ -43,8 +43,7 @@ gdscript/warnings/unused_argument=false
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
+window/stretch/mode="disabled"
 
 [editor]
 
@@ -55,6 +54,14 @@ export/convert_text_resources_to_binary=false
 splash=false
 grav=false
 standal=false
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://translations/strings.en.translation")
+
+[gui]
+
+theme/custom="res://ui/theme/game_theme.tres"
 
 [input]
 

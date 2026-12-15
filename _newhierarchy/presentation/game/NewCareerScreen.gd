@@ -9,10 +9,9 @@ extends Control
 signal started(loop: CareerLoop, club_id: String)
 signal cancelled
 
-const BACKGROUND := Color(0.07, 0.08, 0.1)
-const TEXT := Color(0.9, 0.92, 0.95)
-const DIM := Color(0.6, 0.65, 0.72)
-const HIGHLIGHT := Color(1.0, 0.82, 0.3)
+const TEXT := &"text.primary"
+const DIM := &"text.secondary"
+const HIGHLIGHT := &"accent"
 const START_YEAR := 2026
 ## World sizes: [name, WorldGenerationSettings.scale]. A bigger world has more clubs and
 ## fuller leagues, and takes longer to generate and to play each year end.
@@ -40,60 +39,57 @@ var _thread: Thread
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var background := ColorRect.new()
-	background.color = BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := UiKit.background()
 	add_child(background)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 32)
+	margin.theme_type_variation = &"MarginPage"
 	add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.theme_type_variation = &"VBoxLoose"
 	margin.add_child(column)
-	column.add_child(_label("New career", 28, TEXT))
+	column.add_child(_label(tr("New career"), 28, TEXT))
 	var world_row := HBoxContainer.new()
-	world_row.add_theme_constant_override("separation", 12)
+	world_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(world_row)
-	world_row.add_child(_label("Volleyball", 16, DIM))
+	world_row.add_child(_label(tr("Volleyball"), 16, DIM))
 	_gender = OptionButton.new()
 	_gender.add_item("Men's", RulesProfile.Gender.MEN)
 	_gender.add_item("Women's", RulesProfile.Gender.WOMEN)
 	world_row.add_child(_gender)
-	world_row.add_child(_label("World", 16, DIM))
+	world_row.add_child(_label(tr("World"), 16, DIM))
 	_size = OptionButton.new()
 	for entry in WORLD_SIZES:
 		_size.add_item(str(entry[0]))
 	_size.select(DEFAULT_WORLD_SIZE)
 	world_row.add_child(_size)
-	world_row.add_child(_label("World seed", 16, DIM))
+	world_row.add_child(_label(tr("World seed"), 16, DIM))
 	_seed = SpinBox.new()
 	_seed.min_value = 1
 	_seed.max_value = 999999
 	_seed.value = 1 + int(Time.get_unix_time_from_system()) % 999999
 	world_row.add_child(_seed)
-	_generate = _button("Generate world", generate, world_row)
+	_generate = _button(tr("Generate world"), generate, world_row)
 	_all_visible = CheckBox.new()
-	_all_visible.text = "Show every player's ratings"
-	_all_visible.tooltip_text = "Off: you know other clubs' players from what your staff count in the matches they watch"
+	_all_visible.text = tr("Show every player's ratings")
+	_all_visible.tooltip_text = tr("Off: you know other clubs' players from what your staff count in the matches they watch")
 	world_row.add_child(_all_visible)
-	_status = _label("Generate a world to choose your club.", 15, HIGHLIGHT)
+	_status = _label(tr("Generate a world to choose your club."), 15, &"info")
 	column.add_child(_status)
 	var pick_row := HBoxContainer.new()
-	pick_row.add_theme_constant_override("separation", 12)
+	pick_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(pick_row)
-	pick_row.add_child(_label("Nation", 16, DIM))
+	pick_row.add_child(_label(tr("Nation"), 16, DIM))
 	_nation = OptionButton.new()
 	_nation.custom_minimum_size = Vector2(320, 0)
 	_nation.item_selected.connect(func(_index: int) -> void: _show_clubs())
 	pick_row.add_child(_nation)
-	pick_row.add_child(_label("Difficulty", 16, DIM))
+	pick_row.add_child(_label(tr("Difficulty"), 16, DIM))
 	_difficulty = OptionButton.new()
 	for level in [Difficulty.Level.EASY, Difficulty.Level.NORMAL, Difficulty.Level.HARD]:
 		_difficulty.add_item(Difficulty.name_of(level), level)
 	_difficulty.select(_difficulty.get_item_index(Difficulty.Level.NORMAL))
-	_difficulty.tooltip_text = "Your club's starting money and how patient the board is with you. Matches play the same."
+	_difficulty.tooltip_text = tr("Your club's starting money and how patient the board is with you. Matches play the same.")
 	pick_row.add_child(_difficulty)
 	_clubs = Tree.new()
 	_clubs.columns = 4
@@ -107,10 +103,10 @@ func _init() -> void:
 	column.add_child(_clubs)
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", 12)
+	footer.theme_type_variation = &"HBoxLoose"
 	column.add_child(footer)
-	_button("Back", func() -> void: cancelled.emit(), footer)
-	_start = _button("Start career", start, footer)
+	_button(tr("Back"), func() -> void: cancelled.emit(), footer)
+	_start = _button(tr("Start career"), start, footer)
 	_start.disabled = true
 
 ## Generates the world on a thread; the nation list fills in when it is done.
@@ -119,7 +115,7 @@ func generate() -> void:
 		return
 	_generate.disabled = true
 	_start.disabled = true
-	_status.text = "Generating the world… (a few seconds; longer for a bigger world)"
+	_status.text = tr("Generating the world… (a few seconds; longer for a bigger world)")
 	seed_value = int(_seed.value)
 	var gender := _gender.get_selected_id()
 	var scale := float(WORLD_SIZES[_size.selected][1])
@@ -242,7 +238,7 @@ func start() -> void:
 		return
 	_start.disabled = true
 	_generate.disabled = true
-	_status.text = "Setting up your first season…"
+	_status.text = tr("Setting up your first season…")
 	_starting = [loop, club_id]
 	_thread = Thread.new()
 	var chosen_world := world
@@ -269,9 +265,6 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, colour: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", colour)
+static func _label(text: String, font_size: int, tone: StringName) -> Label:
+	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
 	return label

@@ -16,13 +16,15 @@ const COLUMN_GAP := 44.0
 const HEADER := 26.0
 const PADDING := 8.0
 const FONT_SIZE := 13
-const BACKGROUND := Color(0.11, 0.13, 0.17)
-const BORDER := Color(0.3, 0.34, 0.42)
-const TEXT := Color(0.9, 0.92, 0.95)
-const DIM := Color(0.55, 0.6, 0.68)
-const WINNER := Color(1.0, 0.82, 0.3)
-const OWN := Color(0.45, 0.78, 1.0)
-const LINE := Color(0.42, 0.47, 0.56)
+## Colours from the theme's tokens (U1, docs/ui-design.md §7.2):
+## the browsed nation's teams in `info`; a decided tie's winner stays bright and the loser dims.
+static var BACKGROUND := ThemeTokens.color(&"surface.1")
+static var BORDER := ThemeTokens.color(&"line")
+static var TEXT := ThemeTokens.color(&"text.primary")
+static var DIM := ThemeTokens.color(&"text.secondary")
+static var WINNER := ThemeTokens.color(&"text.primary")
+static var OWN := ThemeTokens.color(&"info")
+static var LINE := ThemeTokens.color(&"text.disabled")
 
 var rounds: Array = []
 var round_names: Array = []

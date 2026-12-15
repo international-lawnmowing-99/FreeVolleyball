@@ -181,10 +181,9 @@ func _learn_timeline() -> void:
 	_printer.learn(controller.timeline)
 
 func _build() -> void:
-	add_theme_constant_override("separation", 6)
 	header_label = Label.new()
 	header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header_label.add_theme_font_size_override("font_size", 20)
+	header_label.theme_type_variation = &"LabelHeading"
 	add_child(header_label)
 	var split := SplitContainer.new()
 	resized.connect(func() -> void: split.vertical = size.x < SIDE_BY_SIDE_WIDTH)

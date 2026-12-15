@@ -16,14 +16,12 @@ extends RefCounted
 
 const TOLERANCE := 0.5
 
-## The four window sizes of U0's "done when", and the base-px size each gives under the
-## project's stretch (`canvas_items`, `expand`, a 1280×720 base, UI scale 100 %).
+## The four window sizes of U0's "done when", and the base-px size each gives at a UI scale
+## (no stretch since U0.1: the window's size divided by the UI scale).
 const WINDOW_SIZES: Array[Vector2i] = [Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(844, 390)]
 
 static func base_size(window: Vector2i, ui_scale: float = 1.0) -> Vector2:
-	var base := Vector2(1280, 720)
-	var stretch := minf(window.x / base.x, window.y / base.y) * ui_scale
-	return Vector2(window) / stretch
+	return UiLayout.base_size(window, ui_scale)
 
 ## The problems found under `root`: one line each, naming the controls by path.
 static func problems(root: Control) -> Array[String]:

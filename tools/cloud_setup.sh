@@ -36,6 +36,15 @@ fi
 # Blender and missing imported textures are expected headless and harmless for the sim.
 echo "Importing the project..."
 timeout 600 godot --headless --editor --quit >/dev/null 2>&1 || true
+# Without Blender the headless import stops before importing anything else (U1: the theme's
+# fonts and icons in ui/ must be imported), so import once more with Blender's importer off
+# (a temporary override.cfg), then put back the legacy .import files that re-import rewrites.
+if [[ ! -f override.cfg ]]; then
+	printf '[filesystem]\n\nimport/blender/enabled=false\n' > override.cfg
+	timeout 600 godot --headless --import >/dev/null 2>&1 || true
+	rm -f override.cfg
+	git ls-files -m -z -- '*.import' | xargs -0 -r git checkout --
+fi
 
 if [[ "${1:-}" != "--no-tests" ]]; then
 	godot --headless -s res://_newhierarchy/tests/run_all.gd -- --quick

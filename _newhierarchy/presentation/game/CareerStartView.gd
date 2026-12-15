@@ -7,10 +7,9 @@ extends Control
 
 signal continued
 
-const BACKGROUND := Color(0.07, 0.08, 0.1)
-const TEXT := Color(0.9, 0.92, 0.95)
-const DIM := Color(0.6, 0.65, 0.72)
-const HIGHLIGHT := Color(1.0, 0.82, 0.3)
+const TEXT := &"text.primary"
+const DIM := &"text.secondary"
+const HIGHLIGHT := &"accent"
 
 var loop: CareerLoop
 var club_id := ""
@@ -27,18 +26,18 @@ static func rows_for(career: CareerLoop, id: String) -> Array:
 		if league.clubs.has(club):
 			league_name = league.format.display_name
 	var expectation: Dictionary = career.expectations.get(id, {})
-	var sponsor := "%s: %s a season" % [str(club.sponsor.get("name", Sponsors.FALLBACK_NAME)), Economy.money(Sponsors.base(club))]
+	var sponsor := "%s: %s a season" % [str(club.sponsor.get("name", Sponsors.FALLBACK_NAME)), Fmt.money(Sponsors.base(club))]
 	if not (club.sponsor.get("clause", {}) as Dictionary).is_empty():
-		sponsor += ", %s more if you %s" % [Economy.money(Sponsors.bonus(club)), Sponsors.describe_clause(club)]
+		sponsor += ", %s more if you %s" % [Fmt.money(Sponsors.bonus(club)), Sponsors.describe_clause(club)]
 	var confidence := float(career.board_confidence.get(id, Board.START_CONFIDENCE))
 	return [
 		["League", league_name],
 		["Difficulty", Difficulty.name_of(career.difficulty)],
 		["Stadium", "%d seats" % club.stadium_capacity],
-		["In the bank", Economy.money(club.balance)],
-		["Budget", "%s a season" % Economy.money(club.budget)],
-		["Wages", "%s a season, room for %s more" % [Economy.money(Economy.wage_bill(club)),
-			Economy.money(maxf(Economy.wage_room(club), 0.0))]],
+		["In the bank", Fmt.money(club.balance)],
+		["Budget", "%s a season" % Fmt.money(club.budget)],
+		["Wages", "%s a season, room for %s more" % [Fmt.money(Economy.wage_bill(club)),
+			Fmt.money(maxf(Economy.wage_room(club), 0.0))]],
 		["Sponsor", sponsor],
 		["The board's goal", str(expectation.get("text", "none yet"))],
 		["The board", "%d %% confidence in you; they sack a manager below %d %%" % [roundi(confidence * 100.0),
@@ -54,29 +53,25 @@ func show_start(career: CareerLoop, id: String) -> void:
 	rows = rows_for(career, id)
 	for child in get_children():
 		child.queue_free()
-	var background := ColorRect.new()
-	background.color = BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := UiKit.background()
 	add_child(background)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 48)
+	margin.theme_type_variation = &"MarginPage"
 	add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 16)
+	column.theme_type_variation = &"VBoxLoose"
 	margin.add_child(column)
 	var club := career._club(id)
 	column.add_child(_label("Welcome to %s" % (club.name if club != null else id), 28, TEXT))
-	column.add_child(_label("Your first season starts on 1 July.", 15, DIM))
+	column.add_child(_label(tr("Your first season starts on 1 July."), 15, DIM))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 24)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.theme_type_variation = &"GridGroups"
 	column.add_child(grid)
 	for row in rows:
 		grid.add_child(_label(str(row[0]), 17, DIM))
-		var value := _label(str(row[1]), 17, HIGHLIGHT if row[0] == "The board's goal" else TEXT)
+		var value := _label(str(row[1]), 17, TEXT)
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(value)
@@ -87,7 +82,7 @@ func show_start(career: CareerLoop, id: String) -> void:
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(footer)
 	var go := Button.new()
-	go.text = "Go to the club"
+	go.text = tr("Go to the club")
 	go.custom_minimum_size = Vector2(180, 44)
 	go.pressed.connect(func() -> void: continued.emit())
 	footer.add_child(go)
@@ -99,9 +94,6 @@ func value_of(label: String) -> String:
 			return str(row[1])
 	return ""
 
-static func _label(text: String, font_size: int, colour: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", colour)
+static func _label(text: String, font_size: int, tone: StringName) -> Label:
+	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
 	return label

@@ -37,44 +37,38 @@ var _substitute: Button
 var _pending: Label
 
 func _init() -> void:
-	add_theme_constant_override("separation", 6)
 	_left = LiveLineupPanel._label("", 15, TEXT)
 	add_child(_left)
-	add_child(LiveLineupPanel._label("Coming off (net at the top)", 13, DIM))
+	add_child(LiveLineupPanel._label(tr("Coming off (net at the top)"), 13, DIM))
 	_court = GridContainer.new()
 	_court.columns = 3
-	_court.add_theme_constant_override("h_separation", 6)
-	_court.add_theme_constant_override("v_separation", 6)
 	add_child(_court)
-	add_child(LiveLineupPanel._label("Coming on", 13, DIM))
+	add_child(LiveLineupPanel._label(tr("Coming on"), 13, DIM))
 	_bench = GridContainer.new()
 	_bench.columns = 3
-	_bench.add_theme_constant_override("h_separation", 6)
-	_bench.add_theme_constant_override("v_separation", 6)
 	add_child(_bench)
 	_verdict = LiveLineupPanel._label("", 13, TEXT)
 	_verdict.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_verdict)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
 	add_child(row)
 	_substitute = Button.new()
-	_substitute.text = "Substitute"
-	_substitute.tooltip_text = "The swap is made before the next rally"
+	_substitute.text = tr("Substitute")
+	_substitute.tooltip_text = tr("The swap is made before the next rally")
 	_substitute.pressed.connect(substitute)
 	row.add_child(_substitute)
 	_hold = Button.new()
-	_hold.text = "Add another pair"
-	_hold.tooltip_text = "Hold this pair and pick the next: the pairs are made together, in one call"
+	_hold.text = tr("Add another pair")
+	_hold.tooltip_text = tr("Hold this pair and pick the next: the pairs are made together, in one call")
 	_hold.pressed.connect(hold_pair)
 	row.add_child(_hold)
 	var cancel := Button.new()
-	cancel.text = "Clear"
+	cancel.text = tr("Clear")
 	cancel.pressed.connect(clear)
 	row.add_child(cancel)
 	swap_roles = CheckBox.new()
-	swap_roles.text = "Swap their roles (each comes on in the other one's role)"
-	swap_roles.tooltip_text = "The setter/opposite double substitution: the setter coming on takes the setter's role"
+	swap_roles.text = tr("Swap their roles (each comes on in the other one's role)")
+	swap_roles.tooltip_text = tr("The setter/opposite double substitution: the setter coming on takes the setter's role")
 	swap_roles.visible = false
 	add_child(swap_roles)
 	_pending = LiveLineupPanel._label("", 13, LiveMatchView.HIGHLIGHT)
@@ -100,7 +94,7 @@ func refresh() -> void:
 	var data := sim.match_data_for_slot(slot)
 	var ledger: TeamSetLedger = sim.command_queue.ledger(slot)
 	if ledger == null:
-		_left.text = "No set in progress."
+		_left.text = tr("No set in progress.")
 	elif ledger.substitutions_left() >= TeamSetLedger.UNLIMITED_LEFT:
 		_left.text = "Unlimited substitutions (%d made this set)" % ledger.substitutions_used
 	else:
@@ -158,7 +152,7 @@ func refresh() -> void:
 	if outgoing_key == "" and not held.is_empty():
 		_verdict.text = held_text + "Pick the next pair, or Substitute to call the pairs held."
 	elif outgoing_key == "":
-		_verdict.text = "Pick who comes off; the bench then shows who may come on for them."
+		_verdict.text = tr("Pick who comes off; the bench then shows who may come on for them.")
 	elif incoming_key == "":
 		_verdict.text = "Green may come on for %s.%s" % [_name(outgoing_key),
 			("\nNot allowed: " + "; ".join(refused)) if not refused.is_empty() else ""]

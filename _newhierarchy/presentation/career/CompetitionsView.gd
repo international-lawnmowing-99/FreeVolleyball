@@ -39,17 +39,16 @@ var browsed_club := ""
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 10)
 	add_child(bar)
 	var nation_label := Label.new()
-	nation_label.text = "Nation"
+	nation_label.text = tr("Nation")
 	bar.add_child(nation_label)
 	_nations = OptionButton.new()
 	_nations.item_selected.connect(func(index: int) -> void:
 		browse(str(_nations.get_item_metadata(index)), ""))
 	bar.add_child(_nations)
 	var club_label := Label.new()
-	club_label.text = "Club"
+	club_label.text = tr("Club")
 	bar.add_child(club_label)
 	_clubs = OptionButton.new()
 	_clubs.item_selected.connect(func(index: int) -> void:
@@ -288,7 +287,7 @@ static func vnl_week_lines(entry: Dictionary, team_name: Callable) -> PackedStri
 	var weeks: Array = entry.get("weeks", [])
 	for index in range(weeks.size()):
 		var week: Dictionary = weeks[index]
-		lines.append("  Week %d, %s to %s" % [index + 1, GameDate.describe(int(week["start_day"])), GameDate.describe(int(week["end_day"]))])
+		lines.append("  Week %d, %s to %s" % [index + 1, Fmt.date_long(int(week["start_day"])), Fmt.date_long(int(week["end_day"]))])
 		var pools: Array = week.get("pools", [])
 		for pool_index in range(pools.size()):
 			var pool: Dictionary = pools[pool_index]
@@ -298,7 +297,7 @@ static func vnl_week_lines(entry: Dictionary, team_name: Callable) -> PackedStri
 			lines.append("    Pool %s in %s: %s" % [char(65 + pool_index), team_name.call(str(pool.get("host", ""))), ", ".join(teams)])
 	var finals: Dictionary = entry.get("finals", {})
 	if not finals.is_empty():
-		lines.append("  Final Eight, %s to %s" % [GameDate.describe(int(finals["start_day"])), GameDate.describe(int(finals["end_day"]))])
+		lines.append("  Final Eight, %s to %s" % [Fmt.date_long(int(finals["start_day"])), Fmt.date_long(int(finals["end_day"]))])
 	return lines
 
 static func _stage_lines(stage: Dictionary, team_name: Callable) -> PackedStringArray:
@@ -511,8 +510,6 @@ func _text_block(bbcode: String) -> RichTextLabel:
 	text.bbcode_enabled = true
 	text.fit_content = true
 	text.scroll_active = false
-	text.add_theme_font_size_override("normal_font_size", 14)
-	text.add_theme_font_size_override("bold_font_size", 15)
 	text.text = bbcode
 	return text
 
@@ -528,7 +525,6 @@ func _list_page(title: String) -> VBoxContainer:
 	_pages.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
 	return list
 
@@ -537,7 +533,5 @@ func _page(title: String) -> RichTextLabel:
 	text.name = title
 	text.bbcode_enabled = true
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	text.add_theme_font_size_override("normal_font_size", 14)
-	text.add_theme_font_size_override("bold_font_size", 15)
 	_pages.add_child(text)
 	return text

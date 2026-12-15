@@ -3,8 +3,9 @@ extends Node
 
 ## Layout classes and UI scaling (U0, docs/ui-design.md §4.2–4.3, §11.2): the one place a
 ## screen asks which layout to use. The class comes from the window's width in base pixels
-## after scaling (the viewport's visible width under `canvas_items` stretch, which already
-## divides by the stretch and by `content_scale_factor`), not from the device.
+## after scaling, not from the device. The project does not stretch to a base resolution
+## (stretch mode `disabled`, U0.1): the UI scale alone sets `content_scale_factor`, so the
+## viewport's visible width is the window's width divided by the UI scale.
 ##
 ## Static calls answer for any node; `UiLayout.watch(node)` adds a helper child whose
 ## `layout_class_changed` fires when the window crosses a class boundary.
@@ -25,8 +26,8 @@ const UI_SCALE_MAX := 2.0
 const TEXT_SCALE_MIN := 0.9
 const TEXT_SCALE_MAX := 1.5
 
-## The text size setting (§4.2), kept here for U1's theme to apply to its type roles. Nothing
-## reads it yet: today's screens set their font sizes per node, and U1 replaces those.
+## The text size setting (§4.2), as a factor; `apply_text_scale` puts it on the project
+## theme's font sizes (U1).
 static var text_scale: float = 1.0
 
 ## The class for a width in base px.
@@ -39,21 +40,50 @@ static func class_for_width(width: float) -> int:
 		return LayoutClass.MEDIUM
 	return LayoutClass.COMPACT
 
-## The class `node`'s viewport has now (Expanded outside a tree, the base size's class).
+## The class `node`'s viewport has now (Expanded outside a tree).
 static func layout_class(node: Node) -> int:
 	if node == null or not node.is_inside_tree():
 		return class_for_width(1280.0)
 	return class_for_width(node.get_viewport().get_visible_rect().size.x)
 
-## Applies the UI scale (§4.2) to a window: Godot's `content_scale_factor` multiplies the
-## stretch from the 1280×720 base. Clamped to the setting's range.
+## Applies the UI scale (§4.2) to a window: with stretch `disabled`, a base pixel is
+## `content_scale_factor` physical pixels. Clamped to the setting's range.
 static func apply_ui_scale(window: Window, scale: float) -> void:
 	if window != null:
 		window.content_scale_factor = clampf(scale, UI_SCALE_MIN, UI_SCALE_MAX)
 
-## Keeps the text size for U1 (clamped to the setting's range).
+## The base-px size a window of `window` physical px shows at UI scale `ui_scale` (§4.2).
+static func base_size(window: Vector2i, ui_scale: float = 1.0) -> Vector2:
+	return Vector2(window) / clampf(ui_scale, UI_SCALE_MIN, UI_SCALE_MAX)
+
+## U0.1: the debug harness and the legacy 3D match scene keep absolute layouts made for a
+## fixed 1920×1080 window, so they stretch their window to that base (as the project did
+## before U0) instead of following the UI scale.
+const LEGACY_BASE := Vector2i(1920, 1080)
+
+static func stretch_to_legacy_base(window: Window) -> void:
+	if window == null:
+		return
+	window.content_scale_size = LEGACY_BASE
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	window.content_scale_factor = 1.0
+
+## The UI scale the platform asks for (§4.2), as a factor: the display scale where
+## `DisplayServer.screen_get_scale()` reports one (macOS, Wayland, phones), 1.0 otherwise.
+static func platform_ui_scale() -> float:
+	if DisplayServer.get_name() == "headless":
+		return 1.0
+	var scale := DisplayServer.screen_get_scale()
+	return scale if scale > 0.0 else 1.0
+
+## Keeps the text size and rebuilds the theme's type roles with it (U1, ThemeTokens).
 static func apply_text_scale(scale: float) -> void:
-	text_scale = clampf(scale, TEXT_SCALE_MIN, TEXT_SCALE_MAX)
+	var clamped := clampf(scale, TEXT_SCALE_MIN, TEXT_SCALE_MAX)
+	if is_equal_approx(clamped, text_scale):
+		return
+	text_scale = clamped
+	ThemeTokens.apply_text_scale(ThemeTokens.project_theme(), clamped)
 
 ## The screenshot tools' `--size=WxH` (docs/ui-design.md §11.4), or `default` without one.
 static func size_arg(default: Vector2i) -> Vector2i:

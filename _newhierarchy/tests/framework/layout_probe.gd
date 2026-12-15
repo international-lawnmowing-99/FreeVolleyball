@@ -4,7 +4,8 @@ extends SceneTree
 ## process of its own: controls lay out only inside the tree, with frames. It shows the title,
 ## settings, new-career and hub screens (every tab), the hub's live match day and a one-off live match with each side panel, at
 ## U0's four window sizes in base px (LayoutCheck), and prints a `LAYOUT <what> at <size>` line
-## per check, a `PROBLEM ...` line per control out of place, `SIGNAL_OK` once UiLayout's
+## per check, a `PROBLEM ...` line per control out of place (or a screen wider than an
+## Expanded or Wide window), `SIGNAL_OK` once UiLayout's
 ## class signal has been checked, and `LAYOUT_DONE` at the end.
 ## By hand: godot --headless -s res://_newhierarchy/tests/framework/layout_probe.gd
 
@@ -95,6 +96,13 @@ func _process(_delta: float) -> bool:
 	print("LAYOUT %s at %dx%d" % [_steps[_step]["what"], window.x, window.y])
 	for problem in LayoutCheck.problems(_holder):
 		print("PROBLEM %s at %dx%d: %s" % [_steps[_step]["what"], window.x, window.y, problem])
+	# U0.1: the game's frame scrolls a screen larger than the window; from Expanded up, a
+	# screen must fit the window's width (only a phone's narrower window may scroll sideways).
+	var frame: ScreenFrame = _holder.get_child(0).frame if _holder.get_child_count() > 0 else null
+	if frame != null and frame.get_child_count() > 0 and UiLayout.class_for_width(_holder.size.x) >= UiLayout.LayoutClass.EXPANDED:
+		var needed := (frame.get_child(0) as Control).get_combined_minimum_size().x
+		if needed > _holder.size.x + LayoutCheck.TOLERANCE:
+			print("PROBLEM %s at %dx%d: the screen needs %d px of width" % [_steps[_step]["what"], window.x, window.y, needed])
 	_size += 1
 	if _size >= LayoutCheck.WINDOW_SIZES.size():
 		_size = 0

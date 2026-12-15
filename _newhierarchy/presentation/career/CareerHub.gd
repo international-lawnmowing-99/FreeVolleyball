@@ -9,11 +9,9 @@ extends Control
 
 signal menu_requested
 
-const BACKGROUND := Color(0.07, 0.08, 0.1)
-const PANEL := Color(0.12, 0.14, 0.18)
-const HIGHLIGHT := Color(1.0, 0.82, 0.3)
-const TEXT := Color(0.9, 0.92, 0.95)
-const DIM := Color(0.6, 0.65, 0.72)
+const HIGHLIGHT := &"accent"
+const TEXT := &"text.primary"
+const DIM := &"text.secondary"
 
 var loop: CareerLoop
 var club_id: String = ""
@@ -46,31 +44,28 @@ var last_match: MatchSimulation
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var background := ColorRect.new()
-	background.color = BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := UiKit.background()
 	add_child(background)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
+	margin.theme_type_variation = &"MarginPanel"
 	add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.theme_type_variation = &"VBoxLoose"
 	margin.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	_club = _label("", 22, TEXT)
 	_club.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_club)
-	_date = _label("", 18, HIGHLIGHT)
+	_date = _label("", 18, TEXT)
 	header.add_child(_date)
 	var save := Button.new()
-	save.text = "Save"
+	save.text = tr("Save")
 	save.pressed.connect(save_career)
 	header.add_child(save)
 	var menu := Button.new()
-	menu.text = "Menu"
+	menu.text = tr("Menu")
 	menu.tooltip_text = "Back to the title screen (save first)"
 	menu.pressed.connect(func() -> void: menu_requested.emit())
 	header.add_child(menu)
@@ -84,14 +79,13 @@ func _init() -> void:
 	_board = _label("", 14, DIM)
 	column.add_child(_board)
 	_offers = HBoxContainer.new()
-	_offers.add_theme_constant_override("separation", 10)
 	column.add_child(_offers)
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(tabs)
 	var body := HBoxContainer.new()
 	body.name = "Home"
-	body.add_theme_constant_override("separation", 16)
+	body.theme_type_variation = &"HBoxLoose"
 	tabs.add_child(body)
 	_squad = SquadView.new()
 	_squad.name = "Squad"
@@ -116,13 +110,13 @@ func _init() -> void:
 	body.add_child(_panel("Inbox", _inbox, 3))
 	_table = GridContainer.new()
 	_table.columns = 6
-	_table.add_theme_constant_override("h_separation", 14)
+	_table.theme_type_variation = &"GridLoose"
 	body.add_child(_panel("League table", _table, 2))
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", 12)
+	footer.theme_type_variation = &"HBoxLoose"
 	column.add_child(footer)
-	_match_day = _label("", 16, HIGHLIGHT)
+	_match_day = _label("", 16, TEXT)
 	_match_day.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_match_day)
 	_live_button = Button.new()
@@ -137,7 +131,8 @@ func _init() -> void:
 	_watch.pressed.connect(play_and_watch)
 	footer.add_child(_watch)
 	_continue = Button.new()
-	_continue.text = "Continue"
+	_continue.text = tr("Continue")
+	_continue.theme_type_variation = &"ButtonPrimary"
 	_continue.custom_minimum_size = Vector2(200, 44)
 	_continue.pressed.connect(continue_career)
 	footer.add_child(_continue)
@@ -294,11 +289,11 @@ func refresh() -> void:
 	var club := _club_data()
 	_club.text = club.name if club != null else "Out of work"
 	_show_board(club)
-	_date.text = GameDate.describe(loop.current_day())
+	_date.text = Fmt.date_long(loop.current_day())
 	_next.text = _next_match_text()
 	if club != null:
-		_money.text = "Balance %s   ·   wages %s a year (room for %s more)   ·   budget %s a year" % [Economy.money(club.balance),
-			Economy.money(Economy.wage_bill(club)), Economy.money(maxf(Economy.wage_room(club), 0.0)), Economy.money(club.budget)]
+		_money.text = "Balance %s   ·   wages %s a year (room for %s more)   ·   budget %s a year" % [Fmt.money(club.balance),
+			Fmt.money(Economy.wage_bill(club)), Fmt.money(maxf(Economy.wage_room(club), 0.0)), Fmt.money(club.budget)]
 		_ledger.text = ledger_text(club)
 	# U0: a match tab gets the money, ledger and board lines' room, so the court fits a 720 px
 	# window (U4 makes match day a full-screen mode).
@@ -367,7 +362,7 @@ func _show_board(club: ClubData) -> void:
 		_offers.visible = false
 	else:
 		_offers.visible = true
-		_offers.add_child(_label("You must choose a new club:" if loop.job_offers_required else "Job offers:", 15, HIGHLIGHT))
+		_offers.add_child(_label("You must choose a new club:" if loop.job_offers_required else "Job offers:", 15, &"caution"))
 		for offer in loop.job_offers:
 			var button := Button.new()
 			var target: Dictionary = loop.expectations.get(offer, {})
@@ -396,7 +391,7 @@ func _next_match_text() -> String:
 			var data: Dictionary = event["data"]
 			if data["home"] == club_id or data["away"] == club_id:
 				var opponent: String = data["away"] if data["home"] == club_id else data["home"]
-				return "Next: %s against %s (%s), %s" % [GameDate.describe(day), _club_name(opponent),
+				return "Next: %s against %s (%s), %s" % [Fmt.date_long(day), _club_name(opponent),
 					"home" if data["home"] == club_id else "away", data["competition"]]
 		day += 1
 	# Only each competition's next round is on the calendar, so a club resting in a league with an
@@ -430,18 +425,11 @@ func _club_name(id: String) -> String:
 
 func _panel(title: String, content: Control, stretch: float) -> Control:
 	var box := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
-	box.add_theme_stylebox_override("panel", style)
+	box.theme_type_variation = &"PanelCard"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_stretch_ratio = stretch
 	var column := VBoxContainer.new()
-	column.add_child(_label(title, 16, DIM))
+	column.add_child(UiKit.label(title, &"heading"))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -457,13 +445,10 @@ static func ledger_text(club: ClubData) -> String:
 	var text := "This season · %s   ·   %s" % [sides[0], sides[1]]
 	if club.stadium_capacity > 0:
 		text += "\nStadium %d seats   ·   sponsor %s, %s a season, %s more if they %s" % [club.stadium_capacity,
-			str(club.sponsor.get("name", Sponsors.FALLBACK_NAME)), Economy.money(Sponsors.base(club)), Economy.money(Sponsors.bonus(club)),
+			str(club.sponsor.get("name", Sponsors.FALLBACK_NAME)), Fmt.money(Sponsors.base(club)), Fmt.money(Sponsors.bonus(club)),
 			Sponsors.describe_clause(club)]
 	return text
 
-static func _label(text: String, font_size: int, colour: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", colour)
+static func _label(text: String, font_size: int, tone: StringName) -> Label:
+	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
 	return label

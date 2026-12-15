@@ -57,8 +57,6 @@ func _init() -> void:
 	add_child(_list)
 	# U0: the rows wrap rather than widen the hub past a narrow window.
 	var lineup_row := HFlowContainer.new()
-	lineup_row.add_theme_constant_override("h_separation", 10)
-	lineup_row.add_theme_constant_override("v_separation", 6)
 	add_child(lineup_row)
 	for slot in range(6):
 		var box := VBoxContainer.new()
@@ -71,42 +69,38 @@ func _init() -> void:
 		_slot_labels.append(role)
 		_slot_choices.append(choice)
 	var set_lineup := Button.new()
-	set_lineup.text = "Set starting six"
+	set_lineup.text = tr("Set starting six")
 	set_lineup.pressed.connect(send_lineup)
 	lineup_row.add_child(set_lineup)
 	var plan_row := HFlowContainer.new()
-	plan_row.add_theme_constant_override("h_separation", 10)
-	plan_row.add_theme_constant_override("v_separation", 6)
 	add_child(plan_row)
 	var server_label := Label.new()
-	server_label.text = "Serves first"
+	server_label.text = tr("Serves first")
 	plan_row.add_child(server_label)
 	_server_choice = OptionButton.new()
 	_server_choice.custom_minimum_size = Vector2(190, 0)
 	plan_row.add_child(_server_choice)
 	var libero_label := Label.new()
-	libero_label.text = "Libero"
+	libero_label.text = tr("Libero")
 	plan_row.add_child(libero_label)
 	_libero_choice = OptionButton.new()
 	_libero_choice.custom_minimum_size = Vector2(190, 0)
 	plan_row.add_child(_libero_choice)
 	var system_label := Label.new()
-	system_label.text = "System"
+	system_label.text = tr("System")
 	plan_row.add_child(system_label)
 	_system_choice = OptionButton.new()
 	_system_choice.custom_minimum_size = Vector2(190, 0)
-	_system_choice.tooltip_text = "The system for the next match only; your usual one is set in Tactics"
+	_system_choice.tooltip_text = tr("The system for the next match only; your usual one is set in Tactics")
 	plan_row.add_child(_system_choice)
 	var set_plan := Button.new()
-	set_plan.text = "Set match plan"
+	set_plan.text = tr("Set match plan")
 	set_plan.pressed.connect(send_match_plan)
 	plan_row.add_child(set_plan)
 	var contract_row := HFlowContainer.new()
-	contract_row.add_theme_constant_override("h_separation", 10)
-	contract_row.add_theme_constant_override("v_separation", 6)
 	add_child(contract_row)
 	var contract_label := Label.new()
-	contract_label.text = "Contract"
+	contract_label.text = tr("Contract")
 	contract_row.add_child(contract_label)
 	_renew_seasons = OptionButton.new()
 	for seasons in [1, 2, 3]:
@@ -114,12 +108,12 @@ func _init() -> void:
 	_renew_seasons.select(1)
 	contract_row.add_child(_renew_seasons)
 	_renew = Button.new()
-	_renew.text = "Renew at their demand"
+	_renew.text = tr("Renew at their demand")
 	_renew.pressed.connect(renew_selected)
 	contract_row.add_child(_renew)
 	_release = Button.new()
-	_release.text = "Release"
-	_release.tooltip_text = "They leave as a free agent; you pay half the wages left on their contract"
+	_release.text = tr("Release")
+	_release.tooltip_text = tr("They leave as a free agent; you pay half the wages left on their contract")
 	_release.pressed.connect(release_selected)
 	contract_row.add_child(_release)
 	_profile = Label.new()
@@ -162,7 +156,7 @@ func show_team(team: TeamData, day: int) -> void:
 			row.set_text(5 + i, "%.0f" % float(athlete.get(VISIBLE_SKILLS[i])))
 		row.set_text(10, brittleness_cell(athlete, day))
 		row.set_tooltip_text(10, brittleness_text(athlete, day))
-		row.set_text(11, Economy.money(athlete.wage))
+		row.set_text(11, Fmt.money(athlete.wage))
 		row.set_text(12, season_label(athlete.contract_until))
 		row.set_metadata(0, athlete)
 	_profile.text = "%d players; ● marks the starting six. Select a player for their profile." % players.size()
@@ -267,7 +261,7 @@ static func away_text(world: SimulationWorldState, team: TeamData) -> String:
 		var duty := NationalDuty.duty_of(world, athlete)
 		if not duty.is_empty():
 			lines.append("%s %s (%s, until %s)" % [athlete.first_name.left(1) + ".", athlete.last_name,
-				InternationalCircuit.title_of(str(duty["competition"])), GameDate.describe(int(duty["until"]))])
+				InternationalCircuit.title_of(str(duty["competition"])), Fmt.date_long(int(duty["until"]))])
 	return "" if lines.is_empty() else "✈ Away on national duty: " + "; ".join(lines) + "."
 
 ## P6.2: why and for how long the athlete is suspended ("suspended for the league's next
@@ -381,8 +375,8 @@ static func season_label(year: int) -> String:
 func contract_text(athlete: AthleteData) -> String:
 	if loop == null:
 		return ""
-	return "Contract: %s a year to the end of %s. A new one would cost %s a year." % [Economy.money(athlete.wage),
-		season_label(athlete.contract_until), Economy.money(Economy.wage_demand(athlete, loop.season_year))]
+	return "Contract: %s a year to the end of %s. A new one would cost %s a year." % [Fmt.money(athlete.wage),
+		season_label(athlete.contract_until), Fmt.money(Economy.wage_demand(athlete, loop.season_year))]
 
 ## Renews the selected player at their demand, for the seasons chosen (a career command).
 func renew_selected() -> void:

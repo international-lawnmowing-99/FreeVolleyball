@@ -42,6 +42,7 @@ func _init(_gameWorld:GameWorld = null):
 	print("Match Manager Constructor")
 
 func _ready():
+	UiLayout.stretch_to_legacy_base(get_window())  # U0.1: its UI is laid out for 1920×1080
 	ball.mManager = self
 	ball.blockResolver.mManager = self
 

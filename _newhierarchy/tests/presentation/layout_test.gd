@@ -15,15 +15,21 @@ func test_layout_classes_from_the_width_in_base_px() -> void:
 	check_eq(UiLayout.class_for_width(1099), UiLayout.LayoutClass.MEDIUM, "to 1099")
 	check_eq(UiLayout.class_for_width(1100), UiLayout.LayoutClass.EXPANDED, "1100 is Expanded")
 	check_eq(UiLayout.class_for_width(1600), UiLayout.LayoutClass.WIDE, "1600 is Wide")
-	# Under the project's stretch the window sizes give these widths in base px.
-	check_eq(LayoutCheck.base_size(Vector2i(1920, 1080)), Vector2(1280, 720), "1080p is the base, scaled 1.5")
-	check_eq(UiLayout.class_for_width(LayoutCheck.base_size(Vector2i(2560, 1080)).x), UiLayout.LayoutClass.WIDE, "ultrawide is Wide")
-	check_eq(UiLayout.class_for_width(LayoutCheck.base_size(Vector2i(1920, 1080), 2.0).x), UiLayout.LayoutClass.MEDIUM, "1080p at 200 % is Medium")
+	# No stretch (U0.1): base px are the window's px divided by the UI scale (§4.3's table).
+	var cases := [[Vector2i(1920, 1080), 1.0, UiLayout.LayoutClass.WIDE], [Vector2i(1280, 800), 1.0, UiLayout.LayoutClass.EXPANDED],
+		[Vector2i(844, 390), 1.0, UiLayout.LayoutClass.MEDIUM], [Vector2i(2560, 1080), 1.0, UiLayout.LayoutClass.WIDE],
+		[Vector2i(1920, 1080), 1.25, UiLayout.LayoutClass.EXPANDED], [Vector2i(1920, 1080), 2.0, UiLayout.LayoutClass.MEDIUM]]
+	for c in cases:
+		check_eq(UiLayout.class_for_width(LayoutCheck.base_size(c[0], c[1]).x), c[2], "%s at %d %%" % [c[0], int(c[1] * 100)])
+	check_eq(LayoutCheck.base_size(Vector2i(1920, 1080), 1.5), Vector2(1280, 720), "1080p at 150 % shows 1280×720 base px")
+	check_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "disabled", "the project does not stretch")
 
 func test_the_ui_scale_and_text_size_are_kept_and_applied() -> void:
 	var path := "user://layout_test_settings.cfg"
 	var settings := GameSettings.load_or_default(path)
-	check_eq([settings.ui_scale, settings.text_size], [100, 100], "100 % by default")
+	check_eq([settings.ui_scale, settings.text_size], [100, 100], "100 % by default (headless reports no display scale)")
+	check_eq([GameSettings.default_ui_scale(1.0), GameSettings.default_ui_scale(1.5), GameSettings.default_ui_scale(2.0), GameSettings.default_ui_scale(3.0), GameSettings.default_ui_scale(1.2)],
+		[100, 150, 200, 200, 125], "the default follows the display scale, to the nearest step")
 	settings.ui_scale = 150
 	settings.text_size = 125
 	settings.save(path)
@@ -33,11 +39,13 @@ func test_the_ui_scale_and_text_size_are_kept_and_applied() -> void:
 	var window := Window.new()
 	loaded.apply_display(window)
 	check_eq(window.content_scale_factor, 1.5, "the UI scale is the window's content scale")
-	check_eq(UiLayout.text_scale, 1.25, "the text size is kept for the theme")
+	check_eq(UiLayout.text_scale, 1.25, "the text size is kept")
+	check_eq(ThemeTokens.project_theme().default_font_size, 19, "and scales the project theme's type (U1)")
 	UiLayout.apply_ui_scale(window, 5.0)
 	check_eq(window.content_scale_factor, UiLayout.UI_SCALE_MAX, "clamped")
 	window.free()
 	UiLayout.apply_text_scale(1.0)
+	check_eq(ThemeTokens.project_theme().default_font_size, 15, "back to 100 %")
 
 ## The screens, at each size, in a process of its own (layout_probe.gd says why and what).
 func test_the_main_screens_hold_at_the_four_sizes() -> void:

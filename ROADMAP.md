@@ -166,7 +166,7 @@ last (decisions 64, 90).
 ### Needed for the first release
 
 *Now (nothing from the user, or only a "done when" to confirm in section 6):*
-1. **U1–U4** The UI (docs/ui-design.md §13.2): theme, components, the office shell and match
+1. **U2–U4** The UI (docs/ui-design.md §13.2): components, the office shell and match
    day as a full-screen mode. Placed as needed by the
    guide's suggestion; the user hasn't confirmed (ui-design §14 Q1).
 2. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
@@ -225,8 +225,7 @@ Still open:
   title screen), and with the 2D court only, or does it wait for 3D (R4, R5)? Head-to-head would
   make N4.2's private rooms needed.
 - **U** Which of U1–U9 the first release needs (docs/ui-design.md §14 Q1; the board follows its
-  suggestion: U1–U4 needed, the rest nice), the guide's other §14 questions, and U0.1's
-  question on scaling below the 1280×720 base.
+  suggestion: U1–U4 needed, the rest nice), and the guide's other §14 questions.
 - **"Done when" to confirm:** the proposals in docs/done-when.md for E2, E3, E4 and E6.
 - **Data only the user can give:** regional name lists (W1.2), club names and cities (W3.1), real
   manager names (E4).
@@ -320,16 +319,15 @@ not yet confirmed by the user, ui-design §14 Q1)
 
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
-| U0.1 | After U0: the debug harness (`SimulationScene.tscn`) and the legacy 3D match scene keep absolute layouts made for 1920×1080, which overlap or fall off-screen at the 1280×720 base; and two questions: under `canvas_items` stretch a window smaller than 1280×720 (a phone in landscape, 844×390) shrinks the whole UI (0.54×) instead of reaching the Medium class, and 1080p at 100 % is Expanded, not Wide as ui-design §4.3 says. Keep the stretch and let UI scale defaults (U6) handle phones, or scale only by UI scale (no stretch) so base px follow the window? | todo | the user (the questions) | nice |
-| U1 | Tokens, generated theme, Inter and Barlow, icons, `Fmt`, `tr()` plumbing; the override and contrast tests; apply U0's text size (`UiLayout.text_scale`) to the type roles. *Done when:* every screen uses the theme; overrides outside `presentation/ui/` frozen at today's list. | todo | — | **needed** |
-| U2 | Core components (button variants, table, badge, chip, sheet, dialog, toast, empty states) and the gallery. *Done when:* the gallery shows every component in every state; Squad and Competitions use the table. | todo | U1 | **needed** |
+| U1.1 | After U1: the rest of the presentation strings through `tr()` (formatted sentences as whole sentences with placeholders, static helpers' text, `tr_n` plurals) and §11.5's check for bare literals passed to `text =` in `presentation/`, with an allowlist. | todo | — | nice |
+| U2 | Core components (button variants, table, badge, chip, sheet, dialog, toast, empty states) and the gallery; the screens' `_label(text, size, tone)` helpers give way to `UiKit` roles and components. *Done when:* the gallery shows every component in every state; Squad and Competitions use the table. | todo | U1 | **needed** |
 | U3 | Office shell: rail, top bar, bottom bar with the time loop (ui-design §5.3), Home rebuilt (§6.3), inbox actions (§6.4). *Done when:* Home answers "next match, what needs me, where we stand"; decisions answered from the inbox. | todo | U2 | **needed** |
 | U4 | Match day as a full-screen mode: scorebug, ticker from the match log, decision rail, set break, full time; one score source; debug text behind a setting. *Done when:* a match is played start to finish without the office visible; no coordinates in view. | todo | U2 | **needed** |
 | U5 | Controller and focus: focus ring, spatial navigation, glyphs, button roles, pick-and-place on courts. *Done when:* every career task done with a controller alone (a scripted test drives focus). | todo | U3, U4 | nice (needed for a Steam Deck release) |
 | U6 | Compact layouts and touch: bottom navigation, sheets, card lists, landscape match. *Done when:* a season's weekly tasks done at 390×844 and 844×390 by touch. | todo | U3, U4 | nice (needed for a phone release) |
 | U7 | Team colours in the world data and the broadcast layer (score animation, banners). *Done when:* two clubs with close colours stay distinguishable; colour-vision modes swap them. | todo | U4 | nice |
 | U8 | Accessibility pass: colour-vision modes, reduced motion, remapping, screen-reader names. *Done when:* ui-design §10.1's targets checked on every screen. | todo | U5 | nice |
-| U9 | Localisation pass: string keys, a pseudo-locale (+35 % length, accents) for testing, RTL check. *Done when:* the pseudo-locale shows no overflow and no untranslated strings. | todo | U1 | nice |
+| U9 | Localisation pass: string keys (the strings table's keys are the source text since U1), a pseudo-locale (+35 % length, accents: a generated column of `translations/strings.csv`, `tools/ui/strings.gd`) for testing, RTL check, bundled Noto CJK and Arabic fallbacks where a locale needs them. *Done when:* the pseudo-locale shows no overflow and no untranslated strings. | todo | U1 | nice |
 
 **Speed, balance and calibration** (decisions 64, 90: all of it waits until just before polish;
 first-guess numbers and today's speed stay as they are until then)

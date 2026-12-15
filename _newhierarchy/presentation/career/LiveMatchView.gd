@@ -27,9 +27,9 @@ extends VBoxContainer
 
 signal finished(sim: MatchSimulation)
 
-const TEXT := Color(0.9, 0.92, 0.95)
-const DIM := Color(0.6, 0.65, 0.72)
-const HIGHLIGHT := Color(1.0, 0.82, 0.3)
+const TEXT := &"text.primary"
+const DIM := &"text.secondary"
+const HIGHLIGHT := &"accent"
 ## The side panels' width.
 const PANEL_WIDTH := 600.0
 
@@ -60,14 +60,12 @@ var _stats: CheckButton
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 6)
 	_score = _label("", 20, TEXT)
 	add_child(_score)
 	_rotation = _label("", 14, DIM)
 	add_child(_rotation)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
 	add_child(body)
 	player = TimelinePlayer2D.new()
 	player.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -92,32 +90,31 @@ func _init() -> void:
 		panel.set("send", _send)
 	tactics.say = func(text: String) -> void: _status.text = text
 	var calls := HBoxContainer.new()
-	calls.add_theme_constant_override("separation", 10)
 	add_child(calls)
-	_next = _button("Next rally", next_rally, calls)
+	_next = _button(tr("Next rally"), next_rally, calls)
 	auto = CheckBox.new()
-	auto.text = "Auto"
-	auto.tooltip_text = "Play rally after rally until you pause"
+	auto.text = tr("Auto")
+	auto.tooltip_text = tr("Play rally after rally until you pause")
 	calls.add_child(auto)
-	_timeout = _button("Timeout", call_timeout, calls)
+	_timeout = _button(tr("Timeout"), call_timeout, calls)
 	_calls_rows.append(_timeout)
 	_panels_toggle = CheckButton.new()
-	_panels_toggle.text = "Panels"
-	_panels_toggle.tooltip_text = "The lineup, substitution and tactics panels beside the court"
+	_panels_toggle.text = tr("Panels")
+	_panels_toggle.tooltip_text = tr("The lineup, substitution and tactics panels beside the court")
 	_panels_toggle.button_pressed = true
 	_panels_toggle.toggled.connect(show_panels)
 	calls.add_child(_panels_toggle)
 	_calls_rows.append(_panels_toggle)
 	_stats = CheckButton.new()
-	_stats.text = "Stats"
-	_stats.tooltip_text = "The box score so far"
+	_stats.text = tr("Stats")
+	_stats.tooltip_text = tr("The box score so far")
 	_stats.toggled.connect(func(on: bool) -> void:
 		box_score.visible = on
 		refresh())
 	calls.add_child(_stats)
-	_finish = _button("Finish", finish, calls)
-	_finish.tooltip_text = "Let your assistant coach the rest; you see the result"
-	_status = _label("", 14, HIGHLIGHT)
+	_finish = _button(tr("Finish"), finish, calls)
+	_finish.tooltip_text = tr("Let your assistant coach the rest; you see the result")
+	_status = _label("", 14, &"info")
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
 	box_score = BoxScoreView.new()
@@ -290,7 +287,7 @@ func _end(record: bool = true) -> void:
 	_stats.set_pressed_no_signal(true)
 	box_score.show_match(sim)
 	box_score.visible = true
-	_status.text = "Full time."
+	_status.text = tr("Full time.")
 	finished.emit(sim)
 
 static func _button(text: String, action: Callable, parent: Control) -> Button:
@@ -300,9 +297,6 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, colour: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", colour)
+static func _label(text: String, font_size: int, tone: StringName) -> Label:
+	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
 	return label

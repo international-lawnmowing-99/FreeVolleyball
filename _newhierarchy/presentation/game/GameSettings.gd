@@ -1,7 +1,8 @@
 class_name GameSettings
 extends RefCounted
 
-## The game's settings (G0): autosave and how often, the UI scale and text size (U0). Kept in
+## The game's settings (G0): autosave and how often, the UI scale and text size (U0), the
+## height unit (U1). Kept in
 ## `user://settings.cfg` (AGENTS.md: everything the game writes goes to user://), apart
 ## from any career.
 
@@ -16,10 +17,22 @@ const TEXT_SIZES := [90, 100, 110, 125, 150]
 var autosave: bool = true
 ## Game days between autosaves (one of AUTOSAVE_INTERVALS' keys).
 var autosave_days: int = 7
-## U0: the UI scale (multiplies the 1280×720 base) and the text size, in per cent. The
-## per-platform default of §4.2 (125 % on a Deck, the system's on phones) waits for those builds.
-var ui_scale: int = 100
+## U0: the UI scale (a base pixel is this many per cent of a physical one) and the text size,
+## in per cent. U0.1: the UI scale's default follows the platform's display scale (§4.2), to
+## the nearest step offered; 100 % where the platform reports none.
+var ui_scale: int = default_ui_scale(UiLayout.platform_ui_scale())
 var text_size: int = 100
+## U1: heights in feet and inches instead of centimetres (Fmt).
+var imperial_heights: bool = false
+
+## The offered step nearest to a display scale factor (clamped to 75–200 %).
+static func default_ui_scale(display_scale: float) -> int:
+	var wanted := display_scale * 100.0
+	var best: int = UI_SCALES[0]
+	for step: int in UI_SCALES:
+		if absf(step - wanted) < absf(best - wanted):
+			best = step
+	return best
 
 static func load_or_default(path: String = PATH) -> GameSettings:
 	var settings := GameSettings.new()
@@ -32,6 +45,7 @@ static func load_or_default(path: String = PATH) -> GameSettings:
 		settings.ui_scale = scale if UI_SCALES.has(scale) else settings.ui_scale
 		var text := int(file.get_value("display", "text_size", settings.text_size))
 		settings.text_size = text if TEXT_SIZES.has(text) else settings.text_size
+		settings.imperial_heights = str(file.get_value("display", "heights", "cm")) == "ft"
 	return settings
 
 func save(path: String = PATH) -> Error:
@@ -40,12 +54,15 @@ func save(path: String = PATH) -> Error:
 	file.set_value("autosave", "days", autosave_days)
 	file.set_value("display", "ui_scale", ui_scale)
 	file.set_value("display", "text_size", text_size)
+	file.set_value("display", "heights", "ft" if imperial_heights else "cm")
 	return file.save(path)
 
-## U0: puts the UI scale on `window` and keeps the text size for the theme (UiLayout).
+## U0: puts the UI scale on `window` and the text size on the theme (UiLayout); U1: the
+## height unit on Fmt.
 func apply_display(window: Window) -> void:
 	UiLayout.apply_ui_scale(window, ui_scale / 100.0)
 	UiLayout.apply_text_scale(text_size / 100.0)
+	Fmt.imperial = imperial_heights
 
 ## Whether an autosave is due on `day`, the last one having been on `last_day`.
 func autosave_due(day: int, last_day: int) -> bool:

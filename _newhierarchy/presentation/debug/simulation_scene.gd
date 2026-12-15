@@ -40,6 +40,7 @@ var timeline_player: TimelinePlayer2D
 
 
 func _ready() -> void:
+	UiLayout.stretch_to_legacy_base(get_window())
 	workflow_log = SimulationEventLog.new()
 	workflow_log.configure(demo_log_verbosity)
 	director = SimulationDirector.new(workflow_log)
