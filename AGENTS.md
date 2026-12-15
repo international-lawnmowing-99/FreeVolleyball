@@ -4,6 +4,9 @@ A volleyball manager game in **Godot 4.7, GDScript**. Read `ROADMAP.md` first: i
 game's scope, the architecture rules, what to do next and every open chunk (F1, M2, R1, …).
 
 - **Design decisions** are numbered in `docs/decisions.md`. Don't reopen one without asking.
+- **Screens and UI:** `docs/ui-design.md` is the guide for every screen, component and
+  interaction; read its sections 1–3 once, then the entries for what you are building, and check
+  the result against its section 12 checklist.
 - **Finding code:** start with `docs/code-map.md` ("Where to look", then grep its list of every
   script) instead of searching widely.
 - **What has landed** is in `CHANGELOG.md`, the index: one summary row per chunk, linking to its

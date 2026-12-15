@@ -16,7 +16,7 @@ Paths are under `_newhierarchy/` unless they say otherwise.
 - **World, athletes, injuries, training:** `simulation/world/` (`WorldGenerator`, `ClubData`, `AthleteLifecycle`, `Injuries`, `Training`), `simulation/athlete/` (`AthleteData`, `AgeingModel`, `InjuryModel`, `TrainingModel`), `simulation/flow/SimulationDirector`.
 - **Economy:** `simulation/economy/` (`Economy`, `Ledger`, `Loans`, `Sponsors`, `Stadium`, `TransferWindows`).
 - **Managers and AI:** `simulation/world/ManagerData`, `simulation/career/` (`Board`, `SeasonGoals`), `simulation/team/RestRotation`, `simulation/season/MatchImportance`, AI in matches in `simulation/flow/stages/match/`.
-- **Presentation screens:** `presentation/game/` (`GameMain`, title, new career, modes), `presentation/career/` (`CareerHub` and its tabs, `LiveMatchView`), `presentation/match/` (2D court), `presentation/text/` (`MatchLog`, `TimelineTextPrinter`).
+- **Presentation screens:** `presentation/game/` (`GameMain`, title, new career, modes), `presentation/career/` (`CareerHub` and its tabs, `LiveMatchView`), `presentation/match/` (2D court), `presentation/text/` (`MatchLog`, `TimelineTextPrinter`); design rules in `docs/ui-design.md`.
 - **Server and multiplayer:** `server/` (`RoomManager`, `MatchRoom`, `AccountStore`, `RankedLadder`, `ServerNode`), client in `presentation/multiplayer/`; design in `docs/multiplayer.md`, `docs/protocol.md`.
 - **Tools:** `tools/` (one folder per area; commands in AGENTS.md "Running things"), docs tools in `tools/docs/`.
 - **Tests:** `tests/<area>/*_test.gd`, runner `tests/run_all.gd`, helpers in `tests/framework/` (`TestCase`, `MatchFixtures`, fingerprint probes).
