@@ -8,9 +8,9 @@ extends RefCounted
 const INDEX_PATH := "res://CHANGELOG.md"
 const ENTRIES_DIR := "res://docs/changelog"
 const COMMAND := "godot --headless -s res://_newhierarchy/tools/docs/changelog_index.gd"
-## The ID letter is the phase (ROADMAP.md "IDs"); V (animation) belongs to Phase 2.
+## The ID letter is the phase (ROADMAP.md "IDs"); V (animation) belongs to Phase 2, U (UI) to Phase 8.
 const PHASE_OF_LETTER := {"F": 0, "M": 1, "R": 2, "V": 2, "W": 3, "C": 4, "A": 5, "E": 6,
-	"G": 7, "P": 8, "N": 9}
+	"G": 7, "P": 8, "U": 8, "N": 9}
 
 
 ## The anchor of an ID: lower case, dots as dashes (M11b.1 -> m11b-1).

@@ -14,7 +14,8 @@ What has landed is in `CHANGELOG.md`; answered design questions are in `docs/dec
   it (nice). The first release is a single-player club career that plays seasons sensibly;
   competitions may be a little off their real-world bases, and rarely seen mechanics (screening,
   suspensions, tournament-specific squad rules) can wait. Section 5 is ordered by this.
-- **IDs:** the letter is the phase. A letter suffix (M2b) is a sibling chunk planned with the
+- **IDs:** the letter is the phase (V, animation, is Phase 2; U, the UI and UX work of
+  `docs/ui-design.md`, is Phase 8). A letter suffix (M2b) is a sibling chunk planned with the
   original; a `.N` suffix (M3.1) is a follow-up split off a chunk that has landed.
 - **Earlier work:** read the summary rows in `CHANGELOG.md` (the index), then only the entry you
   need (`grep -n '^### M3 ' docs/changelog/*.md`). Don't read an entry file whole.
@@ -151,7 +152,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A2 partial (sim side), A3 partial (injuries); A3 form ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 90), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
+| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 90), retiring legacy, polish; the UI and UX work (U, docs/ui-design.md) | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; the head-to-head client (N4); team builder and other clients open | 7, 8 |
 
 ## 5. Next up
@@ -165,15 +166,18 @@ last (decisions 64, 90).
 ### Needed for the first release
 
 *Now (nothing from the user, or only a "done when" to confirm in section 6):*
-1. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
+1. **U0–U4** The UI (docs/ui-design.md §13.2): resizable window and layout classes, theme,
+   components, the office shell and match day as a full-screen mode. Placed as needed by the
+   guide's suggestion; the user hasn't confirmed (ui-design §14 Q1).
+2. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
 *Waiting on the user (section 6):*
-2. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
-3. **A2**'s neglect definition (a placeholder threshold today); the training screen comes later.
+3. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+4. **A2**'s neglect definition (a placeholder threshold today); the training screen comes later.
 
 *Last, before release* (decisions 64, 90):
-4. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
+5. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
    bands for the women's game (offered at new game, decision 8) and lower levels.
 6. **P9** The release build.
 
@@ -220,6 +224,8 @@ Still open:
 - **The first release's scope:** does it ship head-to-head multiplayer (playable now, from the
   title screen), and with the 2D court only, or does it wait for 3D (R4, R5)? Head-to-head would
   make N4.2's private rooms needed.
+- **U** Which of U0–U9 the first release needs (docs/ui-design.md §14 Q1; the board follows its
+  suggestion: U0–U4 needed, the rest nice), and the guide's other §14 questions.
 - **"Done when" to confirm:** the proposals in docs/done-when.md for E2, E3, E4 and E6.
 - **Data only the user can give:** regional name lists (W1.2), club names and cities (W3.1), real
   manager names (E4).
@@ -307,6 +313,22 @@ Still open:
 | P6.2 | Suspensions, more. **Left:** whether an unserved one carries into next season (today it lapses); longer bans for aggression; coaches' disqualifications. | partial | the user (section 6) | nice |
 | P7 | Revisit simultaneous contacts (spec below). | late | — | nice |
 | P8 | Watchable warm-up (spec below). | late | R5 | nice |
+
+**Phase 8, UI** (specs: docs/ui-design.md §13.2; the Release column is the guide's suggestion,
+not yet confirmed by the user, ui-design §14 Q1)
+
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| U0 | Resizable window, `canvas_items` stretch on a 1280×720 base, UI scale and text size settings, `UiLayout` classes. *Done when:* the office and the match run at 1280×800, 1920×1080, 2560×1080 and 844×390 without overlap (the layout test). | todo | — | **needed** |
+| U1 | Tokens, generated theme, Inter and Barlow, icons, `Fmt`, `tr()` plumbing; the override and contrast tests. *Done when:* every screen uses the theme; overrides outside `presentation/ui/` frozen at today's list. | todo | U0 | **needed** |
+| U2 | Core components (button variants, table, badge, chip, sheet, dialog, toast, empty states) and the gallery. *Done when:* the gallery shows every component in every state; Squad and Competitions use the table. | todo | U1 | **needed** |
+| U3 | Office shell: rail, top bar, bottom bar with the time loop (ui-design §5.3), Home rebuilt (§6.3), inbox actions (§6.4). *Done when:* Home answers "next match, what needs me, where we stand"; decisions answered from the inbox. | todo | U2 | **needed** |
+| U4 | Match day as a full-screen mode: scorebug, ticker from the match log, decision rail, set break, full time; one score source; debug text behind a setting. *Done when:* a match is played start to finish without the office visible; no coordinates in view. | todo | U2 | **needed** |
+| U5 | Controller and focus: focus ring, spatial navigation, glyphs, button roles, pick-and-place on courts. *Done when:* every career task done with a controller alone (a scripted test drives focus). | todo | U3, U4 | nice (needed for a Steam Deck release) |
+| U6 | Compact layouts and touch: bottom navigation, sheets, card lists, landscape match. *Done when:* a season's weekly tasks done at 390×844 and 844×390 by touch. | todo | U3, U4 | nice (needed for a phone release) |
+| U7 | Team colours in the world data and the broadcast layer (score animation, banners). *Done when:* two clubs with close colours stay distinguishable; colour-vision modes swap them. | todo | U4 | nice |
+| U8 | Accessibility pass: colour-vision modes, reduced motion, remapping, screen-reader names. *Done when:* ui-design §10.1's targets checked on every screen. | todo | U5 | nice |
+| U9 | Localisation pass: string keys, a pseudo-locale (+35 % length, accents) for testing, RTL check. *Done when:* the pseudo-locale shows no overflow and no untranslated strings. | todo | U1 | nice |
 
 **Speed, balance and calibration** (decisions 64, 90: all of it waits until just before polish;
 first-guess numbers and today's speed stay as they are until then)

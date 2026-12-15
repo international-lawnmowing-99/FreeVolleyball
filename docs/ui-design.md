@@ -859,7 +859,8 @@ Gaps, most important first:
 ### 13.2 Plan
 
 Proposed chunks, in order, each landing a usable improvement. IDs use a new **U** (UI) letter;
-none is on the roadmap until the user places them (section 14).
+they are on the roadmap's board (Phase 8, UI) with section 14's suggested release placing,
+which the user hasn't confirmed yet.
 
 | ID | What | Done when |
 | - | - | - |
