@@ -99,6 +99,19 @@ static func build(text_scale: float = 1.0) -> Theme:
 	for item in [&"font_pressed_color", &"font_hover_pressed_color", &"font_hover_color"]:
 		t.set_color(item, &"ButtonSegment", _c(&"text.primary"))
 	t.set_type_variation(&"ButtonSegment", &"Button")
+	# The office's navigation rail and bottom navigation (U3, §5.2): quiet until chosen, then an
+	# accent rule on the leading edge with the label and icon in the primary text colour.
+	_button(t, &"ButtonRail", Color(0, 0, 0, 0), _c(&"surface.2"), _c(&"surface.2"), _c(&"text.secondary"), medium, focus)
+	for state in [&"pressed", &"hover_pressed"]:
+		var current := t.get_stylebox(state, &"ButtonRail") as StyleBoxFlat
+		current.border_width_left = 3
+		current.border_color = _c(&"accent")
+	for item in [&"font_pressed_color", &"font_hover_pressed_color", &"font_hover_color"]:
+		t.set_color(item, &"ButtonRail", _c(&"text.primary"))
+	for item in [&"icon_pressed_color", &"icon_hover_pressed_color"]:
+		t.set_color(item, &"ButtonRail", _c(&"accent"))
+	t.set_color(&"icon_hover_color", &"ButtonRail", _c(&"text.primary"))
+	t.set_type_variation(&"ButtonRail", &"Button")
 	# Player cards (PlayerCard, §8.11): one surface whatever the legality, which the card says
 	# with a badge and a word; chosen is an accent outline (selection), out a dimmer surface.
 	for card in [[&"ButtonCard", _c(&"surface.3"), Color(0, 0, 0, 0)], [&"ButtonCardChosen", _c(&"surface.3"), _c(&"accent")],
@@ -147,6 +160,9 @@ static func build(text_scale: float = 1.0) -> Theme:
 	t.set_stylebox(&"panel", &"PanelSheet", sheet)
 	t.set_type_variation(&"PanelInset", &"PanelContainer")
 	t.set_stylebox(&"panel", &"PanelInset", _flat(_c(&"surface.0"), ThemeTokens.RADIUS_CONTROL, ThemeTokens.space(2), ThemeTokens.space(2), _c(&"line")))
+	# The office's top and bottom bars (U3, §5.2): the card surface, square, edge to edge.
+	t.set_type_variation(&"PanelBar", &"PanelContainer")
+	t.set_stylebox(&"panel", &"PanelBar", _flat(_c(&"surface.1"), 0, ThemeTokens.space(4), ThemeTokens.space(2)))
 	t.set_type_variation(&"PanelBackground", &"Panel")
 	t.set_stylebox(&"panel", &"PanelBackground", _flat(_c(&"surface.0"), 0, 0, 0))
 	# Overlays (§8.6–8.7): the scrim behind a dialog or sheet, and a toast.

@@ -124,6 +124,19 @@ func next_event_day() -> int:
 			best = int(day)
 	return best
 
+## The first day from today with a stop event, or -1: where "continue" will stop unless
+## something it plays schedules an earlier one (U3: the office's "Continue to …"). Reads only.
+func next_stop_day() -> int:
+	var best := -1
+	for day in _buckets:
+		if int(day) < today or (best >= 0 and int(day) >= best):
+			continue
+		for event in _buckets[day]:
+			if bool(event["stop"]):
+				best = int(day)
+				break
+	return best
+
 ## The events still to come of one kind, as the calendar holds them (changing one changes
 ## the event), in no particular order.
 func pending_of(kind: String) -> Array:

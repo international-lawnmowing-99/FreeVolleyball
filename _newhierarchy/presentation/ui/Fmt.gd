@@ -63,6 +63,11 @@ static func date_long(day_number: int) -> String:
 	var date := GameDate.to_ymd(day_number)
 	return "%s %d %s %d" % [_tr(WEEKDAYS[GameDate.weekday(day_number)]), date["day"], _tr(MONTHS[date["month"] - 1]), date["year"]]
 
+## "Sunday 25 October", for the near future (the time loop's "Continue to …", §5.3).
+static func date_day(day_number: int) -> String:
+	var date := GameDate.to_ymd(day_number)
+	return "%s %d %s" % [_tr(WEEKDAYS[GameDate.weekday(day_number)]), date["day"], _tr(MONTHS[date["month"] - 1])]
+
 ## "Sun 25 Oct" (tables), with the year when `with_year`: "25 Oct 2026".
 static func date_short(day_number: int, with_year: bool = false) -> String:
 	var date := GameDate.to_ymd(day_number)

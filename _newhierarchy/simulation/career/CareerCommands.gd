@@ -63,7 +63,27 @@ static func _apply(loop: CareerLoop, type: String, command: Dictionary, club_id:
 			return _take_job(loop, club_id)
 		"upgrade_stadium":
 			return _upgrade_stadium(loop, command, club_id)
+		"archive_news":
+			return _archive_news(loop, command)
 	return "unknown command"
+
+## U3 (docs/ui-design.md §6.4): files an inbox item away (or brings it back); items are never
+## deleted. `index` is the item's place in CareerLoop.inbox, which only ever grows.
+static func archive_news(index: int, archived: bool = true) -> Dictionary:
+	return {"type": "archive_news", "index": index, "archived": archived}
+
+static func archive_news_from_dict(data: Dictionary) -> Dictionary:
+	return archive_news(int(data.get("index", -1)), bool(data.get("archived", true)))
+
+static func _archive_news(loop: CareerLoop, command: Dictionary) -> String:
+	var index := int(command.get("index", -1))
+	if index < 0 or index >= loop.inbox.size():
+		return "no such message"
+	if bool(command.get("archived", true)):
+		loop.inbox[index]["archived"] = true
+	else:
+		loop.inbox[index].erase("archived")
+	return ""
 
 ## E3: adds `seats` to the club's stadium and pays for them (Stadium.upgrade).
 static func upgrade_stadium(club_id: String, seats: int) -> Dictionary:

@@ -166,8 +166,7 @@ last (decisions 64, 90).
 ### Needed for the first release
 
 *Now (nothing from the user, or only a "done when" to confirm in section 6):*
-1. **U3–U4** The UI (docs/ui-design.md §13.2): the office shell and match day as a
-   full-screen mode. Placed as needed by the
+1. **U4** The UI (docs/ui-design.md §13.2): match day as a full-screen mode. Placed as needed by the
    guide's suggestion; the user hasn't confirmed (ui-design §14 Q1).
 2. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
@@ -322,7 +321,8 @@ not yet confirmed by the user, ui-design §14 Q1)
 | U1.1 | After U1: the rest of the presentation strings through `tr()` (formatted sentences as whole sentences with placeholders, static helpers' text, `tr_n` plurals) and §11.5's check for bare literals passed to `text =` in `presentation/`, with an allowlist. | todo | — | nice |
 | U2.1 | After U2: the remaining tables onto DataTable (Transfers' lists, the box score, Home's league table) and the overlays into screens (a toast for "Lineup saved" and the other trace-less confirmations, the player profile in a Sheet). | todo | U2 | nice |
 | U2.2 | After U2: Squad's "Stats this season" column set once per-player season stats exist; DataTable column widths resizable and remembered in `settings.cfg` (sets, columns and sort are remembered for the session now). | todo | U2 | nice |
-| U3 | Office shell: rail, top bar, bottom bar with the time loop (ui-design §5.3), Home rebuilt (§6.3), inbox actions (§6.4). *Done when:* Home answers "next match, what needs me, where we stand"; decisions answered from the inbox. | todo | U2 | **needed** |
+| U3.1 | After U3: the inbox's read state and the office's place (destination, selection, filters) kept in the save (§9.7; unread is per session now); a Counter action for bids (no counter command exists); news texts that name tabs ("in the Transfers tab", "(Home tab)") reworded in the sim (changes the career fingerprint's text). | todo | U3 | nice |
+| U3.2 | After U3: the Training (A2's screen) and Manager (reputation, offers, history) destinations; names opening as a side sheet over the view rather than switching destination (§5.2); the office usable while the career plays on (pages ignore input now); Wide's content capped at 1600 and centred; Home's "your six vs theirs" and key matchup. | todo | U3 | nice |
 | U4 | Match day as a full-screen mode: scorebug, ticker from the match log, decision rail, set break, full time; one score source; debug text behind a setting. *Done when:* a match is played start to finish without the office visible; no coordinates in view. | todo | U2 | **needed** |
 | U5 | Controller and focus: focus ring, spatial navigation, glyphs, button roles, pick-and-place on courts. *Done when:* every career task done with a controller alone (a scripted test drives focus). | todo | U3, U4 | nice (needed for a Steam Deck release) |
 | U6 | Compact layouts and touch: bottom navigation, sheets, card lists, landscape match. *Done when:* a season's weekly tasks done at 390×844 and 844×390 by touch. | todo | U3, U4 | nice (needed for a phone release) |
