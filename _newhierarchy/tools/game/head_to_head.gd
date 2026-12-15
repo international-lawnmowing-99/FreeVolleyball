@@ -6,6 +6,8 @@ extends SceneTree
 ## the cloud, xvfb-run -a):
 ##
 ##   godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=lobby --screenshot=/tmp/h2h_lobby.png
+## Any of them at another window size (U0; e.g. 1280x800 for a Steam Deck, 844x390 for a phone
+## in landscape): --size=WxH
 ##   godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=waiting --screenshot=/tmp/h2h_waiting.png
 ##   godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=match --rallies=6 --screenshot=/tmp/h2h_match.png
 ##   godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=result --screenshot=/tmp/h2h_result.png
@@ -41,7 +43,7 @@ func _initialize() -> void:
 	_server = RoomManager.new(ServerMain.teams_for_seed, rules, AccountStore.new())
 	_transport = WebSocketServerTransport.new(_server)
 	_transport.listen(0)
-	root.size = Vector2i(1400, 900)
+	UiLayout.size_window(root, UiLayout.size_arg(Vector2i(1400, 900)))
 	_game = load("res://_newhierarchy/presentation/game/GameMain.tscn").instantiate()
 	root.add_child(_game)
 	_started = Time.get_ticks_msec()

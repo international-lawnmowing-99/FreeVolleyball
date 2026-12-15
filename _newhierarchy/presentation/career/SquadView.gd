@@ -55,8 +55,10 @@ func _init() -> void:
 		_list.set_column_custom_minimum_width(i, [34, 220, 50, 170, 70, 55, 55, 55, 55, 55, 75, 80, 80][i])
 	_list.item_selected.connect(_on_selected)
 	add_child(_list)
-	var lineup_row := HBoxContainer.new()
-	lineup_row.add_theme_constant_override("separation", 10)
+	# U0: the rows wrap rather than widen the hub past a narrow window.
+	var lineup_row := HFlowContainer.new()
+	lineup_row.add_theme_constant_override("h_separation", 10)
+	lineup_row.add_theme_constant_override("v_separation", 6)
 	add_child(lineup_row)
 	for slot in range(6):
 		var box := VBoxContainer.new()
@@ -72,8 +74,9 @@ func _init() -> void:
 	set_lineup.text = "Set starting six"
 	set_lineup.pressed.connect(send_lineup)
 	lineup_row.add_child(set_lineup)
-	var plan_row := HBoxContainer.new()
-	plan_row.add_theme_constant_override("separation", 10)
+	var plan_row := HFlowContainer.new()
+	plan_row.add_theme_constant_override("h_separation", 10)
+	plan_row.add_theme_constant_override("v_separation", 6)
 	add_child(plan_row)
 	var server_label := Label.new()
 	server_label.text = "Serves first"
@@ -98,8 +101,9 @@ func _init() -> void:
 	set_plan.text = "Set match plan"
 	set_plan.pressed.connect(send_match_plan)
 	plan_row.add_child(set_plan)
-	var contract_row := HBoxContainer.new()
-	contract_row.add_theme_constant_override("separation", 10)
+	var contract_row := HFlowContainer.new()
+	contract_row.add_theme_constant_override("h_separation", 10)
+	contract_row.add_theme_constant_override("v_separation", 6)
 	add_child(contract_row)
 	var contract_label := Label.new()
 	contract_label.text = "Contract"

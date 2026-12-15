@@ -184,6 +184,7 @@ was done, why, and how it measured at the time.
 | [P6](docs/changelog/phase-8-persistence-polish.md#p6) | Temperament and sanctions (rules 16, 21) | done | 2026-12-03 → 2026-12-04 | FIVB sanction scale for players, bench and coaches, delays, the stuffed-repeatedly trigger; a disqualified athlete misses his club's next match of the competition (P6.1). |
 | [P6.1](docs/changelog/phase-8-persistence-polish.md#p6-1) | Suspensions after a disqualification | done | 2026-12-10 | A player disqualified in a detailed match misses his club's next match of the same competition (`Suspensions.gd`, `TeamData.unavailable`); saved, news, lapses at the season's end. Open: P6.2. |
 | [P6.2](docs/changelog/phase-8-persistence-polish.md#p6-2) | Suspensions, more | partial | 2026-12-11 | Suspended players are marked on the squad screen (⊘, matches left and why), in the pre-match lineup's choices (refused with the reason) and named as missing on the live lineup panel, whose bench cards say why a player is out. Open: P6.2 (carrying over, longer bans, coaches; questions for the user). |
+| [U0](docs/changelog/phase-8-persistence-polish.md#u0) | Resizable window, scaling and layout classes | done | 2026-12-15 | `canvas_items` stretch on a 1280×720 base, UI scale and text size settings (the text size waits for U1's theme), `UiLayout` classes and signal; the main screens hold at 1280×800, 1920×1080, 2560×1080 and 844×390 (layout test); screenshot tools take `--size=WxH`. Open: U0.1. |
 
 ### Phase 9: Multiplayer
 

@@ -3,6 +3,8 @@ extends SceneTree
 ## Screenshots of the game's own screens (G1). Needs a display (in the cloud, xvfb-run -a):
 ##
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=title --screenshot=/tmp/title.png
+## Any of them at another window size (U0; e.g. 1280x800 for a Steam Deck, 844x390 for a phone
+## in landscape): --size=WxH
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=new --nations=ITA,VAT --screenshot=/tmp/new.png
 ## G1 (d): the page after the new-career screen (the last nation's strongest club, Hard):
 ##   godot -s res://_newhierarchy/tools/game/screens.gd -- --screen=start --nations=ITA,VAT --screenshot=/tmp/start.png
@@ -27,7 +29,7 @@ func _initialize() -> void:
 			nations.assign(arg.trim_prefix("--nations=").split(","))
 		elif arg.begins_with("--screenshot="):
 			_screenshot = arg.trim_prefix("--screenshot=")
-	root.size = Vector2i(1280, 820)
+	UiLayout.size_window(root, UiLayout.size_arg(Vector2i(1280, 820)))
 	var game: GameMain = load("res://_newhierarchy/presentation/game/GameMain.tscn").instantiate()
 	root.add_child(game)
 	if which == "new":

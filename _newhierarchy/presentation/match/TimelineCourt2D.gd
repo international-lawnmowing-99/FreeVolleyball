@@ -46,7 +46,8 @@ var show_names: bool = true
 func _ready() -> void:
 	clip_contents = true
 	if custom_minimum_size == Vector2.ZERO:
-		custom_minimum_size = Vector2(520, 300)
+		# A minimum only (it expands): low enough for the hub's live tab in a 720 px window (U0).
+		custom_minimum_size = Vector2(520, 260)
 
 func show_state(new_state: Dictionary, flight_event: TimelineEvent = null) -> void:
 	state = new_state

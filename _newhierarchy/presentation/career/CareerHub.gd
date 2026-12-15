@@ -97,8 +97,13 @@ func _init() -> void:
 	_squad.name = "Squad"
 	tabs.add_child(_squad)
 	_tactics = TacticsView.new()
-	_tactics.name = "Tactics"
-	tabs.add_child(_tactics)
+	_tactics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# U0: taller than a 720 px window, so it scrolls rather than push the footer off.
+	var tactics_scroll := ScrollContainer.new()
+	tactics_scroll.name = "Tactics"
+	tactics_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tactics_scroll.add_child(_tactics)
+	tabs.add_child(tactics_scroll)
 	_competitions = CompetitionsView.new()
 	_competitions.name = "Competitions"
 	tabs.add_child(_competitions)
@@ -295,7 +300,13 @@ func refresh() -> void:
 		_money.text = "Balance %s   ·   wages %s a year (room for %s more)   ·   budget %s a year" % [Economy.money(club.balance),
 			Economy.money(Economy.wage_bill(club)), Economy.money(maxf(Economy.wage_room(club), 0.0)), Economy.money(club.budget)]
 		_ledger.text = ledger_text(club)
-	_ledger.visible = club != null
+	# U0: a match tab gets the money, ledger and board lines' room, so the court fits a 720 px
+	# window (U4 makes match day a full-screen mode).
+	var current := _tabs.get_current_tab_control()
+	var on_match := current != null and str(current.name) in ["Live", "Match"]
+	_money.visible = not on_match
+	_ledger.visible = club != null and not on_match
+	_board.visible = not on_match
 	var waiting := loop.match_day()
 	var watching_live := _live_in_progress()
 	_watch.visible = not waiting.is_empty() and not watching_live

@@ -27,6 +27,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	get_window().title = "FreeVolleyball"
 	settings = GameSettings.load_or_default()
+	settings.apply_display(get_window())
 	show_title()
 
 func show_title() -> void:
@@ -103,8 +104,34 @@ func show_settings() -> void:
 		settings.autosave_days = int(interval.get_item_metadata(index))
 		settings.save())
 	column.add_child(_label("An autosave keeps one save per club, named after it, and is made after \"continue\".", 14, DIM))
+	# U0: the UI scale and text size (docs/ui-design.md §4.2), applied as they change.
+	_percent_choice(column, "UIScale", "UI scale", GameSettings.UI_SCALES, settings.ui_scale, func(value: int) -> void:
+		settings.ui_scale = value)
+	_percent_choice(column, "TextSize", "Text size", GameSettings.TEXT_SIZES, settings.text_size, func(value: int) -> void:
+		settings.text_size = value)
 	_button("Back", show_title, column)
 	_show(page)
+
+## A labelled row choosing one of `steps` (per cent); `chosen` stores it, then the settings
+## are applied to the window and saved.
+func _percent_choice(column: Control, node_name: String, text: String, steps: Array, current: int, chosen: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	row.add_child(_label(text, 16, DIM))
+	var choice := OptionButton.new()
+	choice.name = node_name
+	for step in steps:
+		choice.add_item("%d %%" % step)
+		choice.set_item_metadata(choice.item_count - 1, step)
+		if step == current:
+			choice.select(choice.item_count - 1)
+	row.add_child(choice)
+	choice.item_selected.connect(func(index: int) -> void:
+		chosen.call(int(choice.get_item_metadata(index)))
+		if is_inside_tree():
+			settings.apply_display(get_window())
+		settings.save())
 
 ## G0: the one-off game's screen (kept across its matches).
 func show_one_off() -> void:

@@ -286,6 +286,13 @@ xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=
 # two game windows against a local server: run the server with --listen=8910, then the game twice
 # (Head-to-head, ws://127.0.0.1:8910; one makes a match, the other joins with its code)
 
+# any of the screenshot tools above (hub.gd, screens.gd, head_to_head.gd) at another window size
+# (U0): --size=1280x800 for a Steam Deck, --size=844x390 for a phone in landscape
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --size=1280x800 --screenshot=/tmp/hub.png
+# the layout probe behind tests/presentation/layout_test.gd (U0): the main screens at the four
+# window sizes, a PROBLEM line for each control outside its parent or overlapping a sibling
+godot --headless -s res://_newhierarchy/tests/framework/layout_probe.gd | grep PROBLEM
+
 # the sim's debug harness (R3) after a few points, for a screenshot
 xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png
 

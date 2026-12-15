@@ -6,6 +6,8 @@ extends SceneTree
 ##
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
+## Any of them at another window size (U0; e.g. 1280x800 for a Steam Deck, 844x390 for a phone
+## in landscape): --size=WxH
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=30 --tab=2 --screenshot=/tmp/competitions.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=40 --tab=3 --page=4 --screenshot=/tmp/circuits.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --watch --screenshot=/tmp/match.png  # match day, watched
@@ -157,7 +159,7 @@ func _initialize() -> void:
 		Injuries.start(club, bench, loop.current_day(), 4, injury_rng)
 		loop._drop_played_ahead({club_id: true})
 		_tab = 1
-	root.size = Vector2i(1280, 820)
+	UiLayout.size_window(root, UiLayout.size_arg(Vector2i(1280, 820)))
 	root.title = "FreeVolleyball: career hub"
 	var hub := CareerHub.new()
 	root.add_child(hub)
