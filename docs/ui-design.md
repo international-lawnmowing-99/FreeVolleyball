@@ -128,14 +128,17 @@ do, without a virtual cursor.
 
 ### 4.2 Scaling
 
-- The project moves from a fixed 1920×1080 viewport to `canvas_items` stretch with `expand`
-  aspect, a base of 1280×720, and a resizable window. Layouts are built with containers and
-  anchors, never absolute positions.
-- A **UI scale** setting (75 % to 200 %, default by platform: 100 % on PC, 125 % on Deck, the
-  system's scale on phones) multiplies the base. A separate **text size** setting (90 % to 150 %)
+- The window is resizable and the UI is **not stretched** to a base resolution: Godot's stretch
+  mode is `disabled`, and one number, the **UI scale**, sets `content_scale_factor`. So a base
+  pixel is a physical pixel divided by the UI scale, and a bigger window shows more, not bigger.
+  (U0 first tried `canvas_items` stretch on a 1280×720 base; that shrank phone windows to half
+  size and made 1080p a mid-size layout, so it was replaced.)
+- The **UI scale** setting runs from 75 % to 200 %. Its default is the platform's: the
+  operating system's display scale on PC (100 % on a plain 1080p screen, 150 % or 200 % on
+  high-DPI ones), 100 % on Steam Deck, and the system's scale on phones (about 300 %, which the
+  setting then adjusts within 75–200 % of). A separate **text size** setting (90 % to 150 %)
   scales type only, for players who want bigger words without bigger panels.
-- All sizes in this guide are in base pixels (px at 100 % on the 1280×720 base). Godot's
-  `content_scale_factor` does the rest.
+- All sizes in this guide are in base pixels.
 
 ### 4.3 Layout classes
 
@@ -146,7 +149,7 @@ device, so a small PC window and a phone in landscape get the same layout.
 | - | - | - | - |
 | **Compact** | under 600 | Phone portrait | One column; bottom navigation bar; tables become lists of cards or scroll sideways with the first column frozen; side panels become sheets |
 | **Medium** | 600 to 1099 | Phone landscape, small windows | Two panes where it helps (list and detail); navigation rail on the left; side panels collapse to sheets |
-| **Expanded** | 1100 to 1599 | Steam Deck, 720p and 1080p at 125 % and above | Full layouts: navigation rail, content, optional detail pane |
+| **Expanded** | 1100 to 1599 | Steam Deck (1280×800), 720p, 1080p at 125 % and above | Full layouts: navigation rail, content, optional detail pane |
 | **Wide** | 1600 and over | 1080p and above at 100 %, ultrawide | Expanded plus a persistent third pane (detail or inbox); content width capped at 1600 and centred, with the extra space given to tables and the court, not stretched text |
 
 Each screen in section 6 states what changes between classes. Text lines are capped at about 80
@@ -498,7 +501,7 @@ Rules:
 
 - Inter and Barlow are under the SIL Open Font License; fallbacks are the Noto family for
   scripts Inter lacks (section 10.2). Roboto (in `Fonts/` today) is replaced.
-- Minimum text size is 12 base px (16 px on Deck at 125 %), and body text is never smaller than
+- Minimum text size is 12 base px, and body text is never smaller than
   15. No text is set in all capitals except the scorebug's team codes and table headers' short
   labels, which get extra letter spacing.
 - Numbers align right in tables, use tabular figures, and carry units in the header, not in
@@ -864,7 +867,7 @@ which the user hasn't confirmed yet.
 
 | ID | What | Done when |
 | - | - | - |
-| U0 | Resizable window, `canvas_items` stretch on a 1280×720 base, UI scale and text size settings, `UiLayout` classes | The office and the match run at 1280×800, 1920×1080, 2560×1080 and 844×390 without overlap (the layout test) |
+| U0 | Resizable window, UI scale (no stretch) and text size settings, `UiLayout` classes | The office and the match run at 1280×800, 1920×1080, 2560×1080 and 844×390 without overlap (the layout test) |
 | U1 | Tokens, generated theme, Inter and Barlow, icons, `Fmt`, `tr()` plumbing; the override and contrast tests | Every screen uses the theme; overrides outside `presentation/ui/` frozen at today's list |
 | U2 | Core components (button variants, table, badge, chip, sheet, dialog, toast, empty states) and the gallery | The gallery shows every component in every state; Squad and Competitions use the table |
 | U3 | Office shell: rail, top bar, bottom bar with the time loop (section 5.3), Home rebuilt (6.3), inbox actions (6.4) | Home answers "next match, what needs me, where we stand"; decisions answered from the inbox |
