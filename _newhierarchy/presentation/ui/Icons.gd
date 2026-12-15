@@ -20,6 +20,8 @@ const FILES := {
 	# Match actions (§6.11).
 	&"timeout": "timer", &"substitution": "repeat", &"match_tactics": "sliders-horizontal",
 	&"play": "play", &"pause": "pause", &"fast_forward": "fast-forward",
+	# Legality on player cards (§8.11).
+	&"can": "check", &"cannot": "x",
 }
 
 ## Each status badge's colour token (§7.7).

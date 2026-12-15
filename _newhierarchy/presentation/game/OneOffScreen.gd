@@ -41,27 +41,27 @@ func _init() -> void:
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"VBoxLoose"
 	margin.add_child(column)
-	column.add_child(_label(tr("One-off game"), 28, TEXT))
+	column.add_child(UiKit.label(tr("One-off game"), &"title", TEXT))
 	var world_row := HBoxContainer.new()
 	world_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(world_row)
-	world_row.add_child(_label(tr("Volleyball"), 16, DIM))
+	world_row.add_child(UiKit.label(tr("Volleyball"), &"body", DIM))
 	_gender = OptionButton.new()
 	_gender.add_item("Men's", RulesProfile.Gender.MEN)
 	_gender.add_item("Women's", RulesProfile.Gender.WOMEN)
 	world_row.add_child(_gender)
-	world_row.add_child(_label(tr("World seed"), 16, DIM))
+	world_row.add_child(UiKit.label(tr("World seed"), &"body", DIM))
 	_seed = SpinBox.new()
 	_seed.max_value = 999999
 	_seed.value = 1
 	world_row.add_child(_seed)
 	_generate = _button(tr("Generate the world"), generate, world_row)
-	_status = _label(tr("Generate a world to pick the teams from."), 14, DIM)
+	_status = UiKit.label(tr("Generate a world to pick the teams from."), &"body", DIM)
 	column.add_child(_status)
 	var kind_row := HBoxContainer.new()
 	kind_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(kind_row)
-	kind_row.add_child(_label(tr("Teams"), 16, DIM))
+	kind_row.add_child(UiKit.label(tr("Teams"), &"body", DIM))
 	_kind = OptionButton.new()
 	_kind.add_item("Clubs")
 	_kind.add_item("National teams")
@@ -74,7 +74,7 @@ func _init() -> void:
 		var box := VBoxContainer.new()
 		box.custom_minimum_size = Vector2(420, 0)
 		sides.add_child(box)
-		box.add_child(_label(title, 18, TEXT))
+		box.add_child(UiKit.label(title, &"heading", TEXT))
 		var index := _sides.size()
 		var nation := OptionButton.new()
 		nation.item_selected.connect(func(_i: int) -> void: _fill_teams(index))
@@ -83,13 +83,13 @@ func _init() -> void:
 		team.item_selected.connect(func(_i: int) -> void: _show_evaluation(index))
 		box.add_child(team)
 		_button(tr("Random"), func() -> void: pick_random(index), box)
-		var evaluation := _label("", 14, TEXT)
+		var evaluation := UiKit.label("", &"body", TEXT)
 		box.add_child(evaluation)
 		_sides.append({"nation": nation, "team": team, "evaluation": evaluation})
 	var coach_row := HBoxContainer.new()
 	coach_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(coach_row)
-	coach_row.add_child(_label(tr("You coach"), 16, DIM))
+	coach_row.add_child(UiKit.label(tr("You coach"), &"body", DIM))
 	_coach = OptionButton.new()
 	_coach.add_item("Home")
 	_coach.add_item("Away")
@@ -224,6 +224,3 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	return label

@@ -109,7 +109,7 @@ func _show_phase() -> void:
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"VBoxLoose"
 	page.add_child(column)
-	column.add_child(_label(tr("Head-to-head"), 28, TEXT))
+	column.add_child(UiKit.label(tr("Head-to-head"), &"title", TEXT))
 	match session.phase:
 		HeadToHeadSession.Phase.OFFLINE, HeadToHeadSession.Phase.CONNECTING:
 			_connect_page(column)
@@ -126,7 +126,7 @@ func _show_phase() -> void:
 	_status = null
 	if session.phase != HeadToHeadSession.Phase.MATCH:
 		# The match view shows its own.
-		_status = _label(session.status, 14, &"info")
+		_status = UiKit.label(session.status, &"body", &"info")
 		_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(_status)
 
@@ -138,36 +138,36 @@ func _notification(what: int) -> void:
 				kept.free()
 
 func _connect_page(column: VBoxContainer) -> void:
-	column.add_child(_label(tr("Play a match against another manager on a server."), 16, DIM))
-	_row(column, [_label(tr("Server"), 16, TEXT), url_edit])
+	column.add_child(UiKit.label(tr("Play a match against another manager on a server."), &"body", DIM))
+	_row(column, [UiKit.label(tr("Server"), &"body", TEXT), url_edit])
 	var connect := _button(tr("Connect"), connect_pressed)
 	connect.disabled = session.phase == HeadToHeadSession.Phase.CONNECTING
 	_row(column, [connect, _button(tr("Back"), leave)])
 
 func _lobby_page(column: VBoxContainer) -> void:
-	column.add_child(_label("Connected to %s" % url_edit.text, 16, DIM))
-	column.add_child(_label(tr("Account"), 20, TEXT))
+	column.add_child(UiKit.label("Connected to %s" % url_edit.text, &"body", DIM))
+	column.add_child(UiKit.label(tr("Account"), &"heading", TEXT))
 	if session.account != "":
-		column.add_child(_label("Logged in as %s." % session.account, 16, TEXT))
+		column.add_child(UiKit.label("Logged in as %s." % session.account, &"body", TEXT))
 	else:
-		column.add_child(_label(tr("Optional: the server keeps your account for ranked play later."), 14, DIM))
+		column.add_child(UiKit.label(tr("Optional: the server keeps your account for ranked play later."), &"body", DIM))
 		_row(column, [name_edit, password_edit, _button(tr("Log in"), login_pressed), _button(tr("Register"), register_pressed)])
 	column.add_child(HSeparator.new())
-	column.add_child(_label(tr("New match"), 20, TEXT))
-	column.add_child(_label(tr("Make a match and give its code to your opponent. Between rallies each of you has the decision clock to make calls."), 14, DIM))
-	_row(column, [_label(tr("Decision clock"), 16, TEXT), clock_spin, _button(tr("Create match"), create_pressed)])
+	column.add_child(UiKit.label(tr("New match"), &"heading", TEXT))
+	column.add_child(UiKit.label(tr("Make a match and give its code to your opponent. Between rallies each of you has the decision clock to make calls."), &"body", DIM))
+	_row(column, [UiKit.label(tr("Decision clock"), &"body", TEXT), clock_spin, _button(tr("Create match"), create_pressed)])
 	column.add_child(HSeparator.new())
-	column.add_child(_label(tr("Join a match"), 20, TEXT))
+	column.add_child(UiKit.label(tr("Join a match"), &"heading", TEXT))
 	_row(column, [code_edit, _button(tr("Join"), join_pressed)])
 	column.add_child(HSeparator.new())
 	_row(column, [_button(tr("Disconnect"), leave)])
 
 func _waiting_page(column: VBoxContainer) -> void:
-	column.add_child(_label(tr("Your match's code"), 20, TEXT))
-	var code := _label(session.room_code, 44, TEXT)
+	column.add_child(UiKit.label(tr("Your match's code"), &"heading", TEXT))
+	var code := UiKit.label(session.room_code, &"display", TEXT)
 	code.name = "RoomCode"
 	column.add_child(code)
-	column.add_child(_label(tr("Give it to your opponent. The match starts when they join."), 16, DIM))
+	column.add_child(UiKit.label(tr("Give it to your opponent. The match starts when they join."), &"body", DIM))
 	_row(column, [_button(tr("Back to the lobby"), lobby_pressed)])
 
 func _result_page(column: VBoxContainer) -> void:
@@ -176,13 +176,13 @@ func _result_page(column: VBoxContainer) -> void:
 	var them := "b" if us == "a" else "a"
 	var ours := int(session.sets[0 if us == "a" else 1])
 	var theirs := int(session.sets[1 if us == "a" else 0])
-	column.add_child(_label("%s %d – %d %s" % [names.get(us, us), ours, theirs, names.get(them, them)], 32, TEXT))
-	column.add_child(_label("You won." if ours > theirs else "You lost.", 20, TEXT))
+	column.add_child(UiKit.label("%s %d – %d %s" % [names.get(us, us), ours, theirs, names.get(them, them)], &"title", TEXT))
+	column.add_child(UiKit.label("You won." if ours > theirs else "You lost.", &"heading", TEXT))
 	if session.result != null:
 		var scores: Array[String] = []
 		for set_score in session.result.set_scores:
 			scores.append("%d-%d" % [set_score.x, set_score.y] if us == "a" else "%d-%d" % [set_score.y, set_score.x])
-		column.add_child(_label("Sets: " + ", ".join(scores), 16, DIM))
+		column.add_child(UiKit.label("Sets: " + ", ".join(scores), &"body", DIM))
 		column.add_child(box_score)
 		box_score.show_result(session.result)
 	_row(column, [_button(tr("Back to the lobby"), lobby_pressed), _button(tr("Leave"), leave)])
@@ -208,6 +208,3 @@ static func _button(text: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	return button
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	return label

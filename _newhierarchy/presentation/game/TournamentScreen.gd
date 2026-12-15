@@ -64,23 +64,23 @@ func _init() -> void:
 	_setup = VBoxContainer.new()
 	_setup.theme_type_variation = &"VBoxLoose"
 	page.add_child(_setup)
-	_setup.add_child(_label(tr("Tournament"), 28, TEXT))
+	_setup.add_child(UiKit.label(tr("Tournament"), &"title", TEXT))
 	var world_row := _row(_setup)
-	world_row.add_child(_label(tr("Volleyball"), 16, DIM))
+	world_row.add_child(UiKit.label(tr("Volleyball"), &"body", DIM))
 	_gender = OptionButton.new()
 	_gender.add_item("Men's", RulesProfile.Gender.MEN)
 	_gender.add_item("Women's", RulesProfile.Gender.WOMEN)
 	world_row.add_child(_gender)
-	world_row.add_child(_label(tr("World seed"), 16, DIM))
+	world_row.add_child(UiKit.label(tr("World seed"), &"body", DIM))
 	_seed = SpinBox.new()
 	_seed.max_value = 999999
 	_seed.value = 1
 	world_row.add_child(_seed)
 	_generate = _button(tr("Generate the world"), generate, world_row)
-	_status = _label(tr("Generate a world to take the teams from."), 14, DIM)
+	_status = UiKit.label(tr("Generate a world to take the teams from."), &"body", DIM)
 	_setup.add_child(_status)
 	var format_row := _row(_setup)
-	format_row.add_child(_label(tr("Format"), 16, DIM))
+	format_row.add_child(UiKit.label(tr("Format"), &"body", DIM))
 	_format = OptionButton.new()
 	for preset in TournamentMode.PRESETS:
 		_format.add_item(TournamentMode.PRESET_NAMES[preset])
@@ -96,14 +96,14 @@ func _init() -> void:
 	_teams = _spin(_custom, "Teams", TournamentMode.CUSTOM_MIN_TEAMS, TournamentMode.CUSTOM_MAX_TEAMS, 8)
 	_pools = _spin(_custom, "Pools", 1, 8, 2)
 	_advance = _spin(_custom, "Through per pool", 1, 8, 2)
-	_custom.add_child(_label(tr("Knockout"), 16, DIM))
+	_custom.add_child(UiKit.label(tr("Knockout"), &"body", DIM))
 	_best_of = OptionButton.new()
 	for games in [1, 3, 5]:
 		_best_of.add_item("best of %d" % games if games > 1 else "one match")
 		_best_of.set_item_metadata(_best_of.item_count - 1, games)
 	_custom.add_child(_best_of)
 	var team_row := _row(_setup)
-	team_row.add_child(_label(tr("Your team"), 16, DIM))
+	team_row.add_child(UiKit.label(tr("Your team"), &"body", DIM))
 	_whose = OptionButton.new()
 	_whose.add_item("A team in this world")
 	_whose.add_item("Your team from a career save")
@@ -130,7 +130,7 @@ func _init() -> void:
 	_running.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_running.visible = false
 	page.add_child(_running)
-	_title = _label("", 24, TEXT)
+	_title = UiKit.label("", &"title", TEXT)
 	_running.add_child(_title)
 	var actions := _row(_running)
 	_play_on = _button(tr("Play on"), play_on, actions)
@@ -342,7 +342,7 @@ static func _row(parent: Control) -> HBoxContainer:
 	return row
 
 static func _spin(parent: Control, title: String, low: int, high: int, value: int) -> SpinBox:
-	parent.add_child(_label(title, 16, DIM))
+	parent.add_child(UiKit.label(title, &"body", DIM))
 	var spin := SpinBox.new()
 	spin.min_value = low
 	spin.max_value = high
@@ -358,6 +358,3 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	return label

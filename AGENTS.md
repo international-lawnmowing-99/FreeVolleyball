@@ -293,6 +293,9 @@ xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --
 # window sizes, a PROBLEM line for each control outside its parent or overlapping a sibling
 godot --headless -s res://_newhierarchy/tests/framework/layout_probe.gd | grep PROBLEM
 
+# the component gallery (U2, ui-design §11.3): every component in every state, at a window size
+xvfb-run -a godot -s res://_newhierarchy/tools/ui/gallery.gd -- --size=1920x1080 --screenshot=/tmp/gallery.png
+
 # the sim's debug harness (R3) after a few points, for a screenshot
 xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png
 

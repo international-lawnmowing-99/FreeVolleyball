@@ -46,8 +46,8 @@ func show_title() -> void:
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"VBoxLoose"
 	centre.add_child(column)
-	column.add_child(_label("FreeVolleyball", 44, HIGHLIGHT))
-	column.add_child(_label(tr("A volleyball management game"), 16, DIM))
+	column.add_child(UiKit.label("FreeVolleyball", &"display", HIGHLIGHT, HORIZONTAL_ALIGNMENT_CENTER))
+	column.add_child(UiKit.label(tr("A volleyball management game"), &"body", DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	column.add_child(Control.new())
 	var saves := CareerSaves.list()
 	var latest: Dictionary = saves[0] if not saves.is_empty() else {}
@@ -80,7 +80,7 @@ func show_settings() -> void:
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"VBoxLoose"
 	centre.add_child(column)
-	column.add_child(_label(tr("Settings"), 28, TEXT))
+	column.add_child(UiKit.label(tr("Settings"), &"title", TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 	var autosave := CheckBox.new()
 	autosave.name = "Autosave"
 	autosave.text = tr("Autosave the career")
@@ -88,7 +88,7 @@ func show_settings() -> void:
 	column.add_child(autosave)
 	var row := HBoxContainer.new()
 	column.add_child(row)
-	row.add_child(_label(tr("How often"), 16, DIM))
+	row.add_child(UiKit.label(tr("How often"), &"body", DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	var interval := OptionButton.new()
 	interval.name = "Interval"
 	for days in GameSettings.AUTOSAVE_INTERVALS:
@@ -105,7 +105,7 @@ func show_settings() -> void:
 	interval.item_selected.connect(func(index: int) -> void:
 		settings.autosave_days = int(interval.get_item_metadata(index))
 		settings.save())
-	column.add_child(_label("An autosave keeps one save per club, named after it, and is made after \"continue\".", 14, DIM))
+	column.add_child(UiKit.label("An autosave keeps one save per club, named after it, and is made after \"continue\".", &"body", DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	# U0: the UI scale and text size (docs/ui-design.md §4.2), applied as they change.
 	_percent_choice(column, "UIScale", "UI scale", GameSettings.UI_SCALES, settings.ui_scale, func(value: int) -> void:
 		settings.ui_scale = value)
@@ -128,7 +128,7 @@ func show_settings() -> void:
 func _percent_choice(column: Control, node_name: String, text: String, steps: Array, current: int, chosen: Callable) -> void:
 	var row := HBoxContainer.new()
 	column.add_child(row)
-	row.add_child(_label(text, 16, DIM))
+	row.add_child(UiKit.label(text, &"body", DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	var choice := OptionButton.new()
 	choice.name = node_name
 	for step in steps:
@@ -227,7 +227,7 @@ func show_load() -> void:
 	page.add_child(margin)
 	var column := VBoxContainer.new()
 	margin.add_child(column)
-	column.add_child(_label(tr("Load career"), 28, TEXT))
+	column.add_child(UiKit.label(tr("Load career"), &"title", TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 	for save in CareerSaves.list():
 		var row := HBoxContainer.new()
 		row.theme_type_variation = &"HBoxLoose"
@@ -285,10 +285,6 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return label
 
 func _exit_tree() -> void:
 	# A kept screen that isn't showing is out of the tree, so it is freed here.

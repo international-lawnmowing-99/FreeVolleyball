@@ -46,21 +46,20 @@ func test_the_squad_screen_marks_a_suspended_player() -> void:
 	var athlete := _suspended()
 	check(Suspensions.is_suspended(_loop.world, athlete), "set up suspended")
 	var marked := 0
-	var item := squad._list.get_root().get_first_child()
-	while item != null:
-		var row_athlete: AthleteData = item.get_metadata(0)
-		check_eq(item.get_text(0) == SquadView.SUSPENDED_MARK, row_athlete == athlete, "only the suspended player is marked")
-		if row_athlete == athlete:
+	for i in range(squad.table.row_count()):
+		var row := squad.table.row_at(i)
+		var suspended: Array = (row["badges"] as Array).filter(func(b: Dictionary) -> bool: return b["kind"] == &"suspended")
+		check_eq(not suspended.is_empty(), row["id"] == athlete.athlete_id, "only the suspended player is marked")
+		if row["id"] == athlete.athlete_id:
 			marked += 1
-			check(item.get_tooltip_text(0).contains("league's next match"), "his row says for how long")
-		item = item.get_next()
+			check(str(suspended[0]["detail"]).contains("league's next match"), "his badge says for how long")
 	check_eq(marked, 1, "his row is in the list")
 	check(squad._profile.text.contains("Suspended: %s. %s" % [athlete.first_name.left(1), athlete.last_name]), "the line under the list names him")
 	check(squad._profile.text.contains("after a disqualification"), "and says why")
 	check_eq(SquadView.suspension_note(_loop, athlete), "suspended for the league's next match, after a disqualification", "the note")
 	check_eq(SquadView.suspension_note(_loop, _club.team.court_players[0]), "", "nobody else is suspended")
 	check_eq(SquadView.suspension_note(null, athlete), "", "nothing without a career")
-	squad._list.set_selected(_row_of(squad, athlete), 0)
+	squad.table.select_id(athlete.athlete_id)
 	check(squad._profile.text.contains("Suspended for the league's next match"), "his profile says so")
 	squad.free()
 
@@ -121,17 +120,11 @@ func test_a_player_removed_in_the_match_shows_why() -> void:
 	for card in panel._bench.get_children():
 		if str(card.get_meta("athlete_key", "")) == key:
 			found = true
-			check((card as Button).text.begins_with("disqualified"), "his card says disqualified")
+			check((card as PlayerCard).summary().begins_with("disqualified"), "his card says disqualified")
 			check((card as Button).tooltip_text.contains("rest of the match"), "and for how long")
 	check(found, "he is on the bench, out")
 	check_eq(LiveLineupPanel.out_note(data, data.court_players[0]), "out", "anyone else would just be out")
 	panel.free()
-
-func _row_of(squad: SquadView, athlete: AthleteData) -> TreeItem:
-	var item := squad._list.get_root().get_first_child()
-	while item != null and item.get_metadata(0) != athlete:
-		item = item.get_next()
-	return item
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()

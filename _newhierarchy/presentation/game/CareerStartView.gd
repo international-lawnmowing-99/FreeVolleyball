@@ -63,15 +63,15 @@ func show_start(career: CareerLoop, id: String) -> void:
 	column.theme_type_variation = &"VBoxLoose"
 	margin.add_child(column)
 	var club := career._club(id)
-	column.add_child(_label("Welcome to %s" % (club.name if club != null else id), 28, TEXT))
-	column.add_child(_label(tr("Your first season starts on 1 July."), 15, DIM))
+	column.add_child(UiKit.label("Welcome to %s" % (club.name if club != null else id), &"title", TEXT))
+	column.add_child(UiKit.label(tr("Your first season starts on 1 July."), &"body", DIM))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.theme_type_variation = &"GridGroups"
 	column.add_child(grid)
 	for row in rows:
-		grid.add_child(_label(str(row[0]), 17, DIM))
-		var value := _label(str(row[1]), 17, TEXT)
+		grid.add_child(UiKit.label(str(row[0]), &"heading", DIM))
+		var value := UiKit.label(str(row[1]), &"heading", TEXT)
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(value)
@@ -94,6 +94,3 @@ func value_of(label: String) -> String:
 			return str(row[1])
 	return ""
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	return label

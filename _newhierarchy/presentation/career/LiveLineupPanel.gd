@@ -17,19 +17,11 @@ extends VBoxContainer
 
 const TEXT := &"text.primary"
 const DIM := &"text.secondary"
-## Card colours, after the legacy name cards' (chocolate, purple when chosen, green when a
-## substitution is allowed, red when it isn't), toned down to sit on the hub's dark theme.
-## The name cards' states, as theme type variations (U1, ThemeBuilder; U2's PlayerChip).
-const CARD := &"ButtonCard"
-const CARD_CHOSEN := &"ButtonCardChosen"
-const CARD_LEGAL := &"ButtonCardLegal"
-const CARD_REFUSED := &"ButtonCardRefused"
-const CARD_OUT := &"ButtonCardOut"
-const SUSPENDED := &"negative"
+## The name cards are PlayerCards (U2, docs/ui-design.md §8.11): legality is a badge and a
+## word on the card, not a fill colour.
 ## Court positions as the manager sees them from behind their own end line: front row
 ## (at the net) 4, 3, 2; back row 5, 6, 1.
 const COURT_LAYOUT: Array[int] = [4, 3, 2, 5, 6, 1]
-const CARD_SIZE := Vector2(188, 66)
 
 var sim: MatchSimulation
 var slot: String = ""
@@ -44,6 +36,7 @@ var _opponent: Label
 ## line he would just be missing. Only the manager's own team's, as on the squad screen.
 var absent: Array[String] = []
 var _absent: Label
+var _absent_row: HBoxContainer
 var _libero_choice: OptionButton
 var _swap: Button
 ## R6.2: the next set's six. Court position (1–6) -> the OptionButton choosing who stands there.
@@ -57,15 +50,15 @@ var _use_lineup: Button
 var _next_filled_for: String = ""
 
 func _init() -> void:
-	_header = _label("", 15, TEXT)
+	_header = UiKit.label("", &"body", TEXT)
 	_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_header)
 	_build_next_set()
-	add_child(_label(tr("Net"), 12, DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	add_child(UiKit.label(tr("Net"), &"caption", DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	_court = GridContainer.new()
 	_court.columns = 3
 	add_child(_court)
-	add_child(_label(tr("Liberos"), 13, DIM))
+	add_child(UiKit.label(tr("Liberos"), &"label", DIM))
 	_liberos = HBoxContainer.new()
 	add_child(_liberos)
 	var swap_row := HBoxContainer.new()
@@ -78,15 +71,21 @@ func _init() -> void:
 	_swap.tooltip_text = tr("Make the other designated libero the acting one (not a substitution)")
 	_swap.pressed.connect(swap_libero)
 	swap_row.add_child(_swap)
-	add_child(_label(tr("Bench"), 13, DIM))
+	add_child(UiKit.label(tr("Bench"), &"label", DIM))
 	_bench = GridContainer.new()
 	_bench.columns = 3
 	add_child(_bench)
-	_absent = _label("", 13, SUSPENDED)
+	# P6.2: who is suspended and so not in the squad, behind the suspended badge (§7.7).
+	_absent_row = HBoxContainer.new()
+	_absent_row.visible = false
+	add_child(_absent_row)
+	_absent_row.add_child(StatusBadge.make(&"suspended", "", true))
+	_absent = UiKit.label("", &"label")
 	_absent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_absent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_absent.visible = false
-	add_child(_absent)
-	_opponent = _label("", 13, DIM)
+	_absent_row.add_child(_absent)
+	_opponent = UiKit.label("", &"label", DIM)
 	_opponent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_opponent)
 
@@ -105,15 +104,15 @@ func refresh() -> void:
 	_clear(_court)
 	for position in COURT_LAYOUT:
 		var athlete: AthleteData = data.court_players[position - 1] if position <= data.court_players.size() else null
-		_court.add_child(card(sim, data, athlete, "P%d" % position, CARD))
+		_court.add_child(card(sim, data, athlete, "P%d" % position))
 	_clear(_liberos)
 	for athlete in data.liberos:
 		var note := "acting" if athlete == data.acting_libero else "second"
 		if athlete == data.libero_on_court:
 			note = "on court"
-		_liberos.add_child(card(sim, data, athlete, note, CARD if data.is_available(athlete) else CARD_OUT))
+		_liberos.add_child(card(sim, data, athlete, note, PlayerCard.Legality.NONE if data.is_available(athlete) else PlayerCard.Legality.OUT))
 	if data.liberos.is_empty():
-		_liberos.add_child(_label(tr("No libero designated."), 13, DIM))
+		_liberos.add_child(UiKit.label(tr("No libero designated."), &"label", DIM))
 	_libero_choice.clear()
 	for athlete in data.liberos:
 		if athlete == data.acting_libero or not data.is_available(athlete):
@@ -133,12 +132,14 @@ func refresh() -> void:
 		var out := not data.is_available(athlete)
 		if out:
 			note = out_note(data, athlete)
-		var bench_card := card(sim, data, athlete, note, CARD_OUT if out else CARD)
+		var bench_card := card(sim, data, athlete, note, PlayerCard.Legality.OUT if out else PlayerCard.Legality.NONE,
+			out_reason(data, athlete) if out else "")
 		if out:
 			bench_card.tooltip_text += "\n" + out_reason(data, athlete)
 		_bench.add_child(bench_card)
-	_absent.text = "" if absent.is_empty() else "Suspended, not in the squad: %s" % ", ".join(absent)
+	_absent.text = "" if absent.is_empty() else "Not in the squad: %s" % ", ".join(absent)
 	_absent.visible = not absent.is_empty()
+	_absent_row.visible = _absent.visible
 	var other := sim.match_data_for_slot(MatchSimulation.other_slot(slot))
 	var names := PackedStringArray()
 	for i in range(other.court_players.size()):
@@ -150,17 +151,17 @@ func _build_next_set() -> void:
 	_next_set = VBoxContainer.new()
 	_next_set.visible = false
 	add_child(_next_set)
-	_next_title = _label("", 15, LiveMatchView.HIGHLIGHT)
+	_next_title = UiKit.label("", &"body", LiveMatchView.HIGHLIGHT)
 	_next_set.add_child(_next_title)
-	_next_set.add_child(_label(tr("Net"), 12, DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	_next_set.add_child(UiKit.label(tr("Net"), &"caption", DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	_next_grid = GridContainer.new()
 	_next_grid.columns = 3
 	_next_set.add_child(_next_grid)
 	for position in COURT_LAYOUT:
 		var spot := VBoxContainer.new()
-		spot.add_child(_label("P%d%s" % [position, "  (serves first if you serve)" if position == 1 else ""], 12, DIM))
+		spot.add_child(UiKit.label("P%d%s" % [position, "  (serves first if you serve)" if position == 1 else ""], &"caption", DIM))
 		var choice := OptionButton.new()
-		choice.custom_minimum_size = Vector2(CARD_SIZE.x, 0)
+		choice.custom_minimum_size = Vector2(PlayerCard.SIZE.x, 0)
 		choice.clip_text = true
 		choice.item_selected.connect(func(_index: int) -> void: _check_next_six())
 		spot.add_child(choice)
@@ -182,7 +183,7 @@ func _build_next_set() -> void:
 	_use_lineup.text = tr("Start the set with these")
 	_use_lineup.pressed.connect(use_next_six)
 	row.add_child(_use_lineup)
-	_next_verdict = _label("", 13, TEXT)
+	_next_verdict = UiKit.label("", &"label", TEXT)
 	_next_verdict.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_next_set.add_child(_next_verdict)
 
@@ -306,32 +307,25 @@ func swap_libero() -> void:
 	send.call(MatchCommand.libero_change(slot, str(_libero_choice.get_item_metadata(_libero_choice.selected))).to_dict(),
 		"Libero swapped for the next rally.")
 
-## A name card like the legacy one: the spot or note, the name, the role the player has in
-## the system, their overall rating and height, and how fresh their legs are (the jump
-## capacity the match's condition tracker gives them, as the legacy tiredness bar showed).
-## A Button, so the substitution panel can make it choosable.
-static func card(match_sim: MatchSimulation, data: TeamMatchData, athlete: AthleteData, tag: String, colour: StringName) -> Button:
-	var button := Button.new()
-	button.custom_minimum_size = CARD_SIZE
-	button.focus_mode = Control.FOCUS_NONE
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.clip_text = true
+## A name card like the legacy one (a PlayerCard): the spot or note, the name and status
+## badges, the role the player has in the system, their overall rating and height, and how
+## fresh their legs are (the jump capacity the match's condition tracker gives them, as the
+## legacy tiredness bar showed); `legality` and `word` when a choice is being made. A Button,
+## so the substitution panel can make it choosable.
+static func card(match_sim: MatchSimulation, data: TeamMatchData, athlete: AthleteData, tag: String,
+		legality: PlayerCard.Legality = PlayerCard.Legality.NONE, word: String = "") -> PlayerCard:
+	var made := PlayerCard.new()
 	if athlete == null:
-		button.text = tag
-		button.disabled = true
-	else:
-		var fresh := roundi(100.0 * match_sim.condition_tracker.jump_capacity(athlete)) if match_sim.condition_tracker != null else 100
-		button.text = "%s  %s\n%s · %d · %s\nfresh %s" % [tag, short_name(athlete), role_name(data, athlete),
-			roundi(athlete.overall()), Fmt.height(athlete.height), Fmt.percent(fresh / 100.0)]
-		button.tooltip_text = "%s %s" % [athlete.first_name, athlete.last_name]
-		button.set_meta("athlete_key", MatchStatsRecorder.athlete_key(athlete))
-	paint(button, colour)
-	return button
-
-## Puts a card in a state (one of the CARD constants: a theme type variation whose every
-## state keeps the colour, hovered or pressed).
-static func paint(button: Button, colour: StringName) -> void:
-	button.theme_type_variation = colour
+		made.setup_empty(tag)
+		return made
+	var fresh := roundi(100.0 * match_sim.condition_tracker.jump_capacity(athlete)) if match_sim.condition_tracker != null else 100
+	var role := role_name(data, athlete)
+	made.setup(tag, short_name(athlete), role, "%s · %d · %s · fresh %s" % [PlayerChip.abbreviation(role),
+		roundi(athlete.overall()), Fmt.height(athlete.height), Fmt.percent(fresh / 100.0)], StatusBadge.statuses_of(null, athlete))
+	made.set_legality(legality, word)
+	made.tooltip_text = "%s %s, %s" % [athlete.first_name, athlete.last_name, role]
+	made.set_meta("athlete_key", MatchStatsRecorder.athlete_key(athlete))
+	return made
 
 ## The name of the player's job: "Libero" for a designated libero, else their slot's role
 ## in the system (off court, the role they fit best). Reads the slot the match already gave them (`role_slots`) rather than
@@ -355,7 +349,3 @@ static func _clear(container: Node) -> void:
 		container.remove_child(child)
 		child.queue_free()
 
-static func _label(text: String, font_size: int, tone: StringName, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	label.horizontal_alignment = align
-	return label

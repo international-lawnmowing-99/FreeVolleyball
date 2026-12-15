@@ -35,9 +35,9 @@ func test_the_hub_shows_the_career_and_continues_it() -> void:
 	check(hub._date.text == GameDate.describe(loop.current_day()), "which the hub shows")
 	check(hub._table.get_child_count() > 6, "with the league table filled in")
 	var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]
-	var rows := hub._squad._list.get_root().get_children()
-	check_eq(rows.size(), club.team.match_players.size(), "the squad tab lists every player")
-	var starters := rows.filter(func(row: TreeItem) -> bool: return row.get_text(0) != "")
+	var table: DataTable = hub._squad.table
+	check_eq(table.row_count(), club.team.match_players.size(), "the squad tab lists every player")
+	var starters := range(table.row_count()).filter(func(i: int) -> bool: return table.cell_text(i, &"six") != "")
 	check_eq(starters.size(), club.team.court_players.size(), "and marks the starting six")
 	var profile := SquadView.profile_text(club.team.match_players[0], loop.current_day())
 	check(not profile.contains("temper") and not profile.contains("potential"), "hidden traits stay hidden")
@@ -272,7 +272,8 @@ func test_competitions_can_be_browsed() -> void:
 	loop.continue_to_next_stop()
 	var view := CompetitionsView.new()
 	view.show_career(loop, "VAT", club.id)
-	check(view._fixtures.text.contains(club.name), "the club's fixtures")
+	check(CompetitionsView.page_text(view._fixtures).contains(club.name), "the club's fixtures")
+	check(view._tables.get_children().any(func(c: Node) -> bool: return c is DataTable), "the league tables are DataTables (U2)")
 	check(saw_rounds, "knockout rounds during the season")
 	check(CompetitionsView.page_text(view._brackets).contains("Cup"), "and the brackets tab")
 	check(view._ranking.text.contains("1. "), "the world ranking")
@@ -289,8 +290,9 @@ func test_competitions_can_be_browsed() -> void:
 	# Other nations can be browsed too, and the choice stays while the career goes on.
 	var italian: ClubData = world.leagues_by_nation["ITA"][0].clubs[2]
 	view.browse("ITA", italian.id)
-	check(view._tables.text.contains(world.leagues_by_nation["ITA"][0].clubs[0].name), "another nation's tables")
-	check(view._fixtures.text.contains(italian.name) and not view._fixtures.text.contains(club.name + " "), "another club's fixtures")
+	check(CompetitionsView.page_text(view._tables).contains(world.leagues_by_nation["ITA"][0].clubs[0].name), "another nation's tables")
+	var fixtures := CompetitionsView.page_text(view._fixtures)
+	check(fixtures.contains(italian.name) and not fixtures.contains(club.name + " "), "another club's fixtures")
 	check_eq(view._nations.get_item_metadata(view._nations.selected), "ITA", "the nation chosen")
 	check(view._champions.text.begins_with("[b]ITA[/b]"), "its champions")
 	check(view._ranking.text.contains("1. "), "the ranking stays")

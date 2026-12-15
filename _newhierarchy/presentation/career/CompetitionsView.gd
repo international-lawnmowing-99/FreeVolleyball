@@ -2,9 +2,10 @@ class_name CompetitionsView
 extends VBoxContainer
 
 ## Competition and world browsing (G6), in six tabs under a nation and club choice:
-## - **Tables:** every league tier of the chosen nation, so far.
-## - **Fixtures:** the chosen club's results this season in every competition, and its next
-##   match.
+## - **Tables:** every league tier of the chosen nation, so far, each a DataTable (U2, §8.4)
+##   with the manager's club's row marked.
+## - **Fixtures:** the chosen club's results this season in every competition (a DataTable),
+##   and its next match.
 ## - **Brackets:** the chosen nation's knockout rounds so far (its cup and its top league's
 ##   play-offs), drawn (G6.1, BracketView).
 ## - **World ranking:** the national teams' ranking (C6), the manager's nation marked.
@@ -22,8 +23,9 @@ const RANKING_SHOWN := 40
 var _nations: OptionButton
 var _clubs: OptionButton
 var _pages: TabContainer
-var _tables: RichTextLabel
-var _fixtures: RichTextLabel
+## U2: the Tables and Fixtures pages, lists of headings and DataTables.
+var _tables: VBoxContainer
+var _fixtures: VBoxContainer
 ## G6.1: the Brackets and Club and international pages, lists of titles, tables and drawn brackets.
 var _brackets: VBoxContainer
 var _ranking: RichTextLabel
@@ -57,8 +59,8 @@ func _init() -> void:
 	_pages = TabContainer.new()
 	_pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_pages)
-	_tables = _page("Tables")
-	_fixtures = _page("Fixtures")
+	_tables = _list_page("Tables")
+	_fixtures = _list_page("Fixtures")
 	_brackets = _list_page("Brackets")
 	_ranking = _page("World ranking")
 	_circuits = _list_page("Club and international")
@@ -92,8 +94,8 @@ func _refresh() -> void:
 	if not clubs.has(browsed_club):
 		browsed_club = _home_club if clubs.has(_home_club) else (str(clubs[0]) if not clubs.is_empty() else "")
 	_fill_choices(clubs, names)
-	_tables.text = tables_text(_loop, browsed_nation, names)
-	_fixtures.text = fixtures_text(_loop, browsed_club, names)
+	_fill_tables(names)
+	_fill_fixtures(names)
 	_fill_brackets(names)
 	_ranking.text = ranking_text(_loop, _home_nation)
 	_fill_circuits(names)
@@ -408,12 +410,83 @@ func _fill_circuits(names: Dictionary) -> void:
 		lines.append("")
 		_circuits.add_child(_text_block("\n".join(lines)))
 
+## U2: the league tables' columns (§8.4; the team frozen first).
+const TABLE_COLUMNS := [
+	{"id": "team", "title": "Team", "width": 240},
+	{"id": "rank", "title": "Pos", "tooltip": "Position", "numeric": true, "width": 56},
+	{"id": "played", "title": "P", "tooltip": "Played", "numeric": true, "width": 48},
+	{"id": "wins", "title": "W", "tooltip": "Won", "numeric": true, "width": 48},
+	{"id": "losses", "title": "L", "tooltip": "Lost", "numeric": true, "width": 48},
+	{"id": "sets", "title": "Sets", "tooltip": "Sets won and lost", "numeric": true, "width": 72},
+	{"id": "points", "title": "Pts", "tooltip": "Match points", "numeric": true, "width": 56},
+]
+const FIXTURE_COLUMNS := [
+	{"id": "competition", "title": "Competition", "width": 150},
+	{"id": "round", "title": "Round", "width": 110},
+	{"id": "home", "title": "Home", "width": 220},
+	{"id": "score", "title": "Sets", "tooltip": "Sets, home first", "numeric": true, "width": 64},
+	{"id": "away", "title": "Away", "width": 220},
+]
+
+func _fill_tables(names: Dictionary) -> void:
+	_clear(_tables)
+	for league in _loop.world.leagues_by_nation.get(browsed_nation, []):
+		_tables.add_child(UiKit.label(league.format.display_name, &"heading"))
+		var table := _loop.season.table(league.id)
+		if table.is_empty() or table.all(func(row: Dictionary) -> bool: return int(row["played"]) == 0):
+			_tables.add_child(UiKit.label(tr("No matches played yet."), &"body", &"text.secondary"))
+		var rows: Array = []
+		for row in table:
+			rows.append({"id": row["team"], "own": row["team"] == _home_club,
+				"cells": {"team": str(names.get(row["team"], row["team"])), "rank": str(int(row["rank"])),
+					"played": str(int(row["played"])), "wins": str(int(row["wins"])), "losses": str(int(row["losses"])),
+					"sets": "%d–%d" % [int(row["sets_won"]), int(row["sets_lost"])], "points": str(int(row["match_points"]))},
+				"sort": {"sets": int(row["sets_won"]) - int(row["sets_lost"])}})
+		_tables.add_child(_data_table("league_table", TABLE_COLUMNS, rows, tr("No clubs in this league.")))
+
+func _fill_fixtures(names: Dictionary) -> void:
+	_clear(_fixtures)
+	_fixtures.add_child(UiKit.label(tr("Results"), &"heading"))
+	var rows: Array = []
+	var ids: Array = _loop.season.progress.keys()
+	ids.sort()
+	for id in ids:
+		var running: CompetitionProgress = _loop.season.progress[id]
+		for result in running.played():
+			if result["home"] != browsed_club and result["away"] != browsed_club:
+				continue
+			rows.append({"id": rows.size(), "own": false,
+				"cells": {"competition": str(id), "round": str(result.get("round", "")), "home": str(names.get(result["home"], result["home"])),
+					"score": score_text(result.get("sets", [])), "away": str(names.get(result["away"], result["away"]))},
+				"sort": {"score": rows.size()}})
+	_fixtures.add_child(_data_table("fixtures", FIXTURE_COLUMNS, rows, tr("No results yet this season.")))
+	_fixtures.add_child(UiKit.label(tr("Next"), &"heading"))
+	_fixtures.add_child(UiKit.label(next_text(_loop, browsed_club, names)))
+
+## The club's next match: "cup, Round 2: Home v Away", or "Nothing scheduled.".
+static func next_text(loop: CareerLoop, club_id: String, names: Dictionary) -> String:
+	var lines := fixtures_text(loop, club_id, names).split("\n")
+	return lines[lines.size() - 1].strip_edges()
+
+func _data_table(id: String, defs: Array, rows: Array, empty: String) -> DataTable:
+	var view := DataTable.new()
+	view.table_id = id
+	view.fit_content = true
+	view.set_columns(defs)
+	view.set_empty_text(empty)
+	view.set_rows(rows)
+	return view
+
 ## The text of a list page's titles and tables (tests read it; the drawn brackets aren't text).
 static func page_text(page: Control) -> String:
 	var parts: PackedStringArray = []
 	for child in page.get_children():
 		if child is RichTextLabel:
 			parts.append((child as RichTextLabel).get_parsed_text())
+		elif child is Label:
+			parts.append((child as Label).text)
+		elif child is DataTable:
+			parts.append((child as DataTable).text_dump())
 		elif child is BracketView:
 			for column in (child as BracketView).rounds:
 				for tie in column:

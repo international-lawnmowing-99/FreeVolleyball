@@ -15,7 +15,7 @@ func test_token_contrast_pairs_meet_section_10_1() -> void:
 	check_eq(snappedf(ThemeTokens.contrast_ratio(Color.WHITE, Color.BLACK), 0.01), 21.0, "white on black is 21:1")
 	# The live panels' name cards: their text on their state colours (ThemeBuilder).
 	var theme := ThemeBuilder.build()
-	for card in [&"ButtonCard", &"ButtonCardChosen", &"ButtonCardLegal", &"ButtonCardRefused", &"ButtonCardOut"]:
+	for card in [&"ButtonCard", &"ButtonCardChosen", &"ButtonCardOut"]:
 		var box := theme.get_stylebox(&"normal", card) as StyleBoxFlat
 		var ratio := ThemeTokens.contrast_ratio(theme.get_color(&"font_color", card), box.bg_color)
 		check(ratio >= 4.5, "%s text is %.2f:1" % [card, ratio])

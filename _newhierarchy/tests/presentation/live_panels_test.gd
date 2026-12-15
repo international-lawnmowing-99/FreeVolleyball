@@ -20,7 +20,7 @@ func test_the_lineup_panel_shows_the_rotation_and_the_bench() -> void:
 		var position: int = LiveLineupPanel.COURT_LAYOUT[i]
 		check_eq(str(cards[i].get_meta("athlete_key", "")), MatchStatsRecorder.athlete_key(data.court_players[position - 1]),
 			"P%d is in its spot" % position)
-		check((cards[i] as Button).text.begins_with("P%d" % position), "and labelled with it")
+		check((cards[i] as PlayerCard).summary().begins_with("P%d" % position), "and labelled with it")
 	check_eq(LiveLineupPanel.COURT_LAYOUT.slice(0, 3), [4, 3, 2], "the front row at the net")
 	var bench := data.bench_players.filter(func(a: AthleteData) -> bool: return not data.is_libero(a))
 	check_eq(view.lineup._bench.get_child_count(), bench.size(), "every bench player but the liberos")
@@ -46,6 +46,9 @@ func test_a_substitution_from_the_panel_with_its_legality() -> void:
 		var in_key := str(card.get_meta("athlete_key"))
 		var verdict := view.sim.command_queue.validate(view.sim, MatchCommand.substitution("a", out_key, in_key))
 		check_eq((card as Button).disabled, verdict != "", "a card is choosable exactly when the match allows it")
+		# U2 (§8.11): legality is a badge and a word, not only a colour.
+		check_eq((card as PlayerCard).legality, PlayerCard.Legality.CAN if verdict == "" else PlayerCard.Legality.CANNOT, "the card says whether")
+		check(verdict == "" or (card as PlayerCard).summary().contains(verdict), "and why not")
 		if verdict == "":
 			legal.append(in_key)
 	check(not legal.is_empty(), "someone may come on")

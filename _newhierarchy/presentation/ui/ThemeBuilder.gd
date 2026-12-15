@@ -17,8 +17,9 @@ static func font_size_roles() -> Array:
 		[&"LabelField", &"label", &"font_size"], [&"LabelCaption", &"caption", &"font_size"],
 		[&"LabelSecondary", &"body", &"font_size"], [&"LabelNumeric", &"body", &"font_size"],
 		[&"TableHeader", &"label", &"font_size"], [&"ButtonCard", &"caption", &"font_size"],
-		[&"ButtonCardChosen", &"caption", &"font_size"], [&"ButtonCardLegal", &"caption", &"font_size"],
-		[&"ButtonCardRefused", &"caption", &"font_size"], [&"ButtonCardOut", &"caption", &"font_size"], [&"TooltipLabel", &"caption", &"font_size"],
+		[&"ButtonCardChosen", &"caption", &"font_size"], [&"ButtonCardOut", &"caption", &"font_size"],
+		[&"TooltipLabel", &"caption", &"font_size"], [&"LabelEstimate", &"body", &"font_size"],
+		[&"TableHeaderButton", &"label", &"font_size"],
 		[&"Tree", &"body", &"font_size"], [&"Tree", &"label", &"title_button_font_size"],
 		[&"RichTextLabel", &"body", &"normal_font_size"], [&"RichTextLabel", &"body", &"bold_font_size"],
 		[&"RichTextLabel", &"body", &"italics_font_size"], [&"RichTextLabel", &"body", &"bold_italics_font_size"],
@@ -50,6 +51,8 @@ static func build(text_scale: float = 1.0) -> Theme:
 	_label(t, &"LabelSecondary", &"Label", regular, &"body", _c(&"text.secondary"))
 	_label(t, &"LabelNumeric", &"Label", numeric, &"body", _c(&"text.primary"))
 	_label(t, &"TableHeader", &"Label", medium, &"label", _c(&"text.secondary"))
+	# A scouted value (§9.4): tabular figures in `estimate`.
+	_label(t, &"LabelEstimate", &"Label", numeric, &"body", _c(&"estimate"))
 	t.set_color(&"font_color", &"RichTextLabel", _c(&"text.primary"))
 	t.set_color(&"default_color", &"RichTextLabel", _c(&"text.primary"))
 	t.set_font(&"normal_font", &"RichTextLabel", regular)
@@ -80,18 +83,35 @@ static func build(text_scale: float = 1.0) -> Theme:
 		box.set_border_width_all(1)
 		box.border_color = _c(&"negative")
 	t.set_type_variation(&"ButtonDanger", &"Button")
-	# The live panels' name cards (LiveLineupPanel; U2 makes them PlayerChip): one colour per
-	# state, kept when hovered or pressed; three lines of caption-size text.
-	var surface := _c(&"surface.1")
-	for card in [[&"ButtonCard", _c(&"surface.3")], [&"ButtonCardChosen", surface.lerp(_c(&"accent"), 0.45)],
-			[&"ButtonCardLegal", surface.lerp(_c(&"positive"), 0.4)], [&"ButtonCardRefused", surface.lerp(_c(&"negative"), 0.4)],
-			[&"ButtonCardOut", _c(&"surface.2")]]:
+	# Secondary (§8.1): an outline; the plain Button stays the filled default the screens use.
+	_button(t, &"ButtonSecondary", Color(0, 0, 0, 0), _c(&"surface.2"), _c(&"surface.3"), _c(&"text.primary"), medium, focus)
+	for state in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+		var outline := t.get_stylebox(state, &"ButtonSecondary") as StyleBoxFlat
+		outline.set_border_width_all(1)
+		outline.border_color = _c(&"text.disabled")
+	t.set_type_variation(&"ButtonSecondary", &"Button")
+	# Segmented controls (§8.2): a toggle button whose pressed state carries an accent rule.
+	_button(t, &"ButtonSegment", _c(&"surface.2"), _c(&"surface.3"), _c(&"surface.3"), _c(&"text.secondary"), medium, focus)
+	for state in [&"pressed", &"hover_pressed"]:
+		var chosen := t.get_stylebox(state, &"ButtonSegment") as StyleBoxFlat
+		chosen.border_width_bottom = 2
+		chosen.border_color = _c(&"accent")
+	for item in [&"font_pressed_color", &"font_hover_pressed_color", &"font_hover_color"]:
+		t.set_color(item, &"ButtonSegment", _c(&"text.primary"))
+	t.set_type_variation(&"ButtonSegment", &"Button")
+	# Player cards (PlayerCard, §8.11): one surface whatever the legality, which the card says
+	# with a badge and a word; chosen is an accent outline (selection), out a dimmer surface.
+	for card in [[&"ButtonCard", _c(&"surface.3"), Color(0, 0, 0, 0)], [&"ButtonCardChosen", _c(&"surface.3"), _c(&"accent")],
+			[&"ButtonCardOut", _c(&"surface.2"), Color(0, 0, 0, 0)]]:
 		var name: StringName = card[0]
 		var colour: Color = card[1]
 		t.set_type_variation(name, &"Button")
 		for state in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
-			var box := _flat(colour.lightened(0.08) if state in [&"hover", &"hover_pressed"] else colour, ThemeTokens.RADIUS_CONTROL, ThemeTokens.space(2), ThemeTokens.space(1))
+			var box := _flat(colour.lightened(0.08) if state in [&"hover", &"hover_pressed"] else colour, ThemeTokens.RADIUS_CONTROL, ThemeTokens.space(2), ThemeTokens.space(1), card[2])
+			if card[2].a > 0.0:
+				box.set_border_width_all(2)
 			t.set_stylebox(state, name, box)
+		t.set_stylebox(&"focus", name, focus)
 		for item in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color"]:
 			t.set_color(item, name, _c(&"text.primary"))
 		t.set_color(&"font_disabled_color", name, _c(&"text.secondary"))
@@ -129,6 +149,14 @@ static func build(text_scale: float = 1.0) -> Theme:
 	t.set_stylebox(&"panel", &"PanelInset", _flat(_c(&"surface.0"), ThemeTokens.RADIUS_CONTROL, ThemeTokens.space(2), ThemeTokens.space(2), _c(&"line")))
 	t.set_type_variation(&"PanelBackground", &"Panel")
 	t.set_stylebox(&"panel", &"PanelBackground", _flat(_c(&"surface.0"), 0, 0, 0))
+	# Overlays (§8.6–8.7): the scrim behind a dialog or sheet, and a toast.
+	t.set_type_variation(&"PanelScrim", &"Panel")
+	t.set_stylebox(&"panel", &"PanelScrim", _flat(Color(_c(&"surface.0"), 0.72), 0, 0, 0))
+	var toast := _flat(_c(&"surface.3"), ThemeTokens.RADIUS_CARD, ThemeTokens.PANEL_PADDING, ThemeTokens.space(3), _c(&"line"))
+	toast.shadow_color = Color(0, 0, 0, 0.35)
+	toast.shadow_size = 8
+	t.set_type_variation(&"PanelToast", &"PanelContainer")
+	t.set_stylebox(&"panel", &"PanelToast", toast)
 	t.set_stylebox(&"panel", &"PopupMenu", _flat(_c(&"surface.2"), ThemeTokens.RADIUS_CONTROL, 4, 4, _c(&"line")))
 	t.set_stylebox(&"hover", &"PopupMenu", _flat(_c(&"surface.3"), 4, 8, 4))
 	t.set_color(&"font_color", &"PopupMenu", _c(&"text.primary"))
@@ -167,7 +195,7 @@ static func build(text_scale: float = 1.0) -> Theme:
 	t.set_stylebox(&"panel", &"TabContainer", _flat(_c(&"surface.1"), 0, ThemeTokens.PANEL_PADDING, ThemeTokens.PANEL_PADDING))
 	t.set_stylebox(&"tabbar_background", &"TabContainer", StyleBoxEmpty.new())
 
-	# Tables (§8.4): Tree today, DataTable in U2.
+	# Trees (the box score and the editors' lists; tables are DataTable, §8.4).
 	t.set_stylebox(&"panel", &"Tree", _flat(_c(&"surface.1"), ThemeTokens.RADIUS_CONTROL, 4, 4))
 	t.set_stylebox(&"focus", &"Tree", focus)
 	t.set_stylebox(&"selected", &"Tree", _flat(_c(&"surface.3"), 0, 0, 0))
@@ -183,6 +211,35 @@ static func build(text_scale: float = 1.0) -> Theme:
 	t.set_color(&"guide_color", &"Tree", _c(&"line"))
 	t.set_constant(&"v_separation", &"Tree", ThemeTokens.space(1))
 	t.set_constant(&"h_separation", &"Tree", ThemeTokens.space(2))
+
+	# DataTable (§8.4): header cells, rows with dividers (hovered, selected), the accent edge of
+	# the human's club's row and the focused row's ring, in two halves (frozen column, the rest).
+	_button(t, &"TableHeaderButton", _c(&"surface.2"), _c(&"surface.3"), _c(&"surface.3"), _c(&"text.secondary"), medium, focus)
+	for state in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		var cell := t.get_stylebox(state, &"TableHeaderButton") as StyleBoxFlat
+		cell.set_corner_radius_all(0)
+		cell.content_margin_left = ThemeTokens.space(2)
+		cell.content_margin_right = ThemeTokens.space(2)
+	t.set_color(&"font_hover_color", &"TableHeaderButton", _c(&"text.primary"))
+	t.set_type_variation(&"TableHeaderButton", &"Button")
+	for row in [[&"TableRow", _c(&"surface.1")], [&"TableRowHover", _c(&"surface.2")], [&"TableRowSelected", _c(&"surface.3")]]:
+		var box := _flat(row[1], 0, ThemeTokens.space(2), 0)
+		box.border_width_bottom = 1
+		box.border_color = _c(&"line")
+		t.set_type_variation(row[0], &"Panel")
+		t.set_stylebox(&"panel", row[0], box)
+	t.set_type_variation(&"TableEdge", &"Panel")
+	t.set_stylebox(&"panel", &"TableEdge", _flat(_c(&"accent"), 0, 0, 0))
+	for half in [[&"TableFocusStart", true], [&"TableFocusEnd", false]]:
+		var ring := StyleBoxFlat.new()
+		ring.draw_center = false
+		ring.border_color = _c(&"focus")
+		ring.border_width_top = ThemeTokens.FOCUS_WIDTH
+		ring.border_width_bottom = ThemeTokens.FOCUS_WIDTH
+		ring.border_width_left = ThemeTokens.FOCUS_WIDTH if half[1] else 0
+		ring.border_width_right = 0 if half[1] else ThemeTokens.FOCUS_WIDTH
+		t.set_type_variation(half[0], &"Panel")
+		t.set_stylebox(&"panel", half[0], ring)
 
 	# Spacing (§7.4): related items 8 apart by default; variations for tighter and looser.
 	for type in [&"BoxContainer", &"HBoxContainer", &"VBoxContainer"]:

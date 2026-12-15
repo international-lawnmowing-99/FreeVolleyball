@@ -3,8 +3,8 @@ extends VBoxContainer
 
 ## R6.1: the live screen's substitution panel, after the legacy `TeamSubstitutionUI`: the
 ## substitutions left this set, the six on court to pick who comes off (in their rotation
-## spots), then the bench, each card green when that player may come on for the chosen one
-## and red with the reason when not, and the substitutions already called for the next rally.
+## spots), then the bench, each card saying "Can come on" for the chosen one or "Can't" with
+## the reason (U2: a badge and a word, §8.11), and the substitutions already called for the next rally.
 ##
 ## Legality is the match's own: each pairing is checked with the command queue's
 ## `validate()`, which only reads (the same check `submit_command` makes), so the panel and
@@ -37,17 +37,17 @@ var _substitute: Button
 var _pending: Label
 
 func _init() -> void:
-	_left = LiveLineupPanel._label("", 15, TEXT)
+	_left = UiKit.label("", &"body", TEXT)
 	add_child(_left)
-	add_child(LiveLineupPanel._label(tr("Coming off (net at the top)"), 13, DIM))
+	add_child(UiKit.label(tr("Coming off (net at the top)"), &"label", DIM))
 	_court = GridContainer.new()
 	_court.columns = 3
 	add_child(_court)
-	add_child(LiveLineupPanel._label(tr("Coming on"), 13, DIM))
+	add_child(UiKit.label(tr("Coming on"), &"label", DIM))
 	_bench = GridContainer.new()
 	_bench.columns = 3
 	add_child(_bench)
-	_verdict = LiveLineupPanel._label("", 13, TEXT)
+	_verdict = UiKit.label("", &"label", TEXT)
 	_verdict.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_verdict)
 	var row := HBoxContainer.new()
@@ -71,7 +71,7 @@ func _init() -> void:
 	swap_roles.tooltip_text = tr("The setter/opposite double substitution: the setter coming on takes the setter's role")
 	swap_roles.visible = false
 	add_child(swap_roles)
-	_pending = LiveLineupPanel._label("", 13, LiveMatchView.HIGHLIGHT)
+	_pending = UiKit.label("", &"label", LiveMatchView.HIGHLIGHT)
 	_pending.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_pending)
 
@@ -112,9 +112,12 @@ func refresh() -> void:
 		var athlete: AthleteData = data.court_players[position - 1] if position <= data.court_players.size() else null
 		var problem := can_come_off(athlete, called)
 		var key := MatchStatsRecorder.athlete_key(athlete) if athlete != null else ""
-		var colour := LiveLineupPanel.CARD_CHOSEN if key == outgoing_key and key != "" else \
-			(LiveLineupPanel.CARD if problem == "" else LiveLineupPanel.CARD_OUT)
-		var card := LiveLineupPanel.card(sim, data, athlete, "P%d" % position, colour)
+		var legal := PlayerCard.Legality.NONE if problem == "" else PlayerCard.Legality.CANNOT
+		var word := "" if problem == "" else tr("Can't: %s") % problem
+		if key == outgoing_key and key != "":
+			legal = PlayerCard.Legality.CHOSEN
+			word = tr("Coming off")
+		var card := LiveLineupPanel.card(sim, data, athlete, "P%d" % position, legal, word)
 		if athlete != null:
 			card.disabled = problem != "" or sim.match_over
 			if problem != "":
@@ -129,14 +132,16 @@ func refresh() -> void:
 			continue
 		var key := MatchStatsRecorder.athlete_key(athlete)
 		var problem := "" if outgoing_key == "" else legality(outgoing_key, key, called)
-		var colour := LiveLineupPanel.CARD
+		var legal := PlayerCard.Legality.NONE
+		var word := ""
 		if outgoing_key != "":
-			colour = LiveLineupPanel.CARD_LEGAL if problem == "" else LiveLineupPanel.CARD_REFUSED
+			legal = PlayerCard.Legality.CAN if problem == "" else PlayerCard.Legality.CANNOT
+			word = "" if problem == "" else tr("Can't: %s") % problem
 		if key == incoming_key:
-			colour = LiveLineupPanel.CARD_CHOSEN
+			legal = PlayerCard.Legality.CHOSEN
+			word = tr("Coming on")
 			verdict = problem
-		var card := LiveLineupPanel.card(sim, data, athlete,
-			"bench" if outgoing_key == "" else ("may" if problem == "" else "can't"), colour)
+		var card := LiveLineupPanel.card(sim, data, athlete, "bench", legal, word)
 		card.disabled = outgoing_key == "" or problem != "" or sim.match_over
 		if problem != "":
 			card.tooltip_text += "\n" + problem
@@ -154,7 +159,7 @@ func refresh() -> void:
 	elif outgoing_key == "":
 		_verdict.text = tr("Pick who comes off; the bench then shows who may come on for them.")
 	elif incoming_key == "":
-		_verdict.text = "Green may come on for %s.%s" % [_name(outgoing_key),
+		_verdict.text = "Those marked \"Can come on\" may replace %s.%s" % [_name(outgoing_key),
 			("\nNot allowed: " + "; ".join(refused)) if not refused.is_empty() else ""]
 	else:
 		_verdict.text = "%s off, %s on." % [_name(outgoing_key), _name(incoming_key)] if verdict == "" else verdict

@@ -55,10 +55,10 @@ func _init() -> void:
 	margin.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
-	_club = _label("", 22, TEXT)
+	_club = UiKit.label("", &"title", TEXT)
 	_club.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_club)
-	_date = _label("", 18, TEXT)
+	_date = UiKit.label("", &"heading", TEXT)
 	header.add_child(_date)
 	var save := Button.new()
 	save.text = tr("Save")
@@ -69,14 +69,14 @@ func _init() -> void:
 	menu.tooltip_text = "Back to the title screen (save first)"
 	menu.pressed.connect(func() -> void: menu_requested.emit())
 	header.add_child(menu)
-	_next = _label("", 15, DIM)
+	_next = UiKit.label("", &"body", DIM)
 	column.add_child(_next)
-	_money = _label("", 14, DIM)
+	_money = UiKit.label("", &"body", DIM)
 	column.add_child(_money)
-	_ledger = _label("", 13, DIM)
+	_ledger = UiKit.label("", &"label", DIM)
 	_ledger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_ledger)
-	_board = _label("", 14, DIM)
+	_board = UiKit.label("", &"body", DIM)
 	column.add_child(_board)
 	_offers = HBoxContainer.new()
 	column.add_child(_offers)
@@ -116,7 +116,7 @@ func _init() -> void:
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.theme_type_variation = &"HBoxLoose"
 	column.add_child(footer)
-	_match_day = _label("", 16, TEXT)
+	_match_day = UiKit.label("", &"body", TEXT)
 	_match_day.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_match_day)
 	_live_button = Button.new()
@@ -321,8 +321,8 @@ func refresh() -> void:
 			break
 		var item: Dictionary = loop.inbox[index]
 		var row := HBoxContainer.new()
-		row.add_child(_label(GameDate.iso(int(item["day"])), 13, DIM))
-		var text := _label(str(item["text"]), 14, HIGHLIGHT if str(item["kind"]) in ["champions", "promotion"] else TEXT)
+		row.add_child(UiKit.label(GameDate.iso(int(item["day"])), &"label", DIM))
+		var text := UiKit.label(str(item["text"]), &"body", HIGHLIGHT if str(item["kind"]) in ["champions", "promotion"] else TEXT)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)
@@ -331,7 +331,7 @@ func refresh() -> void:
 	for child in _table.get_children():
 		child.queue_free()
 	for heading in ["#", "Club", "P", "W", "L", "Pts"]:
-		_table.add_child(_label(heading, 13, DIM))
+		_table.add_child(UiKit.label(heading, &"label", DIM))
 	if club != null:
 		_squad.show_team(club.team, loop.current_day())
 		_competitions.show_career(loop, club.nation_id, club_id)
@@ -342,7 +342,7 @@ func refresh() -> void:
 		for row in loop.season.table(league):
 			var colour := HIGHLIGHT if str(row["team"]) == club_id else TEXT
 			for value in [row["rank"], _club_name(str(row["team"])), row["played"], row["wins"], row["losses"], row["match_points"]]:
-				_table.add_child(_label(str(value), 14, colour))
+				_table.add_child(UiKit.label(str(value), &"body", colour))
 	# P2 (decision 63): while the manager reads, the coming matches are played ahead.
 	if threaded and not busy() and not _live_in_progress():
 		loop.presimulate()
@@ -362,7 +362,7 @@ func _show_board(club: ClubData) -> void:
 		_offers.visible = false
 	else:
 		_offers.visible = true
-		_offers.add_child(_label("You must choose a new club:" if loop.job_offers_required else "Job offers:", 15, &"caution"))
+		_offers.add_child(UiKit.label("You must choose a new club:" if loop.job_offers_required else "Job offers:", &"body", &"caution"))
 		for offer in loop.job_offers:
 			var button := Button.new()
 			var target: Dictionary = loop.expectations.get(offer, {})
@@ -449,6 +449,3 @@ static func ledger_text(club: ClubData) -> String:
 			Sponsors.describe_clause(club)]
 	return text
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	return label

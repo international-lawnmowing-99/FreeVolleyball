@@ -1,28 +1,53 @@
 class_name SquadView
 extends VBoxContainer
 
-## The squad screen (G3, first part): the human club's players with age, best role, overall
-## and the skills a manager reads, the starting six marked; selecting a player shows their
-## profile. Shows only what a manager may know about their own players: hidden traits
-## (temperament, potential) stay hidden (seam 5). Each player's contract (E1) shows too,
-## with Renew (at their wage demand, for the seasons chosen) and Release. A suspended player
-## (P6.1) is marked ⊘ with the matches he still misses and why (P6.2). A3: every player's
-## brittleness shows (with what it is now, when tiredness raises it), and an injured player
-## is marked ✚ with his injury and the day he is back. The hidden ageing rate never shows.
+## The squad screen (G3, first part): the human club's players in a DataTable (U2, docs/ui-design.md
+## §6.5, §8.4) with column sets (Overview, Skills, Physical, Contract), the starting six marked;
+## selecting a player shows their profile. Shows only what a manager may know about their own
+## players: hidden traits (temperament, potential) stay hidden (seam 5). Each player's contract
+## (E1) shows too, with Renew (at their wage demand, for the seasons chosen) and Release (after
+## a confirmation stating its cost). Status badges (§7.7: injured, suspended, niggle, national
+## duty, on loan; StatusBadge.statuses_of) mark the rows, with what and until when in their
+## tooltips: a suspended player (P6.1) with the matches he still misses and why (P6.2), an
+## injured one (A3) with his injury and the day he is back. Every player's brittleness shows
+## (with what it is now, when tiredness raises it). The hidden ageing rate never shows.
 
 const VISIBLE_SKILLS: Array[StringName] = [&"serve", &"reception", &"set", &"spike", &"block"]
-## P6.2: a suspended player's mark in the list (beside ● for the six and ✈ for national
-## duty) and the colour of his row.
-const SUSPENDED_MARK := "⊘"
-const SUSPENDED_COLOUR := Color(0.95, 0.45, 0.4)
-## A3: an injured player's mark and the colour of his row.
-const INJURED_MARK := "✚"
-const INJURED_COLOUR := Color(0.95, 0.7, 0.35)
-## A3.1: a niggle he can play on with.
-const NIGGLE_MARK := "◐"
-const NIGGLE_COLOUR := Color(0.9, 0.85, 0.45)
+const SIX_MARK := "●"
+## The table's columns (the name frozen first) and column sets (§8.4).
+const COLUMNS := [
+	{"id": "name", "title": "Name", "width": 210},
+	{"id": "six", "title": "Six", "tooltip": "In the starting six", "width": 44},
+	{"id": "status", "title": "", "tooltip": "Status", "badges": true, "width": 64},
+	{"id": "age", "title": "Age", "numeric": true, "width": 56},
+	{"id": "role", "title": "Role", "tooltip": "The role he fits best", "width": 150},
+	{"id": "overall", "title": "Ovr", "tooltip": "Overall rating", "numeric": true, "width": 60},
+	{"id": "serve", "title": "Srv", "tooltip": "Serve", "numeric": true, "width": 56},
+	{"id": "reception", "title": "Rec", "tooltip": "Reception", "numeric": true, "width": 56},
+	{"id": "set", "title": "Set", "tooltip": "Setting", "numeric": true, "width": 56},
+	{"id": "spike", "title": "Spk", "tooltip": "Spike", "numeric": true, "width": 56},
+	{"id": "block", "title": "Blk", "tooltip": "Block", "numeric": true, "width": 56},
+	{"id": "dump", "title": "Dump", "tooltip": "Setter's dump", "numeric": true, "width": 60},
+	{"id": "read", "title": "Read", "tooltip": "Reads the game (%)", "numeric": true, "width": 60},
+	{"id": "height", "title": "Height", "numeric": true, "width": 76},
+	{"id": "jump", "title": "Jump", "tooltip": "Vertical jump (cm)", "numeric": true, "width": 60},
+	{"id": "spike_reach", "title": "Spike reach", "tooltip": "Reach spiking (m)", "numeric": true, "width": 96},
+	{"id": "block_reach", "title": "Block reach", "tooltip": "Reach blocking (m)", "numeric": true, "width": 96},
+	{"id": "speed", "title": "Speed", "numeric": true, "width": 64},
+	{"id": "stamina", "title": "Stamina", "tooltip": "Stamina (%)", "numeric": true, "width": 76},
+	{"id": "brittle", "title": "Brittle", "tooltip": "Brittleness: how easily he is hurt (now, when tiredness raises it)", "numeric": true, "width": 76},
+	{"id": "wage", "title": "Wage", "tooltip": "Wage a year", "numeric": true, "width": 84},
+	{"id": "until", "title": "Until", "tooltip": "Contract to the end of", "width": 88},
+	{"id": "demand", "title": "Asks", "tooltip": "The wage a year a new contract would cost", "numeric": true, "width": 72},
+]
+const COLUMN_SETS := {
+	"Overview": ["six", "status", "age", "role", "overall", "wage", "until"],
+	"Skills": ["six", "status", "overall", "serve", "reception", "set", "spike", "block", "dump", "read"],
+	"Physical": ["six", "status", "age", "height", "jump", "spike_reach", "block_reach", "speed", "stamina", "brittle"],
+	"Contract": ["six", "status", "age", "overall", "wage", "until", "demand"],
+}
 
-var _list: Tree
+var table: DataTable
 var _profile: Label
 var _team: TeamData
 var _day: int = 0
@@ -38,23 +63,22 @@ var _system_choice: OptionButton
 var _renew_seasons: OptionButton
 var _renew: Button
 var _release: Button
+var _badges: HBoxContainer
+## The players by id, for the table's selection.
+var _by_id: Dictionary = {}
 ## The player selected in the list.
 var selected: AthleteData
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list = Tree.new()
-	_list.columns = 13
-	_list.hide_root = true
-	_list.column_titles_visible = true
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var titles := ["", "Name", "Age", "Role", "Overall", "Serve", "Rec", "Set", "Spike", "Block", "Brittle", "Wage", "Until"]
-	for i in range(titles.size()):
-		_list.set_column_title(i, titles[i])
-		_list.set_column_expand(i, i == 1)
-		_list.set_column_custom_minimum_width(i, [34, 220, 50, 170, 70, 55, 55, 55, 55, 55, 75, 80, 80][i])
-	_list.item_selected.connect(_on_selected)
-	add_child(_list)
+	table = DataTable.new()
+	table.table_id = "squad"
+	table.set_columns(COLUMNS, COLUMN_SETS)
+	if table.sort_column == &"":
+		table.sort_by(&"overall", 1)
+	table.set_empty_text(tr("No players in the squad. Sign some in Transfers."))
+	table.row_selected.connect(_on_selected)
+	add_child(table)
 	# U0: the rows wrap rather than widen the hub past a narrow window.
 	var lineup_row := HFlowContainer.new()
 	add_child(lineup_row)
@@ -68,9 +92,7 @@ func _init() -> void:
 		lineup_row.add_child(box)
 		_slot_labels.append(role)
 		_slot_choices.append(choice)
-	var set_lineup := Button.new()
-	set_lineup.text = tr("Set starting six")
-	set_lineup.pressed.connect(send_lineup)
+	var set_lineup := UiButton.secondary(tr("Set starting six"), send_lineup)
 	lineup_row.add_child(set_lineup)
 	var plan_row := HFlowContainer.new()
 	add_child(plan_row)
@@ -93,9 +115,7 @@ func _init() -> void:
 	_system_choice.custom_minimum_size = Vector2(190, 0)
 	_system_choice.tooltip_text = tr("The system for the next match only; your usual one is set in Tactics")
 	plan_row.add_child(_system_choice)
-	var set_plan := Button.new()
-	set_plan.text = tr("Set match plan")
-	set_plan.pressed.connect(send_match_plan)
+	var set_plan := UiButton.secondary(tr("Set match plan"), send_match_plan)
 	plan_row.add_child(set_plan)
 	var contract_row := HFlowContainer.new()
 	add_child(contract_row)
@@ -107,15 +127,14 @@ func _init() -> void:
 		_renew_seasons.add_item("%d more season%s" % [seasons, "" if seasons == 1 else "s"], seasons)
 	_renew_seasons.select(1)
 	contract_row.add_child(_renew_seasons)
-	_renew = Button.new()
-	_renew.text = tr("Renew at their demand")
-	_renew.pressed.connect(renew_selected)
+	_renew = UiButton.secondary(tr("Renew at their demand"), renew_selected)
 	contract_row.add_child(_renew)
-	_release = Button.new()
-	_release.text = tr("Release")
+	_release = UiButton.danger(tr("Release"), confirm_release)
 	_release.tooltip_text = tr("They leave as a free agent; you pay half the wages left on their contract")
-	_release.pressed.connect(release_selected)
 	contract_row.add_child(_release)
+	_update_contract_buttons()
+	_badges = HBoxContainer.new()
+	add_child(_badges)
 	_profile = Label.new()
 	_profile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_profile.custom_minimum_size = Vector2(0, 70)
@@ -124,42 +143,16 @@ func _init() -> void:
 func show_team(team: TeamData, day: int) -> void:
 	_team = team
 	_day = day
-	_list.clear()
-	var root := _list.create_item()
-	var players := team.match_players.duplicate()
-	players.sort_custom(func(a: AthleteData, b: AthleteData) -> bool: return a.overall() > b.overall())
-	for athlete in players:
-		var row := _list.create_item(root)
-		var away := loop != null and NationalDuty.is_away(loop.world, athlete)
-		var suspension := suspension_note(loop, athlete)
-		var injured := Injuries.is_injured(athlete)
-		var niggled := InjuryModel.is_niggled(athlete)
-		row.set_text(0, ("●" if not niggled else "●" + NIGGLE_MARK) if team.court_players.has(athlete) else (INJURED_MARK if injured else
-			(SUSPENDED_MARK if suspension != "" else ("✈" if away else (NIGGLE_MARK if niggled else "")))))
-		if niggled:
-			row.set_tooltip_text(0, niggle_note(athlete))
-			for column in range(_list.columns):
-				row.set_custom_color(column, NIGGLE_COLOUR)
-		if suspension != "":
-			row.set_tooltip_text(0, suspension.left(1).to_upper() + suspension.substr(1))
-			for column in range(_list.columns):
-				row.set_custom_color(column, SUSPENDED_COLOUR)
-		if injured:
-			row.set_tooltip_text(0, "Injured: " + Injuries.describe(athlete))
-			for column in range(_list.columns):
-				row.set_custom_color(column, INJURED_COLOUR)
-		row.set_text(1, "%s %s" % [athlete.first_name, athlete.last_name])
-		row.set_text(2, str(athlete.age_on(day)))
-		row.set_text(3, best_role(athlete))
-		row.set_text(4, "%.0f" % athlete.overall())
-		for i in range(VISIBLE_SKILLS.size()):
-			row.set_text(5 + i, "%.0f" % float(athlete.get(VISIBLE_SKILLS[i])))
-		row.set_text(10, brittleness_cell(athlete, day))
-		row.set_tooltip_text(10, brittleness_text(athlete, day))
-		row.set_text(11, Fmt.money(athlete.wage))
-		row.set_text(12, season_label(athlete.contract_until))
-		row.set_metadata(0, athlete)
-	_profile.text = "%d players; ● marks the starting six. Select a player for their profile." % players.size()
+	_by_id.clear()
+	var rows: Array = []
+	for athlete in team.match_players:
+		_by_id[athlete.athlete_id] = athlete
+		rows.append(table_row(loop, team, athlete, day))
+	table.set_rows(rows)
+	var players := team.match_players
+	_show_badges()
+	_update_contract_buttons()
+	_profile.text = "%d players; %s marks the starting six. Select a player for their profile." % [players.size(), SIX_MARK]
 	var away_line := away_text(loop.world, team) if loop != null else ""
 	if away_line != "":
 		_profile.text += "\n" + away_line
@@ -234,7 +227,7 @@ static func niggle_note(athlete: AthleteData) -> String:
 		Injuries.describe_niggle(athlete), roundi(InjuryModel.NIGGLE_JUMP_LOSS * 100.0), roundi(InjuryModel.NIGGLE_SPEED_LOSS * 100.0),
 		InjuryModel.NIGGLE_BRITTLENESS, InjuryModel.NIGGLE_DAYS_PER_MATCH]
 
-## A3.1: the team's niggled players (◐ in the list), what and until when, and what it costs, or "".
+## A3.1: the team's niggled players (the niggle badge in the list), what and until when, and what it costs, or "".
 static func niggled_text(team: TeamData) -> String:
 	var lines: Array[String] = []
 	for athlete in team.match_players:
@@ -242,19 +235,19 @@ static func niggled_text(team: TeamData) -> String:
 			lines.append("%s %s (%s)" % [athlete.first_name.left(1) + ".", athlete.last_name, Injuries.describe_niggle(athlete)])
 	if lines.is_empty():
 		return ""
-	return "%s Niggles: %s. They can play at %d %% less jump and %d %% less speed and are likelier to be hurt; each match played adds %d days." % [
-		NIGGLE_MARK, "; ".join(lines), roundi(InjuryModel.NIGGLE_JUMP_LOSS * 100.0), roundi(InjuryModel.NIGGLE_SPEED_LOSS * 100.0),
+	return "Niggles: %s. They can play at %d %% less jump and %d %% less speed and are likelier to be hurt; each match played adds %d days." % [
+		"; ".join(lines), roundi(InjuryModel.NIGGLE_JUMP_LOSS * 100.0), roundi(InjuryModel.NIGGLE_SPEED_LOSS * 100.0),
 		InjuryModel.NIGGLE_DAYS_PER_MATCH]
 
-## A3: the team's injured players (✚ in the list), what and until when, or "".
+## A3: the team's injured players (the injured badge in the list), what and until when, or "".
 static func injured_text(team: TeamData) -> String:
 	var lines: Array[String] = []
 	for athlete in team.match_players:
 		if Injuries.is_injured(athlete):
 			lines.append("%s %s (%s)" % [athlete.first_name.left(1) + ".", athlete.last_name, Injuries.describe(athlete)])
-	return "" if lines.is_empty() else INJURED_MARK + " Injured: " + "; ".join(lines) + "."
+	return "" if lines.is_empty() else "Injured: " + "; ".join(lines) + "."
 
-## C5.4.1: who in `team` is away on national duty and until when (✈ in the list), or "".
+## C5.4.1: who in `team` is away on national duty and until when (the national duty badge in the list), or "".
 static func away_text(world: SimulationWorldState, team: TeamData) -> String:
 	var lines: Array[String] = []
 	for athlete in team.match_players:
@@ -262,7 +255,7 @@ static func away_text(world: SimulationWorldState, team: TeamData) -> String:
 		if not duty.is_empty():
 			lines.append("%s %s (%s, until %s)" % [athlete.first_name.left(1) + ".", athlete.last_name,
 				InternationalCircuit.title_of(str(duty["competition"])), Fmt.date_long(int(duty["until"]))])
-	return "" if lines.is_empty() else "✈ Away on national duty: " + "; ".join(lines) + "."
+	return "" if lines.is_empty() else "Away on national duty: " + "; ".join(lines) + "."
 
 ## P6.2: why and for how long the athlete is suspended ("suspended for the league's next
 ## match, after a disqualification"), or "" when he isn't (or there is no career).
@@ -272,30 +265,21 @@ static func suspension_note(career: CareerLoop, athlete: AthleteData) -> String:
 
 ## "the league's next match, after a disqualification", or "".
 static func suspension_detail(career: CareerLoop, athlete: AthleteData) -> String:
-	if career == null:
-		return ""
-	var parts: Array[String] = []
-	for entry in Suspensions.of(career.world, athlete):
-		var matches := int(entry["matches"])
-		parts.append("the %s's next %s" % [competition_kind(career, str(entry["competition"])),
-			"match" if matches == 1 else "%d matches" % matches])
-	if parts.is_empty():
-		return ""
-	return "%s, after a disqualification" % " and ".join(parts)
+	return StatusBadge.suspension_detail(career, athlete)
 
 ## "league", "cup", … for a competition of this season (as the suspension news says it).
 static func competition_kind(career: CareerLoop, competition: String) -> String:
 	var info: Dictionary = career.season.info.get(competition, {}) if career.season != null else {}
 	return str(info.get("kind", competition))
 
-## P6.2: the team's suspended players (⊘ in the list) and why, or "".
+## P6.2: the team's suspended players (the suspended badge in the list) and why, or "".
 static func suspended_text(career: CareerLoop, team: TeamData) -> String:
 	var lines: Array[String] = []
 	for athlete in team.match_players:
 		var detail := suspension_detail(career, athlete)
 		if detail != "":
 			lines.append("%s %s (%s)" % [athlete.first_name.left(1) + ".", athlete.last_name, detail])
-	return "" if lines.is_empty() else SUSPENDED_MARK + " Suspended: " + "; ".join(lines) + "."
+	return "" if lines.is_empty() else "Suspended: " + "; ".join(lines) + "."
 
 ## P6.2: the team's suspended players' short names, for the live screen's lineup panel.
 static func suspended_names(career: CareerLoop, team: TeamData) -> Array[String]:
@@ -355,18 +339,61 @@ static func history_text(athlete: AthleteData) -> String:
 			float(entry["serve"]), float(entry["reception"]), float(entry["set"]), float(entry["spike"]), float(entry["block"])])
 	return "\n".join(lines)
 
-func _on_selected() -> void:
-	var item := _list.get_selected()
-	if item != null and item.get_metadata(0) is AthleteData:
-		selected = item.get_metadata(0)
-		_profile.text = profile_text(selected, _day) + "\n" + contract_text(selected)
-		if Injuries.is_injured(selected):
-			_profile.text += "\n%s Injured: %s." % [INJURED_MARK, Injuries.describe(selected)]
-		if InjuryModel.is_niggled(selected):
-			_profile.text += "\n%s %s" % [NIGGLE_MARK, niggle_note(selected)]
-		var suspension := suspension_note(loop, selected)
-		if suspension != "":
-			_profile.text += "\n%s %s." % [SUSPENDED_MARK, suspension.left(1).to_upper() + suspension.substr(1)]
+func _on_selected(id: Variant) -> void:
+	var athlete: AthleteData = _by_id.get(id)
+	if athlete == null:
+		return
+	selected = athlete
+	_profile.text = profile_text(selected, _day) + "\n" + contract_text(selected)
+	if Injuries.is_injured(selected):
+		_profile.text += "\nInjured: %s." % Injuries.describe(selected)
+	if InjuryModel.is_niggled(selected):
+		_profile.text += "\n%s" % niggle_note(selected)
+	var suspension := suspension_note(loop, selected)
+	if suspension != "":
+		_profile.text += "\n%s." % (suspension.left(1).to_upper() + suspension.substr(1))
+	_show_badges()
+	_update_contract_buttons()
+
+## The selected player's status badges with their words (§7.7: icon and word in profiles).
+func _show_badges() -> void:
+	for child in _badges.get_children():
+		_badges.remove_child(child)
+		child.queue_free()
+	if selected != null and _by_id.has(selected.athlete_id):
+		for status in StatusBadge.statuses_of(loop, selected):
+			_badges.add_child(StatusBadge.make(status["kind"], str(status["detail"]), true))
+	_badges.visible = _badges.get_child_count() > 0
+
+## Renew and Release need a player: disabled with the reason until one is selected (§8.1).
+func _update_contract_buttons() -> void:
+	var reason := "" if selected != null and _by_id.has(selected.athlete_id) else tr("Select a player first")
+	UiButton.disable_with_reason(_renew, reason)
+	UiButton.disable_with_reason(_release, reason)
+
+## The table row for `athlete` (§8.4): cells, sort values, tooltips and status badges.
+static func table_row(career: CareerLoop, team: TeamData, athlete: AthleteData, day: int) -> Dictionary:
+	var cells := {
+		"name": "%s %s" % [athlete.first_name, athlete.last_name],
+		"six": SIX_MARK if team.court_players.has(athlete) else "",
+		"age": str(athlete.age_on(day)), "role": best_role(athlete), "overall": "%.0f" % athlete.overall(),
+		"dump": "%.0f" % athlete.dump, "read": "%.0f" % (athlete.game_read * 100.0),
+		"height": Fmt.height(athlete.height), "jump": "%.0f" % (athlete.vertical_jump * 100.0),
+		"spike_reach": Fmt.decimal(athlete.spike_height, 2), "block_reach": Fmt.decimal(athlete.block_height, 2),
+		"speed": Fmt.decimal(athlete.speed, 1), "stamina": "%.0f" % (athlete.stamina * 100.0),
+		"brittle": brittleness_cell(athlete, day), "wage": Fmt.money(athlete.wage), "until": season_label(athlete.contract_until),
+		"demand": Fmt.money(Economy.wage_demand(athlete, career.season_year)) if career != null else "",
+	}
+	for skill in VISIBLE_SKILLS:
+		cells[skill] = "%.0f" % float(athlete.get(skill))
+	return {
+		"id": athlete.athlete_id, "cells": cells,
+		"sort": {"overall": athlete.overall(), "height": athlete.height, "brittle": InjuryModel.effective_on(athlete, day),
+			"wage": athlete.wage, "until": athlete.contract_until, "six": 1 if team.court_players.has(athlete) else 0,
+			"demand": Economy.wage_demand(athlete, career.season_year) if career != null else 0.0},
+		"tips": {"brittle": brittleness_text(athlete, day), "six": "In the starting six" if team.court_players.has(athlete) else ""},
+		"badges": StatusBadge.statuses_of(career, athlete),
+	}
 
 ## "2027/28" for the season starting in `year`; "-" for none.
 static func season_label(year: int) -> String:
@@ -387,6 +414,16 @@ func renew_selected() -> void:
 	var renewed := selected
 	show_team(_team, _day)
 	_profile.text = ("Renewed: %s" % contract_text(renewed)) if problem == "" else problem
+
+## Release asks first (principle 8): the title is the action, the body its cost.
+func confirm_release() -> void:
+	if loop == null or selected == null:
+		return
+	var left := maxi(selected.contract_until - loop.season_year + 1, 0)
+	var cost := selected.wage * left * Economy.RELEASE_SHARE
+	ConfirmDialog.ask(self, "Release %s %s?" % [selected.first_name, selected.last_name],
+		"He leaves as a free agent. You pay %s, half the wages left on his contract." % Fmt.money(cost),
+		tr("Release"), release_selected, true, _release)
 
 func release_selected() -> void:
 	if loop == null or selected == null:

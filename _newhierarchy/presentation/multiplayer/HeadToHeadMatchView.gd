@@ -36,16 +36,16 @@ var _readied_rally: int = -1
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_score = _label("", 20, TEXT)
+	_score = UiKit.label("", &"heading", TEXT)
 	add_child(_score)
-	_rotation = _label("", 14, DIM)
+	_rotation = UiKit.label("", &"body", DIM)
 	add_child(_rotation)
 	player = TimelinePlayer2D.new()
 	player.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(player)
 	var calls := HBoxContainer.new()
 	add_child(calls)
-	_clock = _label("", 16, &"caution")
+	_clock = UiKit.label("", &"body", &"caution")
 	_clock.custom_minimum_size = Vector2(230, 0)
 	calls.add_child(_clock)
 	ready_button = _button("Ready", say_ready, calls)
@@ -56,16 +56,16 @@ func _init() -> void:
 	calls.add_child(auto)
 	timeout_button = _button("Timeout", call_timeout, calls)
 	calls.add_child(VSeparator.new())
-	calls.add_child(_label("Off", 14, DIM))
+	calls.add_child(UiKit.label("Off", &"body", DIM))
 	off_choice = OptionButton.new()
 	off_choice.custom_minimum_size = Vector2(170, 0)
 	calls.add_child(off_choice)
-	calls.add_child(_label("On", 14, DIM))
+	calls.add_child(UiKit.label("On", &"body", DIM))
 	on_choice = OptionButton.new()
 	on_choice.custom_minimum_size = Vector2(170, 0)
 	calls.add_child(on_choice)
 	substitute_button = _button("Substitute", call_substitution, calls)
-	_status = _label("", 14, &"info")
+	_status = UiKit.label("", &"body", &"info")
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
 
@@ -265,6 +265,3 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	return label

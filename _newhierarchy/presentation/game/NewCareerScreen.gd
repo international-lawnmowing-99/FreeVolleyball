@@ -48,22 +48,22 @@ func _init() -> void:
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"VBoxLoose"
 	margin.add_child(column)
-	column.add_child(_label(tr("New career"), 28, TEXT))
+	column.add_child(UiKit.label(tr("New career"), &"title", TEXT))
 	var world_row := HBoxContainer.new()
 	world_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(world_row)
-	world_row.add_child(_label(tr("Volleyball"), 16, DIM))
+	world_row.add_child(UiKit.label(tr("Volleyball"), &"body", DIM))
 	_gender = OptionButton.new()
 	_gender.add_item("Men's", RulesProfile.Gender.MEN)
 	_gender.add_item("Women's", RulesProfile.Gender.WOMEN)
 	world_row.add_child(_gender)
-	world_row.add_child(_label(tr("World"), 16, DIM))
+	world_row.add_child(UiKit.label(tr("World"), &"body", DIM))
 	_size = OptionButton.new()
 	for entry in WORLD_SIZES:
 		_size.add_item(str(entry[0]))
 	_size.select(DEFAULT_WORLD_SIZE)
 	world_row.add_child(_size)
-	world_row.add_child(_label(tr("World seed"), 16, DIM))
+	world_row.add_child(UiKit.label(tr("World seed"), &"body", DIM))
 	_seed = SpinBox.new()
 	_seed.min_value = 1
 	_seed.max_value = 999999
@@ -74,17 +74,17 @@ func _init() -> void:
 	_all_visible.text = tr("Show every player's ratings")
 	_all_visible.tooltip_text = tr("Off: you know other clubs' players from what your staff count in the matches they watch")
 	world_row.add_child(_all_visible)
-	_status = _label(tr("Generate a world to choose your club."), 15, &"info")
+	_status = UiKit.label(tr("Generate a world to choose your club."), &"body", &"info")
 	column.add_child(_status)
 	var pick_row := HBoxContainer.new()
 	pick_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(pick_row)
-	pick_row.add_child(_label(tr("Nation"), 16, DIM))
+	pick_row.add_child(UiKit.label(tr("Nation"), &"body", DIM))
 	_nation = OptionButton.new()
 	_nation.custom_minimum_size = Vector2(320, 0)
 	_nation.item_selected.connect(func(_index: int) -> void: _show_clubs())
 	pick_row.add_child(_nation)
-	pick_row.add_child(_label(tr("Difficulty"), 16, DIM))
+	pick_row.add_child(UiKit.label(tr("Difficulty"), &"body", DIM))
 	_difficulty = OptionButton.new()
 	for level in [Difficulty.Level.EASY, Difficulty.Level.NORMAL, Difficulty.Level.HARD]:
 		_difficulty.add_item(Difficulty.name_of(level), level)
@@ -265,6 +265,3 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	return label

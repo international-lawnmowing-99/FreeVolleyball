@@ -5,7 +5,8 @@ extends "res://_newhierarchy/tests/framework/TestCase.gd"
 ## presentation/ui/ set overrides, from tokens. The overrides left are frozen here, per file,
 ## so a new one fails, and a file that loses some must lower its count (the list only shrinks).
 ## U1 moved the screens over: 124 calls outside presentation/ui/ before, 8 after (the debug
-## harness and the replay tool), plus the debug scenes' 39 in .tscn files.
+## harness and the replay tool), plus the debug scenes' 39 in .tscn files. U2: 45 (the
+## replay tool's and the harness's margins became MarginPanel).
 
 const ROOT := "res://_newhierarchy"
 const EXEMPT := ["res://_newhierarchy/tests", "res://_newhierarchy/presentation/ui"]
@@ -15,8 +16,7 @@ const ALLOWLIST := {
 	"res://_newhierarchy/presentation/debug/CourtLineupView.gd": 4,
 	"res://_newhierarchy/presentation/debug/CourtLineupView.tscn": 34,
 	"res://_newhierarchy/presentation/debug/SimulationScene.tscn": 5,
-	"res://_newhierarchy/presentation/debug/simulation_scene.gd": 3,
-	"res://_newhierarchy/tools/replay/view_match.gd": 1,
+	"res://_newhierarchy/presentation/debug/simulation_scene.gd": 2,
 }
 
 func test_no_new_theme_overrides_outside_the_ui_folder() -> void:
@@ -33,7 +33,7 @@ func test_no_new_theme_overrides_outside_the_ui_folder() -> void:
 	var total := 0
 	for path in counts:
 		total += counts[path]
-	check_eq(total, 47, "the frozen total")
+	check_eq(total, 45, "the frozen total")
 
 ## File -> overrides it sets.
 static func override_counts() -> Dictionary:

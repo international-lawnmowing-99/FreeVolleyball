@@ -60,9 +60,9 @@ var _stats: CheckButton
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_score = _label("", 20, TEXT)
+	_score = UiKit.label("", &"heading", TEXT)
 	add_child(_score)
-	_rotation = _label("", 14, DIM)
+	_rotation = UiKit.label("", &"body", DIM)
 	add_child(_rotation)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -114,7 +114,7 @@ func _init() -> void:
 	calls.add_child(_stats)
 	_finish = _button(tr("Finish"), finish, calls)
 	_finish.tooltip_text = tr("Let your assistant coach the rest; you see the result")
-	_status = _label("", 14, &"info")
+	_status = UiKit.label("", &"body", &"info")
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
 	box_score = BoxScoreView.new()
@@ -297,6 +297,3 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, tone: StringName) -> Label:
-	var label := UiKit.label(text, UiKit.role_for_size(font_size), tone)
-	return label
