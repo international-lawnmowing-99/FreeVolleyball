@@ -214,7 +214,7 @@ func _coloured(text: String, colour: Color) -> void:
 	output.pop()
 
 static func _team_colour(slot: String) -> Color:
-	return (TimelineCourt2D.TEAM_COLOURS[slot] as Color).lightened(0.3) if TimelineCourt2D.TEAM_COLOURS.has(slot) else TEXT
+	return TimelineCourt2D.team_colour(slot).lightened(0.3) if TimelineCourt2D.TEAM_COLOURS.has(slot) else TEXT
 
 func _current_rally() -> int:
 	var events := match_log.timeline.events

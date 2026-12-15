@@ -7,7 +7,8 @@ extends PanelContainer
 ## never the only signal). A point pulses the points for 400 ms (§7.9), not under reduced
 ## motion. It shows what it is given: the live screen gives it the moment being played back
 ## (`state_at`), never the sim's state ahead of it (§6.11, one score source). Compact: one
-## line, without the pips.
+## line, without the pips. The order is fixed, team a (home) left, across sets; the court shows
+## the ends as played, and each team's colour is the court's (`TimelineCourt2D.team_colour`).
 
 const PULSE_SECONDS := 0.4
 ## Pip size and gap, in base px.
@@ -162,27 +163,44 @@ static func state_at(timeline: MatchTimeline, index: int, score: Array, set_numb
 	var subs_max := rules.substitutions_per_set if rules != null and not unlimited else 6
 	var names := [str(timeline.team_names.get("a", "")), str(timeline.team_names.get("b", ""))]
 	return {"names": names, "codes": codes_for(names), "points": [int(score[0]), int(score[1])], "sets": sets, "set": set_number,
-		"serving": serving, "colours": [TimelineCourt2D.TEAM_COLOURS["a"], TimelineCourt2D.TEAM_COLOURS["b"]],
+		"serving": serving, "colours": [TimelineCourt2D.team_colour("a"), TimelineCourt2D.team_colour("b")],
 		"timeouts_left": [maxi(timeouts_max - timeouts[0], 0), maxi(timeouts_max - timeouts[1], 0)], "timeouts_max": timeouts_max,
 		"subs_left": [-1, -1] if unlimited else [maxi(subs_max - subs[0], 0), maxi(subs_max - subs[1], 0)], "subs_max": subs_max}
 
-## Three-letter codes for two team names ("Vatican VC" -> "VAT"), told apart when they match.
+## Three-letter codes for two team names ("Vatican VC" -> "VAT"), told apart when they match by
+## the first word that differs: a number in full ("Italy VC 1", "Italy VC 5" -> "IT1", "IT5";
+## "Italy VC 12" -> "I12"), else its initial ("Vatican VC", "Vatican Roma" -> "VAV", "VAR"), else
+## that word's own code ("Roma", "Rovigo" -> "ROM", "ROV"). Only identical names get 1 and 2.
 static func codes_for(names: Array) -> Array:
 	var codes := [code_for(str(names[0])), code_for(str(names[1]))]
+	if codes[0] != codes[1]:
+		return codes
+	var words := [_differing_word(str(names[0]), str(names[1])), _differing_word(str(names[1]), str(names[0]))]
+	var stem: String = codes[0]
+	if words[0].is_valid_int() or words[1].is_valid_int():
+		codes = [_with_number(stem, words[0]), _with_number(stem, words[1])]
+	else:
+		codes = [stem.left(2) + code_for(words[0]).left(1), stem.left(2) + code_for(words[1]).left(1)]
+		if codes[0] == codes[1]:
+			codes = [code_for(words[0]), code_for(words[1])]
 	if codes[0] == codes[1]:
-		# Told apart by the last letter or digit of each name ("Italy VC 5" -> "IT5").
-		codes = [codes[0].left(2) + _last_mark(str(names[0])), codes[1].left(2) + _last_mark(str(names[1]))]
-	if codes[0] == codes[1]:
-		codes = [codes[0].left(2) + "1", codes[1].left(2) + "2"]
+		codes = [stem.left(2) + "1", stem.left(2) + "2"]
 	return codes
 
-static func _last_mark(team_name: String) -> String:
-	for i in range(team_name.length() - 1, -1, -1):
-		var c := team_name[i]
-		if c.to_upper() != c.to_lower() or c.is_valid_int():
-			return c.to_upper()
+## The first word of `team_name` that differs from `other`'s word in the same place ("" if none).
+static func _differing_word(team_name: String, other: String) -> String:
+	var mine := team_name.split(" ", false)
+	var theirs := other.split(" ", false)
+	for i in range(mine.size()):
+		if i >= theirs.size() or mine[i] != theirs[i]:
+			return mine[i]
 	return ""
 
+static func _with_number(stem: String, word: String) -> String:
+	if word == "" or not word.is_valid_int():
+		return stem
+	var digits := word.right(2)
+	return stem.left(3 - digits.length()) + digits
 
 static func code_for(team_name: String) -> String:
 	var letters := ""

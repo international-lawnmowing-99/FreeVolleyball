@@ -31,6 +31,11 @@ static var NET_COLOUR := ThemeTokens.color(&"surface.0")
 static var LABEL_COLOUR := ThemeTokens.color(&"text.primary")
 static var RING_COLOUR := ThemeTokens.color(&"focus")
 const TEAM_COLOURS := {"a": Color(0.13, 0.62, 0.95), "b": Color(0.92, 0.3, 0.27)}
+
+## A team's colour by its slot ("a", "b"): the one source for every match graphic (the court,
+## the scorebug, the match log), so a team keeps its colour whichever end it plays from.
+static func team_colour(slot: String, fallback: Color = Color.GRAY) -> Color:
+	return TEAM_COLOURS.get(slot, fallback)
 const LIBERO_COLOUR := Color(0.98, 0.86, 0.2)
 const BALL_COLOUR := Color(1.0, 0.95, 0.55)
 const TRACK_COLOUR := Color(1.0, 1.0, 1.0, 0.55)
@@ -133,11 +138,11 @@ func _draw_team_names(players: Dictionary, scale: float) -> void:
 		var anchor := _to_canvas(Vector3(side * (COURT_LENGTH / 2.0 + END_MARGIN / 2.0), 0.0, -COURT_WIDTH / 2.0 - SIDE_MARGIN / 2.0))
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		draw_string(font, anchor + Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			font_size, TEAM_COLOURS.get(slot, Color.WHITE))
+			font_size, team_colour(slot, Color.WHITE))
 
 func _draw_player(key: String, player: Dictionary, scale: float, is_actor: bool) -> void:
 	var slot := str(player.get("team", ""))
-	var colour: Color = TEAM_COLOURS.get(slot, Color.GRAY)
+	var colour := team_colour(slot)
 	var centre := _to_canvas(player["position"])
 	var radius := PLAYER_RADIUS * scale
 	if libero_keys.has(key):

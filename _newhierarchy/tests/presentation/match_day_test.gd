@@ -131,9 +131,37 @@ func test_a_point_pulses_unless_motion_is_reduced() -> void:
 	bug.show_state(state)
 	UiKit.reduced_motion = false
 	check_eq(bug.pulses_started, 1, "none under reduced motion")
-	check_eq(Scorebug.codes_for(["Vatican VC", "Vatican Roma"]), ["VAC", "VAA"], "codes told apart")
-	check_eq(Scorebug.codes_for(["Italy VC 5", "Italy VC 1"]), ["IT5", "IT1"], "by what differs")
 	bug.free()
+
+## U4 fix: each team's colour and code on the scorebug are the court's colour for that team and
+## a code from its own name, whichever end it plays from and whichever side the human coaches.
+func test_the_scorebug_matches_the_court_per_team() -> void:
+	var view := LiveMatchView.new()
+	var sim := MatchSimulation.new(_team("Italy VC 5", 43), _team("Italy VC 1", 143), 43, null, MatchFixtures.short_rules())
+	sim.record_detail = false
+	view.watch(sim, "b")
+	for _i in range(3):
+		view.next_rally()
+		view.skip_to_decision()
+	var state: Dictionary = view.scorebug.state
+	check_eq(state["names"], ["Italy VC 5", "Italy VC 1"], "the scorebug keeps a fixed order: team a (home) left")
+	check_eq(state["codes"], ["IT5", "IT1"], "codes from the teams' own names")
+	for i in range(2):
+		var slot: String = ["a", "b"][i]
+		check_eq(view.player.court.team_names.get(slot), state["names"][i], "the court names the same team %s" % slot)
+		check_eq(state["colours"][i], TimelineCourt2D.team_colour(slot), "team %s: the scorebug's colour is the court's" % slot)
+		check_eq((view.scorebug.sides[slot]["block"] as ColorRect).color, TimelineCourt2D.team_colour(slot), "and its block shows it")
+		check_eq((view.scorebug.sides[slot]["code"] as Label).text, state["codes"][i], "and its code")
+	view.free()
+
+func test_codes_are_told_apart_by_what_differs() -> void:
+	check_eq(Scorebug.codes_for(["Italy VC 1", "Italy VC 5"]), ["IT1", "IT5"], "by the number")
+	check_eq(Scorebug.codes_for(["Vatican VC 2", "Vatican VC 7"]), ["VA2", "VA7"], "two Vatican clubs")
+	check_eq(Scorebug.codes_for(["Italy VC 10", "Italy VC 12"]), ["I10", "I12"], "two-digit numbers")
+	check_eq(Scorebug.codes_for(["Vatican VC", "Vatican Roma"]), ["VAV", "VAR"], "by the differing word's initial")
+	check_eq(Scorebug.codes_for(["Italy Roma", "Italy Rovigo"]), ["ROM", "ROV"], "else that word's own code")
+	check_eq(Scorebug.codes_for(["Vatican VC", "Italy VC 1"]), ["VAT", "ITA"], "different names keep their codes")
+	check_eq(Scorebug.codes_for(["Same", "Same"]), ["SA1", "SA2"], "only identical names get 1 and 2")
 
 func test_the_new_settings_are_kept() -> void:
 	var path := "user://test_u4_settings.cfg"
