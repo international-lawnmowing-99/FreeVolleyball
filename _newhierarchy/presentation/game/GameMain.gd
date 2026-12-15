@@ -120,6 +120,18 @@ func show_settings() -> void:
 		Fmt.imperial = on
 		settings.save())
 	column.add_child(heights)
+	# U4: reduced motion (§7.9) and the developer overlay (§3, principle 10).
+	for spec in [["ReducedMotion", "Reduce motion", "reduced_motion"], ["ShowDebug", "Show debug info", "show_debug"]]:
+		var box := CheckBox.new()
+		box.name = spec[0]
+		box.text = tr(spec[1])
+		box.button_pressed = bool(settings.get(spec[2]))
+		box.toggled.connect(func(on: bool) -> void:
+			settings.set(spec[2], on)
+			UiKit.reduced_motion = settings.reduced_motion
+			UiKit.show_debug = settings.show_debug
+			settings.save())
+		column.add_child(box)
 	_button(tr("Back"), show_title, column)
 	_show(page)
 
@@ -188,17 +200,15 @@ func show_live(sim: MatchSimulation, human_slot: String, back: Callable) -> void
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.theme_type_variation = &"MarginPanel"
 	page.add_child(margin)
-	var column := VBoxContainer.new()
-	margin.add_child(column)
+	# U4: the match day's frame (§6.12): full time's primary action goes back, and Leave goes
+	# back mid-match.
 	live = LiveMatchView.new()
-	column.add_child(live)
-	var leave := Button.new()
-	leave.text = tr("Back")
-	leave.custom_minimum_size = Vector2(150, 40)
-	leave.pressed.connect(func() -> void:
+	live.back_text = "Back"
+	live.leave_text = tr("Leave")
+	live.left.connect(func() -> void:
 		live = null
 		back.call())
-	column.add_child(leave)
+	margin.add_child(live)
 	_show(page)
 	live.watch(sim, human_slot)
 

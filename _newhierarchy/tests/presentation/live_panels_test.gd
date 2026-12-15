@@ -108,7 +108,7 @@ func test_watching_neutral_has_no_panels() -> void:
 	var view := LiveMatchView.new()
 	view.watch(sim, "")
 	check_false(view.panels.visible, "no panels when only watching")
-	check(view.player.match_log.visible, "the match log stays")
+	check_false(view.player.match_log.visible, "the match log is a developer view (U4)")
 	view.free()
 
 ## Looking at every panel between rallies leaves the match exactly as it plays unwatched.

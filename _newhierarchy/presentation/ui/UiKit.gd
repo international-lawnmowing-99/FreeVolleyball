@@ -6,6 +6,11 @@ extends RefCounted
 ## background. Only code in presentation/ui/ sets overrides, and only from tokens; the
 ## components (U2: UiButton, DataTable, StatusBadge, …) live beside it.
 
+## U4: the settings every screen reads (GameSettings.apply_display sets them): no pulses or
+## slides (docs/ui-design.md §7.9), and the developer overlay with engine detail (§3, 10).
+static var reduced_motion := false
+static var show_debug := false
+
 ## The theme type variation for each type role ("" is the plain Label: body).
 const ROLE_VARIATION := {
 	&"display": &"LabelDisplay", &"title": &"LabelTitle", &"heading": &"LabelHeading",

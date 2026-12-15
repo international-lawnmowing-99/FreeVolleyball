@@ -2,7 +2,7 @@ class_name GameSettings
 extends RefCounted
 
 ## The game's settings (G0): autosave and how often, the UI scale and text size (U0), the
-## height unit (U1). Kept in
+## height unit (U1), reduced motion and the developer overlay (U4). Kept in
 ## `user://settings.cfg` (AGENTS.md: everything the game writes goes to user://), apart
 ## from any career.
 
@@ -24,6 +24,9 @@ var ui_scale: int = default_ui_scale(UiLayout.platform_ui_scale())
 var text_size: int = 100
 ## U1: heights in feet and inches instead of centimetres (Fmt).
 var imperial_heights: bool = false
+## U4: no pulses or slides (docs/ui-design.md §7.9); the match's debug overlay (§3 principle 10).
+var reduced_motion: bool = false
+var show_debug: bool = false
 
 ## The offered step nearest to a display scale factor (clamped to 75–200 %).
 static func default_ui_scale(display_scale: float) -> int:
@@ -46,6 +49,8 @@ static func load_or_default(path: String = PATH) -> GameSettings:
 		var text := int(file.get_value("display", "text_size", settings.text_size))
 		settings.text_size = text if TEXT_SIZES.has(text) else settings.text_size
 		settings.imperial_heights = str(file.get_value("display", "heights", "cm")) == "ft"
+		settings.reduced_motion = bool(file.get_value("display", "reduced_motion", false))
+		settings.show_debug = bool(file.get_value("developer", "show_debug", false))
 	return settings
 
 func save(path: String = PATH) -> Error:
@@ -55,14 +60,18 @@ func save(path: String = PATH) -> Error:
 	file.set_value("display", "ui_scale", ui_scale)
 	file.set_value("display", "text_size", text_size)
 	file.set_value("display", "heights", "ft" if imperial_heights else "cm")
+	file.set_value("display", "reduced_motion", reduced_motion)
+	file.set_value("developer", "show_debug", show_debug)
 	return file.save(path)
 
 ## U0: puts the UI scale on `window` and the text size on the theme (UiLayout); U1: the
-## height unit on Fmt.
+## height unit on Fmt; U4: reduced motion and the debug overlay on UiKit.
 func apply_display(window: Window) -> void:
 	UiLayout.apply_ui_scale(window, ui_scale / 100.0)
 	UiLayout.apply_text_scale(text_size / 100.0)
 	Fmt.imperial = imperial_heights
+	UiKit.reduced_motion = reduced_motion
+	UiKit.show_debug = show_debug
 
 ## Whether an autosave is due on `day`, the last one having been on `last_day`.
 func autosave_due(day: int, last_day: int) -> bool:

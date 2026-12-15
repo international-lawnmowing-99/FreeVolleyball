@@ -847,10 +847,13 @@ Gaps, most important first:
    belong to legacy scenes.
 3. **Match day is a tab inside the office.** The live view carries the office's money and board
    header and tab strip above the court; it should be a full-screen mode (section 6.11).
+   *Done (U4).*
 4. **Two scores on the live screen** that can disagree (14–16 in the header against 13–16
    above the court): the header shows the sim's state ahead of playback. One source only.
+   *Done (U4).*
 5. **Debug text in player views**: the live screen's event line shows ball coordinates and enum
-   names; the transport controls (|< < > >|) are replay-viewer controls.
+   names; the transport controls (|< < > >|) are replay-viewer controls. *Done (U4): the
+   event line and the match log are a developer overlay under "Show debug info".*
 6. **Colour-only meaning**: substitution cards use brown, purple, green and red fills; court
    markers are blue against red with no shape difference; the libero is marked only by colour.
 7. **Home doesn't answer "what next?"**: no next-match card, no *needs you* list; the club header

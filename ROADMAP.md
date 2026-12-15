@@ -47,8 +47,8 @@ international tournaments; matches are simulated first and *replayed* by the gra
 - **Playable:** a single-player club career. The title screen leads to a new career (men's or
   women's, a world size and seed, a nation and a club) and the career hub: inbox, squad with
   contracts and scouting, tactics with a system editor and a system per opponent, transfers within transfer windows,
-  competitions (tables, brackets, rankings, champions), a live match day on the 2D court with
-  between-rally calls from lineup, substitution and tactics panels (the next set's six between
+  competitions (tables, brackets, rankings, champions), a full-screen live match day on the 2D
+  court (scorebug, ticker, pre-match, set break, full time) with between-rally calls from lineup, substitution and tactics panels (the next set's six between
   sets, double substitutions in one call), season goals and sackings, saves and autosave.
 - **Underneath:** the detailed match engine (the full rally loop and FIVB rules, fatigue, pressure,
   perception, calibrated to elite men's bands), a quick model for leagues without a human manager
@@ -166,14 +166,12 @@ last (decisions 64, 90).
 ### Needed for the first release
 
 *Now (nothing from the user, or only a "done when" to confirm in section 6):*
-1. **U4** The UI (docs/ui-design.md §13.2): match day as a full-screen mode. Placed as needed by the
-   guide's suggestion; the user hasn't confirmed (ui-design §14 Q1).
-2. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
+1. **N4.2** Private head-to-head rooms (today anyone connected can take a free seat), if
    head-to-head ships in the first release (section 6); the ranked queue is nice.
 
 *Waiting on the user (section 6):*
-3. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
-4. **A2**'s neglect definition (a placeholder threshold today); the training screen comes later.
+2. **W3.1** Club names and cities (data); promotion places beyond 2 are nice.
+3. **A2**'s neglect definition (a placeholder threshold today); the training screen comes later.
 
 *Last, before release* (decisions 64, 90):
 5. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
@@ -323,7 +321,9 @@ not yet confirmed by the user, ui-design §14 Q1)
 | U2.2 | After U2: Squad's "Stats this season" column set once per-player season stats exist; DataTable column widths resizable and remembered in `settings.cfg` (sets, columns and sort are remembered for the session now). | todo | U2 | nice |
 | U3.1 | After U3: the inbox's read state and the office's place (destination, selection, filters) kept in the save (§9.7; unread is per session now); a Counter action for bids (no counter command exists); news texts that name tabs ("in the Transfers tab", "(Home tab)") reworded in the sim (changes the career fingerprint's text). | todo | U3 | nice |
 | U3.2 | After U3: the Training (A2's screen) and Manager (reputation, offers, history) destinations; names opening as a side sheet over the view rather than switching destination (§5.2); the office usable while the career plays on (pages ignore input now); Wide's content capped at 1600 and centred; Home's "your six vs theirs" and key matchup. | todo | U3 | nice |
-| U4 | Match day as a full-screen mode: scorebug, ticker from the match log, decision rail, set break, full time; one score source; debug text behind a setting. *Done when:* a match is played start to finish without the office visible; no coordinates in view. | todo | U2 | **needed** |
+| U4.1 | After U4: withdrawing a queued match call (§9.2: Back or a click on its chip until the rally starts); the command queue has no withdrawal, so it needs a serialisable "withdraw" command through the career and server with a round-trip test. | todo | U4 | nice |
+| U4.2 | After U4: the head-to-head match view (N4) in the match-day frame: scorebug, ticker, decision rail with the decision clock (§8.9), debug overlay; it still has its own score line and the replay controls. | todo | U4 | nice |
+| U4.3 | After U4: match day's rest: "the plan for this opponent" beyond the system and first server (the kept opponent system, key matchups); the set break's next six on a court diagram (§8.10) rather than the lineup panel's grid; Lineup in the rail only at set breaks once the libero swap has a home of its own; a coach's-view inset (replay-viewer §8); the set-won banner (U7). | todo | U4 | nice |
 | U5 | Controller and focus: focus ring, spatial navigation, glyphs, button roles, pick-and-place on courts. *Done when:* every career task done with a controller alone (a scripted test drives focus). | todo | U3, U4 | nice (needed for a Steam Deck release) |
 | U6 | Compact layouts and touch: bottom navigation, sheets, card lists, landscape match. *Done when:* a season's weekly tasks done at 390×844 and 844×390 by touch. | todo | U3, U4 | nice (needed for a phone release) |
 | U7 | Team colours in the world data and the broadcast layer (score animation, banners). *Done when:* two clubs with close colours stay distinguishable; colour-vision modes swap them. | todo | U4 | nice |

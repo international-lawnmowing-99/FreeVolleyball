@@ -12,6 +12,10 @@ extends Control
 ## the world itself: it asks the loop to continue or play, and everything else is a command
 ## (AGENTS.md rule 4). Save writes the career (CareerSaves, G1); the menu's "Back to title"
 ## asks the game to go back to the title screen.
+##
+## U4: match day is a full-screen mode, not a page (§6.11): going to the match hides the whole
+## office (top bar, rail, bottom bar) behind the LiveMatchView, and "Back to the club" at full
+## time returns to Home. Match in the rail goes back into it (or to G5's replay).
 
 signal menu_requested
 
@@ -60,8 +64,12 @@ var _transfers: TransfersView
 var _tactics: TacticsView
 var _replay: TimelinePlayer2D
 var _box_score: BoxScoreView
-## The live match day screen (R6), made when first used.
+## The live match day screen (R6), made when first used, and the full-screen layer that
+## holds it over the office (U4).
 var live: LiveMatchView
+var match_screen: Control
+## The office: everything the match day hides.
+var _office: Control
 ## The last match played from the match day screen, for watching.
 var last_match: MatchSimulation
 ## Read and unread for both inbox views (InboxView.state).
@@ -74,6 +82,7 @@ func _init() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.theme_type_variation = &"VBox"
 	add_child(root)
+	_office = root
 	root.add_child(_build_top_bar())
 	var middle := HBoxContainer.new()
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -287,7 +296,7 @@ func current_destination() -> StringName:
 	if page == null:
 		return &"home"
 	var name := str(page.name)
-	if name in ["Live", "Match"]:
+	if in_match_day() or name in ["Live", "Match"]:
 		return &"match"
 	return StringName(name.to_lower())
 
@@ -298,11 +307,10 @@ func show_destination(id: StringName) -> void:
 	match id:
 		&"match":
 			if _live_in_progress() or (live != null and _replay == null):
-				page = live
+				enter_match_day()
+				return
 			elif _replay != null:
 				page = _replay.get_parent()
-			elif live != null:
-				page = live
 			else:
 				page = _home
 		_:
@@ -362,10 +370,9 @@ func show_career(career: CareerLoop, human_club: String) -> void:
 		view.club_id = human_club
 	refresh()
 	if career.has_saved_match():
-		# P1: the save held a match day half-played: back to the Live tab where it was.
+		# P1: the save held a match day half-played: back into the match where it was.
 		_open_live().resume(career)
-		_show_tab(live)
-		refresh()
+		enter_match_day()
 
 ## Saves the career under the club's name (G1). A live match still going is saved where
 ## it is (P1: its seed and the manager's commands), and a loaded save picks it up there.
@@ -414,21 +421,55 @@ func watch_live() -> void:
 	if loop == null or not loop.has_match_day():
 		return
 	if _open_live().start(loop):
-		_show_tab(live)
+		enter_match_day()
 	refresh()
 
 ## Brings `page` to the front.
 func _show_tab(page: Control) -> void:
 	_tabs.current_tab = page.get_index()
 
-## The Live tab, made the first time it is needed.
+## The match day screen, made the first time it is needed: a full-screen layer over the office.
 func _open_live() -> LiveMatchView:
 	if live == null:
+		match_screen = Control.new()
+		match_screen.name = "MatchDay"
+		match_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		match_screen.visible = false
+		match_screen.add_child(UiKit.background())
+		var margin := MarginContainer.new()
+		margin.theme_type_variation = &"MarginPanel"
+		margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		match_screen.add_child(margin)
 		live = LiveMatchView.new()
 		live.name = "Live"
 		live.finished.connect(func(_sim: MatchSimulation) -> void: refresh())
-		_tabs.add_child(live)
+		live.left.connect(leave_match_day)
+		live.save_action = func() -> void:
+			var problem := save_career()
+			live._status.text = tr("Saved.") if problem == OK else "%s: %s" % [tr("Not saved"), error_string(problem)]
+		margin.add_child(live)
+		add_child(match_screen)
 	return live
+
+## U4: the match day's full-screen mode: the office (top bar, rail, bottom bar) hides.
+func enter_match_day() -> void:
+	if live == null:
+		return
+	match_screen.visible = true
+	_office.visible = false
+	_update_nav()
+
+## Back from the match day to the office, at Home.
+func leave_match_day() -> void:
+	if match_screen == null:
+		return
+	match_screen.visible = false
+	_office.visible = true
+	show_destination(&"home")
+	refresh()
+
+func in_match_day() -> bool:
+	return match_screen != null and match_screen.visible
 
 ## The primary action (§5.3), as its label says: continue, go to the match, take the manager
 ## to what must be answered first, or let the assistant finish the match being watched.
