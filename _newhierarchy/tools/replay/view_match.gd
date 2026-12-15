@@ -55,8 +55,7 @@ func _initialize() -> void:
 	root.add_child(background)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
+	margin.theme_type_variation = &"MarginPanel"
 	root.add_child(margin)
 	_player = TimelinePlayer2D.new()
 	margin.add_child(_player)

@@ -22,7 +22,12 @@ func test_the_next_sets_six_and_rotation_from_the_lineup_panel() -> void:
 	view.auto.button_pressed = true
 	_play_to_set_break(view)
 	check_false(view.auto.button_pressed, "Auto pauses when a set ends")
-	check(view._status.text.begins_with("Set 1 over"), "and says so")
+	check_false(view._status.text.contains("Set 1 over"), "not told before the set's last rally has been watched (U4)")
+	check_eq(view.stage, LiveMatchView.Stage.LIVE, "still live while it plays")
+	view.skip_to_decision()
+	check_eq(view.stage, LiveMatchView.Stage.SET_BREAK, "the set break once it has been watched")
+	check(view._status.text.contains("Set 1 over"), "and says so")
+	check_eq(view._next.text, "Start set 2", "the primary action starts the next set")
 	check(panel._next_set.visible, "the editor shows between sets")
 	var data := view.sim.match_data_for_slot("a")
 	var last_six: Array[String] = []

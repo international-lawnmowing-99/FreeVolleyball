@@ -14,7 +14,8 @@ What has landed is in `CHANGELOG.md`; answered design questions are in `docs/dec
   it (nice). The first release is a single-player club career that plays seasons sensibly;
   competitions may be a little off their real-world bases, and rarely seen mechanics (screening,
   suspensions, tournament-specific squad rules) can wait. Section 5 is ordered by this.
-- **IDs:** the letter is the phase. A letter suffix (M2b) is a sibling chunk planned with the
+- **IDs:** the letter is the phase (V, animation, is Phase 2; U, the UI and UX work of
+  `docs/ui-design.md`, is Phase 8). A letter suffix (M2b) is a sibling chunk planned with the
   original; a `.N` suffix (M3.1) is a follow-up split off a chunk that has landed.
 - **Earlier work:** read the summary rows in `CHANGELOG.md` (the index), then only the entry you
   need (`grep -n '^### M3 ' docs/changelog/*.md`). Don't read an entry file whole.
@@ -46,8 +47,8 @@ international tournaments; matches are simulated first and *replayed* by the gra
 - **Playable:** a single-player club career. The title screen leads to a new career (men's or
   women's, a world size and seed, a nation and a club) and the career hub: inbox, squad with
   contracts and scouting, tactics with a system editor and a system per opponent, transfers within transfer windows,
-  competitions (tables, brackets, rankings, champions), a live match day on the 2D court with
-  between-rally calls from lineup, substitution and tactics panels (the next set's six between
+  competitions (tables, brackets, rankings, champions), a full-screen live match day on the 2D
+  court (scorebug, ticker, pre-match, set break, full time) with between-rally calls from lineup, substitution and tactics panels (the next set's six between
   sets, double substitutions in one call), season goals and sackings, saves and autosave.
 - **Underneath:** the detailed match engine (the full rally loop and FIVB rules, fatigue, pressure,
   perception, calibrated to elite men's bands), a quick model for leagues without a human manager
@@ -151,7 +152,7 @@ the chunks it attaches to. They cost little now and are expensive to retrofit.
 | **5. Athlete lifecycle** | Ageing, training, form, injuries, intake, retirement | A1, A1.1, A4 done; A2 partial (sim side), A3 partial (injuries); A3 form ask first | 3, 4 |
 | **6. Economy & AI clubs** | Contracts, transfers, finances, AI managers, job market | First versions of all six | 3, 5 |
 | **7. Game loop & UI** | Career start, hub, squad, tactics, match day, browsing | Club career playable; G0 done; G1 partial | 1–6 |
-| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 90), retiring legacy, polish | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
+| **8. Persistence, performance, polish** | Save/load, then performance, balance and calibration (last before polish, decisions 64, 90), retiring legacy, polish; the UI and UX work (U, docs/ui-design.md) | P1, P4.1, P4.2, P6, P6.1 done; P2, P6.2 partial, rest deferred to the end | all |
 | **9. Multiplayer** | Server, head-to-head, ranked ladder, shared and async worlds | Server logic of N0–N4, N7, N8, N14; the head-to-head client (N4); team builder and other clients open | 7, 8 |
 
 ## 5. Next up
@@ -173,7 +174,7 @@ last (decisions 64, 90).
 3. **A2**'s neglect definition (a placeholder threshold today); the training screen comes later.
 
 *Last, before release* (decisions 64, 90):
-4. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
+5. **P2** the 1 s match-day budget (decision 63); **P3** balance passes; **M10b.1** calibration
    bands for the women's game (offered at new game, decision 8) and lower levels.
 6. **P9** The release build.
 
@@ -220,6 +221,8 @@ Still open:
 - **The first release's scope:** does it ship head-to-head multiplayer (playable now, from the
   title screen), and with the 2D court only, or does it wait for 3D (R4, R5)? Head-to-head would
   make N4.2's private rooms needed.
+- **U** Which of U1–U9 the first release needs (docs/ui-design.md §14 Q1; the board follows its
+  suggestion: U1–U4 needed, the rest nice), and the guide's other §14 questions.
 - **"Done when" to confirm:** the proposals in docs/done-when.md for E2, E3, E4 and E6.
 - **Data only the user can give:** regional name lists (W1.2), club names and cities (W3.1), real
   manager names (E4).
@@ -307,6 +310,25 @@ Still open:
 | P6.2 | Suspensions, more. **Left:** whether an unserved one carries into next season (today it lapses); longer bans for aggression; coaches' disqualifications. | partial | the user (section 6) | nice |
 | P7 | Revisit simultaneous contacts (spec below). | late | — | nice |
 | P8 | Watchable warm-up (spec below). | late | R5 | nice |
+
+**Phase 8, UI** (specs: docs/ui-design.md §13.2; the Release column is the guide's suggestion,
+not yet confirmed by the user, ui-design §14 Q1)
+
+| ID | What | Status | Needs | Release |
+| - | - | - | - | - |
+| U1.1 | After U1: the rest of the presentation strings through `tr()` (formatted sentences as whole sentences with placeholders, static helpers' text, `tr_n` plurals) and §11.5's check for bare literals passed to `text =` in `presentation/`, with an allowlist. | todo | — | nice |
+| U2.1 | After U2: the remaining tables onto DataTable (Transfers' lists, the box score, Home's league table) and the overlays into screens (a toast for "Lineup saved" and the other trace-less confirmations, the player profile in a Sheet). | todo | U2 | nice |
+| U2.2 | After U2: Squad's "Stats this season" column set once per-player season stats exist; DataTable column widths resizable and remembered in `settings.cfg` (sets, columns and sort are remembered for the session now). | todo | U2 | nice |
+| U3.1 | After U3: the inbox's read state and the office's place (destination, selection, filters) kept in the save (§9.7; unread is per session now); a Counter action for bids (no counter command exists); news texts that name tabs ("in the Transfers tab", "(Home tab)") reworded in the sim (changes the career fingerprint's text). | todo | U3 | nice |
+| U3.2 | After U3: the Training (A2's screen) and Manager (reputation, offers, history) destinations; names opening as a side sheet over the view rather than switching destination (§5.2); the office usable while the career plays on (pages ignore input now); Wide's content capped at 1600 and centred; Home's "your six vs theirs" and key matchup. | todo | U3 | nice |
+| U4.1 | After U4: withdrawing a queued match call (§9.2: Back or a click on its chip until the rally starts); the command queue has no withdrawal, so it needs a serialisable "withdraw" command through the career and server with a round-trip test. | todo | U4 | nice |
+| U4.2 | After U4: the head-to-head match view (N4) in the match-day frame: scorebug, ticker, decision rail with the decision clock (§8.9), debug overlay; it still has its own score line and the replay controls. | todo | U4 | nice |
+| U4.3 | After U4: match day's rest: "the plan for this opponent" beyond the system and first server (the kept opponent system, key matchups); the set break's next six on a court diagram (§8.10) rather than the lineup panel's grid; Lineup in the rail only at set breaks once the libero swap has a home of its own; a coach's-view inset (replay-viewer §8); the set-won banner (U7). | todo | U4 | nice |
+| U5 | Controller and focus: focus ring, spatial navigation, glyphs, button roles, pick-and-place on courts. *Done when:* every career task done with a controller alone (a scripted test drives focus). | todo | U3, U4 | nice (needed for a Steam Deck release) |
+| U6 | Compact layouts and touch: bottom navigation, sheets, card lists, landscape match. *Done when:* a season's weekly tasks done at 390×844 and 844×390 by touch. | todo | U3, U4 | nice (needed for a phone release) |
+| U7 | Team colours in the world data and the broadcast layer (score animation, banners). *Done when:* two clubs with close colours stay distinguishable; colour-vision modes swap them. | todo | U4 | nice |
+| U8 | Accessibility pass: colour-vision modes, reduced motion, remapping, screen-reader names. *Done when:* ui-design §10.1's targets checked on every screen. | todo | U5 | nice |
+| U9 | Localisation pass: string keys (the strings table's keys are the source text since U1), a pseudo-locale (+35 % length, accents: a generated column of `translations/strings.csv`, `tools/ui/strings.gd`) for testing, RTL check, bundled Noto CJK and Arabic fallbacks where a locale needs them. *Done when:* the pseudo-locale shows no overflow and no untranslated strings. | todo | U1 | nice |
 
 **Speed, balance and calibration** (decisions 64, 90: all of it waits until just before polish;
 first-guess numbers and today's speed stay as they are until then)

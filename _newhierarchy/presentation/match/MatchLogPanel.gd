@@ -9,18 +9,17 @@ extends PanelContainer
 ##
 ## The messages come from MatchLog, so this reads only the timeline (AGENTS.md rule 4).
 
-const BACKGROUND := Color(0.035, 0.045, 0.05)
-const TEXT := Color(0.8, 0.86, 0.82)
-const DIM := Color(0.5, 0.57, 0.55)
-const GROUP := Color(0.98, 0.83, 0.42)
-const GOOD := Color(0.45, 0.88, 0.5)
-const BAD := Color(1.0, 0.48, 0.42)
+## Text colours from the theme's tokens (U1); the phases keep their own categorical colours.
+static var TEXT := ThemeTokens.color(&"text.primary")
+static var DIM := ThemeTokens.color(&"text.secondary")
+static var GROUP := ThemeTokens.color(&"caution")
+static var GOOD := ThemeTokens.color(&"positive")
+static var BAD := ThemeTokens.color(&"negative")
 const PHASE_COLOURS := {
 	"serve": Color(0.95, 0.75, 0.35), "receive": Color(0.45, 0.85, 0.8), "set": Color(0.75, 0.68, 1.0),
 	"attack": Color(1.0, 0.6, 0.42), "block": Color(0.6, 0.78, 1.0), "dig": Color(0.5, 0.88, 0.62),
 	"fault": Color(1.0, 0.45, 0.45), "point": Color(0.98, 0.83, 0.42),
 }
-const FONT_SIZE := 13
 const MENU_TITLES := {"team": "Teams", "phase": "Phases", "type": "Types", "actor": "Players", "outcome": "Results"}
 ## Menu item ids of "Show all" and "Mute all"; the choices follow.
 const SHOW_ALL := 0
@@ -48,7 +47,6 @@ var _status: Label
 var _rebuild_task: int = -1
 var _rebuild_result: Dictionary = {}
 var notes_status: String = ""
-var _mono: SystemFont
 var _follow: bool = true
 var _stale: bool = false
 
@@ -216,7 +214,7 @@ func _coloured(text: String, colour: Color) -> void:
 	output.pop()
 
 static func _team_colour(slot: String) -> Color:
-	return (TimelineCourt2D.TEAM_COLOURS[slot] as Color).lightened(0.3) if TimelineCourt2D.TEAM_COLOURS.has(slot) else TEXT
+	return TimelineCourt2D.team_colour(slot).lightened(0.3) if TimelineCourt2D.TEAM_COLOURS.has(slot) else TEXT
 
 func _current_rally() -> int:
 	var events := match_log.timeline.events
@@ -318,12 +316,7 @@ func _on_menu_pressed(index: int, attribute: String) -> void:
 
 func _build() -> void:
 	custom_minimum_size = Vector2(380, 200)
-	var style := StyleBoxFlat.new()
-	style.bg_color = BACKGROUND
-	style.border_color = Color(0.2, 0.26, 0.25)
-	style.set_border_width_all(1)
-	style.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", style)
+	theme_type_variation = &"PanelInset"
 	var column := VBoxContainer.new()
 	add_child(column)
 	var bar := HFlowContainer.new()
@@ -360,18 +353,15 @@ func _build() -> void:
 	search_box.text_submitted.connect(func(_text: String) -> void: search_box.release_focus())
 	search_row.add_child(search_box)
 	_status = Label.new()
-	_status.add_theme_color_override("font_color", DIM)
+	_status.theme_type_variation = &"LabelSecondary"
 	search_row.add_child(_status)
-	_mono = SystemFont.new()
-	_mono.font_names = PackedStringArray(["JetBrains Mono", "DejaVu Sans Mono", "Consolas", "Menlo", "monospace"])
 	output = RichTextLabel.new()
 	output.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	output.selection_enabled = true
 	output.context_menu_enabled = true
 	output.tab_size = 2
 	output.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	output.add_theme_font_override("normal_font", _mono)
-	output.add_theme_font_size_override("normal_font_size", FONT_SIZE)
+	output.theme_type_variation = &"RichTextLog"
 	output.tooltip_text = "Click a line to open or close it. Positions are (x, z) in metres: x along the court from the net, z across it."
 	output.meta_clicked.connect(toggle)
 	output.gui_input.connect(func(input: InputEvent) -> void:

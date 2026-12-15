@@ -231,15 +231,15 @@ func test_the_squad_tab_shows_it() -> void:
 	view.loop = _loop
 	view.club_id = club.id
 	view.show_team(club.team, _loop.current_day())
-	check(view._profile.text.contains(SquadView.NIGGLE_MARK + " Niggles: "), "the list's note names the niggled")
+	check(view._profile.text.contains("Niggles: "), "the list's note names the niggled")
 	check(view._profile.text.contains(athlete.last_name + " (" + athlete.niggle + ", until "), "who, what and until when")
 	check(view._profile.text.contains("less jump"), "and what it costs")
-	var root: TreeItem = view._list.get_root()
 	var found := false
-	for row in root.get_children():
-		if row.get_metadata(0) == athlete:
-			found = row.get_text(0).contains(SquadView.NIGGLE_MARK) and row.get_tooltip_text(0).contains("Niggle")
-			check(row.get_text(10).contains("("), "the Brittle column shows the higher figure")
+	for i in range(view.table.row_count()):
+		var row := view.table.row_at(i)
+		if row["id"] == athlete.athlete_id:
+			found = (row["badges"] as Array).any(func(b: Dictionary) -> bool: return b["kind"] == &"niggle")
+			check(view.table.cell_text(i, &"brittle").contains("("), "the Brittle column shows the higher figure")
 	check(found, "his row is marked, with a tooltip")
 	check(SquadView.brittleness_text(athlete, _loop.current_day()).contains("niggle"), "the profile says why")
 	view.free()

@@ -11,6 +11,13 @@ extends VBoxContainer
 ##
 ## Keys: space plays or pauses; left and right step an event; shift with left or right
 ## jumps a rally.
+##
+## U4: `set_live(true)` makes it the live screen's court (docs/ui-design.md §6.11): no score
+## header (the scorebug has the score), no seek controls (they belong to the replay viewer),
+## and the event line, which has engine detail, becomes a developer overlay on the court,
+## shown under "Show debug info". `refreshed` tells the live screen the moment shown changed.
+
+signal refreshed
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 const DEFAULT_SPEED_INDEX := 2
@@ -27,6 +34,13 @@ var time_label: Label
 var play_button: Button
 var speed_option: OptionButton
 var scrubber: HSlider
+## The transport row (play, seek, speed, scrubber, log), hidden on the live screen.
+var controls_row: HBoxContainer
+## U4: the live screen's court (see set_live).
+var live := false
+## The playback state refresh() drew last (MatchPlaybackController.state_at, with the score
+## the event just passed shows).
+var last_state: Dictionary = {}
 var _printer := TimelineTextPrinter.new()
 ## Set while the scrubber is moved by code, so its signal doesn't seek back.
 var _updating_scrubber := false
@@ -135,6 +149,7 @@ func refresh() -> void:
 		str(names.get("b", "b")), int(state["set"])]
 	var event: TimelineEvent = state["event"]
 	event_label.text = _printer.describe(event).strip_edges() if event != null else "Start of the match"
+	last_state = state
 	match_log.show_up_to(controller.current_index())
 	time_label.text = "%s / %s" % [_clock(controller.time), _clock(controller.end_time())]
 	play_button.text = "Pause" if controller.playing else "Play"
@@ -142,6 +157,47 @@ func refresh() -> void:
 	scrubber.max_value = maxf(controller.end_time(), 0.01)
 	scrubber.value = controller.time
 	_updating_scrubber = false
+	refreshed.emit()
+
+## U4: the live screen's court, or back to the replay viewer's (see the top).
+func set_live(on: bool) -> void:
+	live = on
+	header_label.visible = not on
+	controls_row.visible = not on
+	set_process_unhandled_key_input(not on)
+	var overlay_parent: Control = court if on else self
+	if event_label.get_parent() != overlay_parent:
+		event_label.get_parent().remove_child(event_label)
+		overlay_parent.add_child(event_label)
+		if not on:
+			move_child(event_label, controls_row.get_index())
+	if on:
+		event_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		event_label.theme_type_variation = &"LabelCaption"
+	else:
+		event_label.theme_type_variation = &""
+	show_debug(UiKit.show_debug if on else true)
+
+## U4: the developer overlay (the event line, the match log) on the live screen.
+func show_debug(on: bool) -> void:
+	event_label.visible = on
+	if live:
+		match_log.visible = on
+		log_button.set_pressed_no_signal(on)
+
+## Plays the last rally again from its first event (U4: "Replay last rally").
+func replay_last_rally() -> void:
+	var events := controller.timeline.events
+	var start := -1
+	for i in range(events.size() - 1, -1, -1):
+		if events[i].type == "rally_start":
+			start = i
+			break
+	if start < 0:
+		return
+	controller.seek_to_event(start)
+	controller.play()
+	refresh()
 
 func _unhandled_key_input(input: InputEvent) -> void:
 	var key := input as InputEventKey
@@ -181,10 +237,9 @@ func _learn_timeline() -> void:
 	_printer.learn(controller.timeline)
 
 func _build() -> void:
-	add_theme_constant_override("separation", 6)
 	header_label = Label.new()
 	header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header_label.add_theme_font_size_override("font_size", 20)
+	header_label.theme_type_variation = &"LabelHeading"
 	add_child(header_label)
 	var split := SplitContainer.new()
 	resized.connect(func() -> void: split.vertical = size.x < SIDE_BY_SIDE_WIDTH)
@@ -203,6 +258,7 @@ func _build() -> void:
 	event_label.custom_minimum_size = Vector2(0, 44)
 	add_child(event_label)
 	var controls := HBoxContainer.new()
+	controls_row = controls
 	add_child(controls)
 	for spec in [["|<", jump_rally.bind(-1), "Previous rally (shift+left)"],
 			["<", step.bind(-1), "Previous event (left)"]]:

@@ -42,10 +42,9 @@ var editor: Control
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 8)
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 16)
+	grid.theme_type_variation = &"GridLoose"
 	add_child(grid)
 	for key in CareerCommands.TACTIC_RANGES:
 		var bounds: Array = CareerCommands.TACTIC_RANGES[key]
@@ -67,13 +66,13 @@ func _init() -> void:
 	grid.add_child(_system)
 	var system_buttons := HBoxContainer.new()
 	var edit := Button.new()
-	edit.text = "Edit systems…"
-	edit.tooltip_text = "Design your own systems, starting from a built-in one"
+	edit.text = tr("Edit systems…")
+	edit.tooltip_text = tr("Design your own systems, starting from a built-in one")
 	edit.pressed.connect(open_editor)
 	system_buttons.add_child(edit)
 	_delete_system = Button.new()
-	_delete_system.text = "Delete"
-	_delete_system.tooltip_text = "Remove the selected system from your playbook"
+	_delete_system.text = tr("Delete")
+	_delete_system.tooltip_text = tr("Remove the selected system from your playbook")
 	_delete_system.pressed.connect(delete_selected_system)
 	system_buttons.add_child(_delete_system)
 	grid.add_child(system_buttons)
@@ -86,7 +85,7 @@ func _init() -> void:
 	grid.add_child(_double_sub)
 	grid.add_child(_text(""))
 	var apply := Button.new()
-	apply.text = "Apply"
+	apply.text = tr("Apply")
 	apply.custom_minimum_size = Vector2(140, 36)
 	apply.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	apply.pressed.connect(apply_tactics)
@@ -95,7 +94,6 @@ func _init() -> void:
 	add_child(_status)
 	add_child(HSeparator.new())
 	var against := HBoxContainer.new()
-	against.add_theme_constant_override("separation", 8)
 	against.add_child(_text("Against"))
 	_opponent = OptionButton.new()
 	_opponent.custom_minimum_size = Vector2(260, 0)
@@ -106,8 +104,8 @@ func _init() -> void:
 	_opponent_system.custom_minimum_size = Vector2(200, 0)
 	against.add_child(_opponent_system)
 	var keep := Button.new()
-	keep.text = "Keep"
-	keep.tooltip_text = "Play this system whenever you meet them (unless a match plan picks another)"
+	keep.text = tr("Keep")
+	keep.tooltip_text = tr("Play this system whenever you meet them (unless a match plan picks another)")
 	keep.pressed.connect(keep_opponent_system)
 	against.add_child(keep)
 	add_child(against)

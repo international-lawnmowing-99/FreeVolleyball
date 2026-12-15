@@ -1,0 +1,250 @@
+extends SceneTree
+
+## The component gallery (U2, docs/ui-design.md §11.3): every component of presentation/ui/ in
+## every state (§7.6), at the window size given (`--size=WxH` picks the layout class, §4.3),
+## for reviewing component changes and their screenshots (one theme ships, dark, so one theme
+## shows). Needs a display (in the cloud, wrap it in xvfb-run -a):
+##   godot -s res://_newhierarchy/tools/ui/gallery.gd -- --size=1920x1080 --screenshot=/tmp/gallery.png
+
+var _screenshot := ""
+var _frames := 0
+var _previews: Array[Button] = []
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--screenshot="):
+			_screenshot = arg.trim_prefix("--screenshot=")
+	UiLayout.size_window(root, UiLayout.size_arg(Vector2i(1920, 1080)))
+	root.title = "FreeVolleyball: component gallery"
+	var screen := Control.new()
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(screen)
+	screen.add_child(UiKit.background())
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(scroll)
+	var page := MarginContainer.new()
+	page.theme_type_variation = &"MarginPage"
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(page)
+	var flow := HFlowContainer.new()
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_child(flow)
+	flow.add_child(_buttons())
+	flow.add_child(_badges())
+	flow.add_child(_players())
+	flow.add_child(_ratings_and_states())
+	flow.add_child(_tables())
+	flow.add_child(_overlays())
+	# The previewed states read the theme, so they are set once the buttons are in the tree
+	# (the root joins it after _initialize).
+	_apply_previews.call_deferred()
+
+## A card titled `title` (a section of the guide).
+static func _card(title: String) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"PanelCard"
+	var column := VBoxContainer.new()
+	card.add_child(column)
+	column.add_child(UiKit.label(title, &"heading"))
+	column.set_meta(&"card", card)
+	return column
+
+static func _caption(text: String) -> Label:
+	return UiKit.label(text, &"caption")
+
+func _buttons() -> Control:
+	var column := _card("Buttons §8.1 · states §7.6")
+	var grid := GridContainer.new()
+	grid.columns = 8
+	column.add_child(grid)
+	for heading in ["", "default", "hover", "pressed", "focused", "selected", "disabled", "loading"]:
+		grid.add_child(_caption(heading))
+	for kind in [UiButton.Kind.PRIMARY, UiButton.Kind.SECONDARY, UiButton.Kind.QUIET, UiButton.Kind.DANGER]:
+		grid.add_child(_caption(["Primary", "Secondary", "Quiet", "Danger"][kind]))
+		grid.add_child(UiButton.make("Continue", kind))
+		for state in UiButton.PREVIEW_STATES:
+			var button := UiButton.make("Continue", kind)
+			grid.add_child(button)
+			button.set_meta(&"preview", state)
+			_previews.append(button)
+		var toggled := UiButton.make("Continue", kind)
+		toggled.toggle_mode = true
+		toggled.button_pressed = true
+		grid.add_child(toggled)
+		var disabled := UiButton.make("Continue", kind)
+		UiButton.disable_with_reason(disabled, "Pick a six first")
+		grid.add_child(disabled)
+		var loading := UiButton.make("Continue", kind)
+		UiButton.set_loading(loading, true)
+		grid.add_child(loading)
+	column.add_child(_caption("Disabled says why on hover and focus: \"Pick a six first\". Icon button:"))
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	row.add_child(UiButton.icon_button(&"settings", "Settings"))
+	row.add_child(UiButton.icon_button(&"save", "Save the career", UiButton.Kind.SECONDARY))
+	column.add_child(_caption("Segmented control §8.2"))
+	var segments := HBoxContainer.new()
+	segments.theme_type_variation = &"HBoxTight"
+	column.add_child(segments)
+	var group := ButtonGroup.new()
+	for name in ["Overview", "Skills", "Physical", "Contract"]:
+		var segment := Button.new()
+		segment.text = name
+		segment.toggle_mode = true
+		segment.button_group = group
+		segment.theme_type_variation = &"ButtonSegment"
+		segment.button_pressed = name == "Overview"
+		segments.add_child(segment)
+	return column.get_meta(&"card")
+
+func _badges() -> Control:
+	var column := _card("Status badges §7.7")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	column.add_child(grid)
+	var details := {&"injured": "bruised hand, until 6 October", &"niggle": "sore back, until 10 October",
+		&"suspended": "the league's next match", &"national_duty": "Volleyball Nations League, until 30 September",
+		&"on_loan": "from Modena", &"transfer_listed": "for $120k", &"new_signing": "joined 1 September"}
+	for kind in StatusBadge.KINDS:
+		grid.add_child(StatusBadge.make(kind, details[kind]))
+		grid.add_child(StatusBadge.make(kind, details[kind], true))
+	column.add_child(_caption("Tables show the icon; profiles the icon and word.\nBoth say the word and detail in the tooltip and to a screen reader."))
+	return column.get_meta(&"card")
+
+func _players() -> Control:
+	var column := _card("Player chip and card §8.11")
+	column.add_child(PlayerChip.make("A. Barahona", "Setter", [], 4))
+	column.add_child(PlayerChip.make("M. Rossi", "Outside hitter", [{"kind": &"injured", "detail": "until 6 October"}, {"kind": &"niggle", "detail": "sore back"}], 11))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	column.add_child(grid)
+	var states := [[PlayerCard.Legality.NONE, "P4", ""], [PlayerCard.Legality.CAN, "bench", ""],
+		[PlayerCard.Legality.CANNOT, "bench", "Can't: replaced by the libero"], [PlayerCard.Legality.CHOSEN, "P2", "Coming off"],
+		[PlayerCard.Legality.OUT, "disqualified", "Out for the rest of the match"]]
+	for state in states:
+		var card := PlayerCard.new()
+		card.setup(state[1], "L. Bianchi", "Middle blocker", "MB · 74 · 2.01 m · fresh 88 %", [{"kind": &"niggle", "detail": "sore back"}] if state[0] == PlayerCard.Legality.CAN else [])
+		card.set_legality(state[0], state[2])
+		card.disabled = state[0] in [PlayerCard.Legality.CANNOT, PlayerCard.Legality.OUT]
+		grid.add_child(card)
+	var empty := PlayerCard.new()
+	empty.setup_empty("P6")
+	grid.add_child(empty)
+	return column.get_meta(&"card")
+
+func _ratings_and_states() -> Control:
+	var column := _card("Ratings §7.8, §9.4 · empty, loading, error §8.12")
+	for entry in [["exact", 72.0], ["scouted", 0.0], ["unknown", 0.0]]:
+		var row := HBoxContainer.new()
+		column.add_child(row)
+		var label := _caption(str(entry[0]))
+		label.custom_minimum_size = Vector2(70, 0)
+		row.add_child(label)
+		var bar := RatingBar.new()
+		bar.custom_minimum_size = Vector2(260, 0)
+		row.add_child(bar)
+		match entry[0]:
+			"exact":
+				bar.show_exact(entry[1], "Spike")
+			"scouted":
+				bar.show_scouted(61, 71, "Scouted 12 Sep, 3 matches watched", "Spike")
+			_:
+				bar.show_unknown("Spike")
+	column.add_child(HSeparator.new())
+	column.add_child(EmptyState.make("No free agents match these filters.", "Clear filters"))
+	column.add_child(EmptyState.make("Generating 4,200 players…", "", EmptyState.Kind.LOADING))
+	column.add_child(EmptyState.make("The save could not be read: the file is damaged.", "Choose another save", EmptyState.Kind.ERROR))
+	return column.get_meta(&"card")
+
+func _tables() -> Control:
+	var column := _card("Data table §8.4")
+	var table := DataTable.new()
+	table.fit_content = true
+	table.custom_minimum_size = Vector2(620, 0)
+	table.set_columns([
+		{"id": "name", "title": "Name", "width": 170},
+		{"id": "status", "title": "", "tooltip": "Status", "badges": true, "width": 56},
+		{"id": "role", "title": "Role", "width": 120},
+		{"id": "overall", "title": "Ovr", "tooltip": "Overall rating", "numeric": true, "width": 56},
+		{"id": "spike", "title": "Spk", "tooltip": "Spike", "numeric": true, "width": 56},
+		{"id": "wage", "title": "Wage", "numeric": true, "width": 80},
+		{"id": "height", "title": "Height", "numeric": true, "width": 76},
+	], {"Overview": ["status", "role", "overall", "wage"], "Skills": ["status", "overall", "spike"], "Physical": ["height"]})
+	var rows := []
+	var names := ["A. Barahona", "M. Rossi", "L. Bianchi", "K. Sato", "J. Silva", "P. Novak"]
+	for i in range(names.size()):
+		rows.append({"id": i, "own": i == 2, "cells": {"name": names[i], "role": ["Setter", "Outside hitter", "Middle blocker", "Opposite", "Libero", "Outside hitter"][i],
+			"overall": str(80 - i * 3), "spike": str(70 + i), "wage": Fmt.money(120000 - i * 9000), "height": Fmt.height(1.9 + i * 0.02)},
+			"sort": {"wage": 120000 - i * 9000}, "badges": [{"kind": &"injured", "detail": "until 6 October"}] if i == 1 else ([{"kind": &"suspended", "detail": "next match"}] if i == 4 else [])})
+	table.set_rows(rows)
+	table.sort_by(&"overall", 1)
+	table.select_id(0)
+	table.focused_index = 3
+	table.preview_focus = true
+	table.hovered_index = 4
+	column.add_child(table)
+	column.add_child(_caption("Sorted by Ovr (arrow), first row selected, the club's row with the accent edge, row 4 focused, row 5 hovered."))
+	var empty := DataTable.new()
+	empty.fit_content = true
+	empty.set_columns([{"id": "name", "title": "Name", "width": 200}, {"id": "age", "title": "Age", "numeric": true, "width": 60}])
+	empty.set_empty_text("No free agents match these filters.", "Clear filters")
+	empty.set_rows([])
+	column.add_child(empty)
+	var big := DataTable.new()
+	big.custom_minimum_size = Vector2(620, 160)
+	big.set_columns([{"id": "name", "title": "Name", "width": 200}, {"id": "n", "title": "Row", "numeric": true, "width": 80}])
+	var many := []
+	for i in range(1000):
+		many.append({"id": i, "cells": {"name": "Player %d" % (i + 1), "n": str(i + 1)}})
+	big.set_rows(many)
+	column.add_child(big)
+	column.add_child(_caption("1,000 rows: only those in view are built."))
+	return column.get_meta(&"card")
+
+func _overlays() -> Control:
+	var column := _card("Dialogs, sheets and toasts §8.6–8.7")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	column.add_child(grid)
+	var dialog_host := _host(Vector2(400, 230))
+	grid.add_child(dialog_host)
+	ConfirmDialog.ask(dialog_host, "Release Marco Rossi?", "He leaves as a free agent. You pay $45k, half the wages left on his contract.", "Release")
+	var toast_host := _host(Vector2(270, 230))
+	grid.add_child(toast_host)
+	var toast := Toast.show_in(toast_host, "Lineup saved")
+	toast.timer.stop()
+	var side_host := _host(Vector2(400, 230))
+	grid.add_child(side_host)
+	var side := Sheet.open(side_host, "Filters", _caption("A side sheet on Expanded and Wide."))
+	side.place(UiLayout.LayoutClass.WIDE)
+	side.panel.offset_left = -240
+	var bottom_host := _host(Vector2(270, 230))
+	grid.add_child(bottom_host)
+	var bottom := Sheet.open(bottom_host, "Player profile", _caption("A bottom sheet on Compact and Medium."))
+	bottom.place(UiLayout.LayoutClass.COMPACT)
+	return column.get_meta(&"card")
+
+func _apply_previews() -> void:
+	for button in _previews:
+		UiButton.preview_state(button, button.get_meta(&"preview"))
+
+static func _host(size: Vector2) -> Control:
+	var host := Control.new()
+	host.custom_minimum_size = size
+	host.clip_contents = true
+	var frame := Panel.new()
+	frame.theme_type_variation = &"PanelInset"
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.add_child(frame)
+	return host
+
+func _process(_delta: float) -> bool:
+	if _screenshot.is_empty():
+		return false
+	_frames += 1
+	if _frames < 8:
+		return false
+	root.get_texture().get_image().save_png(_screenshot)
+	print("saved ", _screenshot)
+	return true

@@ -12,10 +12,9 @@ extends Control
 signal watch(sim: MatchSimulation, human_slot: String)
 signal cancelled
 
-const BACKGROUND := Color(0.07, 0.08, 0.1)
-const TEXT := Color(0.9, 0.92, 0.95)
-const DIM := Color(0.6, 0.65, 0.72)
-const HIGHLIGHT := Color(1.0, 0.82, 0.3)
+const TEXT := &"text.primary"
+const DIM := &"text.secondary"
+const HIGHLIGHT := &"accent"
 ## How many of the latest results the running view lists.
 const RESULTS_SHOWN := 24
 
@@ -54,37 +53,34 @@ var _thread: Thread
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var background := ColorRect.new()
-	background.color = BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := UiKit.background()
 	add_child(background)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 32)
+	margin.theme_type_variation = &"MarginPage"
 	add_child(margin)
 	var page := VBoxContainer.new()
 	margin.add_child(page)
 	_setup = VBoxContainer.new()
-	_setup.add_theme_constant_override("separation", 14)
+	_setup.theme_type_variation = &"VBoxLoose"
 	page.add_child(_setup)
-	_setup.add_child(_label("Tournament", 28, TEXT))
+	_setup.add_child(UiKit.label(tr("Tournament"), &"title", TEXT))
 	var world_row := _row(_setup)
-	world_row.add_child(_label("Volleyball", 16, DIM))
+	world_row.add_child(UiKit.label(tr("Volleyball"), &"body", DIM))
 	_gender = OptionButton.new()
 	_gender.add_item("Men's", RulesProfile.Gender.MEN)
 	_gender.add_item("Women's", RulesProfile.Gender.WOMEN)
 	world_row.add_child(_gender)
-	world_row.add_child(_label("World seed", 16, DIM))
+	world_row.add_child(UiKit.label(tr("World seed"), &"body", DIM))
 	_seed = SpinBox.new()
 	_seed.max_value = 999999
 	_seed.value = 1
 	world_row.add_child(_seed)
-	_generate = _button("Generate the world", generate, world_row)
-	_status = _label("Generate a world to take the teams from.", 14, DIM)
+	_generate = _button(tr("Generate the world"), generate, world_row)
+	_status = UiKit.label(tr("Generate a world to take the teams from."), &"body", DIM)
 	_setup.add_child(_status)
 	var format_row := _row(_setup)
-	format_row.add_child(_label("Format", 16, DIM))
+	format_row.add_child(UiKit.label(tr("Format"), &"body", DIM))
 	_format = OptionButton.new()
 	for preset in TournamentMode.PRESETS:
 		_format.add_item(TournamentMode.PRESET_NAMES[preset])
@@ -100,14 +96,14 @@ func _init() -> void:
 	_teams = _spin(_custom, "Teams", TournamentMode.CUSTOM_MIN_TEAMS, TournamentMode.CUSTOM_MAX_TEAMS, 8)
 	_pools = _spin(_custom, "Pools", 1, 8, 2)
 	_advance = _spin(_custom, "Through per pool", 1, 8, 2)
-	_custom.add_child(_label("Knockout", 16, DIM))
+	_custom.add_child(UiKit.label(tr("Knockout"), &"body", DIM))
 	_best_of = OptionButton.new()
 	for games in [1, 3, 5]:
 		_best_of.add_item("best of %d" % games if games > 1 else "one match")
 		_best_of.set_item_metadata(_best_of.item_count - 1, games)
 	_custom.add_child(_best_of)
 	var team_row := _row(_setup)
-	team_row.add_child(_label("Your team", 16, DIM))
+	team_row.add_child(UiKit.label(tr("Your team"), &"body", DIM))
 	_whose = OptionButton.new()
 	_whose.add_item("A team in this world")
 	_whose.add_item("Your team from a career save")
@@ -126,21 +122,21 @@ func _init() -> void:
 	team_row.add_child(_save)
 	var footer := _row(_setup)
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	_button("Back", func() -> void: cancelled.emit(), footer)
-	_start = _button("Start", start, footer)
+	_button(tr("Back"), func() -> void: cancelled.emit(), footer)
+	_start = _button(tr("Start"), start, footer)
 	_start.disabled = true
 	_running = VBoxContainer.new()
-	_running.add_theme_constant_override("separation", 12)
+	_running.theme_type_variation = &"VBoxLoose"
 	_running.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_running.visible = false
 	page.add_child(_running)
-	_title = _label("", 24, TEXT)
+	_title = UiKit.label("", &"title", TEXT)
 	_running.add_child(_title)
 	var actions := _row(_running)
-	_play_on = _button("Play on", play_on, actions)
-	_watch = _button("Watch your match live", watch_waiting, actions)
-	_quick = _button("Play it at once", play_waiting_now, actions)
-	_button("Back to the title", func() -> void: cancelled.emit(), actions)
+	_play_on = _button(tr("Play on"), play_on, actions)
+	_watch = _button(tr("Watch your match live"), watch_waiting, actions)
+	_quick = _button(tr("Play it at once"), play_waiting_now, actions)
+	_button(tr("Back to the title"), func() -> void: cancelled.emit(), actions)
 	_report = RichTextLabel.new()
 	_report.bbcode_enabled = true
 	_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -152,7 +148,7 @@ func generate() -> void:
 	if _thread != null:
 		return
 	_generate.disabled = true
-	_status.text = "Generating the world…"
+	_status.text = tr("Generating the world…")
 	var seed_value := int(_seed.value)
 	var gender := _gender.get_selected_id()
 	if not threaded:
@@ -204,18 +200,18 @@ func start() -> String:
 			human = str(_team.get_item_metadata(_team.selected)) if _team.selected >= 0 else ""
 		1:
 			if _save.selected < 0:
-				_status.text = "There's no career save to take a team from."
+				_status.text = tr("There's no career save to take a team from.")
 				return _status.text
 			var loaded := CareerSaves.load_save(str(_save.get_item_metadata(_save.selected)))
 			if loaded.is_empty():
-				_status.text = "That save can't be read."
+				_status.text = tr("That save can't be read.")
 				return _status.text
 			var loop: CareerLoop = loaded["loop"]
 			options["save_team"] = OneOffGame.team_for(loop.world, "club:" + str(loaded["club"]))
 			human = TournamentMode.SAVE_KEY
 	tournament = TournamentMode.create(world, preset(), options, human, int(_seed.value))
 	if tournament == null:
-		_status.text = "There aren't enough teams for that format in this world."
+		_status.text = tr("There aren't enough teams for that format in this world.")
 		return _status.text
 	_setup.visible = false
 	_running.visible = true
@@ -341,12 +337,12 @@ func choose_format(preset_id: String) -> void:
 
 static func _row(parent: Control) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.theme_type_variation = &"HBoxLoose"
 	parent.add_child(row)
 	return row
 
 static func _spin(parent: Control, title: String, low: int, high: int, value: int) -> SpinBox:
-	parent.add_child(_label(title, 16, DIM))
+	parent.add_child(UiKit.label(title, &"body", DIM))
 	var spin := SpinBox.new()
 	spin.min_value = low
 	spin.max_value = high
@@ -362,9 +358,3 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, colour: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", colour)
-	return label

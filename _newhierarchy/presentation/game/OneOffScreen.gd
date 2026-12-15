@@ -10,10 +10,9 @@ extends Control
 signal play(sim: MatchSimulation, human_slot: String)
 signal cancelled
 
-const BACKGROUND := Color(0.07, 0.08, 0.1)
-const TEXT := Color(0.9, 0.92, 0.95)
-const DIM := Color(0.6, 0.65, 0.72)
-const HIGHLIGHT := Color(1.0, 0.82, 0.3)
+const TEXT := &"text.primary"
+const DIM := &"text.secondary"
+const HIGHLIGHT := &"accent"
 
 var world: SimulationWorldState
 ## Nations to generate (empty for every nation); tests use a few.
@@ -33,53 +32,49 @@ var _thread: Thread
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var background := ColorRect.new()
-	background.color = BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := UiKit.background()
 	add_child(background)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 32)
+	margin.theme_type_variation = &"MarginPage"
 	add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.theme_type_variation = &"VBoxLoose"
 	margin.add_child(column)
-	column.add_child(_label("One-off game", 28, TEXT))
+	column.add_child(UiKit.label(tr("One-off game"), &"title", TEXT))
 	var world_row := HBoxContainer.new()
-	world_row.add_theme_constant_override("separation", 12)
+	world_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(world_row)
-	world_row.add_child(_label("Volleyball", 16, DIM))
+	world_row.add_child(UiKit.label(tr("Volleyball"), &"body", DIM))
 	_gender = OptionButton.new()
 	_gender.add_item("Men's", RulesProfile.Gender.MEN)
 	_gender.add_item("Women's", RulesProfile.Gender.WOMEN)
 	world_row.add_child(_gender)
-	world_row.add_child(_label("World seed", 16, DIM))
+	world_row.add_child(UiKit.label(tr("World seed"), &"body", DIM))
 	_seed = SpinBox.new()
 	_seed.max_value = 999999
 	_seed.value = 1
 	world_row.add_child(_seed)
-	_generate = _button("Generate the world", generate, world_row)
-	_status = _label("Generate a world to pick the teams from.", 14, DIM)
+	_generate = _button(tr("Generate the world"), generate, world_row)
+	_status = UiKit.label(tr("Generate a world to pick the teams from."), &"body", DIM)
 	column.add_child(_status)
 	var kind_row := HBoxContainer.new()
-	kind_row.add_theme_constant_override("separation", 12)
+	kind_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(kind_row)
-	kind_row.add_child(_label("Teams", 16, DIM))
+	kind_row.add_child(UiKit.label(tr("Teams"), &"body", DIM))
 	_kind = OptionButton.new()
 	_kind.add_item("Clubs")
 	_kind.add_item("National teams")
 	_kind.item_selected.connect(func(_index: int) -> void: _fill_nations())
 	kind_row.add_child(_kind)
 	var sides := HBoxContainer.new()
-	sides.add_theme_constant_override("separation", 40)
+	sides.theme_type_variation = &"HBoxGroups"
 	column.add_child(sides)
 	for title in ["Home", "Away"]:
 		var box := VBoxContainer.new()
 		box.custom_minimum_size = Vector2(420, 0)
-		box.add_theme_constant_override("separation", 8)
 		sides.add_child(box)
-		box.add_child(_label(title, 18, HIGHLIGHT))
+		box.add_child(UiKit.label(title, &"heading", TEXT))
 		var index := _sides.size()
 		var nation := OptionButton.new()
 		nation.item_selected.connect(func(_i: int) -> void: _fill_teams(index))
@@ -87,14 +82,14 @@ func _init() -> void:
 		var team := OptionButton.new()
 		team.item_selected.connect(func(_i: int) -> void: _show_evaluation(index))
 		box.add_child(team)
-		_button("Random", func() -> void: pick_random(index), box)
-		var evaluation := _label("", 14, TEXT)
+		_button(tr("Random"), func() -> void: pick_random(index), box)
+		var evaluation := UiKit.label("", &"body", TEXT)
 		box.add_child(evaluation)
 		_sides.append({"nation": nation, "team": team, "evaluation": evaluation})
 	var coach_row := HBoxContainer.new()
-	coach_row.add_theme_constant_override("separation", 12)
+	coach_row.theme_type_variation = &"HBoxLoose"
 	column.add_child(coach_row)
-	coach_row.add_child(_label("You coach", 16, DIM))
+	coach_row.add_child(UiKit.label(tr("You coach"), &"body", DIM))
 	_coach = OptionButton.new()
 	_coach.add_item("Home")
 	_coach.add_item("Away")
@@ -102,17 +97,17 @@ func _init() -> void:
 	coach_row.add_child(_coach)
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", 12)
+	footer.theme_type_variation = &"HBoxLoose"
 	column.add_child(footer)
-	_button("Back", func() -> void: cancelled.emit(), footer)
-	_play = _button("Play", start, footer)
+	_button(tr("Back"), func() -> void: cancelled.emit(), footer)
+	_play = _button(tr("Play"), start, footer)
 	_play.disabled = true
 
 func generate() -> void:
 	if _thread != null:
 		return
 	_generate.disabled = true
-	_status.text = "Generating the world…"
+	_status.text = tr("Generating the world…")
 	var seed_value := int(_seed.value)
 	var gender := _gender.get_selected_id()
 	rng.seed = seed_value
@@ -175,12 +170,12 @@ func start() -> void:
 	var home := key_of(0)
 	var away := key_of(1)
 	if world == null or home == "" or away == "" or home == away:
-		_status.text = "Pick two different teams."
+		_status.text = tr("Pick two different teams.")
 		return
 	var human_slot: String = ["a", "b", ""][_coach.selected]
 	var sim := OneOffGame.make_match(world, home, away, rng.randi(), human_slot)
 	if sim == null:
-		_status.text = "Those two can't play each other."
+		_status.text = tr("Those two can't play each other.")
 		return
 	play.emit(sim, human_slot)
 
@@ -229,9 +224,3 @@ static func _button(text: String, action: Callable, parent: Control) -> Button:
 	parent.add_child(button)
 	return button
 
-static func _label(text: String, font_size: int, colour: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", colour)
-	return label

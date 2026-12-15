@@ -23,9 +23,19 @@ const BALL_RADIUS := 0.21
 
 const FLOOR_COLOUR := Color(0.13, 0.33, 0.5)
 const COURT_COLOUR := Color(0.85, 0.48, 0.22)
-const LINE_COLOUR := Color(0.96, 0.96, 0.94)
-const NET_COLOUR := Color(0.1, 0.1, 0.12)
+## UI colours from the theme's tokens (U1): the court's lines and the net, the names and the
+## actor's ring. The floor, the court, the teams, the libero and the ball keep their own
+## colours until U7's team colours.
+static var LINE_COLOUR := ThemeTokens.color(&"text.primary")
+static var NET_COLOUR := ThemeTokens.color(&"surface.0")
+static var LABEL_COLOUR := ThemeTokens.color(&"text.primary")
+static var RING_COLOUR := ThemeTokens.color(&"focus")
 const TEAM_COLOURS := {"a": Color(0.13, 0.62, 0.95), "b": Color(0.92, 0.3, 0.27)}
+
+## A team's colour by its slot ("a", "b"): the one source for every match graphic (the court,
+## the scorebug, the match log), so a team keeps its colour whichever end it plays from.
+static func team_colour(slot: String, fallback: Color = Color.GRAY) -> Color:
+	return TEAM_COLOURS.get(slot, fallback)
 const LIBERO_COLOUR := Color(0.98, 0.86, 0.2)
 const BALL_COLOUR := Color(1.0, 0.95, 0.55)
 const TRACK_COLOUR := Color(1.0, 1.0, 1.0, 0.55)
@@ -46,7 +56,8 @@ var show_names: bool = true
 func _ready() -> void:
 	clip_contents = true
 	if custom_minimum_size == Vector2.ZERO:
-		custom_minimum_size = Vector2(520, 300)
+		# A minimum only (it expands): low enough for the hub's live tab in a 720 px window (U0).
+		custom_minimum_size = Vector2(520, 260)
 
 func show_state(new_state: Dictionary, flight_event: TimelineEvent = null) -> void:
 	state = new_state
@@ -127,21 +138,25 @@ func _draw_team_names(players: Dictionary, scale: float) -> void:
 		var anchor := _to_canvas(Vector3(side * (COURT_LENGTH / 2.0 + END_MARGIN / 2.0), 0.0, -COURT_WIDTH / 2.0 - SIDE_MARGIN / 2.0))
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		draw_string(font, anchor + Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			font_size, TEAM_COLOURS.get(slot, Color.WHITE))
+			font_size, team_colour(slot, Color.WHITE))
 
 func _draw_player(key: String, player: Dictionary, scale: float, is_actor: bool) -> void:
 	var slot := str(player.get("team", ""))
-	var colour: Color = TEAM_COLOURS.get(slot, Color.GRAY)
+	var colour := team_colour(slot)
 	var centre := _to_canvas(player["position"])
 	var radius := PLAYER_RADIUS * scale
 	if libero_keys.has(key):
-		draw_circle(centre, radius, LIBERO_COLOUR)
-		draw_circle(centre, radius * 0.6, colour)
+		# U1: a libero is a square, not only another colour (docs/ui-design.md principle 5).
+		var half := radius * 0.9
+		var square := Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
+		draw_rect(square, LIBERO_COLOUR)
+		draw_rect(square.grow(-half * 0.4), colour)
+		draw_rect(square, colour.darkened(0.5), false, maxf(scale * 0.04, 1.0))
 	else:
 		draw_circle(centre, radius, colour)
-	draw_arc(centre, radius, 0.0, TAU, 24, colour.darkened(0.5), maxf(scale * 0.04, 1.0))
+		draw_arc(centre, radius, 0.0, TAU, 24, colour.darkened(0.5), maxf(scale * 0.04, 1.0))
 	if is_actor:
-		draw_arc(centre, radius * 1.45, 0.0, TAU, 32, Color.WHITE, maxf(scale * 0.07, 1.5))
+		draw_arc(centre, radius * 1.45, 0.0, TAU, 32, RING_COLOUR, maxf(scale * 0.07, 1.5))
 	# Facing: yaw 0 is +X, positive towards +Z (atan2(z, x)), which is down the screen.
 	var facing := float(player.get("facing", 0.0))
 	draw_line(centre, centre + Vector2(cos(facing), sin(facing)) * radius * 1.3, Color.WHITE, maxf(scale * 0.05, 1.0))
@@ -151,7 +166,7 @@ func _draw_player(key: String, player: Dictionary, scale: float, is_actor: bool)
 		var text := _short(str(player.get("name", key)))
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		draw_string(font, centre + Vector2(-width / 2.0, radius + font_size), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			font_size, Color(1, 1, 1, 0.9))
+			font_size, LABEL_COLOUR)
 
 func _draw_track(scale: float) -> void:
 	if flight == null or flight.ball.is_empty():

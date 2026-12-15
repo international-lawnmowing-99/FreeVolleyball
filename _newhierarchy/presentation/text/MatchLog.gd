@@ -104,6 +104,87 @@ func group_title(group: Dictionary, upto: int) -> String:
 			title += "  -> point %s" % team_name(event.team)
 	return title
 
+## U4: one event as the live screen's ticker says it (docs/ui-design.md §8.8): a plain line
+## ("Rossi attacks: attack error"), never coordinates, rolls or enum names. "" for an event
+## the ticker passes over.
+func ticker_line(index: int) -> String:
+	var event: TimelineEvent = timeline.events[index]
+	var who := name_of(event.actor) if event.actor != "" else ""
+	var team := team_name(event.team)
+	var details := event.details
+	match event.type:
+		"coin_toss":
+			return "%s serve first" % team_name(str(details.get("first_server", "")))
+		"lineup":
+			return "%s line up" % team
+		"rally_start":
+			return "%s serves for %s" % [who, team]
+		"point":
+			var after: Array = details.get("score_after", event.score)
+			var own := 0 if event.team == "a" else 1
+			return "Point %s, %d–%d" % [team, int(after[own]), int(after[1 - own])]
+		"set_end":
+			return "Set %d to %s, %d–%d" % [event.set_number, team, maxi(int(event.score[0]), int(event.score[1])),
+				mini(int(event.score[0]), int(event.score[1]))]
+		"match_end":
+			var sets: Array = details.get("sets_won", [0, 0])
+			return "%s win the match, %d–%d in sets" % [team, maxi(int(sets[0]), int(sets[1])), mini(int(sets[0]), int(sets[1]))]
+		"side_switch":
+			return "The teams change ends"
+		"timeout":
+			return "Timeout, %s" % team
+		"technical_timeout":
+			return "Technical timeout"
+		"tactic_change":
+			return "%s change their tactics" % team
+		"set_lineup":
+			return "%s set their six" % team
+		"libero_change":
+			return "%s change their libero" % team
+		"substitution":
+			var outs: Array = details.get("players_out", [])
+			var ins: Array = details.get("players_in", [])
+			var swaps: Array[String] = []
+			for i in range(mini(outs.size(), ins.size())):
+				swaps.append("%s for %s" % [name_of(str(ins[i])), name_of(str(outs[i]))])
+			return "Substitution, %s: %s" % [team, ", ".join(swaps)]
+		"libero_replacement":
+			var libero := name_of(str(details.get("libero", "")))
+			var other := name_of(str(details.get("libero_out" if str(details.get("direction", "")) == "exchange" else "player", "")))
+			return "%s comes on for %s" % [libero, other] if str(details.get("direction", "")) != "out" else "%s comes back on for %s" % [other, libero]
+		"forced_removal":
+			var removed: Array = details.get("players_out", [])
+			return "%s has to come off" % name_of(str(removed[0])) if not removed.is_empty() else "%s lose a player" % team
+		"injury":
+			return "%s is hurt (%s)" % [name_of(str(details.get("athlete", ""))), str(details.get("injury", "")).replace("_", " ")]
+		"sanction":
+			return "%s: %s for %s" % [team, str(details.get("sanction", "")).replace("_", " "), str(details.get("conduct", "")).replace("_", " ")]
+		"incomplete_set", "incomplete_match", "default":
+			return "%s: %s" % [RallyTrace.plain(event.type).capitalize(), team]
+	if not TOUCH_PHASES.has(event.type):
+		return ""
+	var known: Dictionary = RESULTS.get("receive" if event.type == "dig" else event.type, {})
+	var result := str(known.get(event.cause, RallyTrace.plain(event.cause)))
+	match event.type:
+		"serve":
+			return "%s serves" % who if event.cause == "in_play" else "%s: %s" % [who, result]
+		"set":
+			var target := str(event.details.get("target_attacker_name", event.facts.get("target_attacker_name", "")))
+			return "%s sets for %s" % [who, target] if target != "" and event.cause == "perfect" else "%s sets: %s" % [who, result]
+		"spike":
+			return "%s attacks" % who if event.cause == "in_play" else "%s attacks: %s" % [who, result]
+		"receive":
+			return "%s passes: %s" % [who, result]
+		"dig":
+			return "%s digs: %s" % [who, result]
+		"block":
+			return "%s blocks: %s" % [who, result]
+		"fault":
+			return "Fault: %s" % RallyTrace.plain(event.cause)
+		"landing":
+			return "The ball %s" % result
+	return "%s: %s" % [who, result] if who != "" else result.capitalize()
+
 ## Every message of one event, in the order things happened.
 func messages_for(index: int) -> Array[Dictionary]:
 	var event: TimelineEvent = timeline.events[index]

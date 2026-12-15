@@ -6,10 +6,13 @@ extends SceneTree
 ##
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=ITA,VAT
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=6 --screenshot=/tmp/hub.png
+## Any of them at another window size (U0; e.g. 1280x800 for a Steam Deck, 844x390 for a phone
+## in landscape): --size=WxH
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=30 --tab=2 --screenshot=/tmp/competitions.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=40 --tab=3 --page=4 --screenshot=/tmp/circuits.png
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --watch --screenshot=/tmp/match.png  # match day, watched
-##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --screenshot=/tmp/live.png  # live, 8 rallies in, between rallies
+##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --full-time --screenshot=/tmp/ft.png  # U4: the assistant finishes it
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=8 --panel=subs --screenshot=/tmp/subs.png  # R6.1 panels:
 ##       lineup (the default), subs (a player picked to come off) or tactics (--page=N: its Nth page)
 ##   godot -s res://_newhierarchy/tools/career/hub.gd -- --stops=2 --live=1 --set-break --panel=next --screenshot=/tmp/next.png  # R6.2:
@@ -37,6 +40,8 @@ var _live := -1
 var _panel := ""
 ## --set-break (with --live): after the N rallies, play on until a set has just ended (R6.2).
 var _set_break := false
+## --full-time (with --live): after the N rallies, Finish: the full-time screen (U4).
+var _full_time := false
 ## --stats-set=N (with --live or --watch): show the box score filtered to set N (M9.1; 0 for All).
 var _stats_set := -1
 ## --systems: open the Tactics tab's system editor (G4).
@@ -77,6 +82,8 @@ func _initialize() -> void:
 			_live = int(arg.trim_prefix("--live="))
 		elif arg == "--set-break":
 			_set_break = true
+		elif arg == "--full-time":
+			_full_time = true
 		elif arg.begins_with("--panel="):
 			_panel = arg.trim_prefix("--panel=")
 		elif arg.begins_with("--stats-set="):
@@ -157,7 +164,7 @@ func _initialize() -> void:
 		Injuries.start(club, bench, loop.current_day(), 4, injury_rng)
 		loop._drop_played_ahead({club_id: true})
 		_tab = 1
-	root.size = Vector2i(1280, 820)
+	UiLayout.size_window(root, UiLayout.size_arg(Vector2i(1280, 820)))
 	root.title = "FreeVolleyball: career hub"
 	var hub := CareerHub.new()
 	root.add_child(hub)
@@ -171,9 +178,10 @@ func _initialize() -> void:
 			hub.live.next_rally()
 		while _set_break and not hub.live.sim.match_over and not hub.live.sim.command_queue.at_set_break:
 			hub.live.next_rally()
-		hub.live.player.controller.pause()
-		hub.live.player.controller.seek(hub.live.player.controller.end_time() - 1.0)
-		hub.live.player.refresh()
+		# U4: between rallies (the rail lit), at the end of the last rally played.
+		hub.live.skip_to_decision()
+		if _full_time:
+			hub.live.finish()
 		_open_panel(hub.live)
 		if _stats_set >= 0:
 			hub.live._stats.button_pressed = true

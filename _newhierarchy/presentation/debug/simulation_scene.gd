@@ -40,6 +40,7 @@ var timeline_player: TimelinePlayer2D
 
 
 func _ready() -> void:
+	UiLayout.stretch_to_legacy_base(get_window())
 	workflow_log = SimulationEventLog.new()
 	workflow_log.configure(demo_log_verbosity)
 	director = SimulationDirector.new(workflow_log)
@@ -174,8 +175,7 @@ func _setup_box_score_ui() -> void:
 	box_score_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box_score_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
+	margin.theme_type_variation = &"MarginPanel"
 	box_score_label = Label.new()
 	var mono := SystemFont.new()
 	mono.font_names = PackedStringArray(["monospace"])

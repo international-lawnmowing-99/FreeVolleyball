@@ -105,16 +105,13 @@ func test_the_rate_is_in_no_view() -> void:
 	view.loop = _loop
 	view.club_id = club.id
 	view.show_team(club.team, _loop.current_day())
-	var root: TreeItem = view._list.get_root()
-	for row in root.get_children():
-		for column in range(view._list.columns):
-			texts.append(row.get_text(column) + " " + row.get_tooltip_text(column))
+	texts.append(view.table.text_dump())
 	texts.append(view._profile.text)
-	view._list.set_selected(root.get_child(0), 0)
+	view.table.select_index(0)
 	texts.append(view._profile.text)
 	var all := " ".join(texts)
 	check(all.contains("Brittleness %d" % roundi(athlete.brittleness)), "brittleness shows")
-	check(all.contains("✚ Injured"), "the injured player shows, with how long")
+	check(all.contains("Injured: "), "the injured player shows, with how long")
 	for hidden in ["0.073", "0.07", "7.31", "ageing rate", "ageing_rate"]:
 		check_false(all.contains(hidden), "the ageing rate is in no view (%s)" % hidden)
 	view.free()

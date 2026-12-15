@@ -58,8 +58,7 @@ var _receive_shown: Dictionary = {}
 var _apply_buttons: Array[Button] = []
 
 func _init() -> void:
-	add_theme_constant_override("separation", 6)
-	_system = LiveLineupPanel._label("", 14, TEXT)
+	_system = UiKit.label("", &"body", TEXT)
 	_system.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_system)
 	pages = TabContainer.new()
@@ -68,10 +67,10 @@ func _init() -> void:
 	for page_name in PAGES:
 		var page := VBoxContainer.new()
 		page.name = page_name
-		page.add_theme_constant_override("separation", 4)
+		page.theme_type_variation = &"VBoxTight"
 		pages.add_child(page)
 		var rows := VBoxContainer.new()
-		rows.add_theme_constant_override("separation", 2)
+		rows.theme_type_variation = &"VBoxTight"
 		page.add_child(rows)
 		for key in PAGES[page_name]:
 			if key == "receive":
@@ -79,17 +78,16 @@ func _init() -> void:
 				continue
 			rows.add_child(_slider_row(key))
 		var buttons := HBoxContainer.new()
-		buttons.add_theme_constant_override("separation", 6)
 		page.add_child(buttons)
 		var apply := Button.new()
-		apply.text = "Apply"
-		apply.tooltip_text = "Change the settings moved on this page for the rest of the match"
+		apply.text = tr("Apply")
+		apply.tooltip_text = tr("Change the settings moved on this page for the rest of the match")
 		apply.pressed.connect(apply_page.bind(page_name))
 		buttons.add_child(apply)
 		_apply_buttons.append(apply)
 		var reset := Button.new()
-		reset.text = "Reset"
-		reset.tooltip_text = "Back to the match's current settings"
+		reset.text = tr("Reset")
+		reset.tooltip_text = tr("Back to the match's current settings")
 		reset.pressed.connect(func() -> void:
 			_read_sliders(true)
 			_read_receivers(true))
@@ -176,8 +174,7 @@ func _report(changed: int, problems: PackedStringArray) -> void:
 
 func _slider_row(key: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var name_label := LiveLineupPanel._label(str(TACTIC_NAMES.get(key, key.capitalize())), 13, DIM)
+	var name_label := UiKit.label(str(TACTIC_NAMES.get(key, key.capitalize())), &"label", DIM)
 	name_label.custom_minimum_size = Vector2(190, 0)
 	row.add_child(name_label)
 	var slider := HSlider.new()
@@ -188,13 +185,13 @@ func _slider_row(key: String) -> HBoxContainer:
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(slider)
-	var value_label := LiveLineupPanel._label("", 13, TEXT)
+	var value_label := UiKit.label("", &"label", TEXT)
 	value_label.custom_minimum_size = Vector2(44, 0)
 	row.add_child(value_label)
 	slider.value_changed.connect(func(value: float) -> void:
 		value_label.text = "%.2f" % value
 		var moved := _shown.has(key) and not is_equal_approx(value, float(_shown[key]))
-		value_label.add_theme_color_override("font_color", LiveMatchView.HIGHLIGHT if moved else TEXT))
+		UiKit.set_tone(value_label, LiveMatchView.HIGHLIGHT if moved else TEXT))
 	sliders[key] = slider
 	_value_labels[key] = value_label
 	return row
@@ -230,9 +227,8 @@ func _read_receivers(all: bool) -> void:
 		var athlete: AthleteData = data.court_players[i]
 		var athlete_key := MatchStatsRecorder.athlete_key(athlete)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var name_label := LiveLineupPanel._label("P%d  %s (%s)" % [i + 1, LiveLineupPanel.short_name(athlete),
-			LiveLineupPanel.role_name(data, athlete)], 13, DIM)
+		var name_label := UiKit.label("P%d  %s (%s)" % [i + 1, LiveLineupPanel.short_name(athlete),
+			LiveLineupPanel.role_name(data, athlete)], &"label", DIM)
 		name_label.custom_minimum_size = Vector2(250, 0)
 		row.add_child(name_label)
 		var choice := OptionButton.new()

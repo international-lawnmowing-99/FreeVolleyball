@@ -4,6 +4,9 @@ A volleyball manager game in **Godot 4.7, GDScript**. Read `ROADMAP.md` first: i
 game's scope, the architecture rules, what to do next and every open chunk (F1, M2, R1, …).
 
 - **Design decisions** are numbered in `docs/decisions.md`. Don't reopen one without asking.
+- **Screens and UI:** `docs/ui-design.md` is the guide for every screen, component and
+  interaction; read its sections 1–3 once, then the entries for what you are building, and check
+  the result against its section 12 checklist.
 - **Finding code:** start with `docs/code-map.md` ("Where to look", then grep its list of every
   script) instead of searching widely.
 - **What has landed** is in `CHANGELOG.md`, the index: one summary row per chunk, linking to its
@@ -282,6 +285,16 @@ xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=
 xvfb-run -a godot -s res://_newhierarchy/tools/game/head_to_head.gd -- --screen=result --screenshot=/tmp/h2h_result.png
 # two game windows against a local server: run the server with --listen=8910, then the game twice
 # (Head-to-head, ws://127.0.0.1:8910; one makes a match, the other joins with its code)
+
+# any of the screenshot tools above (hub.gd, screens.gd, head_to_head.gd) at another window size
+# (U0): --size=1280x800 for a Steam Deck, --size=844x390 for a phone in landscape
+xvfb-run -a godot -s res://_newhierarchy/tools/career/hub.gd -- --nations=VAT --stops=1 --size=1280x800 --screenshot=/tmp/hub.png
+# the layout probe behind tests/presentation/layout_test.gd (U0): the main screens at the four
+# window sizes, a PROBLEM line for each control outside its parent or overlapping a sibling
+godot --headless -s res://_newhierarchy/tests/framework/layout_probe.gd | grep PROBLEM
+
+# the component gallery (U2, ui-design §11.3): every component in every state, at a window size
+xvfb-run -a godot -s res://_newhierarchy/tools/ui/gallery.gd -- --size=1920x1080 --screenshot=/tmp/gallery.png
 
 # the sim's debug harness (R3) after a few points, for a screenshot
 xvfb-run -a godot -s res://_newhierarchy/tools/debug/sim_scene.gd -- --points=4 --screenshot=/tmp/sim.png
