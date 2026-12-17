@@ -35,35 +35,19 @@ func _ready() -> void:
 	settings.apply_display(get_window())
 	show_title()
 
+## The title screen (U10: docs/ui-design.md §6.1, the style frame's look; TitleScreen).
 func show_title() -> void:
-	var title := Control.new()
-	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var background := UiKit.background()
-	title.add_child(background)
-	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	title.add_child(centre)
-	var column := VBoxContainer.new()
-	column.theme_type_variation = &"VBoxLoose"
-	centre.add_child(column)
-	column.add_child(UiKit.label("FreeVolleyball", &"display", HIGHLIGHT, HORIZONTAL_ALIGNMENT_CENTER))
-	column.add_child(UiKit.label(tr("A volleyball management game"), &"body", DIM, HORIZONTAL_ALIGNMENT_CENTER))
-	column.add_child(Control.new())
-	var saves := CareerSaves.list()
-	var latest: Dictionary = saves[0] if not saves.is_empty() else {}
-	var resume := _button(tr("Continue") if latest.is_empty() else tr("Continue: %s, %s") % [latest["club_name"], latest["date"]],
-		func() -> void: open_save(str(latest["name"])), column)
-	resume.disabled = latest.is_empty()
-	var new_career := _button(tr("New career"), show_new_career, column)
-	# U1: the screen's primary action (docs/ui-design.md §8.1) in the accent.
-	(new_career if latest.is_empty() else resume).theme_type_variation = &"ButtonPrimary"
-	_button(tr("One-off game"), show_one_off, column)
-	_button(tr("Tournament"), show_tournament, column)
-	_button(tr("Head-to-head"), show_head_to_head, column)
-	var load := _button(tr("Load career"), show_load, column)
-	load.disabled = saves.is_empty()
-	_button(tr("Settings"), show_settings, column)
-	_button(tr("Quit"), func() -> void: get_tree().quit(), column)
+	var title := TitleScreen.new()
+	title.name = "Title"
+	title.build(CareerSaves.list())
+	title.continue_requested.connect(func(save_name: String) -> void: open_save(save_name))
+	title.new_career_requested.connect(show_new_career)
+	title.one_off_requested.connect(show_one_off)
+	title.tournament_requested.connect(show_tournament)
+	title.head_to_head_requested.connect(show_head_to_head)
+	title.load_requested.connect(show_load)
+	title.settings_requested.connect(show_settings)
+	title.quit_requested.connect(func() -> void: get_tree().quit())
 	_show(title)
 
 ## G0's settings: autosave and its interval, written to user:// as they change.
