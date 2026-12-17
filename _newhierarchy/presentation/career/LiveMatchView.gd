@@ -30,6 +30,12 @@ extends VBoxContainer
 ## substitutions) only read the match and hand their calls to `_send`. Calls waiting for the
 ## next rally show as chips on the rail (withdrawing one is U4.1: the queue has no withdrawal).
 ##
+## U12, the broadcast package (§8.14) so far: the court drawn from the broadcast camera
+## (TimelineCourt2D.broadcast), the set-point or match-point tag on the court under the scorebug
+## (SlantTag), the point-by-point chart with the rally and run chips on the rail
+## (PointByPointChart), and the point graphic between rallies (PointGraphic), its words in the
+## ticker too. All from BroadcastFacts at the moment played back.
+##
 ## G0: `watch()` shows a match outside a career (the one-off game, a tournament): the calls go
 ## to the match as MatchCommands for the player's side, or, watching neutral, there are none.
 
@@ -126,6 +132,14 @@ var _log := MatchLog.new()
 var world: SimulationWorldState
 ## U7: the two sides' crest recipes and names for the scorebug, [a, b].
 var _crests: Array = [{}, {}]
+## U12: the broadcast package (see the top).
+var momentum: PointByPointChart
+var point_tag: SlantTag
+var point_graphic: PointGraphic
+## The point event whose graphic has been shown (-1: none yet), and point stories by event index.
+var _graphic_point := -1
+var _stories := {}
+var _names := {}
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -154,6 +168,7 @@ func _init() -> void:
 	player.set_live(true)
 	player.refreshed.connect(_on_playback)
 	centre.add_child(player)
+	_build_broadcast_layer()
 	_pre = _stage_card(centre, true)
 	_break = _stage_card(centre, false)
 	_full = _stage_card(centre, false)
@@ -231,6 +246,8 @@ func _build_rail() -> void:
 	_stats.toggled.connect(func(_on: bool) -> void: refresh())
 	chips = HFlowContainer.new()
 	column.add_child(chips)
+	momentum = PointByPointChart.new()
+	column.add_child(momentum)
 	_status = UiKit.label("", &"body", &"info")
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_status)
@@ -251,6 +268,23 @@ func _build_rail() -> void:
 		panels.add_child(scroll)
 		panel.set("send", _send)
 	tactics.say = func(text: String) -> void: _status.text = text
+
+## U12: the graphics over the court: the set-point tag top left (under the scorebug) and the
+## point graphic's lower third.
+func _build_broadcast_layer() -> void:
+	var court := player.court
+	point_tag = SlantTag.new()
+	point_tag.visible = false
+	point_tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	point_tag.position = Vector2(ThemeTokens.space(3), ThemeTokens.space(3))
+	court.add_child(point_tag)
+	point_graphic = PointGraphic.new()
+	point_graphic.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	point_graphic.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	point_graphic.offset_left = ThemeTokens.space(4)
+	point_graphic.offset_right = -ThemeTokens.space(8)
+	point_graphic.offset_bottom = -ThemeTokens.space(4)
+	court.add_child(point_graphic)
 
 func _build_transport() -> Control:
 	var row := HBoxContainer.new()
@@ -342,6 +376,7 @@ func show_panels(on: bool) -> void:
 
 ## Opens a panel by name ("Lineup", "Substitutions", "Tactics").
 func open_panel(panel_name: String) -> void:
+	point_graphic.dismiss()
 	show_panels(true)
 	for child in panels.get_children():
 		if child.name == panel_name:
@@ -390,7 +425,12 @@ func _show_match(match_sim: MatchSimulation, message: String, human_slot: String
 	slot = loop.human_slot(sim) if loop != null else human_slot
 	_apply_identity()
 	player.set_timeline(sim.timeline)
+	player.court.net_height = sim.rules.net_height
 	_log.set_timeline(sim.timeline)
+	_graphic_point = -1
+	_stories.clear()
+	_names = BroadcastFacts.names_of(sim.timeline)
+	point_graphic.dismiss()
 	_stats.set_pressed_no_signal(false)
 	_finished_early = false
 	_after_rally = ""
@@ -420,6 +460,7 @@ func next_rally() -> void:
 	var set_before := sim.current_set_number()
 	sim.play_point()
 	_log.learn()
+	_names = BroadcastFacts.names_of(sim.timeline)
 	player.timeline_grew()
 	player.controller.seek(from)
 	player.controller.play()
@@ -448,6 +489,7 @@ func _injury_text() -> String:
 	return "\n".join(lines)
 
 func call_timeout() -> void:
+	point_graphic.dismiss()
 	_send(MatchCommand.timeout(slot, "manager").to_dict(), "Timeout called for the next break.")
 
 ## Finish, after a confirmation that says what it does (§6.11).
@@ -543,12 +585,73 @@ func _on_playback() -> void:
 	shown["crests"] = _crests
 	scorebug.show_state(shown)
 	ticker.text = _ticker_text(index)
+	_show_broadcast(index, state)
+
+## U12: the tag, the chart and the point graphic for the moment at event `index` (`state` as
+## played back), never ahead of it.
+func _show_broadcast(index: int, state: Dictionary) -> void:
+	var set_number := int(state.get("set", 1))
+	var between := between_rallies()
+	var colours := {"a": TimelineCourt2D.team_colour("a"), "b": TimelineCourt2D.team_colour("b")}
+	var codes_list: Array = scorebug.state.get("codes", ["a", "b"])
+	var codes := {"a": str(codes_list[0]), "b": str(codes_list[1])}
+	var points := BroadcastFacts.set_points(sim.timeline, index, set_number)
+	var rally := BroadcastFacts.last_rally(sim.timeline, index) if between else {}
+	if not rally.is_empty() and BroadcastFacts.set_at(sim.timeline, int(rally["point"])) != set_number:
+		rally = {}
+	momentum.show_points(set_number, points, slot if coaching and slot != "" else "a", colours, codes, rally,
+		BroadcastFacts.current_run(points))
+	var tag := BroadcastFacts.point_tag(sim.rules, set_number, state.get("score", [0, 0]),
+		BroadcastFacts.sets_before(sim.timeline, index, set_number))
+	point_tag.visible = not tag.is_empty() and stage == Stage.LIVE
+	if point_tag.visible:
+		var side := str(tag["slot"])
+		var words := {"set": tr("Set point"), "match": tr("Match point"), "set_won": tr("Set %d to %s") % [set_number, codes[side]],
+			"match_won": tr("Match to %s") % codes[side]}
+		point_tag.set_text(str(words[str(tag["kind"])]))
+		point_tag.set_fill(colours[side])
+	if not between or stage != Stage.LIVE:
+		point_graphic.dismiss()
+		return
+	if rally.is_empty() or int(rally["point"]) == _graphic_point:
+		return
+	_graphic_point = int(rally["point"])
+	var story := _story(_graphic_point)
+	if str(story["tag"]) == "":
+		return
+	var actor := str(story["actor"])
+	var numbers := BroadcastFacts.featured_numbers(str(story["tag"]), BroadcastFacts.player_numbers(sim.timeline, index, actor))
+	point_graphic.show_point(story, str(_names.get(actor, actor)), int(player.court.numbers.get(actor, 0)), numbers,
+		colours.get(str(story["team"]), Color.GRAY))
+
+## How the point at event `point_index` was won (cached: the timeline before it never changes).
+func _story(point_index: int) -> Dictionary:
+	if not _stories.has(point_index):
+		_stories[point_index] = BroadcastFacts.point_story(sim.timeline, point_index, _names)
+	return _stories[point_index]
+
+## The point graphic's words for the ticker: "Kill: Rossi, hit hard from zone 4 · 68 km/h", or
+## the error's line, or "" for a point without a story.
+func point_words(point_index: int) -> String:
+	var story := _story(point_index)
+	var tag := str(story["tag"])
+	if tag == "":
+		return ""
+	if tag == BroadcastFacts.ERROR:
+		return str(story["how"])
+	var who := str(_names.get(str(story["actor"]), ""))
+	var surname := who.split(" ", false)[-1] if who != "" else ""
+	return "%s: %s, %s" % [tr(tag), surname, str(story["how"]).left(1).to_lower() + str(story["how"]).substr(1)]
 
 ## The latest line the ticker has for events up to `index`.
 func _ticker_text(index: int) -> String:
 	for i in range(mini(index, sim.timeline.events.size() - 1), -1, -1):
 		var line := _log.ticker_line(i)
 		if line != "":
+			if sim.timeline.events[i].type == "point":
+				var words := point_words(i)
+				if words != "":
+					return "%s — %s" % [words, line]
 			return line
 	return tr("Before the match")
 

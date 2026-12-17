@@ -42,6 +42,9 @@ var _panel := ""
 var _set_break := false
 ## --full-time (with --live): after the N rallies, Finish: the full-time screen (U4).
 var _full_time := false
+## --point (with --live): show the last point's graphic again after the panel opens (U12; the
+## panel counts as the manager acting, which hides it), drawn at once as under reduced motion.
+var _point := false
 ## --stats-set=N (with --live or --watch): show the box score filtered to set N (M9.1; 0 for All).
 var _stats_set := -1
 ## --systems: open the Tactics tab's system editor (G4).
@@ -84,6 +87,8 @@ func _initialize() -> void:
 			_set_break = true
 		elif arg == "--full-time":
 			_full_time = true
+		elif arg == "--point":
+			_point = true
 		elif arg.begins_with("--panel="):
 			_panel = arg.trim_prefix("--panel=")
 		elif arg.begins_with("--stats-set="):
@@ -183,6 +188,10 @@ func _initialize() -> void:
 		if _full_time:
 			hub.live.finish()
 		_open_panel(hub.live)
+		if _point:
+			UiKit.reduced_motion = true
+			hub.live._graphic_point = -1
+			hub.live._on_playback()
 		if _stats_set >= 0:
 			hub.live._stats.button_pressed = true
 			hub.live.box_score.select_set(_stats_set)
