@@ -2,7 +2,9 @@ class_name ThemeBuilder
 extends RefCounted
 
 ## Builds the project theme from ThemeTokens (U1, docs/ui-design.md §11.1): base styles for
-## the controls the screens use and the type variations of §11.1. `tools/ui/build_theme.gd`
+## the controls the screens use and the type variations of §11.1. U10 (decision 97) adds the
+## display roles in Saira (display_font), the slanted primary button, the sunken bars and the
+## mode tiles' cut corner. `tools/ui/build_theme.gd`
 ## saves it as `res://ui/theme/game_theme.tres` (the project's default theme); never edit that
 ## file by hand.
 
@@ -13,6 +15,8 @@ const PATH := "res://ui/theme/game_theme.tres"
 static func font_size_roles() -> Array:
 	var roles := [
 		[&"Label", &"body", &"font_size"], [&"LabelDisplay", &"display", &"font_size"],
+		[&"LabelDisplayXL", &"display_xl", &"font_size"], [&"LabelSection", &"section", &"font_size"],
+		[&"ButtonPrimary", &"heading", &"font_size"],
 		[&"LabelTitle", &"title", &"font_size"], [&"LabelHeading", &"heading", &"font_size"],
 		[&"LabelField", &"label", &"font_size"], [&"LabelCaption", &"caption", &"font_size"],
 		[&"LabelSecondary", &"body", &"font_size"], [&"LabelNumeric", &"body", &"font_size"],
@@ -36,15 +40,17 @@ static func build(text_scale: float = 1.0) -> Theme:
 	var regular := _font(ThemeTokens.FONT_REGULAR)
 	var medium := _font(ThemeTokens.FONT_MEDIUM)
 	var semibold := _font(ThemeTokens.FONT_SEMIBOLD)
-	var display := _font(ThemeTokens.FONT_DISPLAY)
 	var numeric := _font(ThemeTokens.FONT_REGULAR, {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1})
 	t.default_font = regular
 	var focus := _focus_ring()
 
 	# Text (§7.3).
 	_label(t, &"Label", &"", regular, &"body", _c(&"text.primary"))
-	_label(t, &"LabelDisplay", &"Label", display, &"display", _c(&"text.primary"))
-	_label(t, &"LabelTitle", &"Label", semibold, &"title", _c(&"text.primary"))
+	# U10: the display roles in Saira, in capitals (set by UiKit.set_role on the label).
+	_label(t, &"LabelDisplayXL", &"Label", display_font(&"display_xl"), &"display_xl", _c(&"text.primary"))
+	_label(t, &"LabelDisplay", &"Label", display_font(&"display"), &"display", _c(&"text.primary"))
+	_label(t, &"LabelTitle", &"Label", display_font(&"title"), &"title", _c(&"text.primary"))
+	_label(t, &"LabelSection", &"Label", display_font(&"section"), &"section", _c(&"text.secondary"))
 	_label(t, &"LabelHeading", &"Label", semibold, &"heading", _c(&"text.primary"))
 	_label(t, &"LabelField", &"Label", medium, &"label", _c(&"text.secondary"))
 	_label(t, &"LabelCaption", &"Label", regular, &"caption", _c(&"text.secondary"))
@@ -70,7 +76,20 @@ static func build(text_scale: float = 1.0) -> Theme:
 	var button_types := [&"Button", &"OptionButton", &"MenuButton"]
 	for type in button_types:
 		_button(t, type, _c(&"surface.3"), _c(&"line"), _c(&"surface.2"), _c(&"text.primary"), medium, focus)
-	_button(t, &"ButtonPrimary", _c(&"accent"), _c(&"accent").lightened(0.15), _c(&"accent").darkened(0.15), _c(&"accent.text"), medium, focus)
+	# The primary button (§7.4, §8.1): the accent cut on the slant at both ends, square, its label
+	# in Saira Bold (Button has no uppercase property, so it stays in sentence case).
+	_button(t, &"ButtonPrimary", _c(&"accent"), _c(&"accent").lightened(0.15), _c(&"accent").darkened(0.15), _c(&"accent.text"),
+		_display_variation(ThemeTokens.FONT_DISPLAY, 700, 0.0), focus)
+	for state in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		var slanted := t.get_stylebox(state, &"ButtonPrimary") as StyleBoxFlat
+		slanted.skew = Vector2(ThemeTokens.SLANT, 0.0)
+		slanted.set_corner_radius_all(0)
+		slanted.content_margin_left = ThemeTokens.space(5)
+		slanted.content_margin_right = ThemeTokens.space(5)
+	var slanted_focus := focus.duplicate() as StyleBoxFlat
+	slanted_focus.skew = Vector2(ThemeTokens.SLANT, 0.0)
+	slanted_focus.set_corner_radius_all(0)
+	t.set_stylebox(&"focus", &"ButtonPrimary", slanted_focus)
 	t.set_type_variation(&"ButtonPrimary", &"Button")
 	_button(t, &"ButtonQuiet", Color(0, 0, 0, 0), _c(&"surface.2"), _c(&"surface.3"), _c(&"text.secondary"), medium, focus)
 	t.set_color(&"font_hover_color", &"ButtonQuiet", _c(&"text.primary"))
@@ -112,6 +131,32 @@ static func build(text_scale: float = 1.0) -> Theme:
 		t.set_color(item, &"ButtonRail", _c(&"accent"))
 	t.set_color(&"icon_hover_color", &"ButtonRail", _c(&"text.primary"))
 	t.set_type_variation(&"ButtonRail", &"Button")
+	# Mode tiles on the title screen (§6.1): a card surface over the art with one corner cut on
+	# the slant (a one-step corner is a straight cut); the tile's labels are its children.
+	t.set_type_variation(&"ButtonTile", &"Button")
+	for state in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		var fill := _c(&"surface.1")
+		if state in [&"hover", &"hover_pressed"]:
+			fill = _c(&"surface.2")
+		elif state == &"pressed":
+			fill = _c(&"surface.3")
+		var tile := _flat(Color(fill, 0.86), 0, ThemeTokens.space(5), ThemeTokens.space(4), _c(&"line"))
+		tile.corner_radius_top_right = ThemeTokens.CUT_CORNER
+		tile.corner_detail = 1
+		tile.anti_aliasing = true
+		t.set_stylebox(state, &"ButtonTile", tile)
+	var tile_focus := focus.duplicate() as StyleBoxFlat
+	tile_focus.set_corner_radius_all(0)
+	tile_focus.corner_radius_top_right = ThemeTokens.CUT_CORNER + ThemeTokens.FOCUS_OFFSET
+	tile_focus.corner_detail = 1
+	t.set_stylebox(&"focus", &"ButtonTile", tile_focus)
+	# The hero tile (Continue, §6.1): its look is the club's backdrop behind it (UiKit), so the
+	# button itself draws nothing but the focus ring.
+	t.set_type_variation(&"ButtonHero", &"Button")
+	for state in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		var clear := _flat(Color(1, 1, 1, 0.06) if state in [&"hover", &"hover_pressed"] else Color(0, 0, 0, 0), ThemeTokens.RADIUS_CONTROL, 0, 0)
+		t.set_stylebox(state, &"ButtonHero", clear)
+	t.set_stylebox(&"focus", &"ButtonHero", focus)
 	# Player cards (PlayerCard, §8.11): one surface whatever the legality, which the card says
 	# with a badge and a word; chosen is an accent outline (selection), out a dimmer surface.
 	for card in [[&"ButtonCard", _c(&"surface.3"), Color(0, 0, 0, 0)], [&"ButtonCardChosen", _c(&"surface.3"), _c(&"accent")],
@@ -160,9 +205,24 @@ static func build(text_scale: float = 1.0) -> Theme:
 	t.set_stylebox(&"panel", &"PanelSheet", sheet)
 	t.set_type_variation(&"PanelInset", &"PanelContainer")
 	t.set_stylebox(&"panel", &"PanelInset", _flat(_c(&"surface.0"), ThemeTokens.RADIUS_CONTROL, ThemeTokens.space(2), ThemeTokens.space(2), _c(&"line")))
-	# The office's top and bottom bars (U3, §5.2): the card surface, square, edge to edge.
+	# The office's bars (U3, §5.2): the card surface, square, edge to edge. U10: the rail and the
+	# bottom bar sit on the sunken surface with a line on their inner edge (PanelSunken,
+	# PanelSunkenTop), and the inbox pane on the window surface with a line on its left.
 	t.set_type_variation(&"PanelBar", &"PanelContainer")
 	t.set_stylebox(&"panel", &"PanelBar", _flat(_c(&"surface.1"), 0, ThemeTokens.space(4), ThemeTokens.space(2)))
+	for sunken in [[&"PanelSunken", &"border_width_right"], [&"PanelSunkenTop", &"border_width_top"], [&"PanelPane", &"border_width_left"]]:
+		var box := _flat(_c(&"surface.0") if sunken[0] == &"PanelPane" else _c(&"surface.sunken"), 0, ThemeTokens.space(4), ThemeTokens.space(3))
+		box.border_color = _c(&"line")
+		box.set(sunken[1], 1)
+		t.set_type_variation(sunken[0], &"PanelContainer")
+		t.set_stylebox(&"panel", sunken[0], box)
+	# U10: the rows of a short table inside a card (Home's league snippet): no fill, a divider.
+	for row in [[&"PanelRow", _c(&"line")], [&"PanelRowHeader", _c(&"line")]]:
+		var divided := _flat(Color(0, 0, 0, 0), 0, ThemeTokens.space(2), 1)
+		divided.border_width_bottom = 1
+		divided.border_color = row[1]
+		t.set_type_variation(row[0], &"PanelContainer")
+		t.set_stylebox(&"panel", row[0], divided)
 	t.set_type_variation(&"PanelBackground", &"Panel")
 	t.set_stylebox(&"panel", &"PanelBackground", _flat(_c(&"surface.0"), 0, 0, 0))
 	# Overlays (§8.6–8.7): the scrim behind a dialog or sheet, and a toast.
@@ -269,6 +329,13 @@ static func build(text_scale: float = 1.0) -> Theme:
 	for type in [&"GridContainer", &"HFlowContainer", &"VFlowContainer"]:
 		t.set_constant(&"h_separation", type, ThemeTokens.ITEM_GAP)
 		t.set_constant(&"v_separation", type, ThemeTokens.ITEM_GAP)
+	# U10: a stack with no gaps of its own (the title's column spaces itself), and tiles 16 apart.
+	for flush in [&"VBoxFlush", &"HBoxFlush"]:
+		t.set_type_variation(flush, &"VBoxContainer" if flush == &"VBoxFlush" else &"HBoxContainer")
+		t.set_constant(&"separation", flush, 0)
+	t.set_type_variation(&"GridTiles", &"GridContainer")
+	t.set_constant(&"h_separation", &"GridTiles", ThemeTokens.space(4))
+	t.set_constant(&"v_separation", &"GridTiles", ThemeTokens.space(4))
 	for variation in [[&"GridLoose", 4], [&"GridGroups", 5]]:
 		t.set_type_variation(variation[0], &"GridContainer")
 		t.set_constant(&"h_separation", variation[0], ThemeTokens.space(variation[1]))
@@ -280,6 +347,38 @@ static func build(text_scale: float = 1.0) -> Theme:
 
 	ThemeTokens.apply_text_scale(t, text_scale)
 	return t
+
+## The FontVariation of a display role (§7.3, U10): Saira at width 75 and the role's weight
+## (the italic file for Display XL), its letter spacing, and its line box trimmed to the role's
+## line height around the capitals. `size` (default: the role's) and `line` (default: scaled
+## from the role's) are for bigger sizes, whose trim and spacing scale with them.
+static func display_font(role: StringName, size: int = 0, line: int = 0) -> FontVariation:
+	var spec: Dictionary = ThemeTokens.TYPE[role]
+	var at := size if size > 0 else int(spec["size"])
+	var tall := line if line > 0 else roundi(at * float(spec["line"]) / float(spec["size"]))
+	return saira(int(spec["weight"]), at, tall, float(spec.get("tracking", 0.0)) * at, bool(spec.get("italic", false)))
+
+## Saira at width 75, `weight`, trimmed to `line` at `size`, with `tracking` px between letters
+## (the wordmark's *Free* is spaced wider than any role). Cached, so labels share one.
+static func saira(weight: int, size: int, line: int, tracking: float = 0.0, italic: bool = false) -> FontVariation:
+	var key := "%d/%d/%d/%d/%s" % [weight, size, line, roundi(tracking), italic]
+	if _display_cache.has(key):
+		return _display_cache[key]
+	var font := _display_variation(ThemeTokens.FONT_DISPLAY_ITALIC if italic else ThemeTokens.FONT_DISPLAY, weight, tracking)
+	var trim := ThemeTokens.display_trim(size, line)
+	font.spacing_top = trim.x
+	font.spacing_bottom = trim.y
+	_display_cache[key] = font
+	return font
+
+static var _display_cache := {}
+
+static func _display_variation(path: String, weight: int, tracking: float) -> FontVariation:
+	var tags := TextServerManager.get_primary_interface()
+	var font := _font(path)
+	font.variation_opentype = {tags.name_to_tag("wght"): float(weight), tags.name_to_tag("wdth"): ThemeTokens.DISPLAY_WIDTH}
+	font.spacing_glyph = roundi(tracking)
+	return font
 
 static func _font(path: String, features: Dictionary = {}) -> FontVariation:
 	var font := FontVariation.new()
@@ -296,8 +395,10 @@ static func _label(t: Theme, type: StringName, base: StringName, font: Font, rol
 	t.set_font(&"font", type, font)
 	t.set_color(&"font_color", type, colour)
 	var spec: Dictionary = ThemeTokens.TYPE[role]
-	# Inter's ascent plus descent is about 1.21 em; the rest of the role's line is spacing.
-	t.set_constant(&"line_spacing", type, maxi(0, int(spec["line"]) - roundi(int(spec["size"]) * 1.21)))
+	# Inter's ascent plus descent is about 1.21 em; the rest of the role's line is spacing. The
+	# display roles' fonts are already trimmed to their line (display_font).
+	var spacing := 0 if ThemeTokens.is_display_role(role) else int(spec["line"]) - roundi(int(spec["size"]) * 1.21)
+	t.set_constant(&"line_spacing", type, maxi(0, spacing))
 
 static func _button(t: Theme, type: StringName, normal: Color, hover: Color, pressed: Color, text: Color, font: Font, focus: StyleBox) -> void:
 	var h := ThemeTokens.space(3)
