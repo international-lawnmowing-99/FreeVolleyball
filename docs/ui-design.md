@@ -550,7 +550,7 @@ supported by the token system from the start and shipped when it has been review
 
 All colour comes from named tokens. Components reference tokens, never literal colours.
 Values below are the dark theme. The surfaces, lines and text were re-tinted from neutral greys to
-ink blue on 2026-12-17 (decision 97); `ThemeTokens.gd` follows in U10.
+ink blue on 2026-12-17 (decision 97); `ThemeTokens.gd` follows them since U10.
 
 | Token | Value | Use |
 | - | - | - |
