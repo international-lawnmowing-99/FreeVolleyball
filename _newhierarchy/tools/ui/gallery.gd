@@ -1,19 +1,25 @@
 extends SceneTree
 
 ## The component gallery (U2, docs/ui-design.md §11.3): every component of presentation/ui/ in
-## every state (§7.6), at the window size given (`--size=WxH` picks the layout class, §4.3),
+## every state (§7.6), and from U10 the identity components (the wordmark, tags, the club band,
+## the poster, the title's tiles, the wipe) for two clubs with very different colours (a pale
+## and a dark one, so a club's colours can't break contrast unseen), at the window size given (`--size=WxH` picks the layout class, §4.3),
 ## for reviewing component changes and their screenshots (one theme ships, dark, so one theme
 ## shows). Needs a display (in the cloud, wrap it in xvfb-run -a):
 ##   godot -s res://_newhierarchy/tools/ui/gallery.gd -- --size=1920x1080 --screenshot=/tmp/gallery.png
+## One card alone (buttons, badges, players, ratings, tables, overlays, identity): --only=identity
 
 var _screenshot := ""
 var _frames := 0
 var _previews: Array[Button] = []
 
 func _initialize() -> void:
+	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshot="):
 			_screenshot = arg.trim_prefix("--screenshot=")
+		elif arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=")
 	UiLayout.size_window(root, UiLayout.size_arg(Vector2i(1920, 1080)))
 	root.title = "FreeVolleyball: component gallery"
 	var screen := Control.new()
@@ -30,12 +36,11 @@ func _initialize() -> void:
 	var flow := HFlowContainer.new()
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(flow)
-	flow.add_child(_buttons())
-	flow.add_child(_badges())
-	flow.add_child(_players())
-	flow.add_child(_ratings_and_states())
-	flow.add_child(_tables())
-	flow.add_child(_overlays())
+	var cards := {"buttons": _buttons, "badges": _badges, "players": _players, "ratings": _ratings_and_states,
+		"tables": _tables, "overlays": _overlays, "identity": _identity}
+	for key in cards:
+		if only == "" or only == key:
+			flow.add_child((cards[key] as Callable).call())
 	# The previewed states read the theme, so they are set once the buttons are in the tree
 	# (the root joins it after _initialize).
 	_apply_previews.call_deferred()
@@ -223,6 +228,71 @@ func _overlays() -> Control:
 	grid.add_child(bottom_host)
 	var bottom := Sheet.open(bottom_host, "Player profile", _caption("A bottom sheet on Compact and Medium."))
 	bottom.place(UiLayout.LayoutClass.COMPACT)
+	return column.get_meta(&"card")
+
+## U10: the identity layer for a pale and a dark club (§7.11, §11.3).
+func _identity() -> Control:
+	var column := _card("Identity §7.4, §7.11 · a pale and a dark club")
+	var pale := UiKit.club_colours_from(Color("#F4E04D"), Color("#2B2B2B"))
+	var dark := UiKit.club_colours_from(Color("#14213D"), Color("#C0C0C0"))
+	var top := HBoxContainer.new()
+	top.theme_type_variation = &"HBoxGroups"
+	column.add_child(top)
+	top.add_child(Wordmark.make(0.45))
+	top.add_child(Wordmark.make(1.0, true))
+	var tags := VBoxContainer.new()
+	tags.add_child(UiKit.tag("Today", ThemeTokens.color(&"text.primary"), ThemeTokens.color(&"surface.0")))
+	var you := HBoxContainer.new()
+	you.add_child(UiKit.you_tag(pale))
+	you.add_child(UiKit.you_tag(dark))
+	tags.add_child(you)
+	top.add_child(tags)
+	var pips := FormPips.make(["W", "W", "L", "W", "L"])
+	top.add_child(pips)
+	for club in [[pale, "Gialla Volley"], [dark, "Notte VC"]]:
+		top.add_child(CrestPlaceholder.make(club[0], club[1], 48))
+		top.add_child(AvatarPlaceholder.make(club[0], "Giulia", "Ferrandi", [], false))
+	top.add_child(AvatarPlaceholder.make(dark, "Martina", "Deluca", [{"kind": &"injured", "detail": "until Tue 6 Oct"}], true))
+	var money := FigureLink.make("Balance", Callable())
+	money.show_figure("$419k", "Balance $419k")
+	top.add_child(money)
+	for club in [[pale, "Gialla Volley"], [dark, "Notte VC"]]:
+		var band := ClubBand.new()
+		band.custom_minimum_size.x = 900
+		band.show_club(club[0], club[1])
+		band.name_label.text = club[1]
+		band.sub_label.text = "Lega Nazionale · 3rd of 12 · 18 points"
+		band.date_label.text = "Sat 24 Oct 2026"
+		band.kind_label.text = "Match day"
+		column.add_child(band)
+	var poster := MatchPoster.new()
+	poster.custom_minimum_size.x = 900
+	poster.show_match({"name": "Gialla Volley", "colours": pale, "line": "3rd · 18 pts", "form": ["W", "W", "L", "W", "W"]},
+		{"name": "Notte VC", "colours": dark, "line": "2nd · 20 pts", "form": ["W", "W", "W", "L", "W"]},
+		"Lega Nazionale · Round 7 · Away · 20:30", true)
+	poster.actions.add_child(UiButton.secondary("Prepare"))
+	poster.actions.add_child(UiButton.quiet("Opponent plan"))
+	column.add_child(poster)
+	var tiles := HBoxContainer.new()
+	tiles.theme_type_variation = &"HBoxLoose"
+	tiles.custom_minimum_size.x = 900
+	column.add_child(tiles)
+	var hero := HeroTile.make(dark, "Notte VC", "Continue", "Notte VC · Season 2026/27 · Sat 24 Oct", "Match day: away at Gialla Volley", "2 h ago")
+	hero.custom_minimum_size.x = 520
+	tiles.add_child(hero)
+	tiles.add_child(ModeTile.make(&"competitions", "Tournament", "Pools and a bracket, a title in an evening", pale["glow"]))
+	# The wipe (§7.9), frozen half across a host so it can be seen; Play runs it.
+	var wipe_host := _host(Vector2(900, 120))
+	column.add_child(wipe_host)
+	var wipe := SlantWipe.new()
+	wipe_host.add_child(wipe)
+	var play := UiButton.secondary("Play the wipe", func() -> void: wipe.play(dark))
+	column.add_child(play)
+	(func() -> void:
+		wipe.visible = true
+		var band := wipe._make_band(dark)
+		wipe.add_child(band)
+		band.position.x = -band.size.x * 0.45).call_deferred()
 	return column.get_meta(&"card")
 
 func _apply_previews() -> void:
