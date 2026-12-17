@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## Kept: the generation settings, every athlete, every team (squad, court order, bench,
 ## strategy and system), clubs, league tiers with their formats, national teams, the
-## international and club circuits, sponsors and the hidden per-save values. Not yet: a
+## international and club circuits, sponsors, each club's identity (U7) and the hidden per-save values. Not yet: a
 ## calendar and a match in progress (the world has neither; MatchSaveData records a
 ## finished match), and a policy for keeping replays (C1/G2 decide where they live).
 
@@ -44,7 +44,8 @@ static func create(world: SimulationWorldState) -> WorldSaveData:
 			"reputation": club.reputation, "budget": club.budget, "facilities": club.facilities, "balance": club.balance,
 			"stadium_capacity": club.stadium_capacity, "sponsor": club.sponsor.duplicate(true), "form": club.form.duplicate(),
 			"training_plan": club.training_plan.duplicate(), "training_overrides": club.training_overrides.duplicate(true),
-			"ledger": Ledger.to_dict(club), "team": add_team.call(club.team)})
+			"ledger": Ledger.to_dict(club), "team": add_team.call(club.team),
+			"identity": club.identity.to_dict() if club.identity != null else {}})
 	var leagues: Array = []
 	for league in world.leagues:
 		leagues.append({"id": league.id, "nation_id": league.nation_id, "tier": league.tier,
@@ -119,8 +120,13 @@ static func restore(save: WorldSaveData) -> SimulationWorldState:
 		club.training_overrides = (entry.get("training_overrides", {}) as Dictionary).duplicate(true)
 		Ledger.from_dict(club, entry.get("ledger", {}))
 		club.team = save.teams[int(entry["team"])]
+		if not (entry.get("identity", {}) as Dictionary).is_empty():
+			club.identity = ClubIdentity.from_dict(entry["identity"])
 		world.clubs.append(club)
 		clubs_by_id[club.id] = club
+	# U7: a save from before club identity gets it generated, the same on every load (the
+	# world's seed isn't saved, so from seed 0 and the nation ids).
+	ClubIdentity.assign(world.clubs, 0)
 	for entry in data.get("leagues", []):
 		var league := LeagueData.new()
 		league.id = str(entry["id"])

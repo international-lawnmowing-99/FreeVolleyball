@@ -35,3 +35,6 @@ var form: Array = []
 var training_plan: Dictionary = {}
 var training_overrides: Dictionary = {}
 var team: TeamData
+## U7: the club's colours, crest recipe and kits (ClubIdentity). Data the sim never reads for
+## play; null only until WorldGenerator (or WorldSave, for an older save) gives it one.
+var identity: ClubIdentity

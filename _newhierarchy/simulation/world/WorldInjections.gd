@@ -11,14 +11,15 @@ extends RefCounted
 ##   {"athletes": [{"id", "first_name", "last_name", "nation", "age", "skill",
 ##                  "ratings": {field: value}, "tags": [...], "club": club name or "",
 ##                  "free_agent": bool}],
-##    "clubs": [{"nation", "tier", "index", "name"}],
+##    "clubs": [{"nation", "tier", "index", "name", "colours": ["#rrggbb", "#rrggbb"] (optional)}],
 ##    "sponsors": [{"name", "default": bool, …}]}
 ##
 ## An athlete is generated like any other from an RNG seeded by their id (so the same file
 ## gives the same athlete), then their `ratings` override what was drawn. They join the
 ## named club of their nation (else its top club), pushing the club's weakest player out
 ## to the free agents when the squad is full, unless `free_agent` is set. A club entry
-## renames a generated club: the `index`-th (0 first) of the nation's `tier`.
+## renames a generated club: the `index`-th (0 first) of the nation's `tier`; its `colours`
+## (primary, secondary; U7) replace the generated ones, and its crest and kits follow them.
 
 const DEFAULT_PATH := "res://Data/injections.json"
 const DEFAULT_SKILL := 50.0
@@ -48,6 +49,9 @@ static func apply(world: SimulationWorldState, data: Dictionary, athletes_by_nat
 			continue
 		club.name = str(spec.get("name", club.name))
 		club.team.team_name = club.name
+		var colours: Array = spec.get("colours", [])
+		if club.identity != null and colours.size() == 2:
+			club.identity.recolour(Color(str(colours[0])), Color(str(colours[1])))
 		report["clubs"].append(club.id)
 	for spec in data.get("athletes", []):
 		var nation_id := str(spec.get("nation", ""))
