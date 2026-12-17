@@ -163,7 +163,7 @@ func show_one_off() -> void:
 		one_off.play.connect(func(sim: MatchSimulation, human_slot: String) -> void:
 			show_live(sim, human_slot, func() -> void:
 				OneOffGame.release(sim)
-				show_one_off()))
+				show_one_off(), one_off.world))
 		one_off.cancelled.connect(func() -> void:
 			_drop_mode_screens()
 			show_title())
@@ -177,7 +177,7 @@ func show_tournament() -> void:
 		tournament.watch.connect(func(sim: MatchSimulation, human_slot: String) -> void:
 			show_live(sim, human_slot, func() -> void:
 				tournament.match_finished()
-				show_tournament()))
+				show_tournament(), tournament.world))
 		tournament.cancelled.connect(func() -> void:
 			_drop_mode_screens()
 			show_title())
@@ -191,7 +191,7 @@ func show_head_to_head() -> void:
 
 ## G0: a match outside a career, live, with a way back (`back`; a match left before the end
 ## is finished by the assistant where a tournament needs its result).
-func show_live(sim: MatchSimulation, human_slot: String, back: Callable) -> void:
+func show_live(sim: MatchSimulation, human_slot: String, back: Callable, match_world: SimulationWorldState = null) -> void:
 	var page := Control.new()
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var background := UiKit.background()
@@ -210,6 +210,8 @@ func show_live(sim: MatchSimulation, human_slot: String, back: Callable) -> void
 		back.call())
 	margin.add_child(live)
 	_show(page)
+	# U7: the clubs' colours and crests come from the mode's world.
+	live.world = match_world
 	live.watch(sim, human_slot)
 
 func _drop_mode_screens() -> void:

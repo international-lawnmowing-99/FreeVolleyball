@@ -39,6 +39,8 @@ func generate(world: SimulationWorldState, settings: WorldGenerationSettings, se
 		athletes_by_nation[nation.id] = athletes
 		world.players.append_array(athletes)
 		_build_clubs(world, nation, settings, athletes.size())
+	# U7: colours, crests and kits, from RNGs of their own (no draw from the streams above).
+	ClubIdentity.assign(world.clubs, seed_value)
 	_assign_rosters(world, settings, nations, athletes_by_nation)
 	if not settings.injections_path.is_empty():
 		WorldInjections.apply(world, WorldInjections.load_file(settings.injections_path), athletes_by_nation, settings.squad_size)

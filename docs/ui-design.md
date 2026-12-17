@@ -1233,7 +1233,8 @@ Gaps, most important first:
    is a paragraph of numbers; the inbox has no actions inline; large empty areas at 1080p.
 8. **No controller or touch support**: no focus styling, no glyphs, mouse-sized targets.
 9. **No localisation**: strings are literals; dates and money formatted ad hoc.
-10. **No team colours** in the world data; the court hard-codes blue and red.
+10. **No team colours** in the world data; the court hard-codes blue and red. *Done (U7): every
+    club has colours, a crest and kits; the live court and scorebug use them.*
 
 ### 13.2 Plan
 
@@ -1298,7 +1299,8 @@ game an identity. Decisions 97 and 98 answer it; sections 7.1–7.4, 7.7–7.13,
 5. ~~**Typefaces**~~: answered by decision 97: Saira (condensed, in capitals) for display and
    Inter for reading and data.
 6. **Team colours**: generated per club from the nation's colours with variation (proposed), or
-   from data you supply? Crests and kits are generated the same way (proposed, section 7.12),
+   from data you supply? (U7 generates them as proposed; the nations' colours are drawn by id
+   until flag colours are in the data, U7.3.) Crests and kits are generated the same way (proposed, section 7.12),
    unless the club data you supply (W3.1) brings them.
 7. **Controller scope**: full controller support at the first release on PC as well as Deck, or
    Deck only?
