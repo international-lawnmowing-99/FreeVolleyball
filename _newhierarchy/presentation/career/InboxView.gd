@@ -68,7 +68,7 @@ func _init(as_pane: bool = false) -> void:
 	pane_mode = as_pane
 	theme_type_variation = &"VBoxLoose"
 	if pane_mode:
-		add_child(UiKit.label(tr("Inbox"), &"heading"))
+		add_child(UiKit.label(tr("Inbox"), &"title"))
 	else:
 		var bar := HBoxContainer.new()
 		_filters = HBoxContainer.new()
@@ -188,7 +188,7 @@ func _show_decisions() -> void:
 	var bids: Array = loop.bids_for(club_id) if club_id != "" else []
 	if bids.is_empty() and loop.job_offers.is_empty():
 		return
-	decisions.add_child(UiKit.label(tr("Decisions"), &"heading"))
+	decisions.add_child(UiKit.label(tr("Decisions"), &"section", &"text.primary"))
 	for bid in bids:
 		var row := _decision_row(&"transfers", OfficeAgenda.bid_title(loop, bid), "by %s" % Fmt.date_short(int(bid["closes"])))
 		_bid_buttons(row, str(bid["id"]))
@@ -223,7 +223,7 @@ func _show_list() -> void:
 	HomeView._clear(list)
 	var indices := shown_indices()
 	if not pane_mode:
-		list.add_child(UiKit.label(tr("News"), &"heading"))
+		list.add_child(UiKit.label(tr("News"), &"section", &"text.primary"))
 	if indices.is_empty():
 		list.add_child(EmptyState.make(tr("Nothing here yet.") if filter == "all" else tr("Nothing of this kind.")))
 		return

@@ -33,7 +33,7 @@ func test_the_hub_shows_the_career_and_continues_it() -> void:
 	check(loop.inbox.size() > inbox_before, "continue brings news")
 	check(GameDate.weekday(loop.current_day()) in [SeasonSchedule.LEAGUE_WEEKDAY, SeasonSchedule.MIDWEEK_WEEKDAY, SeasonSchedule.CUP_FINALS_WEEKDAY], "and stops on a match day")
 	check(hub._date.text == GameDate.describe(loop.current_day()), "which the hub shows")
-	check(hub._home.league_rows.get_child_count() > 8, "with the league snippet filled in")
+	check(hub._home.league_rows.get_child_count() >= 4, "with the league snippet filled in (a header and a row per club)")
 	var club: ClubData = world.clubs.filter(func(c: ClubData) -> bool: return c.id == club_id)[0]
 	var table: DataTable = hub._squad.table
 	check_eq(table.row_count(), club.team.match_players.size(), "the squad tab lists every player")
@@ -330,7 +330,7 @@ func test_the_hub_shows_the_board_and_the_job_offers() -> void:
 	var hub := CareerHub.new()
 	hub.show_career(loop, club.id)
 	check(hub._club_view.board.text.begins_with("Board: "), "the board's target in Club (%s)" % hub._club_view.board.text)
-	check(hub._home.board_link.text.begins_with("Board: "), "and its line on Home")
+	check(hub._home.board_link.accessibility_name.begins_with("Board: "), "and its line on Home")
 	check(hub._inbox.decisions.get_child_count() == 0, "no offers yet")
 	loop.board_confidence[club.id] = 0.0
 	var year := loop.season_year

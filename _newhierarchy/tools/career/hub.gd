@@ -273,6 +273,9 @@ func _process(_delta: float) -> bool:
 	_frames += 1
 	if _frames < 6:
 		return false
+	# U10: wait for the screen's staggered entrances to settle (at most about 4 s).
+	if UiKit.entrances_running > 0 and _frames < 240:
+		return false
 	root.get_texture().get_image().save_png(_screenshot)
 	print("saved ", _screenshot)
 	return true
