@@ -121,6 +121,11 @@ var _opponent_id := ""
 var _ledger_from := 0
 ## The ticker's source (R2c's messages; its own, as the log panel reads its copy on a thread).
 var _log := MatchLog.new()
+## U7: the world to find a match's clubs in outside a career (the one-off game, a tournament);
+## a career's own world otherwise. Null: the default team colours.
+var world: SimulationWorldState
+## U7: the two sides' crest recipes and names for the scorebug, [a, b].
+var _crests: Array = [{}, {}]
 
 func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -383,6 +388,7 @@ func _show_match(match_sim: MatchSimulation, message: String, human_slot: String
 	if sim == null:
 		return false
 	slot = loop.human_slot(sim) if loop != null else human_slot
+	_apply_identity()
 	player.set_timeline(sim.timeline)
 	_log.set_timeline(sim.timeline)
 	_stats.set_pressed_no_signal(false)
@@ -511,13 +517,31 @@ func _process(_delta: float) -> void:
 		_was_between = between
 		refresh()
 
+## U7: the two sides' club colours (told apart when close, ClubTokens.match_colours) for the
+## court, the scorebug and the log, and their crests for the scorebug.
+func _apply_identity() -> void:
+	var in_world := loop.world if loop != null else world
+	var teams := [sim.match_data_for_slot("a").team, sim.match_data_for_slot("b").team]
+	var tokens := [ClubTokens.for_team(in_world, teams[0]), ClubTokens.for_team(in_world, teams[1])]
+	var colours := ClubTokens.match_colours(tokens[0], tokens[1])
+	var known: bool = tokens[0] != ClubTokens.neutral() or tokens[1] != ClubTokens.neutral()
+	TimelineCourt2D.match_colours = {"a": colours[0], "b": colours[1]} if known else {}
+	for i in range(2):
+		var club := ClubTokens.club_of(in_world, teams[i])
+		_crests[i] = club.identity.crest if club != null and club.identity != null else {}
+
+func _exit_tree() -> void:
+	TimelineCourt2D.match_colours = {}
+
 ## The moment shown moved: the scorebug and the ticker follow it.
 func _on_playback() -> void:
 	if sim == null:
 		return
 	var state := player.last_state
 	var index := player.controller.current_index()
-	scorebug.show_state(Scorebug.state_at(sim.timeline, index, state.get("score", [0, 0]), int(state.get("set", 1)), sim.rules))
+	var shown := Scorebug.state_at(sim.timeline, index, state.get("score", [0, 0]), int(state.get("set", 1)), sim.rules)
+	shown["crests"] = _crests
+	scorebug.show_state(shown)
 	ticker.text = _ticker_text(index)
 
 ## The latest line the ticker has for events up to `index`.

@@ -56,11 +56,16 @@ func _side(slot: String, mirror: bool) -> Control:
 	block.custom_minimum_size = Vector2(10, 36)
 	block.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var code := UiKit.label("", &"heading")
+	# U7: the club's crest beside its code (§8.8), shown when the state brings one.
+	var crest := ClubCrest.new()
+	crest.crest_size = 30
+	crest.decorative = true
+	crest.visible = false
 	var points := UiKit.label("0", &"display", &"", HORIZONTAL_ALIGNMENT_CENTER)
 	points.custom_minimum_size.x = 64
 	var serve := Marker.new()
 	serve.tooltip_text = "Serving"
-	var parts: Array[Control] = [block, code, serve, points]
+	var parts: Array[Control] = [block, crest, code, serve, points]
 	if mirror:
 		parts.reverse()
 	for part in parts:
@@ -74,7 +79,7 @@ func _side(slot: String, mirror: bool) -> Control:
 	for part in [to_word, timeouts, sub_word, subs]:
 		pips.add_child(part)
 	column.add_child(pips)
-	sides[slot] = {"block": block, "code": code, "points": points, "serve": serve, "timeouts": timeouts,
+	sides[slot] = {"block": block, "crest": crest, "code": code, "points": points, "serve": serve, "timeouts": timeouts,
 		"subs": subs, "pips": pips, "sub_word": sub_word}
 	return column
 
@@ -83,12 +88,13 @@ func set_compact(on: bool) -> void:
 	for slot in sides:
 		(sides[slot]["pips"] as Control).visible = not on
 		(sides[slot]["points"] as Label).theme_type_variation = &"LabelTitle" if on else &"LabelDisplay"
+		(sides[slot]["crest"] as ClubCrest).crest_size = 20 if on else 30
 	if not state.is_empty():
 		show_state(state)
 
 ## Shows `state`: {"codes", "names", "colours", "points", "sets" (each [a, b]), "set",
 ## "serving" ("a", "b" or ""), "timeouts_left", "subs_left" ([a, b]; -1 unlimited),
-## "timeouts_max", "subs_max"}.
+## "timeouts_max", "subs_max"; optional "crests": [recipe, recipe] (ClubIdentity.crest, U7)}.
 func show_state(new_state: Dictionary) -> void:
 	var before: Array = state.get("points", [])
 	state = new_state
@@ -98,6 +104,10 @@ func show_state(new_state: Dictionary) -> void:
 		var side: Dictionary = sides[slot]
 		(side["block"] as ColorRect).color = state.get("colours", [Color.GRAY, Color.GRAY])[i]
 		(side["code"] as Label).text = str(state.get("codes", ["", ""])[i])
+		var recipe: Dictionary = state.get("crests", [{}, {}])[i]
+		(side["crest"] as ClubCrest).visible = not recipe.is_empty()
+		if (side["crest"] as ClubCrest).recipe != recipe:
+			(side["crest"] as ClubCrest).set_recipe(recipe, str(state.get("names", ["", ""])[i]))
 		(side["code"] as Label).tooltip_text = str(state.get("names", ["", ""])[i])
 		(side["code"] as Label).mouse_filter = Control.MOUSE_FILTER_PASS
 		(side["points"] as Label).text = str(int(points[i]))

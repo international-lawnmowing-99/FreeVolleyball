@@ -5,15 +5,19 @@ extends SceneTree
 ## for reviewing component changes and their screenshots (one theme ships, dark, so one theme
 ## shows). Needs a display (in the cloud, wrap it in xvfb-run -a):
 ##   godot -s res://_newhierarchy/tools/ui/gallery.gd -- --size=1920x1080 --screenshot=/tmp/gallery.png
+## `--first=crests` puts the crests' card (U7) first, so it is in the screenshot.
 
 var _screenshot := ""
 var _frames := 0
 var _previews: Array[Button] = []
+var _first := ""
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshot="):
 			_screenshot = arg.trim_prefix("--screenshot=")
+		elif arg.begins_with("--first="):
+			_first = arg.trim_prefix("--first=")
 	UiLayout.size_window(root, UiLayout.size_arg(Vector2i(1920, 1080)))
 	root.title = "FreeVolleyball: component gallery"
 	var screen := Control.new()
@@ -36,6 +40,9 @@ func _initialize() -> void:
 	flow.add_child(_ratings_and_states())
 	flow.add_child(_tables())
 	flow.add_child(_overlays())
+	flow.add_child(_crests())
+	if _first == "crests":
+		flow.move_child(flow.get_child(flow.get_child_count() - 1), 0)
 	# The previewed states read the theme, so they are set once the buttons are in the tree
 	# (the root joins it after _initialize).
 	_apply_previews.call_deferred()
@@ -224,6 +231,64 @@ func _overlays() -> Control:
 	var bottom := Sheet.open(bottom_host, "Player profile", _caption("A bottom sheet on Compact and Medium."))
 	bottom.place(UiLayout.LayoutClass.COMPACT)
 	return column.get_meta(&"card")
+
+## U7: a dozen generated crests, one at every size, the club tokens of a pale and a dark club,
+## and two clubs whose colours are too close (the away side takes its secondary).
+func _crests() -> Control:
+	var column := _card("Crests and club tokens §7.2, §7.12, §8.13")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97
+	var identities: Array[ClubIdentity] = []
+	for nation_id in ["ITA", "BRA", "POL", "JPN", "USA", "FRA", "SRB", "TUR", "ARG", "CAN", "NED", "IRI"]:
+		identities.append(ClubIdentity.generate(rng, nation_id))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	column.add_child(grid)
+	for identity in identities:
+		var crest := ClubCrest.new()
+		crest.crest_size = 72
+		crest.set_recipe(identity.crest, "%s · %s" % [identity.crest["shape"], identity.crest["emblem"]])
+		grid.add_child(crest)
+	var sizes := HBoxContainer.new()
+	sizes.alignment = BoxContainer.ALIGNMENT_BEGIN
+	column.add_child(sizes)
+	for crest_size in [16, 30, 60, 120, 160]:
+		var crest := ClubCrest.new()
+		crest.crest_size = crest_size
+		crest.set_recipe(identities[0].crest, "Valdora Volley")
+		crest.size_flags_vertical = Control.SIZE_SHRINK_END
+		sizes.add_child(crest)
+	var fallback := ClubCrest.new()
+	fallback.crest_size = 60
+	fallback.size_flags_vertical = Control.SIZE_SHRINK_END
+	sizes.add_child(fallback)
+	column.add_child(_caption("16, 30, 60, 120 and 160 px, then the fallback shield (no recipe)."))
+	for pair in [["Pale club", Color("#F2EAD0"), Color("#1F4FA8")], ["Dark club", Color("#14213D"), Color("#E8742A")]]:
+		column.add_child(_swatches(str(pair[0]), ClubTokens.for_colours(pair[1], pair[2])))
+	var home := ClubTokens.for_colours(Color("#C8213A"), Color("#F4F4F0"))
+	var away := ClubTokens.for_colours(Color("#B5223F"), Color("#0B2545"))
+	var colours := ClubTokens.match_colours(home, away)
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	for i in range(2):
+		var block := ColorRect.new()
+		block.custom_minimum_size = Vector2(48, 24)
+		block.color = colours[i]
+		row.add_child(block)
+	row.add_child(_caption("Two reds (CIEDE2000 %.0f): the away side plays in its secondary." % ColourMetrics.delta_e(home["primary"], away["primary"])))
+	return column.get_meta(&"card")
+
+## A row of a club's four tokens with their names.
+static func _swatches(title: String, tokens: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.add_child(_caption(title))
+	for key in ["primary", "secondary", "deep", "glow"]:
+		var swatch := ColorRect.new()
+		swatch.custom_minimum_size = Vector2(40, 24)
+		swatch.color = tokens[key]
+		row.add_child(swatch)
+		row.add_child(_caption(key))
+	return row
 
 func _apply_previews() -> void:
 	for button in _previews:
