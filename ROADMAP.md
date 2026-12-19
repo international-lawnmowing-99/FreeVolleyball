@@ -188,7 +188,8 @@ Roughly in order of value to a season's play:
 2. **Multiplayer, more:** N4.1 the panels on the head-to-head client; N7.1 the team-builder; N4.2's
    ranked queue; N1.3 the small server binary; then N5, N6, N9–N13, N15, N16.
 3. **Visuals** (decision 2): R4 3D ball replay, R5 3D athletes, then R7 and P4 retiring legacy,
-   R8–R16 the replay viewer, V0–V9 animation, G7 the player editor, P8 the warm-up.
+   R8–R16 the replay viewer, V0–V9 animation, G7 the player editor, P8 the warm-up. The UI's
+   identity (decision 97): U10 first (U7 landed), U11 once G7's prototype holds, then U12, U13, U14.
 4. **Rarely seen mechanics:** G4.2.1 the rest of the tactical positions (screening and block or
    defence targets); P6.2 suspension rules; M3.1 bad sets by type; P7 simultaneous contacts; A2b
    play designer and familiarity; A2c novel tactics.
@@ -221,8 +222,10 @@ Still open:
 - **The first release's scope:** does it ship head-to-head multiplayer (playable now, from the
   title screen), and with the 2D court only, or does it wait for 3D (R4, R5)? Head-to-head would
   make N4.2's private rooms needed.
-- **U** Which of U1–U9 the first release needs (docs/ui-design.md §14 Q1; the board follows its
-  suggestion: U1–U4 needed, the rest nice), and the guide's other §14 questions.
+- **U** Which of U1–U14 the first release needs (docs/ui-design.md §14 Q1; the board marks
+  everything after U4 nice until then, and the guide suggests U7 and U10 needed for the first
+  impression), and the guide's other §14 questions: Q8 (where music and sounds come from, which
+  U14 waits on) and Q9 (neutral portraits until animation exists) are new since decision 97.
 - **"Done when" to confirm:** the proposals in docs/done-when.md for E2, E3, E4 and E6.
 - **Data only the user can give:** regional name lists (W1.2), club names and cities (W3.1), real
   manager names (E4).
@@ -323,12 +326,19 @@ not yet confirmed by the user, ui-design §14 Q1)
 | U3.2 | After U3: the Training (A2's screen) and Manager (reputation, offers, history) destinations; names opening as a side sheet over the view rather than switching destination (§5.2); the office usable while the career plays on (pages ignore input now); Wide's content capped at 1600 and centred; Home's "your six vs theirs" and key matchup. | todo | U3 | nice |
 | U4.1 | After U4: withdrawing a queued match call (§9.2: Back or a click on its chip until the rally starts); the command queue has no withdrawal, so it needs a serialisable "withdraw" command through the career and server with a round-trip test. | todo | U4 | nice |
 | U4.2 | After U4: the head-to-head match view (N4) in the match-day frame: scorebug, ticker, decision rail with the decision clock (§8.9), debug overlay; it still has its own score line and the replay controls. | todo | U4 | nice |
-| U4.3 | After U4: match day's rest: "the plan for this opponent" beyond the system and first server (the kept opponent system, key matchups); the set break's next six on a court diagram (§8.10) rather than the lineup panel's grid; Lineup in the rail only at set breaks once the libero swap has a home of its own; a coach's-view inset (replay-viewer §8); the set-won banner (U7). | todo | U4 | nice |
+| U4.3 | After U4: match day's rest: "the plan for this opponent" beyond the system and first server (the kept opponent system, key matchups); the set break's next six on a court diagram (§8.10) rather than the lineup panel's grid; Lineup in the rail only at set breaks once the libero swap has a home of its own; a coach's-view inset (replay-viewer §8); the set-won banner (U12). | todo | U4 | nice |
 | U5 | Controller and focus: focus ring, spatial navigation, glyphs, button roles, pick-and-place on courts. *Done when:* every career task done with a controller alone (a scripted test drives focus). | todo | U3, U4 | nice (needed for a Steam Deck release) |
 | U6 | Compact layouts and touch: bottom navigation, sheets, card lists, landscape match. *Done when:* a season's weekly tasks done at 390×844 and 844×390 by touch. | todo | U3, U4 | nice (needed for a phone release) |
-| U7 | Team colours in the world data and the broadcast layer (score animation, banners). *Done when:* two clubs with close colours stay distinguishable; colour-vision modes swap them. | todo | U4 | nice |
+| U7.1 | After U7: U8's colour-vision setting sets `ClubTokens.vision_mode` ("protan", "deutan", "tritan"; the swap itself is built and tested) and the match view re-reads `match_colours` when it changes. | todo | U8 | nice |
+| U7.2 | After U7: club colours and crests beyond the match: crests beside club names in the office (Home's league snippet and next match, Competitions' tables and fixtures, Transfers), the libero's marker in the libero kit, the court's team-name labels legible on the floor (with U12's broadcast court), kits handed to the 3D athletes and portraits (U11). | todo | U7 | nice |
+| U7.3 | After U7: real nation colours (flag pairs) in `Data/nations.json` in place of `ClubIdentity.nation_colours`' draw by id, and club colours, crests or kits from data where the user supplies them (ui-design §14 Q6, W3.1). | blocked:user | — | nice |
 | U8 | Accessibility pass: colour-vision modes, reduced motion, remapping, screen-reader names. *Done when:* ui-design §10.1's targets checked on every screen. | todo | U5 | nice |
 | U9 | Localisation pass: string keys (the strings table's keys are the source text since U1), a pseudo-locale (+35 % length, accents: a generated column of `translations/strings.csv`, `tools/ui/strings.gd`) for testing, RTL check, bundled Noto CJK and Arabic fallbacks where a locale needs them. *Done when:* the pseudo-locale shows no overflow and no untranslated strings. | todo | U1 | nice |
+| U10 | The rest of decision 97's visual language (ui-design §6.1, 6.3, 7.9, 7.11; tokens, Saira, the slant, gradients, the shader, the wordmark, the title and Home's look have landed): `UiKit.club_colours` reads U7's club tokens instead of its fallback (one function; its `rival` flag gives way to §7.2's clash rule) and `CrestPlaceholder` gives way to `ClubCrest`; the poster's round, venue and time once fixtures carry them; the hero portraits on the poster's outer edges, the squad strip's avatars and the title's key-art athletes from U11; the moment card in the inbox pane (U13); DataTable's own-club row in the club's colours with a *You* tag (Squad, Competitions) instead of the accent edge; the primary button's label in capitals (a label inside the button: Button has no uppercase); the display roles' condensed Noto fallback for Greek and Cyrillic (§7.3); match day's motion: the wipe entering and leaving match day and around replays, count-ups at full time, the scorebug's pulse in `club.glow`. *Done when:* the title and Home at 1920×1080 match the style frames side by side with real crests, colours and portraits; match day enters and leaves with the wipe. | partial | U7, U11 | nice |
+| U11 | Portraits (ui-design §7.13, §11.6, decision 98): `PortraitStudio`, `Portraits` (cache in `user://portraits/`, queue, ready signal), `PlayerPortrait` with its four crops and the pending silhouette, the key-art camera; appearance numbers written by the world generator for every athlete. *Done when:* every athlete shown in Squad, Home, the inbox and the match has a portrait from the one studio; a transfer re-renders with the new kit; the render-rate and memory budgets are set and met. | todo | G7's prototype, U7 | nice |
+| U12 | The broadcast package (ui-design §8.14), the rest. **Left:** the match intro; the point graphic's hero portrait (U11); set-won and match-won banners on the slant (the set break and full time replace the court today, so a tag would never show; with the wipe of §7.9); the timeout card; the substitution graphic; the replay stinger; sequenced set break and full time with count-ups; shirt numbers for the broadcast court's discs (athletes have none: the discs number each team's line-up keys); the coach's-view inset or a setting to choose the top-down court live (U4.3). *Done when:* a match shows every graphic at its moment and never over a rally; reduced motion and the ticker carry the same information. | partial | U7, U10 (U11 for portraits) | nice |
+| U13 | Moments (ui-design §6.14): the beat sequence, the hook in the time loop, *See the moment* on the inbox item; signing, award, trophy, promotion or relegation, season review, new job, sacked. *Done when:* each moment plays once when time moves past its event, skips on any input and replays from its inbox item. | todo | U10, U11 | nice |
+| U14 | Sound (ui-design §7.10): title and office music, the UI sound family and stingers, the match atmosphere following the rally, separate music, UI and match volumes. *Done when:* every listed sound plays at its event with its visual equivalent; each source's licence is recorded beside its file. | blocked:user | U10 | nice |
 
 **Speed, balance and calibration** (decisions 64, 90: all of it waits until just before polish;
 first-guess numbers and today's speed stay as they are until then)
@@ -526,6 +536,9 @@ seat upgrades out (CHANGELOG E3)
   shapes on one base athlete. Edits go through commands, and appearance is saved data the sim never
   reads.
 - **First:** the prototype in docs/athlete-models.md, which decides whether the approach holds.
+- **Portraits:** the same base athlete is what the portrait studio renders (U11, decision 98), so
+  the world generator writes appearance numbers for every athlete, not only edited ones, and the
+  prototype checks that faces still read as different people at avatar size.
 - **Done when:** to agree.
 - **Read first:** docs/athlete-models.md.
 

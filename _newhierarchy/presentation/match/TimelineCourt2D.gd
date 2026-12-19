@@ -10,6 +10,10 @@ extends Control
 ## Unlike the old debug minimap, the court keeps its real proportions (18 m by 9 m), with
 ## the net drawn vertically: world +X to the right, world +Z down the screen (the view from
 ## above, Y towards the viewer).
+##
+## U12: with `broadcast` on (the live screen's default), the same state is drawn from the
+## broadcast camera behind one end line instead (BroadcastCourtPainter, BroadcastCamera). The
+## top-down view stays for the replay tools and the debug harness.
 
 const COURT_LENGTH := CourtGeometry.HALF_LENGTH * 2.0
 const COURT_WIDTH := CourtGeometry.HALF_WIDTH * 2.0
@@ -32,10 +36,15 @@ static var LABEL_COLOUR := ThemeTokens.color(&"text.primary")
 static var RING_COLOUR := ThemeTokens.color(&"focus")
 const TEAM_COLOURS := {"a": Color(0.13, 0.62, 0.95), "b": Color(0.92, 0.3, 0.27)}
 
+## U7: the two sides' colours in the match on screen ({"a": Color, "b": Color}), from their
+## clubs (ClubTokens.match_colours, so close colours are already told apart). The match view
+## sets it when it shows a match and clears it when it goes; empty: TEAM_COLOURS.
+static var match_colours: Dictionary = {}
+
 ## A team's colour by its slot ("a", "b"): the one source for every match graphic (the court,
 ## the scorebug, the match log), so a team keeps its colour whichever end it plays from.
 static func team_colour(slot: String, fallback: Color = Color.GRAY) -> Color:
-	return TEAM_COLOURS.get(slot, fallback)
+	return match_colours.get(slot, TEAM_COLOURS.get(slot, fallback))
 const LIBERO_COLOUR := Color(0.98, 0.86, 0.2)
 const BALL_COLOUR := Color(1.0, 0.95, 0.55)
 const TRACK_COLOUR := Color(1.0, 1.0, 1.0, 0.55)
@@ -52,6 +61,15 @@ var team_names: Dictionary = {}
 ## Athlete keys of the liberos (from the timeline's lineup events).
 var libero_keys: Dictionary = {}
 var show_names: bool = true
+## U12: draw from the broadcast camera (BroadcastCourtPainter) rather than from above.
+var broadcast: bool = false
+## U12, broadcast only: the net's height for the match (RulesProfile.net_height, by gender),
+## each athlete key's number on their disc, the block in the air ({"time", "team", "height"}
+## or empty) and whether every player is named (otherwise only the one on the ball).
+var net_height: float = RulesProfile.DEFAULT_NET_HEIGHT
+var numbers: Dictionary = {}
+var block: Dictionary = {}
+var show_all_names: bool = false
 
 func _ready() -> void:
 	clip_contents = true
@@ -87,6 +105,9 @@ static func sides_of(players: Dictionary) -> Dictionary:
 	return sides
 
 func _draw() -> void:
+	if broadcast:
+		BroadcastCourtPainter.paint(self)
+		return
 	var scale := pixels_per_metre(size)
 	draw_rect(Rect2(Vector2.ZERO, size), FLOOR_COLOUR.darkened(0.35))
 	var view_origin := _to_canvas(Vector3(-VIEW_LENGTH / 2.0, 0.0, -VIEW_WIDTH / 2.0))
@@ -138,7 +159,7 @@ func _draw_team_names(players: Dictionary, scale: float) -> void:
 		var anchor := _to_canvas(Vector3(side * (COURT_LENGTH / 2.0 + END_MARGIN / 2.0), 0.0, -COURT_WIDTH / 2.0 - SIDE_MARGIN / 2.0))
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		draw_string(font, anchor + Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			font_size, team_colour(slot, Color.WHITE))
+			font_size, ClubTokens.glow(team_colour(slot, Color.WHITE)))
 
 func _draw_player(key: String, player: Dictionary, scale: float, is_actor: bool) -> void:
 	var slot := str(player.get("team", ""))

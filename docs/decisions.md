@@ -244,3 +244,18 @@ here so they can be found.
 
 96. **Every hitter runs their approach, and movement has momentum** (M14): hitters the set isn't for start their attack runs anyway, each to their own target area. Turning round to cover isn't instant: a player has momentum to overcome, and one who has jumped stays on their trajectory until they land. The movement model covers this in general, for the replay and for the engine's predictions of what a player can reach in time.
 
+## Answered 2026-12-17: the UI's look
+
+97. **The UI has an art direction, "Night court"** (U7, U10–U14; docs/ui-design.md §7; refines the guide of 2026-12-15). The user approved style frames for the title screen, Home, a live point and the portrait system (the user's design canvas *FreeVolleyball style frames*, https://claude.ai/artifact/QS1v7L6PozSk3Q2EJtkkY7). The office stays as quick and legible as the guide asks, but looks like a sports game:
+    - Ink-blue arena darks replace the neutral grey surfaces, and the club's colours are the light: the header band, hero cards, portrait backgrounds and rim light, the highlighted row.
+    - Amber is for the primary action and selection only (and the game's own mark, the wordmark's slash). The human's club is marked by its own colours and a *You* tag, not by amber (this changes ui-design §7.2's accent rule).
+    - Saira at a condensed width (SIL OFL), in capitals, for titles, labels and big numbers, and italic for headlines; Inter stays for reading and tables. Saira replaces Barlow Condensed (settles ui-design §14 Q5).
+    - The net's diamond mesh is the signature texture and a slant of about 15° the signature shape. Gradients, glows and one large soft shadow are allowed on identity surfaces only, never behind tables or body text.
+    - A motion language (the slant wipe, staggered entrances, count-ups, ambient motion on the title and in moments, never on office screens) and a sound identity (music, a UI sound family, a crowd that follows the rally).
+    - Every club gets generated colours, a crest and kits; every athlete gets a portrait (decision 98).
+    - Match day gets a broadcast package (intro, point graphics with portraits, set-point tags and banners, momentum, timeout cards, replay stingers), and the live screen draws the 2D court from a broadcast camera behind one end line. There is no video-challenge graphic (decision 26).
+    - Signings, awards, trophies, promotion, the season review and the sack become full-screen moments, played when the manager presses the primary action.
+
+    This doesn't change decision 2's ordering of the 3D work. Which of U7 and U10–U14 the first release needs is ui-design §14 Q1 (the board marks them nice until then).
+
+98. **Portraits come from one studio render of the athlete model** (U11, G7; builds on decision 77; docs/ui-design.md §7.13). Every athlete, generated or edited, has appearance numbers: the MakeHuman targets kept as blend shapes, skin and hair. The world generator writes them for every athlete, and the player editor changes them. A portrait is that athlete in the club's kit, rendered in one fixed studio scene in Godot: framed on the head bone, a fixed key and fill light, and a rim light in the club's colour. One render (1024 × 1280, transparent) is cut into four crops (hero cutout, card, avatar, chip) and cached until the appearance, kit or club changes. The background is never baked in: the UI paints the club's colours behind the cutout. Appearance is saved data the sim never reads.

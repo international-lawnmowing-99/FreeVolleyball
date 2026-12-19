@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dwqyewnba26l4"
-path="res://.godot/imported/BarlowCondensed-SemiBold.ttf-6bab27243f9082bf06fd289ab630fcc6.fontdata"
+uid="uid://ceudlnrs8s6uh"
+path="res://.godot/imported/Saira-Italic-Variable.ttf-6645e983126a991378cb2cfe0e481104.fontdata"
 
 [deps]
 
-source_file="res://ui/fonts/BarlowCondensed-SemiBold.ttf"
-dest_files=["res://.godot/imported/BarlowCondensed-SemiBold.ttf-6bab27243f9082bf06fd289ab630fcc6.fontdata"]
+source_file="res://ui/fonts/Saira-Italic-Variable.ttf"
+dest_files=["res://.godot/imported/Saira-Italic-Variable.ttf-6645e983126a991378cb2cfe0e481104.fontdata"]
 
 [params]
 

@@ -16,6 +16,9 @@ extends VBoxContainer
 ## header (the scorebug has the score), no seek controls (they belong to the replay viewer),
 ## and the event line, which has engine detail, becomes a developer overlay on the court,
 ## shown under "Show debug info". `refreshed` tells the live screen the moment shown changed.
+##
+## U12: the live court is drawn from the broadcast camera (TimelineCourt2D.broadcast); the
+## replay viewer keeps the top-down view, with "Broadcast" in its controls to switch.
 
 signal refreshed
 
@@ -28,6 +31,8 @@ var controller: MatchPlaybackController
 var court: TimelineCourt2D
 var match_log: MatchLogPanel
 var log_button: CheckButton
+## U12: switches the court between the broadcast camera and the view from above.
+var broadcast_button: CheckButton
 var header_label: Label
 var event_label: Label
 var time_label: Label
@@ -142,6 +147,7 @@ func refresh() -> void:
 	if current != null and is_equal_approx(current.time, controller.time):
 		state["event"] = current
 		state["score"] = current.details.get("score_after", current.score) if current.type == "point" else current.score
+	court.block = BroadcastFacts.block_near(controller.timeline, controller.current_index(), controller.time) if court.broadcast else {}
 	court.show_state(state, state.get("flight"))
 	var names := controller.timeline.team_names
 	var score: Array = state["score"]
@@ -162,6 +168,7 @@ func refresh() -> void:
 ## U4: the live screen's court, or back to the replay viewer's (see the top).
 func set_live(on: bool) -> void:
 	live = on
+	set_broadcast(on)
 	header_label.visible = not on
 	controls_row.visible = not on
 	set_process_unhandled_key_input(not on)
@@ -177,6 +184,12 @@ func set_live(on: bool) -> void:
 	else:
 		event_label.theme_type_variation = &""
 	show_debug(UiKit.show_debug if on else true)
+
+## U12: the court from the broadcast camera (true) or from above.
+func set_broadcast(on: bool) -> void:
+	court.broadcast = on
+	broadcast_button.set_pressed_no_signal(on)
+	refresh()
 
 ## U4: the developer overlay (the event line, the match log) on the live screen.
 func show_debug(on: bool) -> void:
@@ -235,6 +248,7 @@ func _learn_timeline() -> void:
 		if event.type == "libero_change" and event.details.has("libero"):
 			court.libero_keys[str(event.details["libero"])] = true
 	_printer.learn(controller.timeline)
+	court.numbers = BroadcastFacts.squad_numbers(controller.timeline)
 
 func _build() -> void:
 	header_label = Label.new()
@@ -289,6 +303,12 @@ func _build() -> void:
 	log_button.button_pressed = true
 	log_button.toggled.connect(func(on: bool) -> void: match_log.visible = on)
 	controls.add_child(log_button)
+	broadcast_button = CheckButton.new()
+	broadcast_button.text = "Broadcast"
+	broadcast_button.tooltip_text = "Draw the court from the broadcast camera, or from above"
+	broadcast_button.focus_mode = Control.FOCUS_NONE
+	broadcast_button.toggled.connect(set_broadcast)
+	controls.add_child(broadcast_button)
 
 static func _button(text: String, action: Callable, tooltip: String) -> Button:
 	var button := Button.new()

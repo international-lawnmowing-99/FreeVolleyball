@@ -42,12 +42,25 @@ A's range proves too narrow, C can read the same target files, so the work isn't
 1. Export one athlete from MPFB with kit, hair, one game skeleton and 6 targets. Its "export copy" can
    bake shapes in, so turn that off.
 2. In Godot: sliders, the dig clip playing, and height from 1.60 m to 2.15 m.
-3. **Go on if** kit follows the body, arms still reach the IK targets at both extremes, and 14 athletes
-   on court fit the memory and frame-time budget (to set). If memory is the problem, bake each
-   athlete's shapes into a plain mesh when the match loads.
+3. Render the athlete in a portrait studio (a `SubViewport` with the camera and lights of
+   docs/ui-design.md §7.13) at three different settings of the face targets.
+4. **Go on if** kit follows the body, arms still reach the IK targets at both extremes, 14 athletes
+   on court fit the memory and frame-time budget (to set), and the three portraits read as three
+   different people at 64 px. If memory is the problem, bake each athlete's shapes into a plain
+   mesh when the match loads.
 
 **Two rules for the design.** The sim owns anything that affects play (height, reach), and the model
 follows it. Appearance is separate saved data that the sim never reads.
+
+## Portraits (2026-12-17)
+
+The same base athlete makes every portrait in the game (decision 98, docs/ui-design.md §7.13). So
+the appearance numbers are generated for every athlete in the world, not only for edited ones, and
+the targets chosen for the editor should include the ones that tell faces apart (jaw, chin, cheeks,
+brow, nose, eyes, ears) as well as the body's. A portrait is one render in a fixed studio scene:
+framed on the head bone, a fixed key and fill, a rim light in the club's colour, a transparent
+background, cached until the appearance, kit or club changes. Celebration and focus expressions
+wait for animation (decision 87).
 
 **Sources.** The files above; [MPFB targets](https://static.makehumancommunity.org/mpfb/docs/assets/concept_targets.html)
 and [export copy](https://static.makehumancommunity.org/mpfb/docs/exporting/export_copy.html);

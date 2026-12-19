@@ -58,15 +58,70 @@ func test_the_project_theme_is_the_generated_one() -> void:
 			"§11.1's %s is a type variation" % variation)
 	var numeric := built.get_font(&"font", &"LabelNumeric") as FontVariation
 	check(numeric != null and numeric.opentype_features.has(TextServerManager.get_primary_interface().name_to_tag("tnum")), "numbers use tabular figures")
-	check(ResourceLoader.exists(ThemeTokens.FONT_REGULAR) and ResourceLoader.exists(ThemeTokens.FONT_DISPLAY), "Inter and Barlow are in ui/fonts")
+	check(ResourceLoader.exists(ThemeTokens.FONT_REGULAR) and ResourceLoader.exists(ThemeTokens.FONT_DISPLAY)
+		and ResourceLoader.exists(ThemeTokens.FONT_DISPLAY_ITALIC), "Inter and Saira (and its italic) are in ui/fonts")
+	check(FileAccess.file_exists("res://ui/fonts/Saira-OFL.txt"), "with Saira's licence beside it")
+
+## U10 (§7.3): the display roles are Saira at width 75 with the role's weight, Display XL from
+## the italic file, the Section label spaced +12 %, each trimmed to its line; labels in a
+## display role are in capitals (from the label, not the string), and nothing else is.
+func test_the_display_roles_are_saira_in_capitals() -> void:
+	var theme := ThemeBuilder.build()
+	var tags := TextServerManager.get_primary_interface()
+	var weights := {&"LabelDisplayXL": 800, &"LabelDisplay": 700, &"LabelTitle": 700, &"LabelSection": 600}
+	for variation in weights:
+		var font := theme.get_font(&"font", variation) as FontVariation
+		check(font != null and font.base_font != null, "%s has a font" % variation)
+		if font == null:
+			continue
+		check_eq(font.variation_opentype.get(tags.name_to_tag("wdth")), ThemeTokens.DISPLAY_WIDTH, "%s is Saira Condensed (width 75)" % variation)
+		check_eq(font.variation_opentype.get(tags.name_to_tag("wght")), float(weights[variation]), "%s's weight" % variation)
+		check_eq(font.base_font.resource_path, ThemeTokens.FONT_DISPLAY_ITALIC if variation == &"LabelDisplayXL" else ThemeTokens.FONT_DISPLAY,
+			"italic only in Display XL (%s)" % variation)
+	check_eq((theme.get_font(&"font", &"LabelSection") as FontVariation).spacing_glyph, 2, "the Section label is spaced +12 % (2 px at 16)")
+	check_eq([theme.get_font_size(&"font_size", &"LabelDisplayXL"), theme.get_font_size(&"font_size", &"LabelDisplay"),
+		theme.get_font_size(&"font_size", &"LabelSection")], [48, 40, 16], "§7.3's display sizes")
+	# A 40 px Display label is trimmed to its 44 px line around the capitals.
+	var trim := ThemeTokens.display_trim(40, 44)
+	check(trim.x < 0 and trim.y < 0 and absi(trim.x - trim.y) <= 1, "the line box is trimmed evenly around the capitals (%s)" % trim)
+	for role in ThemeTokens.DISPLAY_ROLES:
+		var made := UiKit.label("Needs you", role)
+		check(made.uppercase and made.text == "Needs you", "%s is in capitals from the label, the string unchanged" % role)
+		made.free()
+	for role in [&"body", &"heading", &"label", &"caption", &"numeric"]:
+		var made := UiKit.label("Needs you", role)
+		check_false(made.uppercase, "%s is not in capitals" % role)
+		made.free()
+	var big := UiKit.display_label("Volleyball", &"display_xl", 124, 112)
+	check_eq(big.get_theme_font_size(&"font_size"), 124, "Display XL at the wordmark's size")
+	big.free()
+
+## U10 (§7.2, §12): club colours keep text legible at both ends of their gradient and the
+## glow visible on the window surface, for the fallback clubs and for a pale and a dark club.
+func test_club_colours_pass_contrast_with_a_pale_and_a_dark_club() -> void:
+	var text := ThemeTokens.color(&"text.primary")
+	var clubs := {"fallback": UiKit.club_colours(), "rival": UiKit.club_colours(null, true),
+		"pale": UiKit.club_colours_from(Color("#F4E04D"), Color("#FFFFFF")), "dark": UiKit.club_colours_from(Color("#14213D"), Color("#000000"))}
+	for name in clubs:
+		var club: Dictionary = clubs[name]
+		for key in ["primary", "secondary", "deep", "mid", "glow", "on_glow"]:
+			check(club.has(key), "%s has %s" % [name, key])
+		for end in ["deep", "mid"]:
+			var ratio := ThemeTokens.contrast_ratio(text, club[end])
+			check(ratio >= 4.5, "%s: text on its gradient's %s end is %.2f:1" % [name, end, ratio])
+		var glow := ThemeTokens.contrast_ratio(club["glow"], ThemeTokens.color(&"surface.0"))
+		check(glow >= 3.0, "%s: its glow on surface.0 is %.2f:1" % [name, glow])
+		var tag := ThemeTokens.contrast_ratio(club["on_glow"], club["glow"])
+		check(tag >= 4.5, "%s: the You tag's text is %.2f:1" % [name, tag])
+	check(UiKit.club_colours()["primary"] != UiKit.club_colours(null, true)["primary"], "the two sides of a poster differ until U7")
 
 func test_the_text_size_rescales_the_type_roles() -> void:
 	var theme := ThemeBuilder.build()
 	check_eq([theme.default_font_size, theme.get_font_size(&"font_size", &"LabelTitle"), theme.get_font_size(&"font_size", &"LabelCaption")],
-		[15, 24, 12], "§7.3's sizes at 100 %")
+		[15, 28, 12], "§7.3's sizes at 100 % (U10: the Title role is Saira at 28)")
 	ThemeTokens.apply_text_scale(theme, 1.5)
 	check_eq([theme.default_font_size, theme.get_font_size(&"font_size", &"LabelTitle"), theme.get_font_size(&"font_size", &"Button")],
-		[23, 36, 23], "150 %")
+		[23, 42, 23], "150 %")
 	ThemeTokens.apply_text_scale(theme, 0.9)
 	check_eq(theme.get_font_size(&"font_size", &"LabelCaption"), ThemeTokens.MIN_TEXT_SIZE, "never under the minimum")
 

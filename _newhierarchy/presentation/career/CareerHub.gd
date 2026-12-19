@@ -34,6 +34,9 @@ var loop: CareerLoop
 var club_id: String = ""
 var _date: Label
 var _club: Label
+## U10: the top bar as the club's band (ClubBand), and the rail's mark.
+var _band: ClubBand
+var _rail_mark: Wordmark
 var _save_mark: HBoxContainer
 var _settings: MenuButton
 ## The primary action (§5.3), its secondary ("Let the assistant play it") and G5's replay.
@@ -83,16 +86,32 @@ func _init() -> void:
 	root.theme_type_variation = &"VBox"
 	add_child(root)
 	_office = root
-	root.add_child(_build_top_bar())
-	var middle := HBoxContainer.new()
-	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	middle.theme_type_variation = &"HBox"
-	root.add_child(middle)
+	# U10 (the style frame's Home): the rail runs the window's height on the sunken surface with
+	# the game's mark at its top; beside it the club's band, the content and the bottom bar.
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.theme_type_variation = &"HBoxFlush"
+	root.add_child(body)
 	_rail = VBoxContainer.new()
 	var rail_panel := PanelContainer.new()
-	rail_panel.theme_type_variation = &"PanelBar"
-	rail_panel.add_child(_rail)
-	middle.add_child(rail_panel)
+	rail_panel.theme_type_variation = &"PanelSunken"
+	var rail_column := VBoxContainer.new()
+	rail_panel.add_child(rail_column)
+	_rail_mark = Wordmark.make(1.0, true)
+	_rail_mark.custom_minimum_size.y = ClubBand.HEIGHT - ThemeTokens.space(6)
+	_rail_mark.alignment = BoxContainer.ALIGNMENT_CENTER
+	rail_column.add_child(_rail_mark)
+	rail_column.add_child(_rail)
+	body.add_child(rail_panel)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.theme_type_variation = &"VBoxFlush"
+	body.add_child(right)
+	right.add_child(_build_top_bar())
+	var middle := HBoxContainer.new()
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.theme_type_variation = &"HBoxFlush"
+	right.add_child(middle)
 	var content := MarginContainer.new()
 	content.theme_type_variation = &"MarginPanel"
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -101,7 +120,7 @@ func _init() -> void:
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(_tabs)
 	_pane = PanelContainer.new()
-	_pane.theme_type_variation = &"PanelBar"
+	_pane.theme_type_variation = &"PanelPane"
 	_pane.custom_minimum_size.x = PANE_WIDTH
 	middle.add_child(_pane)
 	_inbox_pane = InboxView.new(true)
@@ -144,11 +163,11 @@ func _init() -> void:
 	_home.open_link.connect(open_link)
 	_tabs.tab_changed.connect(func(_tab: int) -> void: refresh())
 	_build_rail()
+	right.add_child(_build_bottom_bar())
 	_bottom_nav = HBoxContainer.new()
 	_bottom_nav.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(_bottom_nav)
 	_build_bottom_nav()
-	root.add_child(_build_bottom_bar())
 	apply_layout(UiLayout.LayoutClass.EXPANDED)
 
 func _ready() -> void:
@@ -156,25 +175,20 @@ func _ready() -> void:
 	apply_layout(UiLayout.layout_class(self))
 
 func _build_top_bar() -> Control:
-	var bar := PanelContainer.new()
-	bar.theme_type_variation = &"PanelBar"
-	var row := HBoxContainer.new()
-	row.theme_type_variation = &"HBoxLoose"
-	bar.add_child(row)
-	_club = UiKit.label("", &"title")
-	_club.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_club.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(_club)
+	_band = ClubBand.new()
+	_club = _band.name_label
+	_date = _band.date_label
 	_save_mark = HBoxContainer.new()
 	var save_icon := TextureRect.new()
 	save_icon.texture = Icons.icon(&"save")
 	save_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	save_icon.modulate = ThemeTokens.color(&"positive")
 	_save_mark.add_child(save_icon)
 	_save_mark.add_child(UiKit.label(tr("Saved"), &"caption"))
 	_save_mark.visible = false
-	row.add_child(_save_mark)
-	_date = UiKit.label("", &"heading")
-	row.add_child(_date)
+	_band.tools.add_child(_save_mark)
+	_band.tools.move_child(_save_mark, 0)
+	var row := _band.tools
 	_settings = MenuButton.new()
 	_settings.icon = Icons.icon(&"settings")
 	_settings.tooltip_text = tr("Settings")
@@ -191,7 +205,7 @@ func _build_top_bar() -> Control:
 		else:
 			menu_requested.emit())
 	row.add_child(_settings)
-	return bar
+	return _band
 
 func _build_rail() -> void:
 	var group := ButtonGroup.new()
@@ -240,7 +254,7 @@ func _build_bottom_nav() -> void:
 
 func _build_bottom_bar() -> Control:
 	var bar := PanelContainer.new()
-	bar.theme_type_variation = &"PanelBar"
+	bar.theme_type_variation = &"PanelSunkenTop"
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.theme_type_variation = &"HBoxLoose"
@@ -273,7 +287,8 @@ func _build_bottom_bar() -> Control:
 ## the bottom navigation at Compact; the inbox pane at Wide.
 func apply_layout(layout_class: int) -> void:
 	_layout_class = layout_class
-	_rail.get_parent().visible = layout_class != UiLayout.LayoutClass.COMPACT
+	_rail.get_parent().get_parent().visible = layout_class != UiLayout.LayoutClass.COMPACT
+	_band.set_small(layout_class <= UiLayout.LayoutClass.MEDIUM)
 	_bottom_nav.visible = layout_class == UiLayout.LayoutClass.COMPACT
 	for id in _rail_buttons:
 		var button: Button = _rail_buttons[id]
@@ -584,6 +599,7 @@ func refresh() -> void:
 	var club := _club_data()
 	_club.text = club.name if club != null else "Out of work"
 	_date.text = Fmt.date_long(loop.current_day())
+	_show_band(club)
 	_club_view.show_career(loop, club)
 	if club != null:
 		_squad.show_team(club.team, loop.current_day())
@@ -603,6 +619,23 @@ func refresh() -> void:
 	# P2 (decision 63): while the manager reads, the coming matches are played ahead.
 	if threaded and not busy() and not _live_in_progress():
 		loop.presimulate()
+
+## U10: the band in the club's colours with its league, position and points, and the day's
+## kind under the date; the rail's current destination in the club's light.
+func _show_band(club: ClubData) -> void:
+	var colours := UiKit.club_colours(club)
+	_band.show_club(colours, club.name if club != null else "")
+	var row := OfficeAgenda.table_row(loop, club_id) if club != null else {}
+	var league := OfficeAgenda.league_id(loop, club_id) if club != null else ""
+	var parts: Array[String] = []
+	if league != "":
+		parts.append(HomeView.competition_title(loop, league))
+	if not row.is_empty() and int(row["played"]) > 0:
+		parts.append("%s of %d" % [Fmt.ordinal(int(row["rank"])), loop.season.table(league).size()])
+		parts.append("%d points" % int(row["match_points"]))
+	_band.sub_label.text = " · ".join(parts)
+	_band.kind_label.text = tr("Match day") if loop.has_match_day() else ""
+	UiKit.tint_rail(_rail_buttons.values() + _bottom_buttons.values(), colours)
 
 ## The bottom bar (§5.3): the primary action's label and the status line, from the career.
 func _update_time_loop() -> void:
