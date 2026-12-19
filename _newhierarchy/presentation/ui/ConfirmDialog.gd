@@ -60,7 +60,10 @@ static func ask(host: Control, title: String, body: String, verb: String, on_con
 	dialog.opener = from
 	if on_confirm.is_valid():
 		dialog.confirmed.connect(on_confirm)
-	host.add_child(dialog)
+	# The dialog covers the whole window. Inside a container (the match day's column) the
+	# container would lay it out as one more row, so it goes on the window's root instead.
+	var layer: Node = host.get_window() if host.is_inside_tree() else host
+	layer.add_child(dialog)
 	return dialog
 
 ## The safe choice has the initial focus (§8.6).
