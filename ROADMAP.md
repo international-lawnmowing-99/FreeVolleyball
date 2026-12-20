@@ -242,6 +242,8 @@ Still open:
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — | nice |
+| M15.1 | Movement still missing: players stop dead on reaching a spot (no slowing down outside a change of direction), and a lunge or dive isn't recorded as one: the body stays up to a lunge short of the ball. | todo | — | nice |
+| M15.2 | Cost of the movement plans: background matches take longer a rally than before M15 (changelog); look for feasibility sums repeated for the same player and ball. Part of P2 if not done before. | todo | — | nice |
 | M13 | Handedness: 13 % of athletes left-handed, a left-handed attacker's bonus from Loffing et al. 2012, and managers' preferences for left-handed opposites and setters, which don't change strength (decision 91). Changes every seeded match. | todo | — | nice |
 
 **Phase 2: Replay and presentation**

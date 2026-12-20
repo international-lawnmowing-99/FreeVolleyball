@@ -28,11 +28,9 @@ var record_detail: bool = true
 ## Scales the chance of net faults (M6b); tests force them with a large value.
 var net_fault_scale: float = 1.0
 ## Attacking an overpass (M3): the contact is this far into the attackers' own side, at
-## least this far over the tape, and the hitter's block spot is within reach along the
-## net. The chance of taking it rises from the base with game_read.
+## least this far over the tape, by a hitter who can get up for it in time. The chance of taking it rises from the base with game_read.
 const OVERPASS_CONTACT_DEPTH: float = 0.5
 const OVERPASS_MIN_OVER_TAPE: float = 0.2
-const OVERPASS_REACH: float = 2.0
 const OVERPASS_ATTACK_BASE: float = 0.5
 const OVERPASS_DIFFICULTY: float = 0.5
 ## M6d, a hitter's awareness of a libero's front-zone finger set: the chance of missing
@@ -212,18 +210,36 @@ func _resolve_pass(ctx: RallyState) -> RallyState:
 		RallyRecorder.log_phase(self, ctx, "pass", "Both receivers left it.", ctx.team_with_ball)
 		_ball_lands(ctx, call_note)
 		return ctx
+	call["taker"] = _who_can_reach(ctx, call["taker"])
 	if _dog_shoots(ctx, call["taker"], float(call["extra_difficulty"])):
 		return _play_dog_shot(ctx, call["taker"])
 	RallyRecorder.log_phase(self, ctx, "pass", "Executing pass.", ctx.team_with_ball, call["taker"])
 	_play_first_contact(ctx, call["taker"], "receive", float(call["extra_difficulty"]), call_note)
 	return ctx
 
+## M15: the receiver whose ball it is, or if they can't get to it (a net cord, a short serve),
+## the team-mate nearest to it on their feet who can: a front-row player at the net plays a
+## ball that drops beside them. With nobody in reach the receiver still goes for it.
+func _who_can_reach(ctx: RallyState, taker: AthleteData) -> AthleteData:
+	if ctx.movement_time <= 0.0 or not ctx.tracking_by_athlete.has(taker) or _short_of_ball(ctx, taker) <= MovementModel.LUNGE_REACH:
+		return taker
+	var best: AthleteData = taker
+	var least: float = MovementModel.LUNGE_REACH
+	for athlete in ctx.team_with_ball_match_data.court_players:
+		var short: float = _short_of_ball(ctx, athlete)
+		if short < least:
+			best = athlete
+			least = short
+	if ctx.tracing and best != taker:
+		RallyTrace.note(ctx, RallyTrace.INTENTION, "receive", ctx.team_with_ball, best, "take the serve %s can't get to" % RallyTrace.name_of(taker))
+	return best
+
 ## Whether the receiver dog-shots this serve (M3): the team's tactic, an easy enough
 ## serve and a ball the receiver means to play (not one they'd leave). The receiving
 ## team's provider may call it either way (decision kind "dog_shot").
 func _dog_shoots(ctx: RallyState, receiver: AthleteData, extra_difficulty: float) -> bool:
 	var strategy: TeamStrategy = ctx.strategy_for(ctx.team_with_ball)
-	if receiver == null or strategy == null or ctx.incoming_flight.is_empty():
+	if receiver == null or strategy == null or ctx.incoming_flight.is_empty() or _short_of_ball(ctx, receiver) > MovementModel.LUNGE_REACH:
 		return false
 	var difficulty: float = PassAttempt.difficulty_for(PassAttempt.describe_incoming(ctx.incoming_flight, ctx.ball_velocity)) + extra_difficulty
 	var specialist: bool = is_dog_shot_specialist(receiver)
@@ -293,10 +309,14 @@ func _play_first_contact(ctx: RallyState, player: AthleteData, phase: String, ex
 	if RallyFaults.touch_fault(self, ctx, player, phase):
 		return
 	var attempt := PassAttempt.new(player, ctx, rng)
-	attempt.reach_distance = _distance_to_ball(ctx, ctx.team_with_ball_match_data, player, phase == "receive")
+	attempt.reach_distance = _distance_to_ball(ctx, ctx.team_with_ball_match_data, player)
 	attempt.forced_miss = ctx.attack_count >= MAX_ATTACKS_PER_RALLY
 	attempt.extra_difficulty = extra_difficulty
 	var outcome := attempt.resolve()
+	# M15: planned to the ball now, before the next plans are made from where they are. One who
+	# doesn't reach it is seen trying.
+	if player != null and ctx.movement_time > 0.0:
+		PlayerMovementPlanner.meet_ball(ctx, player, ctx.ball_position, "pass", float(ctx.incoming_flight.get("readability", 1.0)), _read_already(ctx))
 	outcome.metadata.merge(note, true)
 	_apply_outcome(ctx, outcome)
 	ctx.event_log.add(outcome)
@@ -514,10 +534,13 @@ func _plan_overpass_attack(ctx: RallyState) -> void:
 			continue
 		if float(athlete.spike_height) < contact.y:
 			continue
-		var anchor: Vector3 = CourtGeometry.to_team_relative(
-			match_data.get_phase_position_for_player(athlete, "block", side, athlete, false), side)
-		var gap: float = absf(anchor.z - contact_local.z)
-		if gap <= OVERPASS_REACH and gap < attacker_gap:
+		# M15: who gets up for it in time, from where they are and how they are moving.
+		var chance_to_hit := PlayerMovementPlanner.meeting_for(ctx, athlete, contact, ctx.window_start + time, false,
+			PlayerMovementPlanner.hitting_reach(athlete))
+		if chance_to_hit == null or chance_to_hit.gap > PlayerMovementPlanner.HITTING_ARM or chance_to_hit.low_by > 0.0:
+			continue
+		var gap: float = chance_to_hit.gap
+		if gap < attacker_gap:
 			attacker = athlete
 			attacker_gap = gap
 	if attacker == null:
@@ -526,7 +549,7 @@ func _plan_overpass_attack(ctx: RallyState) -> void:
 	var take_chance: float = OVERPASS_ATTACK_BASE + (1.0 - OVERPASS_ATTACK_BASE) * clampf(float(attacker.game_read), 0.0, 1.0)
 	if ctx.tracing:
 		RallyTrace.note(ctx, RallyTrace.INTENTION, "attack", ctx.team_with_ball, attacker, "attack the overpass" if take_roll <= take_chance \
-			else "miss the chance to attack the overpass", [RallyTrace.against(take_roll, take_chance), "%.2f m along the net from it" % attacker_gap])
+			else "miss the chance to attack the overpass", [RallyTrace.against(take_roll, take_chance), "gets up for it, %.2f m short" % attacker_gap])
 	if take_roll > take_chance:
 		return
 	var lane: String = "middle"
@@ -548,14 +571,7 @@ func _plan_overpass_attack(ctx: RallyState) -> void:
 	}
 	# The overpass's record ran on to where a dig would have met it; it ends at the attack.
 	if not ctx.event_log.events.is_empty():
-		var pass_outcome: AttemptOutcome = ctx.event_log.events.back()
-		var recorded_time: float = float(pass_outcome.metadata.get("projected_flight_time", time))
-		pass_outcome.metadata["projected_target_position"] = VectorData.to_dict(contact)
-		pass_outcome.metadata["projected_flight_time"] = time
-		var snapshot: Dictionary = pass_outcome.metadata.get("ball_snapshot", {})
-		if not snapshot.is_empty():
-			snapshot["position"] = VectorData.to_dict(contact)
-		ctx.ball_time -= maxf(recorded_time - time, 0.0)
+		RallyRecorder.end_flight_at(ctx, ctx.event_log.events.back(), contact, time)
 	ctx.ball_position = contact
 	ctx.chosen_set_option = option
 	var options: Array[Dictionary] = [option]
@@ -575,6 +591,8 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	var chosen: AthleteData = ctx.second_ball.get("player")
 	if chosen != null and chosen != ctx.last_toucher:
 		# Decision 40: who could get to it was settled when the pass was played.
+		if bool(ctx.second_ball.get("out_of_reach", false)):
+			return RallyRescues.let_drop(self, ctx)
 		if bool(ctx.second_ball.get("free_ball", false)):
 			return RallyRescues.play_free_ball(self, ctx, chosen)
 		setter = chosen
@@ -587,6 +605,7 @@ func _resolve_set(ctx:RallyState) -> RallyState:
 	elif ctx.chosen_set_option.is_empty():
 		RallySetPlanner.assess_set_phase(self, ctx, setter)
 	var set_origin: Vector3 = ctx.last_pass_target if ctx.last_pass_target != Vector3.ZERO else ctx.ball_position
+	PlayerMovementPlanner.place_block_starts(ctx)
 	if RallySetPlanner.setter_dumps(self, ctx, setter, set_origin):
 		return _resolve_dump(ctx, setter, set_origin)
 	RallyRecorder.log_phase(self, ctx, "set", "Executing set.", ctx.team_with_ball, setter)
@@ -631,10 +650,12 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 		# Attacked from below the top of the net, which is legal (19.3.1.4): a soft ball over.
 		# The hitter lets the set drop under the tape, so the set's record ends there.
 		var contact: Vector3 = ctx.chosen_set_option.get("contact_position", Vector3.ZERO)
-		contact = _let_set_drop_to(ctx, contact, ctx.rules.net_height - LIBERO_SET_UNDER_TAPE)
-		ctx.chosen_set_option["contact_position"] = contact
-		ctx.chosen_set_option["libero_set_noticed"] = true
-		forced_type = AttackAttempt.TYPE_TIP
+		contact = _let_set_drop_to(ctx, attacker, contact, ctx.rules.net_height - LIBERO_SET_UNDER_TAPE)
+		# M15: one who can't hold up for it any more hits it where it is, which is a fault.
+		if contact.y <= ctx.rules.net_height:
+			ctx.chosen_set_option["contact_position"] = contact
+			ctx.chosen_set_option["libero_set_noticed"] = true
+			forced_type = AttackAttempt.TYPE_TIP
 	if RallyFaults.attack_rule_fault(self, ctx, attacker):
 		return ctx
 	if RallyFaults.hitter_net_fault(self, ctx, attacker):
@@ -671,8 +692,9 @@ func _play_attack(ctx: RallyState, attacker: AthleteData, forced_type: String = 
 ## Where the last set is when it has come down to `height` (M6d's under-the-tape attack),
 ## with the set's record and the rally clock moved on to that moment. The set flew from
 ## its origin with its recorded velocity; returns `contact` unchanged if it was already low
-## enough, and just lowered if the set's record is missing.
-func _let_set_drop_to(ctx: RallyState, contact: Vector3, height: float) -> Vector3:
+## enough or the hitter can't be there for it then, and just lowered if the set's record is
+## missing.
+func _let_set_drop_to(ctx: RallyState, attacker: AthleteData, contact: Vector3, height: float) -> Vector3:
 	if contact.y <= height:
 		return contact
 	var set_outcome: AttemptOutcome = null if ctx.event_log.events.is_empty() else ctx.event_log.events.back()
@@ -689,13 +711,16 @@ func _let_set_drop_to(ctx: RallyState, contact: Vector3, height: float) -> Vecto
 		contact.y = height
 		return contact
 	var lowered: Vector3 = BallFlight.position_at(origin, velocity, time, gravity_scale)
-	set_outcome.metadata["projected_target_position"] = VectorData.to_dict(lowered)
-	set_outcome.metadata["projected_flight_time"] = time
-	var snapshot: Dictionary = set_outcome.metadata.get("ball_snapshot", {})
-	if not snapshot.is_empty():
-		snapshot["position"] = VectorData.to_dict(lowered)
-	ctx.ball_time += time - duration
-	ctx.ball_position = lowered
+	if ctx.tracking_by_athlete.has(attacker) and ctx.movement_time > 0.0:
+		# They saw who set it as it was set, so they time their approach to it from then.
+		var meeting := PlayerMovementPlanner.meeting_for(ctx, attacker, lowered, ctx.window_start + time, false,
+			PlayerMovementPlanner.hitting_reach(attacker), 1.0, 1.0)
+		if meeting.gap > PlayerMovementPlanner.HITTING_ARM or meeting.low_by > 0.0:
+			return contact
+		RallyRecorder.end_flight_at(ctx, set_outcome, lowered, time)
+		PlayerMovementPlanner.meet_ball(ctx, attacker, lowered, "attack", 1.0, 1.0)
+		return lowered
+	RallyRecorder.end_flight_at(ctx, set_outcome, lowered, time)
 	return lowered
 
 ## M6d: whether the hitter notices that the ball they are about to attack came from a
@@ -864,43 +889,36 @@ func choose_digger(ctx: RallyState) -> AthleteData:
 			"cover our own ball off the block" if ctx.dig_is_cover else "dig it"], rows)
 	return best
 
-## How far the player must move to the ball. For a serve reception it is measured from
-## the player's spot in the reception formation, where they stood when the ball was
-## served: the reach model counts the whole flight as time to move, so starting from a
-## tracked position the planner already moved them to would count that movement twice.
-func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: AthleteData, from_formation: bool = false) -> float:
+## How far the player must move to the ball, as the reach model counts it (PassAttempt): from
+## where they were when the ball arriving was sent, over its flight. A player who was running
+## another way, or in the air, gets less far than one standing ready; how far short the
+## planner leaves them (PlayerMovementPlanner.meeting) counts, so what the engine allows is
+## what the replay shows.
+func _distance_to_ball(ctx: RallyState, match_data: TeamMatchData, athlete: AthleteData) -> float:
 	if match_data == null or athlete == null:
 		return 0.0
-	var side: float = ctx.court_side_for(match_data.team)
-	var key: String = match_data.keys_for(athlete)[1]
-	var position: Vector3
-	var track: PlayerTrack = null
-	if not from_formation and ctx.player_tracking_states.has(key):
-		track = ctx.player_tracking_states[key]
-		position = track.position
-	else:
-		position = match_data.get_phase_position_for_player(athlete, "receive", side)
-	var player_local: Vector3 = CourtGeometry.to_team_relative(position, side)
-	var ball_local: Vector3 = CourtGeometry.to_team_relative(ctx.ball_position, side)
-	var distance: float = Vector2(player_local.x, player_local.z).distance_to(Vector2(ball_local.x, ball_local.z))
-	if track == null:
+	if not ctx.tracking_by_athlete.has(athlete):
+		var position: Vector3 = match_data.get_phase_position_for_player(athlete, "receive", ctx.court_side_for(match_data.team))
+		return Vector2(position.x - ctx.ball_position.x, position.z - ctx.ball_position.z).length()
+	var from: Vector3 = PlayerMovementPlanner.standing_at(ctx, athlete, false)
+	var distance: float = Vector2(from.x - ctx.ball_position.x, from.z - ctx.ball_position.z).length()
+	if ctx.movement_time <= 0.0:
 		return distance
-	# M14: a player still in the air, or running another way, reaches less far than one
-	# standing ready (MovementModel.reach_moving, the rules the planner moves them by); the
-	# difference counts as distance, so the reach model and the replay agree.
-	var motion: Array = PlayerMovementPlanner.motion_at(track, ctx.movement_time)
-	var velocity: Vector3 = motion[0]
-	var busy: float = motion[1]
-	var speed: float = velocity.length()
-	if speed < MovementModel.STANDING_SPEED and busy <= 0.0:
-		return distance
-	var read_time: float = float(ctx.incoming_flight.get("read_time", PassAttempt.AMPLE_READ_TIME))
-	var readability: float = float(ctx.incoming_flight.get("readability", 1.0))
-	var to_ball := Vector3(ctx.ball_position.x - position.x, 0.0, ctx.ball_position.z - position.z)
-	var along: float = velocity.dot(to_ball.normalized()) if to_ball.length() > 0.001 else 0.0
-	var shortfall: float = MovementModel.reach_in(athlete, read_time, readability) \
-		- MovementModel.reach_moving(athlete, read_time, readability, speed, along, busy)
-	return maxf(distance + shortfall, 0.0)
+	var on_feet: float = MovementModel.distance_in(athlete, float(ctx.incoming_flight.get("read_time", PassAttempt.AMPLE_READ_TIME)) \
+		- MovementModel.reaction_time(athlete, float(ctx.incoming_flight.get("readability", 1.0))))
+	var short: float = _short_of_ball(ctx, athlete)
+	return on_feet + short if short > 0.01 else minf(distance, on_feet)
+
+## Metres short of the ball now arriving that `athlete` ends on their feet (0: they get there).
+func _short_of_ball(ctx: RallyState, athlete: AthleteData) -> float:
+	var meeting := PlayerMovementPlanner.meeting_for(ctx, athlete, ctx.ball_position, ctx.movement_time, false, INF,
+		float(ctx.incoming_flight.get("readability", 1.0)), _read_already(ctx))
+	return meeting.gap if meeting != null else 0.0
+
+## Seconds of the ball's flight the players had been reading before the window they play it in
+## opened: a spike's, before it passed the block.
+func _read_already(ctx: RallyState) -> float:
+	return maxf(float(ctx.incoming_flight.get("read_time", 0.0)) - (ctx.movement_time - ctx.window_start), 0.0)
 
 ## Asks the team's DecisionProvider (M7b). The AI's choice is worked out first, always, so
 ## the random numbers drawn never depend on who decides. Returns the choice to use; a

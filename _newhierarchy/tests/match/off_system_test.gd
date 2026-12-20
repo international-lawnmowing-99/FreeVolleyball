@@ -134,6 +134,12 @@ func test_an_attackable_overpass_is_attacked_on_the_attackers_side() -> void:
 		athlete.game_read = 1.0
 	ctx.incoming_flight = {"origin": origin, "velocity": velocity, "gravity_scale": 1.0, "now": 0.0,
 		"read_time": 0.0, "source": "free_ball", "readability": 1.0, "sender": null, "sender_team": passers}
+	# M15: attacked only by someone who can get up for it from where they are.
+	PlayerMovementPlanner.initialise_rally_tracking(ctx)
+	var near_net := CourtGeometry.to_world(Vector3(-0.8, 0.0, 0.5), passer_side)
+	for athlete in ctx.team_with_ball_match_data.court_players:
+		var front: bool = CourtCoordinateSystem.is_front_court(int(athlete.rotation_position))
+		PlayerMovementPlanner.place_at_contact(ctx, athlete, near_net if front else near_net + Vector3(signf(near_net.x) * 5.0, 0.0, 0.0))
 	sim.rally_engine._plan_overpass_attack(ctx)
 	check_eq(ctx.next_phase, SimEnums.Phase.Attack, "the overpass is attacked")
 	var attacker: AthleteData = ctx.chosen_set_option.get("attacker")

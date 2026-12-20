@@ -147,7 +147,6 @@ func refresh() -> void:
 	if current != null and is_equal_approx(current.time, controller.time):
 		state["event"] = current
 		state["score"] = current.details.get("score_after", current.score) if current.type == "point" else current.score
-	court.block = BroadcastFacts.block_near(controller.timeline, controller.current_index(), controller.time) if court.broadcast else {}
 	court.show_state(state, state.get("flight"))
 	var names := controller.timeline.team_names
 	var score: Array = state["score"]

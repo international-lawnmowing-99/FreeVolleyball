@@ -64,11 +64,10 @@ var show_names: bool = true
 ## U12: draw from the broadcast camera (BroadcastCourtPainter) rather than from above.
 var broadcast: bool = false
 ## U12, broadcast only: the net's height for the match (RulesProfile.net_height, by gender),
-## each athlete key's number on their disc, the block in the air ({"time", "team", "height"}
-## or empty) and whether every player is named (otherwise only the one on the ball).
+## each athlete key's number on their disc, and whether every player is named (otherwise only
+## the one on the ball).
 var net_height: float = RulesProfile.DEFAULT_NET_HEIGHT
 var numbers: Dictionary = {}
-var block: Dictionary = {}
 var show_all_names: bool = false
 
 func _ready() -> void:

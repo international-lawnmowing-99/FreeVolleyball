@@ -168,6 +168,10 @@ godot --headless -s res://_newhierarchy/tools/replay/touch_gaps.gd -- --matches=
 # how often two team-mates stand within 0.5 m of each other in the replay (R2b.1)
 godot --headless -s res://_newhierarchy/tools/replay/teammate_gaps.gd -- --matches=2 --seed=7
 
+# whether players move like people in the replay (M15): teleports, second jumps, hits and blocks
+# off the floor, touches out of reach; it should find none
+godot --headless -s res://_newhierarchy/tools/replay/movement_audit.gd -- --matches=2 --seed=7
+
 # how bad sets come out and how they're rescued (M3, decision 40(e))
 godot --headless -s res://_newhierarchy/tools/replay/bad_sets.gd -- --matches=4 --seed=7
 

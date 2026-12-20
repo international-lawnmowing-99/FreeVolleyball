@@ -29,7 +29,20 @@ func test_a_late_hitter_hands_the_set_on() -> void:
 	check_eq(played.actor, other, "by the hitter who could get there")
 	check_eq(str(played.metadata.get("bad_set_rescue", "")), "other_hitter", "recorded as a rescue")
 
-func test_nobody_in_reach_plays_a_free_ball() -> void:
+func test_one_who_only_just_gets_there_plays_a_free_ball() -> void:
+	var played := _rescued_with_one_at(3.2)
+	check_eq(str(played.metadata.get("result", "")), AttemptResults.SET_FREE_BALL_OVER, "a free ball over")
+	check_eq(str(played.metadata.get("bad_set_rescue", "")), "free_ball", "recorded as a rescue")
+
+## M15: nobody plays a ball they can't get to.
+func test_with_nobody_in_reach_the_ball_drops() -> void:
+	var played := _rescued_with_one_at(INF)
+	check_eq(str(played.metadata.get("action", "")), "landing", "it comes down")
+	check_eq(str(played.metadata.get("bad_set_rescue", "")), "", "with no rescue")
+
+## The last record after a bad set with one player `metres` from where it comes down and
+## everyone else in the far corner (all of them for INF).
+func _rescued_with_one_at(metres: float) -> AttemptOutcome:
 	var setup := _setup(612)
 	var ctx: RallyState = setup["ctx"]
 	var engine: RallyEngine = setup["sim"].rally_engine
@@ -37,12 +50,13 @@ func test_nobody_in_reach_plays_a_free_ball() -> void:
 	var everyone: Array = setup["front"] + setup["rest"]
 	for athlete in everyone:
 		_place(ctx, athlete, _world(ctx, Vector3(8.5, 0.0, -4.4)))
-	_add_bad_set(ctx, setup["setter"], planned)
+	var landing := _add_bad_set(ctx, setup["setter"], planned)
+	if metres < INF:
+		_place(ctx, setup["rest"][0], _world(ctx, Vector3(landing.x + metres, 0.0, landing.z)))
 	RallyRescues.rescue_bad_set(engine, ctx, planned)
 	var played: AttemptOutcome = ctx.event_log.events.back()
-	check_eq(str(played.metadata.get("result", "")), AttemptResults.SET_FREE_BALL_OVER, "a free ball over")
-	check_eq(str(played.metadata.get("bad_set_rescue", "")), "free_ball", "recorded as a rescue")
-	check(played.actor != setup["setter"], "not the setter again")
+	check(played.actor != setup["setter"] or str(played.metadata.get("action", "")) == "landing", "not the setter again")
+	return played
 
 func test_seeded_rescues_are_rare_and_legal() -> void:
 	var sets := 0

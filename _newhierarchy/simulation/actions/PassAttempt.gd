@@ -89,7 +89,9 @@ const MIN_TOUCH_CHANCE: float = 0.03
 ## way down; a spike has to be met where it is, so the lunge's last stretch rarely gets a
 ## platform under it (M10b: one band of 0.7 to 1.5 let a lunge reach nearly every spike, so
 ## defences dug 70 % of the attacks that beat the block, and aces were twice the real rate).
-const TOUCH_RATIOS := {"serve": Vector2(0.9, 1.7), "default": Vector2(0.3, 0.9)}
+## M15: the second band was 0.3 to 0.9 while a digger's moves before the ball came were
+## counted twice; measured once, it takes 0.4 to 1.0 for as many digs.
+const TOUCH_RATIOS := {"serve": Vector2(0.9, 1.7), "default": Vector2(0.4, 1.0)}
 const MAX_TOUCH_CHANCE: float = 0.98
 ## How readable each kind of incoming ball is, 1 = completely.
 const READABILITY := {"serve": 1.0, "attack": 0.6, "block": 0.3, "free_ball": 1.0, "net_cord": 0.0}
@@ -274,6 +276,9 @@ static func touch_chance_for(athlete: AthleteData, ball: Dictionary, distance: f
 	var reach: float = MovementModel.reach_in(athlete, float(ball.get("read_time", AMPLE_READ_TIME)),
 		float(ball.get("readability", 1.0)))
 	var ratio: float = maxf(distance, 0.0) / reach
+	if ratio > 1.001:
+		# M15: past the end of the lunge there is no touch, whatever the band says.
+		return 0.0
 	var band: Vector2 = TOUCH_RATIOS.get(str(ball.get("source", "")), TOUCH_RATIOS["default"])
 	return clampf(1.0 - smoothstep(band.x, band.y, ratio), MIN_TOUCH_CHANCE, MAX_TOUCH_CHANCE)
 

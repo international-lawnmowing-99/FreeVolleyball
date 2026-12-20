@@ -107,7 +107,9 @@ func test_dead_ball_is_cut_short() -> void:
 	while controller.current_index() <= index and played < 60.0:
 		controller.advance(0.1)
 		played += 0.1
-	var shown := controller.dead_ball_hold + MatchPlaybackController.DEAD_BALL_LEAD
+	# M15: the hold, then the walk to the next serve.
+	var shown := controller.dead_ball_hold + _timeline.of_type("rally_start")[1].time \
+		- controller.lead_in_start(_timeline.events.find(_timeline.of_type("rally_start")[1]))
 	check(played <= shown + 0.2, "the gap plays in about %.1f s, not %.1f s (took %.1f s)" % [shown, next.time - point.time, played])
 	var whole := MatchPlaybackController.new(_timeline)
 	whole.dead_ball_hold = -1.0
@@ -118,6 +120,34 @@ func test_dead_ball_is_cut_short() -> void:
 		whole.advance(0.1)
 		played += 0.1
 	check(played >= next.time - point.time - 0.2, "with no hold the whole gap plays")
+
+## M15: the jump over a dead ball was made again on every frame left in the same gap, each one
+## landing further on, so every rally after the first was over before it was seen.
+func test_every_rally_plays_in_real_time() -> void:
+	var controller := MatchPlaybackController.new(_timeline)
+	var starts := _timeline.of_type("rally_start")
+	check(starts.size() >= 4, "several rallies to watch (%d)" % starts.size())
+	controller.play()
+	var frame := 1.0 / 60.0
+	var skips := {}
+	var frames := 0
+	while controller.playing and frames < 200000:
+		frames += 1
+		var before := controller.time
+		controller.advance(frame)
+		var skipped: float = controller.time - before - frame
+		if skipped > 0.001:
+			var rally: int = controller.current_event().rally if controller.current_event() != null else 0
+			skips[rally] = int(skips.get(rally, 0)) + 1
+			for i in range(_timeline.events.size()):
+				var event: TimelineEvent = _timeline.events[i]
+				if event.time > before + frame and event.time < controller.time - 0.001:
+					check(not event.type in ["serve", "receive", "set", "spike", "block", "dig"],
+						"a jump passes over nothing anyone played (a %s in rally %d)" % [event.type, event.rally])
+	for rally in skips:
+		check(int(skips[rally]) <= 2, "rally %d's dead ball is cut once, not again each frame (%d)" % [rally, skips[rally]])
+	check_false(controller.playing, "it doesn't stick")
+	check(is_equal_approx(controller.time, controller.end_time()), "it ends at the end")
 
 func _team(team_name: String, seed_value: int) -> TeamData:
 	var team := TeamData.new()

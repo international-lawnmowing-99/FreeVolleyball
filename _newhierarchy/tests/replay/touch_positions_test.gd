@@ -21,12 +21,15 @@ func test_first_contacts_are_recorded_near_the_ball() -> void:
 		var median: float = list[list.size() / 2]
 		check(median < 2.0, "%s: the toucher is near the ball at contact (median %.2f m)" % [type, median])
 
-func test_every_toucher_is_at_the_ball() -> void:
+func test_every_toucher_can_reach_the_ball() -> void:
 	var gaps: Dictionary = TouchGaps.gaps_by_type(_match().timeline)
 	for type in ["serve", "receive", "set", "spike", "dig"]:
 		var list: Array = gaps.get(type, [])
 		list.sort()
-		check(not list.is_empty() and float(list.back()) < 0.01, "%s: at the ball (worst %.2f m)" % [type, float(list.back()) if not list.is_empty() else -1.0])
+		# M15: a passer or setter plays it at a stretch, a hitter at arm's length; nobody is
+		# put on the ball.
+		var reach: float = PlayerMovementPlanner.HITTING_ARM if type in ["serve", "spike"] else MovementModel.LUNGE_REACH
+		check(not list.is_empty() and float(list.back()) < reach + MovementCheck.TOLERANCE, "%s: within reach of the ball (worst %.2f m)" % [type, float(list.back()) if not list.is_empty() else -1.0])
 
 func test_hitters_only_need_a_hitters_speed() -> void:
 	var speeds: Dictionary = TouchGaps.speeds_by_type(_match().timeline)

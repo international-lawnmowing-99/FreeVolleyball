@@ -495,32 +495,7 @@ func _serialise_player_context(
 		}
 	}
 	if movement_state != null:
-		internal_state["movement"] = {
-			"current_position": {
-				"x": court_position.x,
-				"y": court_position.y,
-				"z": court_position.z
-			},
-			"goal_position": VectorData.to_dict(movement_state.goal_position),
-			"start_position": VectorData.to_dict(movement_state.start_position),
-			"phase": movement_state.phase,
-			"state": movement_state.movement_state,
-			"intent": movement_state.movement_intent,
-			"plan_type": movement_state.plan_type,
-			"plan_start_time": movement_state.plan_start_time,
-			"expected_arrival_time": movement_state.expected_arrival_time,
-			"time_remaining": movement_state.time_remaining,
-			"distance_to_goal": movement_state.distance_to_goal,
-			"movement_complete": movement_state.movement_complete,
-			"is_airborne": movement_state.is_airborne,
-			"takeoff_time": movement_state.takeoff_time,
-			"contact_time": movement_state.contact_time,
-			"landing_time": movement_state.landing_time,
-			"jump_height": movement_state.jump_height,
-			"substeps": movement_state.substeps.duplicate(true),
-			# Shared, not copied: the planner makes a new path for each plan (P2).
-			"path": movement_state.path
-		}
+		internal_state["movement"] = movement_snapshot(movement_state)
 
 	return {
 		"player_key": player_key_for_athlete(athlete),
@@ -533,6 +508,34 @@ func _serialise_player_context(
 		},
 		"animation": animation_state,
 		"internal_state": internal_state
+	}
+
+## A player's movement as a snapshot records it.
+static func movement_snapshot(track: PlayerTrack) -> Dictionary:
+	return {
+		"current_position": {
+			"x": track.position.x,
+			"y": track.position.y,
+			"z": track.position.z
+		},
+		"goal_position": VectorData.to_dict(track.goal_position),
+		"start_position": VectorData.to_dict(track.start_position),
+		"phase": track.phase,
+		"state": track.movement_state,
+		"intent": track.movement_intent,
+		"plan_type": track.plan_type,
+		"plan_start_time": track.plan_start_time,
+		"expected_arrival_time": track.expected_arrival_time,
+		"time_remaining": track.time_remaining,
+		"distance_to_goal": track.distance_to_goal,
+		"movement_complete": track.movement_complete,
+		"is_airborne": track.is_airborne,
+		"takeoff_time": track.takeoff_time,
+		"contact_time": track.contact_time,
+		"landing_time": track.landing_time,
+		"jump_height": track.jump_height,
+		# Shared, not copied: the planner makes a new path for each plan (P2).
+		"path": track.path
 	}
 
 func _build_replay_animation_state(

@@ -20,8 +20,6 @@ const ERROR := "Error"
 ## Tags that get the full point graphic (the player, the how-line, the numbers); an error gets
 ## only its tag and the ticker line (§8.14).
 const FEATURED := [KILL, TIP, BLOCK, ACE]
-## The block jump as the broadcast court draws it: how far either side of the block it shows.
-const BLOCK_AIR := 0.45
 const ATTACK_WORDS := {"spike": "Hit hard", "controlled": "Controlled swing", "tip": "Tip", "tool": "Off the block",
 	"recycle": "Played off the block"}
 const SERVE_WORDS := {"jump": "Jump serve", "float": "Float serve", "underarm": "Underarm serve"}
@@ -46,25 +44,6 @@ static func squad_numbers(timeline: MatchTimeline) -> Dictionary:
 		for i in range(keys.size()):
 			numbers[keys[i]] = i + 1
 	return numbers
-
-## The block nearest the clock `t` within BLOCK_AIR seconds, looking around event `index`
-## (the last event passed) in the same rally: {"time", "team", "height" (the ball's height at
-## the block)}, or {} when no block is in the air.
-static func block_near(timeline: MatchTimeline, index: int, t: float) -> Dictionary:
-	var events := timeline.events
-	if events.is_empty():
-		return {}
-	var here := clampi(index, 0, events.size() - 1)
-	var rally := events[here].rally
-	for i in range(maxi(here - 6, 0), mini(here + 6, events.size())):
-		var event: TimelineEvent = events[i]
-		if event.type != "block" or event.rally != rally or absf(event.time - t) >= BLOCK_AIR:
-			continue
-		var height := 0.0
-		if not event.ball.is_empty():
-			height = (event.ball["origin"] as Vector3).y
-		return {"time": event.time, "team": event.team, "height": height}
-	return {}
 
 ## The set shown at event `index` (-1: before the match): the set of the last event passed.
 static func set_at(timeline: MatchTimeline, index: int) -> int:

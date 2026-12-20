@@ -35,8 +35,6 @@ var takeoff_time: float = -1.0
 var contact_time: float = -1.0
 var landing_time: float = -1.0
 var jump_height: float
-## The replay's labelled steps of the current plan (empty unless recording paths).
-var substeps: Array = []
 ## Waypoints [time, x, y, z] of the current plan (M12 change 3); empty unless recording.
 ## Never changed once made, so snapshots share it.
 var path: Array = []
@@ -44,14 +42,19 @@ var path: Array = []
 var record_path: bool
 ## The court the rally is on (F8.1): the planner keeps every goal in its free zone.
 var court: CourtGeometry
-## M14: where the current plan has the player at any time from its start on (it holds its
-## last point after), so the next plan can carry on from it through a reaction, a jump or a
-## slide to a stop. Not valid while the player stands still with no plan yet.
-var motion: Callable
-## The plan before the current ground plan, and whether the player stood still at its
-## end: what the R2b.2 spreading needs to plan a nudged goal again from the same start.
-var prior_motion: Callable
-var prior_still: bool
+## M15: where the player's plans have them at any time, and the same as it stood when the
+## current window opened, before this window's plan: a player who turns out to play the ball
+## is planned again from there.
+var motion: PlayerMotion
+var window_motion: PlayerMotion
+## The hit a hitter's approach is planned for (-1 when there is none), and when the run-up to
+## it begins.
+var approach_contact: Vector3
+var approach_time: float = -1.0
+var runup_time: float
+## The player's entry in the last recorded snapshot, so a plan made again for this window can
+## correct it (RallyRecorder). Empty unless recording.
+var snapshot: Dictionary
 
 ## An independent copy (the rally's opening snapshot keeps one per player).
 func copy() -> PlayerTrack:
@@ -80,11 +83,12 @@ func copy() -> PlayerTrack:
 	other.contact_time = contact_time
 	other.landing_time = landing_time
 	other.jump_height = jump_height
-	other.substeps = substeps.duplicate(true)
 	other.path = path.duplicate(true)
 	other.record_path = record_path
 	other.court = court
 	other.motion = motion
-	other.prior_motion = prior_motion
-	other.prior_still = prior_still
+	other.window_motion = window_motion
+	other.approach_contact = approach_contact
+	other.approach_time = approach_time
+	other.runup_time = runup_time
 	return other

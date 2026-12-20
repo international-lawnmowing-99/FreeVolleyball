@@ -31,11 +31,15 @@ const SNICK_CHANCE: float = 0.06
 const TOOL_SNICK_CHANCE: float = 0.55
 ## A recycle is the hitter's own soft touch on the hands: the block rarely kills it.
 const RECYCLE_CONTROL: float = 0.5
+## A ball this close along the net to the middle of a blocker's body meets square hands (M15).
+const SQUARE_WITHIN: float = 0.35
 ## Flight times used when no launch at the rebound speed reaches the chosen spot.
 const FALLBACK_TIMES := {"kill_block": 0.35, "reflection": 0.8, "deflection": 0.9}
 
 ## How square the block was, 0 to 1, from block_alignment (0.72 to 1.2).
 var squareness: float = 1.0
+## Each blocker's hands when the ball gets to the net (metres up).
+var hands: Dictionary = {}
 
 func resolve() -> BlockOutcome:
 	var outcome := BlockOutcome.new()
@@ -45,7 +49,11 @@ func resolve() -> BlockOutcome:
 	var ball_z: Variant = null
 	if ctx.attack_flight.has("block_point"):
 		ball_z = (ctx.attack_flight["block_point"] as Vector3).z
-	var available_blocker_plans: Array[Dictionary] = SetPlayAnalysis.identify_reachable_blockers(positioning_plan, actual_option, ball_z)
+	# M15: the blockers who are up at the net beside it, where the movement plan has them; a
+	# block not planned in time (a dump, an overpass hit straight back) has nobody up.
+	var available_blocker_plans: Array[Dictionary] = _up_at_the_net(positioning_plan, float(ball_z) if ball_z != null else 0.0) \
+		if not ctx.tracking_by_athlete.is_empty() and ctx.movement_time > 0.0 \
+		else SetPlayAnalysis.identify_reachable_blockers(positioning_plan, actual_option, ball_z)
 	var available_blockers: Array[AthleteData] = []
 	for blocker_plan in available_blocker_plans:
 		var blocker: AthleteData = blocker_plan.get("athlete")
@@ -62,6 +70,16 @@ func resolve() -> BlockOutcome:
 		if best_placed == null or plan_squareness > best_squareness:
 			best_placed = blocker_plan.get("athlete")
 		best_squareness = maxf(best_squareness, plan_squareness)
+	# M15: and has the hands up to it.
+	if best_placed != null and not hands.is_empty():
+		var ball_bottom: float = (ctx.attack_flight.get("block_point", Vector3.ZERO) as Vector3).y - BallFlight.BALL_RADIUS
+		if float(hands.get(actor, 0.0)) < ball_bottom:
+			actor = null
+			for blocker in available_blockers:
+				if float(hands[blocker]) >= ball_bottom and (actor == null or float(hands[blocker]) > float(hands[actor])):
+					actor = blocker
+			if actor == null:
+				actor = best_placed
 	# M14.1: the block is played by a blocker who reaches the ball, not one named for an
 	# attack nobody could reach (whose hands are lanes away from where it crosses the net).
 	if best_placed != null and not available_blockers.has(actor):
@@ -97,7 +115,7 @@ func resolve() -> BlockOutcome:
 	var block_point: Vector3 = ctx.attack_flight.get("block_point", Vector3(0.0, ctx.rules.net_height + 0.5, 0.0))
 	var highest_reach: float = 0.0
 	for blocker in available_blockers:
-		highest_reach = maxf(highest_reach, float(blocker.block_height))
+		highest_reach = maxf(highest_reach, float(hands.get(blocker, blocker.block_height)))
 	var height_over_tape: float = block_point.y - ctx.rules.net_height
 	outcome.metadata["ball_height_at_block"] = block_point.y
 	outcome.metadata["highest_reach"] = highest_reach
@@ -177,13 +195,33 @@ func resolve() -> BlockOutcome:
 	_write_flight(outcome)
 	return outcome
 
+## The plans of the blockers with their hands over the tape and near enough along the net to
+## the ball, with how far off it they are and how square that leaves them.
+func _up_at_the_net(positioning_plan: Dictionary, ball_z: float) -> Array[Dictionary]:
+	var up: Array[Dictionary] = []
+	for blocker_plan: Dictionary in positioning_plan.get("blockers", []):
+		var blocker: AthleteData = blocker_plan.get("athlete")
+		if not ctx.tracking_by_athlete.has(blocker):
+			continue
+		var at: Array = PlayerMovementPlanner.hands_at_block(ctx, blocker)
+		var off: float = absf(float(at[1]) - ball_z)
+		if float(at[0]) < ctx.rules.net_height or off > PlayerMovementPlanner.BLOCK_SPAN:
+			continue
+		hands[blocker] = at[0]
+		var entry: Dictionary = blocker_plan.duplicate()
+		entry["lane_delta"] = off
+		entry["lateral_reach"] = PlayerMovementPlanner.BLOCK_SPAN
+		entry["squareness"] = clampf((PlayerMovementPlanner.BLOCK_SPAN - off) / (PlayerMovementPlanner.BLOCK_SPAN - SQUARE_WITHIN), 0.0, 1.0)
+		up.append(entry)
+	return up
+
 ## The match log's view of who got their hands to the ball's line.
 func _trace_reach(plans: Array[Dictionary]) -> void:
 	var rows: Array = []
 	for plan in plans:
 		rows.append(RallyTrace.player_row(ctx, ctx.team_without_ball, plan.get("athlete"), "%s: ball %.2f m along the net, reach %.2f m, squareness %.2f, hands at %.2f m" % [
 			str(plan.get("athlete_name", "")), float(plan.get("lane_delta", 0.0)), float(plan.get("lateral_reach", 0.0)),
-			float(plan.get("squareness", 0.0)), float(plan["athlete"].block_height)]))
+			float(plan.get("squareness", 0.0)), float(hands.get(plan["athlete"], plan["athlete"].block_height))]))
 	RallyTrace.note(ctx, RallyTrace.READ, "block", ctx.team_without_ball, actor, "%d blocker%s can reach the ball's line" % [
 		plans.size(), "" if plans.size() == 1 else "s"], rows)
 

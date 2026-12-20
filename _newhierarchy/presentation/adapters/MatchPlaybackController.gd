@@ -16,9 +16,9 @@ extends RefCounted
 ##
 ## Dead ball: the match clock keeps the real gaps between rallies (15 s, a timeout's 30 s, a
 ## set break), which are nothing to watch. Playing, the clock spends at most
-## `dead_ball_hold` seconds of match time in such a gap and then jumps to DEAD_BALL_LEAD
-## before its end (so the server's run-up, planned before the rally's clock starts, still
-## shows); seeking and state_at() still use the full clock.
+## `dead_ball_hold` seconds of match time in such a gap and then jumps to where the players set
+## off for the next serve (M15: the walk to it and the server's run-up are recorded with the
+## line-up), or DEAD_BALL_LEAD before its end; seeking and state_at() still use the full clock.
 
 signal event_reached(event: TimelineEvent)
 signal time_changed(time: float)
@@ -54,8 +54,43 @@ func play() -> void:
 func pause() -> void:
 	playing = false
 
+## The end of what there is to see: the last event, and the players finishing their moves
+## after a point (M15).
 func end_time() -> float:
-	return timeline.events.back().time if not timeline.events.is_empty() else 0.0
+	if timeline.events.is_empty():
+		return 0.0
+	return tail_end(timeline.events.size() - 1)
+
+## When the movement recorded with the point that event `index` belongs to is over; the
+## event's own time if it isn't a point, or the set or match end that came with one.
+func tail_end(index: int) -> float:
+	var time_of: float = timeline.events[index].time
+	while index >= 0 and timeline.events[index].time >= time_of:
+		if timeline.events[index].type == "point":
+			return maxf(time_of, _path_limit(timeline.events[index], false))
+		index -= 1
+	return time_of
+
+## When the players set off for the serve of the `rally_start` at event `index`.
+func lead_in_start(index: int) -> float:
+	return minf(timeline.events[index].time, _path_limit(timeline.events[index], true))
+
+static func _path_limit(event: TimelineEvent, earliest: bool) -> float:
+	var limit: float = event.time
+	for player in event.players:
+		var path: Array = player.get("path", [])
+		if not path.is_empty():
+			limit = minf(limit, float(path.front()[0])) if earliest else maxf(limit, float(path.back()[0]))
+	return limit
+
+## The next rally's line-up after event `index` with only dead ball in between, or -1.
+func _next_lineup(index: int) -> int:
+	for i in range(index + 1, timeline.events.size()):
+		if timeline.events[i].type == "rally_start":
+			return i
+		if not DEAD_BALL_AFTER.has(timeline.events[i].type):
+			return -1
+	return -1
 
 ## Moves the clock if playing; emits the events passed when going forwards.
 func advance(delta: float) -> void:
@@ -78,11 +113,17 @@ func advance(delta: float) -> void:
 			var last: TimelineEvent = timeline.events[_next_index - 1]
 			var held_until: float = last.time + dead_ball_hold
 			var resume: float = timeline.events[_next_index].time - DEAD_BALL_LEAD
-			if not DEAD_BALL_AFTER.has(last.type) or target <= held_until or resume <= held_until:
+			var lineup := _next_lineup(_next_index - 1)
+			if lineup >= 0:
+				resume = minf(resume, lead_in_start(lineup))
+			# Only once per gap: a clock already at the lead-in plays it out in real time (it
+			# used to jump again every frame, all the way to the end of the next rally).
+			if not DEAD_BALL_AFTER.has(last.type) or target <= held_until or resume <= held_until or time >= resume:
 				break
-			target = minf(resume + (target - held_until), end)
+			target = minf(resume + (target - maxf(held_until, time)), end)
+			time = resume
 		time = target
-		if _next_index >= timeline.events.size():
+		if _next_index >= timeline.events.size() and time >= end:
 			playing = false
 	else:
 		seek(maxf(target, 0.0))
@@ -163,34 +204,33 @@ func state_at(t: float) -> Dictionary:
 				state["ball"] = flying.ball_position_after(elapsed)
 				state["flight"] = flying
 			break
-	# Players: from the latest snapshot, heading for the next one in the same rally.
+	# Players: along the paths recorded with the latest snapshot (M12, M15: each runs to where
+	# the next one starts). In the lead-in to a serve, the next line-up's. Without paths (a
+	# match played in the background), straight from one snapshot to the next in the rally.
 	var from := _snapshot_at_or_before(index)
-	if from >= 0:
-		var to := _snapshot_after(from)
-		var a: TimelineEvent = timeline.events[from]
-		var weight := 0.0
-		if to >= 0:
-			var span: float = timeline.events[to].time - a.time
-			weight = clampf((t - a.time) / span, 0.0, 1.0) if span > 0.0 else 0.0
-		var next_positions := {}
-		if to >= 0:
-			for player in timeline.events[to].players:
-				next_positions[player["athlete"]] = player["position"]
-		for player in a.players:
-			var position: Vector3 = player["position"]
-			var path: Array = player.get("path", [])
-			if not path.is_empty():
-				# Along the planned path (M12), eased onto the next snapshot's position so a
-				# player placed at their contact gets there without a jump.
-				position = path_position(path, t)
-				if next_positions.has(player["athlete"]):
-					var last: Array = path.back()
-					var path_end := Vector3(float(last[1]), float(last[2]), float(last[3]))
-					position += (next_positions[player["athlete"]] - path_end) * weight
-			elif next_positions.has(player["athlete"]):
-				position = position.lerp(next_positions[player["athlete"]], weight)
-			state["players"][player["athlete"]] = {"team": player["team"], "name": player["name"],
-				"position": position, "facing": player["facing"], "action": player["action"]}
+	var lineup := _next_lineup(index) if DEAD_BALL_AFTER.has(event.type) else -1
+	if lineup >= 0 and t >= lead_in_start(lineup):
+		from = lineup
+	if from < 0:
+		return state
+	var a: TimelineEvent = timeline.events[from]
+	var to := _snapshot_after(from)
+	var weight := 0.0
+	var next_positions := {}
+	if to >= 0:
+		var span: float = timeline.events[to].time - a.time
+		weight = clampf((t - a.time) / span, 0.0, 1.0) if span > 0.0 else 0.0
+		for player in timeline.events[to].players:
+			next_positions[player["athlete"]] = player["position"]
+	for player in a.players:
+		var position: Vector3 = player["position"]
+		var path: Array = player.get("path", [])
+		if not path.is_empty():
+			position = path_position(path, t)
+		elif next_positions.has(player["athlete"]):
+			position = position.lerp(next_positions[player["athlete"]], weight)
+		state["players"][player["athlete"]] = {"team": player["team"], "name": player["name"],
+			"position": position, "facing": player["facing"], "action": player["action"]}
 	return state
 
 ## Where a recorded path ([[time, x, y, z], …], in time order) is at `t`: between its

@@ -10,6 +10,8 @@ const HEIGHT_LOSS_COST: float = 3.0
 const DISTANCE_COST: float = 1.0
 const LATE_COST: float = 4.0
 const CONTACT_SAMPLE_STEP: float = 0.02
+## The most a hitter who can't get to a point counts as late for it (metres).
+const OUT_OF_REACH: float = 10.0
 ## Lowest point on the set's path a hitter considers.
 const CONTACT_FLOOR: float = 1.5
 ## Where the other team plays a set that drifts over the net.
@@ -103,17 +105,21 @@ func resolve() -> SetOutcome:
 		set_quality = "perfect"
 	else:
 		projected_velocity = _bad_set_velocity(set_origin, desired_target, desired_velocity, perfect_threshold, maxf(set_execution, 0.0))
-		var contact: Dictionary = choose_contact(set_origin, projected_velocity, attacker, side, back_row, desired_target)
+		var contact: Dictionary = choose_contact(set_origin, projected_velocity, attacker, side, back_row, desired_target, _late_by(attacker))
 		actual_target = contact["position"]
 		share = float(contact["share"])
 		set_quality = "imperfect"
 		outcome.metadata["contact_adjustment"] = contact["adjustment"]
 		outcome.metadata["hitter_late_by"] = float(contact.get("late_by", 0.0))
 
+	var flight_time: float = _time_till_ball_at_position(set_origin, projected_velocity, actual_target)
+	if set_quality == "perfect" and _late_by(attacker).is_valid():
+		# M15: a good set for a hitter who won't be there (the least late of a late lot).
+		outcome.metadata["hitter_late_by"] = float(_late_by(attacker).call(actual_target, flight_time))
 	outcome.metadata["projected_velocity"] = VectorData.to_dict(projected_velocity)
 	outcome.metadata["projected_topspin"] = SET_TOPSPIN
 	outcome.metadata["projected_target_position"] = VectorData.to_dict(actual_target)
-	outcome.metadata["projected_flight_time"] = _time_till_ball_at_position(set_origin, projected_velocity, actual_target)
+	outcome.metadata["projected_flight_time"] = flight_time
 	outcome.metadata["set_quality"] = set_quality
 	outcome.metadata["result"] = _result_for(set_quality, actual_target)
 
@@ -137,6 +143,13 @@ func resolve() -> SetOutcome:
 
 	return outcome
 
+## RallyRescues.hitter_late_by for the hitter being set, or an invalid Callable in a rally
+## whose players aren't tracked (some tests and tools).
+func _late_by(attacker: AthleteData) -> Callable:
+	if attacker == null or not ctx.tracking_by_athlete.has(attacker) or ctx.movement_time <= 0.0:
+		return Callable()
+	return RallyRescues.hitter_late_by.bind(ctx, attacker, true)
+
 ## How `setter` usually plays this set: "overhand", or "forearm" for a libero whose set
 ## would start in front of the attack line (M6, rules 13.3.6 and 19.3.1.4). `resolve()`
 ## sometimes keeps the libero's finger set there anyway (M6d).
@@ -152,8 +165,12 @@ static func technique_for(ctx: RallyState, setter: AthleteData, set_origin: Vect
 ## most, then distance from their ideal contact, then running further than they can
 ## before they must jump. Returns {"position", "share", "adjustment"}; adjustment is
 ## "adjusted", "over_net" (no point on our side: it goes over) or "scramble" (nothing
-## legal: the safest reachable point, for M3's off-system play).
-static func choose_contact(origin: Vector3, velocity: Vector3, attacker: AthleteData, side: float, back_row: bool, planned: Vector3) -> Dictionary:
+## legal: the safest reachable point, for M3's off-system play); also "time", seconds into the
+## flight. `late_by` (point, seconds into the set -> metres short) asks the movement planner
+## how near the hitter gets from where they really are (M15); without it they are taken to
+## stand at `planned`.
+static func choose_contact(origin: Vector3, velocity: Vector3, attacker: AthleteData, side: float, back_row: bool, planned: Vector3,
+		late_by := Callable()) -> Dictionary:
 	var reach: float = maxf(float(attacker.spike_height), 2.2) if attacker != null else 3.0
 	if back_row:
 		reach = maxf(reach - 0.08, 2.25)
@@ -177,30 +194,34 @@ static func choose_contact(origin: Vector3, velocity: Vector3, attacker: Athlete
 		if local.x < 0.0:
 			crossed = true
 		else:
-			var shift: float = Vector2(local.x - planned_local.x, local.z - planned_local.z).length()
-			var running: float = MovementModel.distance_in(attacker, t - REACTION_TIME - jump_time)
+			var late: float
+			if late_by.is_valid():
+				late = minf(late_by.call(point, t) if point.y <= reach + 1e-3 else 0.0, OUT_OF_REACH)
+			else:
+				var shift: float = Vector2(local.x - planned_local.x, local.z - planned_local.z).length()
+				late = maxf(shift - MovementModel.distance_in(attacker, t - REACTION_TIME - jump_time), 0.0)
 			var cost: float = maxf(reach - point.y, 0.0) * HEIGHT_LOSS_COST \
 				+ absf(local.x - ideal) * DISTANCE_COST \
-				+ maxf(shift - running, 0.0) * LATE_COST
+				+ late * LATE_COST
 			var reachable: bool = point.y <= reach + 1e-3
 			if reachable and local.x >= minimum and cost < best_cost:
 				best_cost = cost
-				best = {"position": point, "distance": local.x, "late_by": maxf(shift - running, 0.0)}
+				best = {"position": point, "distance": local.x, "late_by": late, "time": t}
 			if cost + absf(minf(local.x - minimum, 0.0)) * LATE_COST < fallback_cost:
 				fallback_cost = cost + absf(minf(local.x - minimum, 0.0)) * LATE_COST
-				fallback = {"position": point, "distance": local.x}
+				fallback = {"position": point, "distance": local.x, "time": t}
 		t += CONTACT_SAMPLE_STEP
 	if not best.is_empty():
 		return {"position": best["position"], "share": SpikeJump.usable_share(attacker, float(best["distance"]), back_row), "adjustment": "adjusted",
-			"late_by": best["late_by"]}
+			"late_by": best["late_by"], "time": best["time"]}
 	if crossed:
 		var far_time: float = BallFlight.time_to_descend_to(origin, velocity, OVER_NET_CONTACT_HEIGHT, 1.0)
 		var far_point: Vector3 = BallFlight.position_at(origin, velocity, maxf(far_time, 0.0), 1.0)
 		if CourtGeometry.to_team_relative(far_point, side).x < 0.0:
-			return {"position": far_point, "share": 0.0, "adjustment": "over_net"}
+			return {"position": far_point, "share": 0.0, "adjustment": "over_net", "time": maxf(far_time, 0.0)}
 	if fallback.is_empty():
-		return {"position": planned, "share": 0.0, "adjustment": "scramble"}
-	return {"position": fallback["position"], "share": 0.0, "adjustment": "scramble"}
+		return {"position": planned, "share": 0.0, "adjustment": "scramble", "time": end_time}
+	return {"position": fallback["position"], "share": 0.0, "adjustment": "scramble", "time": fallback["time"]}
 
 ## Set result for a ball that left the setter's hands cleanly. An imperfect set that comes
 ## down on the far side of the net is a free ball for the other team.

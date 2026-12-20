@@ -34,6 +34,11 @@ static func setter_dumps(engine: RallyEngine, ctx: RallyState, setter: AthleteDa
 	var tightness: float = clampf(1.0 - origin_local.x / DUMP_MAX_NET_DISTANCE, 0.0, 1.0)
 	if tightness <= 0.0 or origin_local.x <= 0.0 or origin.y < ctx.rules.net_height + DUMP_OVER_TAPE:
 		return _no_dump(ctx, setter, "the pass is %.2f m off the net at %.2f m" % [origin_local.x, origin.y])
+	# M15: at the ball in time to get up over the tape for it, not stretching for it.
+	if ctx.tracking_by_athlete.has(setter) and ctx.movement_time > 0.0:
+		var meeting := PlayerMovementPlanner.meeting_for(ctx, setter, origin, ctx.movement_time, false, PlayerMovementPlanner.hitting_reach(setter))
+		if meeting.gap > PlayerMovementPlanner.HITTING_ARM or meeting.low_by > 0.1:
+			return _no_dump(ctx, setter, "they can't get up for it in time")
 	# Where the dump would land, in the defenders' frame, and how open it looks.
 	var defending_side: float = ctx.court_side_for(ctx.team_without_ball)
 	var spot_local := Vector3(DUMP_SPOT_DEPTH, 0.0, -origin_local.z)
@@ -144,8 +149,7 @@ static func reset_sideout_assessment(ctx: RallyState) -> void:
 ## in the manager's order (the libero, the nearest player who can set it on their feet,
 ## anyone who can play it), and whoever plays it from the end of a long lunge plays it over
 ## as a free ball. Reach is judged from where each player stood when the pass was played,
-## over its flight (MovementModel). With nobody in reach, the nearest player dives for it
-## and plays it over.
+## over its flight (MovementModel). With nobody in reach it comes down ("out_of_reach").
 ## `rows` (RallyState.trace_rows) gets each player's reach as text.
 static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_contact: AthleteData, rows: Variant = null) -> Dictionary:
 	var match_data: TeamMatchData = ctx.team_with_ball_match_data
@@ -156,11 +160,15 @@ static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_conta
 	var origin: Vector3 = ctx.last_pass_target
 	var time: float = ctx.time_to_set_contact
 	var lunge_of := func(athlete: AthleteData) -> float:
-		var key: String = match_data.keys_for(athlete)[1]
-		var position: Vector3 = (ctx.player_tracking_states[key] as PlayerTrack).position if ctx.player_tracking_states.has(key) \
+		var position: Vector3 = PlayerMovementPlanner.standing_at(ctx, athlete, true) if ctx.tracking_by_athlete.has(athlete) \
 			else match_data.get_phase_position_for_player(athlete, "receive", side)
 		var distance := Vector2(position.x - origin.x, position.z - origin.z).length()
 		var on_feet: float = MovementModel.distance_in(athlete, time - MovementModel.reaction_time(athlete))
+		# M15: the planner's own sums, so a player in the air or running the other way counts
+		# as further off.
+		var meeting := PlayerMovementPlanner.meeting_for(ctx, athlete, origin, ctx.movement_time + time, true)
+		if meeting != null:
+			distance = on_feet + meeting.gap if meeting.gap > 0.01 else minf(distance, on_feet)
 		if rows != null:
 			rows.append(RallyTrace.player_row(ctx, ctx.team_with_ball, athlete, "%s: %.2f m away, covers %.2f m on their feet in %.2f s%s" % [
 				RallyTrace.name_of(athlete), distance, on_feet, time,
@@ -194,7 +202,8 @@ static func choose_second_ball(engine: RallyEngine, ctx: RallyState, first_conta
 				return {"player": athlete, "lunge": clampf(lunge, 0.0, 1.0), "free_ball": lunge > RallyRescues.FREE_BALL_LUNGE}
 	if others.is_empty():
 		return {}
-	return {"player": others[0][0], "lunge": 1.0, "free_ball": true}
+	# M15: out of everyone's reach. The nearest goes for it, and it drops.
+	return {"player": others[0][0], "lunge": 1.0, "free_ball": true, "out_of_reach": true}
 
 ## M12 change 2: only hitters who can get to their approach in time are set. From where
 ## they stand now, a hitter needs to get to the run-up start and run up in one move, then
@@ -217,8 +226,7 @@ static func _hitters_in_time(ctx: RallyState, options: Array[Dictionary], rows: 
 		if attacker == null or contact == Vector3.ZERO or strategy == null:
 			in_time.append(option)
 			continue
-		var key: String = match_data.keys_for(attacker)[1]
-		var position: Vector3 = (ctx.player_tracking_states[key] as PlayerTrack).position if ctx.player_tracking_states.has(key) \
+		var position: Vector3 = PlayerMovementPlanner.standing_at(ctx, attacker, true) if ctx.tracking_by_athlete.has(attacker) \
 			else match_data.get_phase_position_for_player(attacker, "receive", side)
 		var contact_local: Vector3 = CourtGeometry.to_team_relative(contact, side)
 		var runup_start: Vector3 = strategy.attack_strategy.attack_runup_start_local(contact_local, attacker, match_data)

@@ -102,6 +102,13 @@ var chosen_blocker: AthleteData = null
 var available_blockers: Array[AthleteData] = []
 var available_blocker_plans: Array[Dictionary] = []
 var movement_time: float = 0.0
+## M15: when the window the players are moving in opened (the last touch), who has already
+## been planned to the ball that ends it, and what MovementCheck found wrong.
+var window_start: float = 0.0
+var ball_met_by: AthleteData = null
+var movement_faults: Array[Dictionary] = []
+## The blocker plans going up for the set in the air (PlayerMovementPlanner._choose_jumpers).
+var block_jumpers: Array[Dictionary] = []
 var player_tracking_states: Dictionary = {}
 var initial_player_tracking_states: Dictionary = {}
 ## P2: each court player's tracking state by athlete (the same dictionaries as

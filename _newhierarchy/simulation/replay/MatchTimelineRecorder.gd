@@ -13,10 +13,27 @@ extends RefCounted
 const BETWEEN_RALLIES: float = 15.0
 ## Seconds a substitution or a removal takes.
 const SUBSTITUTION_SECONDS: float = 10.0
+## M15: seconds before the first serve, for the server's run-up to it.
+const OPENING_SECONDS: float = 4.0
+## How long after a point the players are still recorded: they land, and finish their moves.
+const AFTERMATH_SECONDS: float = 1.5
+## Between rallies everyone walks to the next formation at about WALKING_SPEED (metres per
+## second), is there SETTLED_SECONDS before the serve (the server, before the run-up), and
+## takes at most LONGEST_WALK seconds.
+const WALKING_SPEED: float = 2.6
+const SETTLED_SECONDS: float = 0.5
+const LONGEST_WALK: float = 6.0
+## Where a player coming on steps over the sideline: this far from the net and past the line.
+const COMES_ON_AT := Vector2(2.5, 1.5)
 
 var timeline := MatchTimeline.new()
 var clock: float = 0.0
 var _last_team_a_side: float = 0.0
+## Where everyone was left after the last rally (athlete key -> Vector3), and which ends and
+## set that was in: after a change of ends nobody is drawn walking round.
+var _left_at: Dictionary = {}
+var _left_side_a: float = 0.0
+var _left_in_set: int = 0
 
 func _init(sim: MatchSimulation = null) -> void:
 	if sim != null:
@@ -64,6 +81,8 @@ func record_set_start(sim: MatchSimulation) -> void:
 			"names": names,
 		}
 		timeline.append(lineup)
+	if set_number == 1:
+		clock += OPENING_SECONDS
 
 ## Commands, libero replacements and incomplete-team calls from a decision point.
 func record_decisions(sim: MatchSimulation, decision_events: Array) -> void:
@@ -101,6 +120,8 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 	start.team = sim.slot_for_team(rally.serving_team)
 	start.actor = MatchStatsRecorder.athlete_key(rally.server)
 	start.players = _players_from_tracking(rally.initial_player_tracking_states)
+	if rally.record_paths:
+		_walk_to_formation(start, rally, side_a)
 	timeline.append(start)
 
 	var outcomes: Array = rally.event_log.events
@@ -123,7 +144,7 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 		var flight_time := maxf(float(outcome.metadata.get("projected_flight_time", 0.0)), 0.0)
 		var event := _rally_event(rally, action if MatchTimeline.EVENT_TYPES.has(action) else "fault",
 			str(outcome.metadata.get("result", "")), score_before)
-		event.time = clock + maxf(float(context.get("timestamp", 0.0)) - flight_time, 0.0)
+		event.time = clock + maxf(float(context.get("contact_time", 0.0)), 0.0)
 		event.actor = MatchStatsRecorder.athlete_key(outcome.actor)
 		event.team = _slot_of_name(sim, str(touch.get("team_name", "")))
 		var end := VectorData.from_variant(touch.get("position", {}))
@@ -145,12 +166,6 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 		for player in event.players:
 			if paths.has(player["athlete"]):
 				player["path"] = paths[player["athlete"]]
-		# The one who played it was at the ball (M12 change 1).
-		var actor_contact: Dictionary = context.get("actor_contact", {})
-		if not actor_contact.is_empty():
-			for player in event.players:
-				if str(player["athlete"]) == str(actor_contact["athlete"]):
-					player["position"] = VectorData.from_variant(actor_contact["position"])
 		event.details = _touch_details(outcome)
 		if rally.tracing:
 			event.trace = notes.get(i, [])
@@ -162,9 +177,66 @@ func record_rally(sim: MatchSimulation, rally: RallyState, score_before: Array, 
 	var point := _rally_event(rally, "point", str(score_event.get("type", "point")), score_before)
 	point.team = sim.slot_for_team(rally.point_winner)
 	point.details = {"score_after": [int(sim.score.points[sim.team_a]), int(sim.score.points[sim.team_b])]}
+	if rally.record_paths:
+		_record_aftermath(point, rally, side_a)
 	timeline.append(point)
 	_record_score_event(sim, score_event)
 	clock += BETWEEN_RALLIES
+
+## M15: the rally's end doesn't stop anyone in mid-air: where everyone's plans take them in the
+## seconds after the point.
+func _record_aftermath(point: TimelineEvent, rally: RallyState, side_a: float) -> void:
+	point.players = _players_from_tracking(rally.player_tracking_states)
+	_left_at = {}
+	_left_side_a = side_a
+	_left_in_set = rally.set_number
+	var keys := rally.player_tracking_states.keys()
+	keys.sort()
+	for index in range(keys.size()):
+		var track: PlayerTrack = rally.player_tracking_states[keys[index]]
+		var motion := PlayerMovementPlanner.motion_of(track)
+		var from: float = rally.ball_time
+		point.players[index]["position"] = motion.at(from)
+		point.players[index]["path"] = _on_clock(motion.waypoints(from, from + AFTERMATH_SECONDS, PlayerMovementPlanner.PATH_STEP), clock - from)
+		var rests: Vector3 = motion.at(from + AFTERMATH_SECONDS)
+		_left_at[track.athlete_key] = Vector3(rests.x, 0.0, rests.z)
+
+## M15: the way to the next serve: everyone walks from where the last rally left them, a player
+## coming on steps in from the sideline, and the server goes back, then makes their run-up.
+func _walk_to_formation(start: TimelineEvent, rally: RallyState, side_a: float) -> void:
+	var walks: bool = not _left_at.is_empty() and _left_side_a == side_a and _left_in_set == rally.set_number
+	var lead: float = 0.0
+	var ways: Array = []
+	for player in start.players:
+		# The server's run-up, ending at the contact (the rally's time zero).
+		var runup: Array = _on_clock(player.get("path", []), clock)
+		var arrives: float = (float(runup[0][0]) if not runup.is_empty() else clock) - SETTLED_SECONDS
+		var to: Vector3 = Vector3(float(runup[0][1]), 0.0, float(runup[0][3])) if not runup.is_empty() else player["position"]
+		var from: Vector3 = to
+		if walks:
+			var side: float = side_a if str(player["team"]) == "a" else -side_a
+			from = _left_at.get(player["athlete"], Vector3(side * COMES_ON_AT.x, 0.0, rally.court().half_width + COMES_ON_AT.y))
+		ways.append([from, to, arrives, runup])
+		lead = maxf(lead, clock - arrives + from.distance_to(to) / WALKING_SPEED)
+	lead = minf(lead, LONGEST_WALK)
+	for index in range(start.players.size()):
+		var from: Vector3 = ways[index][0]
+		var to: Vector3 = ways[index][1]
+		var arrives: float = ways[index][2]
+		var path: Array = []
+		# Eased at both ends, so nobody starts or stops dead.
+		for i in range(9):
+			var at: Vector3 = from.lerp(to, smoothstep(0.0, 1.0, i / 8.0))
+			path.append([lerpf(clock - lead, arrives, i / 8.0), at.x, at.y, at.z])
+		path.append_array(ways[index][3])
+		start.players[index]["path"] = path
+
+## Waypoints in a rally's own time, moved onto the timeline's clock (`start` is the rally's).
+static func _on_clock(path: Array, start: float) -> Array:
+	var shifted: Array = []
+	for point in path:
+		shifted.append([start + float(point[0]), float(point[1]), float(point[2]), float(point[3])])
+	return shifted
 
 ## A point from a penalty (P6), outside any rally: the point, then any set or match end.
 func record_penalty_point(sim: MatchSimulation, slot: String, score_event: Dictionary) -> void:
@@ -248,7 +320,7 @@ static func _players_from_tracking(states: Dictionary) -> Array:
 	keys.sort()
 	for key in keys:
 		var state: PlayerTrack = states[key]
-		players.append({
+		var player := {
 			"team": state.team_slot,
 			"athlete": state.athlete_key,
 			"name": state.player_name,
@@ -256,7 +328,10 @@ static func _players_from_tracking(states: Dictionary) -> Array:
 			"facing": 0.0,
 			"action": state.movement_state,
 			"intent": state.movement_intent,
-		})
+		}
+		if not state.path.is_empty():
+			player["path"] = state.path
+		players.append(player)
 	return players
 
 static func _players_from_context(context: Dictionary, ball_target: Vector3) -> Array:
@@ -291,10 +366,7 @@ static func _paths_from_context(context: Dictionary, clock: float) -> Dictionary
 			var path: Array = player.get("internal_state", {}).get("movement", {}).get("path", [])
 			if path.is_empty():
 				continue
-			var shifted: Array = []
-			for point in path:
-				shifted.append([clock + float(point[0]), float(point[1]), float(point[2]), float(point[3])])
-			paths[str(player.get("athlete_key", ""))] = shifted
+			paths[str(player.get("athlete_key", ""))] = _on_clock(path, clock)
 	return paths
 
 ## The attempt facts a touch's details keep, in this order. A constant (P2): written in the

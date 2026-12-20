@@ -72,18 +72,7 @@ static func athlete_name(athlete: AthleteData) -> String:
 
 static func record_ball_touch(engine: RallyEngine, ctx: RallyState, outcome: AttemptOutcome, phase: String, source_team: TeamData, target_team: TeamData) -> void:
 	ctx.touch_count += 1
-	# M12 change 1: whoever played the ball was at it when they did. Their plan for the
-	# window that led here ends at the contact, so the next window starts from it. Not a
-	# blocker: their hands reach from where they jumped, and one who missed wasn't at the ball.
-	# Not a landing either: that is the ball reaching the floor, and its actor is only the
-	# last to send it (R2b.1: the spiker was drawn wherever the ball came down).
-	var actor_contact: Dictionary = {}
-	if outcome.actor != null and phase != "block" and phase != "landing" \
-			and str(outcome.metadata.get("result", "")) != AttemptResults.DIG_NOT_REACHED:
-		var contact: Vector3 = VectorData.from_dict(outcome.metadata.get("flight_origin", {}), ctx.ball_position)
-		if PlayerMovementPlanner.place_at_contact(ctx, outcome.actor, contact):
-			actor_contact = {"athlete": MatchStatsRecorder.athlete_key(outcome.actor),
-				"position": {"x": contact.x, "y": 0.0, "z": contact.z}}
+	_meet_the_ball(ctx, outcome, phase)
 	var flight: Dictionary = {}
 	if not outcome.metadata.has("projected_velocity"):
 		flight = _planned_ball_flight(ctx, outcome, phase, source_team, target_team)
@@ -97,6 +86,7 @@ static func record_ball_touch(engine: RallyEngine, ctx: RallyState, outcome: Att
 	if ctx.tracing:
 		for athlete in ctx.tracking_by_athlete:
 			before[athlete] = (ctx.tracking_by_athlete[athlete] as PlayerTrack).position
+	var contact_time: float = ctx.movement_time
 	# P2: the ball on the floor ends the rally, and in a background match nothing reads where
 	# the players went after it (the timeline reads the line-up at the serve; the replay, the
 	# step view and the trace, which do, are detail only), so that last move isn't planned.
@@ -108,12 +98,19 @@ static func record_ball_touch(engine: RallyEngine, ctx: RallyState, outcome: Att
 	ctx.event_log.add_ball_touch(outcome.metadata["ball_snapshot"])
 	if not engine.record_detail:
 		# Background match (P2): only the timing the stats and the timeline read.
-		ctx.event_log.add_context_snapshot({"phase": phase, "timestamp": ctx.ball_time})
+		ctx.event_log.add_context_snapshot({"phase": phase, "contact_time": contact_time, "timestamp": ctx.ball_time})
 		return
 	# Built once and shared: nothing changes a snapshot after it is recorded (P2).
 	var phase_context: Dictionary = _build_phase_context_snapshot(ctx, phase, outcome, source_team, target_team)
-	if not actor_contact.is_empty():
-		phase_context["actor_contact"] = actor_contact
+	phase_context["contact_time"] = contact_time
+	for index in range(2):
+		var match_data: TeamMatchData = ctx.match_data_for([source_team, target_team][index])
+		if match_data != null:
+			var players: Array = phase_context["teams"][index]["players"]
+			for place in range(players.size()):
+				var track: PlayerTrack = ctx.tracking_by_athlete.get(match_data.court_players[place])
+				if track != null:
+					track.snapshot = players[place]
 	if ctx.touch_count == 1:
 		# M12: where everyone stood at the first contact (the serve), for the replay. Later
 		# touches take theirs from the snapshot before, built at the end of that flight.
@@ -132,6 +129,51 @@ static func record_ball_touch(engine: RallyEngine, ctx: RallyState, outcome: Att
 			snapshot["topspin"]
 		]
 	)
+
+## M15: whoever plays the ball is planned to it from where they were as it was sent
+## (PlayerMovementPlanner.meet_ball), and has to have got there. The blockers went up in the
+## set's flight; a landing's actor is only the last to send the ball, and a positional or
+## service-clock fault has nobody at it.
+static func _meet_the_ball(ctx: RallyState, outcome: AttemptOutcome, phase: String) -> void:
+	if outcome.actor == null or ctx.movement_time <= 0.0:
+		return
+	var ball: Vector3 = VectorData.from_dict(outcome.metadata.get("flight_origin", {}), ctx.ball_position)
+	var result: String = str(outcome.metadata.get("result", ""))
+	if phase == "block":
+		if result != AttemptResults.BLOCK_NO_TOUCH:
+			MovementCheck.contact(ctx, outcome.actor, ball, "block")
+		return
+	var kind: String = str({"attack": "attack", "set": "set", "receive": "pass", "dig": "pass"}.get(
+		str(outcome.metadata.get("attempted_phase", "")) if phase == "fault" else phase, ""))
+	if kind.is_empty():
+		return
+	if ctx.ball_met_by != outcome.actor:
+		PlayerMovementPlanner.meet_ball(ctx, outcome.actor, ball, kind)
+	if phase != "fault" and result != AttemptResults.DIG_NOT_REACHED:
+		MovementCheck.contact(ctx, outcome.actor, ball, kind)
+
+## Corrects a player's entry in the last snapshot after their plan for its window changed.
+static func correct_snapshot(state: PlayerTrack) -> void:
+	if state.snapshot.is_empty():
+		return
+	state.snapshot["position"] = VectorData.to_dict(state.position)
+	state.snapshot["internal_state"]["movement"] = TeamMatchData.movement_snapshot(state)
+
+## M15: the ball in the air is played `time` seconds after it was sent, at `point`, not where
+## and when its record said: the record, the rally clock and everyone's window end there.
+static func end_flight_at(ctx: RallyState, outcome: AttemptOutcome, point: Vector3, time: float) -> void:
+	outcome.metadata["projected_target_position"] = VectorData.to_dict(point)
+	outcome.metadata["projected_flight_time"] = time
+	var snapshot: Dictionary = outcome.metadata.get("ball_snapshot", {})
+	if not snapshot.is_empty():
+		snapshot["position"] = VectorData.to_dict(point)
+	ctx.ball_position = point
+	play_window_until(ctx, ctx.window_start + time)
+
+## Moves the rally clock, and everyone's plans with it, to `time`.
+static func play_window_until(ctx: RallyState, time: float) -> void:
+	ctx.ball_time = time
+	PlayerMovementPlanner.retime_window(ctx, time)
 
 static func _ball_flight_time(_ctx: RallyState, outcome: AttemptOutcome, flight: Dictionary) -> float:
 	if outcome.metadata.has("projected_flight_time"):

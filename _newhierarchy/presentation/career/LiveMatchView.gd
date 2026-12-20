@@ -744,8 +744,11 @@ func _update_controls() -> void:
 		control.visible = stage != Stage.FULL_TIME and (control not in [_replay, _skip] or not narrow or _layout_class == UiLayout.LayoutClass.MEDIUM)
 	_finish.disabled = sim.match_over
 	auto.disabled = sim.match_over
-	if open and stage == Stage.LIVE and is_inside_tree() and not _rail.is_ancestor_of(get_viewport().gui_get_focus_owner()):
-		_next.grab_focus.call_deferred()
+	if open and stage == Stage.LIVE and is_inside_tree():
+		# Nothing may have the focus (the engine refuses a null here since 4.8).
+		var focused: Control = get_viewport().gui_get_focus_owner()
+		if focused == null or not _rail.is_ancestor_of(focused):
+			_next.grab_focus.call_deferred()
 
 ## The calls waiting for the next rally, as chips (§9.2). Withdrawing one needs the command
 ## queue to take it back, which it can't yet (U4.1).

@@ -22,12 +22,6 @@ const FREE_SIDE := 3.5
 ## How far past the sidelines the net's posts stand, and how far the antennae rise over the tape.
 const POST_OUT := 1.0
 const ANTENNA_RISE := 0.8
-## A block jump, as drawn: blockers within this distance of the net rise and fall over this
-## many seconds either side of the block, their discs reaching the block's contact less this.
-const BLOCK_ZONE := 1.3
-const BLOCK_AIR := 0.45
-const HANDS_ABOVE_DISC := 0.4
-
 const ARENA_COLOUR := Color("#0A1120")
 const SHADOW_COLOUR := Color(0, 0, 0, 0.3)
 const NET_TAPE_COLOUR := Color("#F7F7F2")
@@ -39,7 +33,7 @@ const BALL_EDGE := Color("#C78A00")
 const LABEL_OUTLINE := Color("#060A12")
 
 ## Paints `view` (the court control) on itself, from its `state`, `flight`, `court` and the
-## broadcast fields it holds (`net_height`, `numbers`, `block`).
+## broadcast fields it holds (`net_height`, `numbers`).
 static func paint(view: TimelineCourt2D) -> void:
 	var camera := BroadcastCamera.for_court(view.court)
 	camera.fit(Rect2(Vector2.ZERO, view.size).grow(-maxf(view.size.y * 0.04, 6.0)), [], view.court)
@@ -48,9 +42,6 @@ static func paint(view: TimelineCourt2D) -> void:
 	var players: Dictionary = view.state.get("players", {})
 	var event: TimelineEvent = view.state.get("event")
 	var actor := event.actor if event != null else ""
-	var lifted := {}
-	for key in players:
-		lifted[key] = lifted_position(players[key], view.block, float(view.state.get("time", 0.0)))
 	# Floor marks first: they are on the floor, under everything standing on it.
 	for key in players:
 		var feet: Vector3 = players[key]["position"]
@@ -76,26 +67,13 @@ static func paint(view: TimelineCourt2D) -> void:
 		match str(item["kind"]):
 			"player":
 				var key := str(item["key"])
-				_draw_player(view, camera, key, players[key], lifted[key], key == actor)
+				_draw_player(view, camera, key, players[key], players[key]["position"], key == actor)
 			"net":
 				_draw_net(view, camera)
 			"track":
 				_draw_track(view, camera)
 			"ball":
 				_draw_ball(view, camera, ball)
-
-## Where a player is drawn: their recorded position, lifted into a block jump while a block at
-## the net is in the air near `t` (`block`: {"time", "team", "height"} from the timeline's block
-## event, or empty). The record keeps blockers' feet on the floor; the jump is the drawing's.
-static func lifted_position(player: Dictionary, block: Dictionary, t: float) -> Vector3:
-	var at: Vector3 = player["position"]
-	if block.is_empty() or str(player.get("team", "")) != str(block.get("team", "")) or absf(at.x) > BLOCK_ZONE:
-		return at
-	var from_peak := (t - float(block["time"])) / BLOCK_AIR
-	if absf(from_peak) >= 1.0:
-		return at
-	var peak := maxf(float(block.get("height", 0.0)) - HANDS_ABOVE_DISC - DISC_HEIGHT, 0.0)
-	return Vector3(at.x, maxf(at.y, clampf(peak, 0.3, 1.1) * (1.0 - from_peak * from_peak)), at.z)
 
 static func _draw_floor(view: TimelineCourt2D, camera: BroadcastCamera) -> void:
 	var court := view.court

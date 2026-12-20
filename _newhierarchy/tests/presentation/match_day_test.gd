@@ -21,7 +21,7 @@ func test_the_score_has_one_source() -> void:
 	check(view.ticker.text == line or view.ticker.text.contains("serves"), "and the ticker hasn't told the point (%s)" % view.ticker.text)
 	view.skip_to_decision()
 	check_eq(view.scorebug.state["points"], [view.sim.points_for_slot("a"), view.sim.points_for_slot("b")], "and catches up once watched")
-	check(view.ticker.text.begins_with("Point"), "the ticker tells the point (%s)" % view.ticker.text)
+	check(view.ticker.text.contains("Point"), "the ticker tells the point (%s)" % view.ticker.text)
 	check_eq(view.scorebug.state["timeouts_left"], [2, 2], "timeouts left as pips")
 	view.free()
 

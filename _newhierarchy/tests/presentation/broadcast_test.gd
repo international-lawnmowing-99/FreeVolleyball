@@ -51,18 +51,6 @@ func test_depth_and_size_follow_the_distance() -> void:
 	for point in BroadcastCamera.framing_points(CourtGeometry.standard()):
 		check(Rect2(0, 0, 800, 600).grow(0.5).has_point(camera.to_screen(point)), "fit keeps %s in view" % str(point))
 
-func test_blockers_are_drawn_in_the_air() -> void:
-	var block := {"time": 10.0, "team": "b", "height": 3.1}
-	var blocker := {"team": "b", "position": Vector3(0.4, 0.0, 1.0)}
-	var lifted := BroadcastCourtPainter.lifted_position(blocker, block, 10.0)
-	check(lifted.y >= 0.3, "at the block, a blocker at the net is off the floor (%.2f)" % lifted.y)
-	check(lifted.y + BroadcastCourtPainter.DISC_HEIGHT > RulesProfile.DEFAULT_NET_HEIGHT, "with the disc above the tape")
-	check_eq(BroadcastCourtPainter.lifted_position(blocker, block, 11.0).y, 0.0, "and back down a second later")
-	check_eq(BroadcastCourtPainter.lifted_position({"team": "b", "position": Vector3(6.0, 0.0, 1.0)}, block, 10.0).y, 0.0,
-		"a back-row player stays down")
-	check_eq(BroadcastCourtPainter.lifted_position({"team": "a", "position": Vector3(-0.4, 0.0, 1.0)}, block, 10.0).y, 0.0,
-		"so does the attacking side")
-
 func test_set_point_and_match_point_follow_the_rules() -> void:
 	var rules := RulesProfile.fivb_men()
 	check_eq(BroadcastFacts.point_tag(rules, 1, [24, 22], [0, 0]), {"slot": "a", "kind": "set"}, "24–22")
