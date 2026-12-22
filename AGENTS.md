@@ -13,8 +13,9 @@ game's scope, the architecture rules, what to do next and every open chunk (F1, 
   entry in `docs/changelog/phase-N-*.md`. Read only the rows you need, then only the entries you
   need (`grep -n '^### M3 ' docs/changelog/*.md` and read to the next `### `). Never read an
   entry file whole.
-- **Design documents** for later phases and background are in `docs/` (multiplayer, animation,
-  replay viewer, timeouts, technical notes, legacy inventory); `ROADMAP.md` section 9 lists them.
+- **Design documents** for later phases and background are in `docs/` (strategy controls,
+  multiplayer, animation, replay viewer, timeouts, technical notes, legacy
+  inventory); `ROADMAP.md` section 9 lists them.
 
 ## Layout
 

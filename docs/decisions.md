@@ -246,7 +246,7 @@ here so they can be found.
 
 ## Answered 2026-12-17: the UI's look
 
-97. **The UI has an art direction, "Night court"** (U7, U10–U14; docs/ui-design.md §7; refines the guide of 2026-12-15). The user approved style frames for the title screen, Home, a live point and the portrait system (the user's design canvas *FreeVolleyball style frames*, https://claude.ai/artifact/QS1v7L6PozSk3Q2EJtkkY7). The office stays as quick and legible as the guide asks, but looks like a sports game:
+97. **The UI has an art direction, "Night court"** (U7, U10–U14; docs/ui-design.md §7; refines the guide of 2026-12-15; decision 113 adds an overhead view while Tactics is open). The user approved style frames for the title screen, Home, a live point and the portrait system (the user's design canvas *FreeVolleyball style frames*, https://claude.ai/artifact/QS1v7L6PozSk3Q2EJtkkY7). The office stays as quick and legible as the guide asks, but looks like a sports game:
     - Ink-blue arena darks replace the neutral grey surfaces, and the club's colours are the light: the header band, hero cards, portrait backgrounds and rim light, the highlighted row.
     - Amber is for the primary action and selection only (and the game's own mark, the wordmark's slash). The human's club is marked by its own colours and a *You* tag, not by amber (this changes ui-design §7.2's accent rule).
     - Saira at a condensed width (SIL OFL), in capitals, for titles, labels and big numbers, and italic for headlines; Inter stays for reading and tables. Saira replaces Barlow Condensed (settles ui-design §14 Q5).
@@ -259,3 +259,51 @@ here so they can be found.
     This doesn't change decision 2's ordering of the 3D work. Which of U7 and U10–U14 the first release needs is ui-design §14 Q1 (the board marks them nice until then).
 
 98. **Portraits come from one studio render of the athlete model** (U11, G7; builds on decision 77; docs/ui-design.md §7.13). Every athlete, generated or edited, has appearance numbers: the MakeHuman targets kept as blend shapes, skin and hair. The world generator writes them for every athlete, and the player editor changes them. A portrait is that athlete in the club's kit, rendered in one fixed studio scene in Godot: framed on the head bone, a fixed key and fill light, and a rim light in the club's colour. One render (1024 × 1280, transparent) is cut into four crops (hero cutout, card, avatar, chip) and cached until the appearance, kit or club changes. The background is never baked in: the UI paints the club's colours behind the cutout. Appearance is saved data the sim never reads.
+
+## Answered 2026-12-22: strategy controls
+
+The design these settle is `docs/strategy-controls.md`, which holds the controls (S1, R1, …) they mention.
+
+99. **Every strategy control changes play** (M16–M22): every choice that makes up a manager's strategy has a place on the strategy board, and none is shown before the simulation reads it.
+
+100. **Work from the controls back to the engine** (M16–M22): decide what each control needs, build that, and prune the strategy fields nothing reads at the end.
+
+101. **The receive target is built in the simulation** (M16): it is one of the main things the game teaches.
+
+102. **Receive covers every first contact** (M16, M20): serve reception, digs and free balls. The dog shot lives there too.
+
+103. **Pass height is a continuous setting** (M16), stored as time of flight, not only low, medium and high.
+
+104. **Sets are defined by a target and a time of flight** (M18), within physical limits. This is built before the play designer (A2b).
+
+105. **Players obey the plan fully for now** (M16–M22): `game_read` affects only how well they size up a situation and anticipate play. Wilfulness comes later (A6).
+
+106. **Managers can save plans** (M20), **and define, name, save and share conditions** (sharing itself is G8).
+
+107. **Rules during a match** (M20; builds on decision 10): in single-player they can be edited between rallies. In multiplayer, saved rules can only be switched on and off.
+
+108. **Blocker cards follow the player** (M19), not the court position. A matching rule comes first, then the player's own card, the card for their lineup slot, and the team plan.
+
+109. **The rotation view handles planned substitutions and libero changes** (M20).
+
+110. **"Strongest attacker" is two serve targets** (M17): their strongest attacker who passes, and their strongest attacker wherever they stand.
+
+111. **Commit conditions include the hitter's attack rating** (M19), and a blocker can anticipate the setter's dump.
+
+112. **Defence has three stages** (M22): base, read and adjust. There is one read spot for each set direction, not for each tempo.
+
+113. **The live court switches to an overhead view while the Tactics panel is open** (M17; refines decision 97's fixed broadcast camera, docs/ui-design.md §6.11).
+
+114. **No strategy overlay shows during a rally by default** (M17). A *Coach's view* switch turns it on.
+
+115. **Risk buys a harder serve, on floats and jump serves alike** (M21): the server and the receiver in effect roll off against each other, with the receiver's half delayed until the ball arrives.
+
+116. **Setters get a new attribute, `finger_strength`** (M18), which limits how fast they can set.
+
+117. **An overhand first contact uses the receive rating, with sub-ratings for overhead and dig** (M20), not the set rating. How closely the overhead one follows the set rating is still open (`ROADMAP.md` section 6).
+
+118. **Saved plans can switch on automatically** (M20), with a clear notice on screen.
+
+119. **The rule limits stay until tested** (M20): eight rules a phase and three conditions a rule.
+
+120. ***Coach's view* shows the active target and the selected blocker's cone** (M17, M19; completes decision 114).

@@ -466,7 +466,9 @@ pinhole camera, so the court, the free zone, the lines, the players' floor marks
 flight all share one perspective, and the net is drawn standing at its rule height for the
 save's gender. Players are a floor mark (an ellipse with a soft shadow), a column in the team's
 colour and a numbered disc at head height; blockers in the air are drawn at their jump height,
-above the tape. The camera is fixed (no cuts) until the 3D replay (R4, R5) replaces the drawing.
+above the tape. The camera is fixed (no cuts) until the 3D replay (R4, R5) replaces the drawing,
+with one exception: while the Tactics panel is open the court turns to an overhead view, our side
+at the bottom (decision 113, M17; docs/strategy-controls.md §5).
 Diagrams for lineups, formations and tactics stay top-down (section 8.10).
 
 **The broadcast package** (section 8.14) dresses the match: an intro before the first serve,

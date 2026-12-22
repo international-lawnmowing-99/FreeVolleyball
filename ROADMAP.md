@@ -181,23 +181,24 @@ last (decisions 64, 90).
 ### Nice to have (after the first release, or sooner if there is time)
 
 Roughly in order of value to a season's play:
-1. **The manager game, deeper:** E4 managers' stylistic preferences; E1 negotiation, promises and
+1. **Strategy controls** (docs/strategy-controls.md): M16 first, then M17–M22 in order.
+2. **The manager game, deeper:** E4 managers' stylistic preferences; E1 negotiation, promises and
    happiness; E2 naturalisation, AI late registrations and real roster rules; E3 club-competition
    prize money, staff, the budget split and Finances tab; E5 match preparation and season planning; E6 national-team jobs, then
    G1's national-team modes; G4.5 AI systems per opponent beyond the league.
-2. **Multiplayer, more:** N4.1 the panels on the head-to-head client; N7.1 the team-builder; N4.2's
+3. **Multiplayer, more:** N4.1 the panels on the head-to-head client; N7.1 the team-builder; N4.2's
    ranked queue; N1.3 the small server binary; then N5, N6, N9–N13, N15, N16.
-3. **Visuals** (decision 2): R4 3D ball replay, R5 3D athletes, then R7 and P4 retiring legacy,
+4. **Visuals** (decision 2): R4 3D ball replay, R5 3D athletes, then R7 and P4 retiring legacy,
    R8–R16 the replay viewer, V0–V9 animation, G7 the player editor, P8 the warm-up. The UI's
    identity (decision 97): U10 first (U7 landed), U11 once G7's prototype holds, then U12, U13, U14.
-4. **Rarely seen mechanics:** G4.2.1 the rest of the tactical positions (screening and block or
+5. **Rarely seen mechanics:** G4.2.1 the rest of the tactical positions (screening and block or
    defence targets); P6.2 suspension rules; M3.1 bad sets by type; P7 simultaneous contacts; A2b
    play designer and familiarity; A2c novel tactics.
-5. **Tournament and real-world detail:** C2.2 the Olympic injury 13th; C5.4.2 rest after national
+6. **Tournament and real-world detail:** C2.2 the Olympic injury 13th; C5.4.2 rest after national
    duty; C6.1 coefficient points; W1.2 regional name lists; real manager names (E4).
-6. **World flavour:** A1.2 growth by gender and burn-out; A5 societal factors; W4b.1 backers;
+7. **World flavour:** A1.2 growth by gender and burn-out; A5 societal factors; W4b.1 backers;
    W4b.2 the elephant easter egg; P5 local calendars.
-7. **Speed and balance beyond the release bar:** P2b native core; M10b.2 transition attacks;
+8. **Speed and balance beyond the release bar:** P2b native core; M10b.2 transition attacks;
    M10b.3 net errors.
 
 ## 6. Waiting on the user
@@ -213,6 +214,9 @@ Still open:
   then neglect is a placeholder threshold (`TrainingModel.NEGLECT_SHARE`: under 5 % of a
   player's time, game time included), easy to change. Should a club's default plan differ by
   role (setters more set work), and do free agents train (today: the default plan)?
+- **M20** How closely does reception's overhead sub-rating follow the set rating, at generation and
+  in training (decision 117)? Suggested: weakly (docs/strategy-controls.md §9).
+- **M16–M22** Does the first release need any of the strategy controls? The board marks them nice.
 - **C5.2** Which Olympic qualifiers (docs/done-when.md Q5)?
 - **E5** Season goals: should the human state one (a promise at the season's start), or keep it
   neutral? Which goals beyond the league come first (the cup, a continental place, finances), and
@@ -239,12 +243,23 @@ Still open:
 
 **Phase 1: Match engine**
 
+M16–M22 are the strategy controls, screens included, in build order (specs and "done when":
+docs/strategy-controls.md §4–§7; decisions 99–120).
+
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
 | M3.1 | Bad sets by type: roll for the kind of bad set (tight over the net, tight own side, short, long, low) and model its flight, with short the commonest (decision 40(d)). | idea | — | nice |
 | M15.1 | Movement still missing: players stop dead on reaching a spot (no slowing down outside a change of direction), and a lunge or dive isn't recorded as one: the body stays up to a lunge short of the ball. | todo | — | nice |
 | M15.2 | Cost of the movement plans: background matches take longer a rally than before M15 (changelog); look for feasibility sums repeated for the same player and ball. Part of P2 if not done before. | todo | — | nice |
 | M13 | Handedness: 13 % of athletes left-handed, a left-handed attacker's bonus from Loffing et al. 2012, and managers' preferences for left-handed opposites and setters, which don't change strength (decision 91). Changes every seeded match. | todo | — | nice |
+| M16 | Receive target and flight time (R1–R3): the manager places the pass target and chooses how long the pass is in the air; the setter, quick and pipe follow it. Needs a structured tactic command. | todo | — | nice |
+| M17 | Serve dropdowns and the first court overlays (S1, S2, S4): both strongest-attacker targets, a named player or a spot, one fixed serve type, choices per server; the overhead court while Tactics is open; the *Coach's view* switch. | todo | — | nice |
+| M18 | Sets by target and time (T1–T5, A1): several named sets per hitter, shares by pass quality, one speed limit from the new `finger_strength` attribute (generation, ageing, training, pricing, saves). | todo | M16 | nice |
+| M19 | Blocker cards (B1–B9): where each blocker starts, whom they watch and anticipate, read, shade, front or commit, and when. | todo | M18 | nice |
+| M20 | Rules, named conditions and saved plans (R4–R12): digs and free balls by kind and number, overhand first contact with reception's overhead and dig sub-ratings, planned substitutions, automatic plan switching with a notice. | todo | M16 | nice |
+| M21 | Shots, risk and approach (A2–A9, S3): shot mix and risk per hitter, and riskier serves that are harder to receive (decision 115). | todo | M18, M19 | nice |
+| M22 | Defence stages (F1–F6): base, read and adjust spots, named systems, tips, digging around the block. | todo | M18, M19 | nice |
+| M23 | Historical serves: older styles such as the long-distance float and the windmill serve. | idea | M17 | nice |
 
 **Phase 2: Replay and presentation**
 
@@ -279,11 +294,13 @@ Still open:
 | - | - | - | - | - |
 | A1.2 | Teenage growth by gender (girls finish growing earlier); early burn-out (potential that falls). | idea | — | nice |
 | A2 | Training: the UI, the neglect definition, familiarity (spec below; decision 84). | partial | — | **needed** |
-| A2b | Play designer and familiarity (spec below). | todo | A2 | nice |
+| A2b | Play designer and familiarity (spec below). | todo | A2, M18 | nice |
 | A2c | Novel tactics and how the world adapts to them (spec below). | idea | M3b, A2b, E4, E5 | nice |
 | A3 | Form and injuries (spec below; injuries landed, form ask-first). | partial | — | **needed** |
 | A3b.1 | The recent-load term (InjuryModel's `week`) in a detailed match's injury rolls: the match needs its day, and MatchRecipe must carry it to replay the same rolls. | todo | — | nice |
 | A5 | Long-term societal factors (spec below). | late | W2 | nice |
+| A6 | Wilfulness: a trait that sets a player's own preferences against the manager's plan. Until then players obey it (decision 105). | idea | M16–M22 | nice |
+| A7 | Nerves and safe choices: under pressure, players and coaches choose safer options even when the aggressive one wins more points, for fear of looking foolish (today pressure only lowers ratings). Part of the nerves system decision 92 leaves for later, with composure as its own attribute rather than `game_read`. | idea | M21 | nice |
 
 **Phase 6: Economy and AI clubs**
 
@@ -301,9 +318,10 @@ Still open:
 | ID | What | Status | Needs | Release |
 | - | - | - | - | - |
 | G1 | Career start (spec below). | partial | E6 for national-team modes; E3 g for the first split | nice (national-team modes) |
-| G4.2.1 | The rest of the tactical positions: edit the attack, block and defence targets per lane (and the receive formation per system), wired into the sim the way the setter target is, so the editor's preview and the rally agree; today only the preview reads them, so they stay uneditable. | todo | — | nice |
+| G4.2.1 | The rest of the tactical positions: edit the attack, block and defence targets per lane (and the receive formation per system), wired into the sim the way the setter target is, so the editor's preview and the rally agree; today only the preview reads them, so they stay uneditable. Overlaps M16, M18, M19, M20 and M22, whose controls replace most of it: do only what they leave. | todo | — | nice |
 | G4.5 | AI systems per opponent beyond the league: orders for cup and club-competition opponents and for national teams, planned again after the winter window and injuries (today once a season, for league opponents, G4.4). | todo | — | nice |
 | G7 | Player editor (spec below). | todo | — | nice |
+| G8 | Sharing between managers: plans, conditions and named sets exported as a short code or file that holds only data, checked and copied on import (docs/strategy-controls.md §2). | idea | M18, M20 | nice |
 
 **Phase 8: Persistence, performance, polish**
 
@@ -414,11 +432,14 @@ physical peak, the plan command). **Left:**
   coaches scaling growth, over-training beyond the injury roll.
 
 #### A2b · Play designer and familiarity
-`todo` · needs A2
+`todo` · needs A2, M18
 - **Scope:** teams design plays (dummy runs plus attack options meant to overload blockers), and
   players' familiarity with each play grows through training and raises its success in matches.
   Communication and familiarity also feed M3c's receiver calls, which treat both as neutral (0.5)
   until then.
+- **Interface:** a magnetic board: drag the players and the ball, then play the move back. It belongs
+  to training in the career and tournament modes. A play is built from M18's named sets
+  (docs/strategy-controls.md §4).
 - **Done when:** to agree.
 
 #### A2c · Novel tactics and how the world adapts to them
@@ -626,7 +647,7 @@ seat upgrades out (CHANGELOG E3)
 | - | - |
 | `CHANGELOG.md` | Every chunk that has landed: a one-line summary each, linking to its full entry in `docs/changelog/` (one file per phase). |
 | `docs/code-map.md` | Where the code is: an area guide, then every script with its class and first doc line (generated). |
-| `docs/decisions.md` | Every answered design question, numbered (decisions 1–90). |
+| `docs/decisions.md` | Every answered design question, numbered (decisions 1–120). |
 | `docs/nation-data.md` | Where GDP and volleyball culture come from, the formula, and when Great Britain plays. |
 | `docs/athlete-models.md` | Options for customisable 3D athletes and the recommendation (G7). |
 | `docs/injuries.md` | Brittleness and injuries: the research, the formulae and the numbers (A3, A3b). |
@@ -637,4 +658,5 @@ seat upgrades out (CHANGELOG E3)
 | `docs/protocol.md` | The server's wire protocol as the code has it, and serving it over TLS (N2.1). |
 | `docs/animation.md` | IK and procedural animation, and chunks V0–V9. |
 | `docs/replay-viewer.md` | Rewind, slow motion and cameras, and chunks R8–R16. |
+| `docs/strategy-controls.md` | Strategy controls and what the court shows for them: the model, every control, the engine facts behind them, and the build order (M16–M22). |
 | `docs/role-model.md`, `docs/movement-review.md`, `docs/spike-contact.md` | Designs behind M5, M12 and M2c's spike contact. |
